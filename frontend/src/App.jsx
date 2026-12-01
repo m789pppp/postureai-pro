@@ -10,7 +10,7 @@ if (typeof window !== 'undefined') {
 }
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { API_BASE_URL } from "./config/api.js";
-import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent } from "./lib/consent.js";
+import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent, ageFromDob } from "./lib/consent.js";
 import { decimate, sessionTrend, NON_POSTURAL_METRICS } from "./lib/clinicalMetrics.js";
 import { createSessionAggregator } from "./lib/sessionFindings.js";
 import { createSlumpTracker, slumpMetric } from "./features/analysis/slumpModel.js";
@@ -5785,6 +5785,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
            recording me?" is the only question that matters. */
         cameraOff={camSuspended || (camActive && isPaused)}
         sessionPaused={camActive}
+        kid={profile?.age_group==="child" || (ageFromDob(profile?.dob) ?? 99) < 13}
         onExit={()=>setPage(breakReturnPage||"live")}/>
     </ErrorBoundary>
   );

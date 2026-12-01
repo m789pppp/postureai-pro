@@ -37,7 +37,8 @@
     "bench:smoothing": "node scripts/smoothing-bench.mjs",
     "test:contract": "node --test src/features/analysis/measurementContract.test.mjs",
     "test:card": "node --test src/features/analysis/cardCalibration.test.mjs src/features/analysis/faceCard.test.mjs",
-    "test:score": "node --test src/features/analysis/scoreV2.test.mjs"
+    "test:score": "node --test src/features/analysis/scoreV2.test.mjs",
+    "test:break": "node --test src/lib/exerciseMedia.test.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.14",

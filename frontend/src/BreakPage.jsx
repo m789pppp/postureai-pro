@@ -1,6 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { playSuccessChime, playPostureAlert } from "./PostureUtils.jsx";
-import { routineFor, ergonomicTips, POSTURE_REFERENCE, postureChecklist, CREDIT } from "./lib/exerciseMedia.js";
+import { routineFor, ergonomicTips, POSTURE_REFERENCE, postureChecklist, CREDIT, kidsRoutineFor, kidsPostureChecklist, kidsTips } from "./lib/exerciseMedia.js";
+
+// Kids' break: on for a child profile, and a parent or teacher can switch it on this device.
+const KIDS_KEY = "posmoz_kids_break";
+const loadKids = () => { try { const v = localStorage.getItem(KIDS_KEY); return v == null ? null : v === "1"; } catch { return null; } };
 import { Icon } from "./LiveUI.jsx";
 
 // ── Desk-friendly guided break routine ──────────────────────────────
@@ -70,13 +74,22 @@ function PostureDiagramSVG({ isAr }) {
 }
 
 export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCauses=[],
-  cameraOff=false, sessionPaused=false }) {
+  cameraOff=false, sessionPaused=false, kid=false }) {
   const isAr = lang === "ar";
   const dir  = isAr ? "rtl" : "ltr";
   // Ordered by what the session that just ended actually flagged. It was a
   // fixed array in a fixed order, so a user whose whole session was rounded
   // shoulders opened on the same exercise as everyone else.
-  const [EXERCISES] = useState(() => routineFor(alertCauses));
+  const [kids, setKids] = useState(() => loadKids() ?? kid);
+  const [EXERCISES, setExercises] = useState(() => (kids ? kidsRoutineFor : routineFor)(alertCauses));
+  const toggleKids = () => {
+    const next = !kids;
+    setKids(next);
+    try { localStorage.setItem(KIDS_KEY, next ? "1" : "0"); } catch { /* private mode */ }
+    setExercises((next ? kidsRoutineFor : routineFor)(alertCauses));
+    setIdx(0); setDoneSet(new Set()); setFinished(false);
+  };
+  const tipsNow = kids ? kidsTips(alertCauses, isAr) : ergonomicTips(alertCauses, isAr);
   const [idx, setIdx]         = useState(0);
   const [secs, setSecs]       = useState(EXERCISES[0].dur);
   const [running, setRunning] = useState(false);
@@ -102,7 +115,7 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
   useEffect(() => () => { clearTick(); clearAdvance(); }, []);
 
   // Reset the countdown whenever we land on a new exercise.
-  useEffect(() => { setSecs(EXERCISES[idx].dur); setRunning(false); clearTick(); clearAdvance(); }, [idx]);
+  useEffect(() => { setSecs(EXERCISES[idx].dur); setRunning(false); clearTick(); clearAdvance(); }, [idx, EXERCISES]);
 
   const goNext = useCallback(() => {
     clearAdvance();
@@ -169,6 +182,16 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
         </button>
       </div>
 
+      {/* Kids' version: different movements, not the adult routine renamed. */}
+      <div style={{ width:"100%", maxWidth:560, padding:"10px 18px 0", display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+        <button onClick={toggleKids} aria-pressed={kids} style={{ background: kids ? `${ACCENT}22` : "rgba(148,163,184,.08)",
+          border:`1px solid ${kids ? ACCENT : border}`, borderRadius:99, padding:"6px 14px", fontSize:12, fontWeight:600,
+          color: kids ? ACCENT : muted2, cursor:"pointer" }}>
+          {kids ? "✓ " : ""}{isAr ? "نسخة الأطفال" : "Kids' version"}
+        </button>
+        {kids && <span style={{ fontSize:11.5, color:muted2 }}>{isAr ? "لو أي حركة وجعتك، وقّف وقول لحد كبير." : "If anything hurts, stop and tell a grown-up."}</span>}
+      </div>
+
       {/* The camera is released when a break starts. Standing up to stretch in
           front of your own laptop is the exact moment "is this thing still
           watching me?" occurs to someone, and the only answer they will
@@ -207,7 +230,7 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
                 three seconds before someone sits is an instruction. */}
             <div style={{ borderTop:`1px solid ${border}`, paddingTop:18, marginBottom:22 }}>
               <div style={{ fontSize:12, fontWeight:700, color:muted2, marginBottom:12,
-                letterSpacing:".04em", textTransform:"uppercase" }}>
+                letterSpacing: isAr ? undefined : ".04em", textTransform:"uppercase" }}>
                 {isAr?"ارجع تقعد كده":"Sit back down like this"}
               </div>
               <div style={{ background:"#fff", borderRadius:14, padding:"12px 10px 6px",
@@ -239,7 +262,7 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
                   text inside an image reaches neither. */}
               <ul style={{ listStyle:"none", padding:0, margin:"14px 0 0", textAlign:isAr?"right":"left",
                 maxWidth:340, marginInline:"auto" }}>
-                {postureChecklist(isAr).map(line=>(
+                {(kids ? kidsPostureChecklist : postureChecklist)(isAr).map(line=>(
                   <li key={line} style={{ fontSize:12, color:muted2, lineHeight:1.9,
                     display:"flex", gap:8, flexDirection:isAr?"row-reverse":"row" }}>
                     <Icon name="checkCircle" size={13} color="#10b981" style={{ flexShrink:0, marginTop:4 }}/>
@@ -248,11 +271,11 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
                 ))}
               </ul>
             </div>
-            {ergonomicTips(alertCauses, isAr).length > 0 && (
+            {tipsNow.length > 0 && (
               <div style={{ textAlign:isAr?"right":"left", background:"rgba(14,165,233,.07)", border:"1px solid rgba(14,165,233,.22)",
                 borderRadius:12, padding:"12px 14px", marginBottom:18 }}>
-                <div style={{ fontSize:12, fontWeight:700, color:text, marginBottom:6 }}>{isAr?"ظبط مكتبك":"Adjust your desk"}</div>
-                {ergonomicTips(alertCauses, isAr).map(tip => (
+                <div style={{ fontSize:12, fontWeight:700, color:text, marginBottom:6 }}>{kids ? (isAr?"للأهل والمدرّس":"For the grown-up") : (isAr?"ظبط مكتبك":"Adjust your desk")}</div>
+                {tipsNow.map(tip => (
                   <div key={tip} style={{ fontSize:12, color:muted2, lineHeight:1.7 }}>• {tip}</div>
                 ))}
               </div>

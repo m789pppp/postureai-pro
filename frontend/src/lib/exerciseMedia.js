@@ -220,3 +220,125 @@ export function ergonomicTips(causes = [], isAr = false) {
     : "You were close to the screen: keep it about an arm's length away.");
   return tips;
 }
+
+/**
+ * The kids' break (about 6–12 years old: school, homework, tablet).
+ *
+ * Different from the adult routine on purpose, not a renamed copy:
+ *  - children move, they do not hold: short dynamic movements with counts, no 30 s holds
+ *    (school "active break" programmes use 3–5 minute bursts of simple movement);
+ *  - one gross-motor burst (marching or star jumps) because the point of a classroom
+ *    break is to get up and move, not only to stretch;
+ *  - no wrist stretch pressed with the other hand and no back bend: open-close the hands
+ *    instead, and reach up tall;
+ *  - names a child can follow and remember (turtle, tree, butterfly), and a rule that
+ *    nothing should hurt;
+ *  - the eye break ends it, with the advice to play outside every day (time outdoors is
+ *    the habit linked with less short-sightedness in children). Advice only, no claim.
+ * Nothing here is a treatment: it is a movement break. `targets` use the engine's cause keys.
+ */
+export const KIDS_ROUTINE = [
+  {
+    id: "kid_turtle", icon: "🐢", img: null,
+    en: "Turtle Head", ar: "السلحفاة",
+    dens: "Be a turtle: slide your head back into your shell (chin back, not down), then slowly come out again.",
+    dar: "اعمل زي السلحفاة: دخّل راسك جوه القوقعة (ذقنك لورا مش لتحت)، وبعدين اطلع بالراحة.",
+    why: "Brings the head back over the body after looking down at the book or the screen.", whyAr: "بيرجّع الراس فوق الجسم بعد ما كانت باصة لتحت على الكتاب أو الشاشة.",
+    reps: "6× — count to 2 inside", repsAr: "٦ مرات — عدّ لـ ٢ وانت جوه", dur: 25,
+    targets: ["fhp", "neck", "mon_low"],
+  },
+  {
+    id: "kid_tree", icon: "🌳", img: null,
+    en: "Tall Tree", ar: "الشجرة الطويلة",
+    dens: "Stand up, reach both arms up to the sky and grow as tall as you can on your toes. Then come down slowly.",
+    dar: "قوم واقف، ارفع إيديك الاتنين للسما وطوّل نفسك على أطراف صوابعك أطول ما تقدر. وبعدين انزل بالراحة.",
+    why: "Stretches the whole body after sitting bent over.", whyAr: "بيفرد الجسم كله بعد القعدة وانت محني.",
+    reps: "5× slowly", repsAr: "٥ مرات بالراحة", dur: 25,
+    targets: ["slouch", "spine", "posture"],
+  },
+  {
+    id: "kid_butterfly", icon: "🦋", img: null,
+    en: "Butterfly Wings", ar: "جناحات الفراشة",
+    dens: "Hands on your shoulders, elbows out like wings. Squeeze the wings back together behind you, then let them go.",
+    dar: "حط إيديك على كتافك والكوعين لبره زي الجناحات. ضم الجناحات لورا ورا ضهرك، وبعدين سيبهم.",
+    why: "Opens the chest and pulls round shoulders back.", whyAr: "بيفتح الصدر ويرجّع الكتف اللي بيتلم لقدام.",
+    reps: "8×", repsAr: "٨ مرات", dur: 25,
+    targets: ["round", "sh", "slouch"],
+  },
+  {
+    id: "kid_rolls", icon: "🔄", img: null,
+    en: "Shoulder Circles", ar: "دواير الكتف",
+    dens: "Draw big slow circles with your shoulders: up, back and down.",
+    dar: "ارسم دواير كبيرة بكتافك بالراحة: لفوق، ولورا، ولتحت.",
+    reps: "8× backwards", repsAr: "٨ مرات لورا", dur: 20,
+    targets: ["shrug", "sh", "tilt"],
+  },
+  {
+    id: "kid_march", icon: "⭐", img: null,
+    en: "Star Jumps or March", ar: "نطة النجمة أو المشي في المكان",
+    dens: "Star jumps, or march on the spot lifting your knees high if there is no room or it must be quiet.",
+    dar: "نط نطة النجمة، أو امشي في مكانك وارفع ركبك لفوق لو المكان ضيق أو لازم يبقى فيه هدوء.",
+    why: "Moving the whole body is the real break after sitting still.", whyAr: "حركة الجسم كله هي الراحة الحقيقية بعد القعدة.",
+    reps: "20 seconds", repsAr: "٢٠ ثانية", dur: 20,
+    targets: ["posture", "slouch"],
+  },
+  {
+    id: "kid_hands", icon: "✊", img: null,
+    en: "Squeeze and Spread", ar: "اقفل وافتح إيدك",
+    dens: "Make a tight fist, then spread your fingers wide like a star. Both hands together.",
+    dar: "اقفل إيدك جامد، وبعدين افرد صوابعك على الآخر زي النجمة. الإيدين مع بعض.",
+    why: "For hands tired from writing, the tablet or the game controller.", whyAr: "للإيد اللي تعبت من الكتابة أو التابلت أو الدراع.",
+    reps: "10×", repsAr: "١٠ مرات", dur: 20,
+    targets: ["elbow"],
+  },
+  {
+    id: "kid_eyes", icon: "👀", img: null,
+    en: "Far Away Eyes", ar: "عيون بعيدة",
+    dens: "Look out of the window at the farthest thing you can see and name it. Blink slowly a few times.",
+    dar: "بص من الشباك على أبعد حاجة تشوفها وقول اسمها. رمّش بالراحة كذا مرة.",
+    why: "Rests eyes that were looking close for a long time.", whyAr: "بيريّح العين اللي كانت باصة على حاجة قريبة مدة طويلة.",
+    reps: "20 seconds", repsAr: "٢٠ ثانية", dur: 20,
+    targets: ["dist"],
+  },
+];
+
+/** Kids' routine: the movement for the measured fault first, the eye break last. */
+export function kidsRoutineFor(causes = []) {
+  const norm = causes.map(c => String(c).replace(/_(sev|mid|cl|c|f|hi|lo|low)$/, ""));
+  const hits = ex => ex.targets.reduce((n, t) => n + norm.filter(c => c === t).length, 0);
+  const body = KIDS_ROUTINE.filter(e => e.id !== "kid_eyes").sort((a, b) => hits(b) - hits(a));
+  return [...body, ...KIDS_ROUTINE.filter(e => e.id === "kid_eyes")];
+}
+
+/** How a child should sit back down, in their words. */
+export function kidsPostureChecklist(isAr) {
+  return isAr
+    ? [
+        "ضهرك لازق في ضهر الكرسي",
+        "رجليك على الأرض، ولو مش واصلة حط تحتها صندوق أو كتب",
+        "الكتاب أو التابلت قدامك على الترابيزة، مش على رجلك",
+        "بعيد عن الشاشة قد دراعك",
+      ]
+    : [
+        "Back against the back of the chair",
+        "Feet flat on the floor, or on a box or books if they don't reach",
+        "Book or tablet in front of you on the table, not on your lap",
+        "About an arm's length from the screen",
+      ];
+}
+
+/** Advice for the grown-up next to the child, from what the session measured. */
+export function kidsTips(causes = [], isAr = false) {
+  const norm = new Set(causes.map(c => String(c).replace(/_(sev|mid|cl|c|f|hi|lo|low)$/, "")));
+  const tips = [];
+  if (norm.has("mon_low") || norm.has("fhp") || norm.has("neck")) tips.push(isAr
+    ? "الراس كانت نازلة كتير: حطوا التابلت أو الكتاب على حامل أو على كتب عشان يبقى أعلى."
+    : "The head was down a lot: put the tablet or book on a stand or a pile of books so it sits higher.");
+  if (norm.has("dist")) tips.push(isAr
+    ? "كان قريب من الشاشة: خلّوا بينه وبينها قد دراعه."
+    : "They were close to the screen: keep it about an arm's length away.");
+  tips.push(isAr
+    ? "قوموا اتحركوا كل نص ساعة، والعبوا برا كل يوم."
+    : "Get up and move every half hour, and play outside every day.");
+  return tips;
+}
