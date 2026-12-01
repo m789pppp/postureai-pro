@@ -12,7 +12,21 @@ import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, startT
 import { API_BASE_URL } from "./config/api.js";
 import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent } from "./lib/consent.js";
 import { decimate, sessionTrend, NON_POSTURAL_METRICS } from "./lib/clinicalMetrics.js";
-import { auth, db, getGoogleRedirectResult, logOut, onAuthStateChanged, createUserProfile, getUserProfile, updateUserTier, saveSession, confirmPayment, rejectPayment, getAllPayments, getAllUsers, serverTimestamp, getUserSessions, onUserSessions, onUserProfile, updateUserProfile, checkAndDowngradeTrial, completeOnboardingStep, checkAndSendNurtureEmails, doc, updateDoc, getDoc, setDoc } from "./firebase.js";
+import { createSessionAggregator } from "./lib/sessionFindings.js";
+import { createSlumpTracker, slumpMetric } from "./features/analysis/slumpModel.js";
+import {
+  auth, db, signInGoogle, getGoogleRedirectResult, signInEmail, signUpEmail, logOut, resetPassword,
+  onAuthStateChanged, createUserProfile, getUserProfile,
+  updateUserTier, saveSession, recordPayment, confirmPayment,
+  rejectPayment, listenToPayment, getAllPayments, getAllUsers,
+  isHREmail, isCompanyDomain, isAutoApproveEmail,
+  SUPPORT_EMAIL, ADMIN_PHONE,
+  AUTO_APPROVE_DOMAIN, serverTimestamp,
+  notifyPaymentPending, notifyPaymentConfirmed,
+  getCompany, createCompany, getUserSessions, onUserSessions, onUserProfile, updateUserProfile,
+  checkAndDowngradeTrial, completeOnboardingStep, getReferralStats, checkAndSendNurtureEmails,
+  doc, updateDoc, getDoc, setDoc,
+} from "./firebase.js";
 import { HRPanel } from "./HRPanel.jsx";
 const TherapistMarketplace = lazy(()=>import("./TherapistMarketplace.jsx").then(m=>({default:m.TherapistMarketplace})));
 const SymptomCorrelation = lazy(()=>import("./SymptomCorrelation.jsx").then(m=>({default:m.SymptomCorrelation})));
@@ -87,6 +101,33 @@ import { APIChangelog }   from "./APIChangelog.jsx";
 import EmbedWidget        from "./EmbedWidget.jsx";
 // Live precision layer: RTMW-x + Face Landmarker fusion, iris distance, exposure, confidence.
 import { createLiveEnhancer } from "./features/analysis/liveEnhancer.js";
+import { createVisionClient } from "./features/analysis/visionClient.js";
+import { createRateController } from "./features/analysis/analysisRate.js";
+import { pipelineId } from "./features/analysis/pipelineInfo.js";
+import { experimentEnabled, activeExperiments } from "./features/analysis/experiments.js";
+import { diagInstall, diagFrame, diagSet } from "./features/analysis/diag.js";
+const DiagPanel = lazy(() => import("./features/analysis/DiagPanel.jsx"));
+const HEAD3D = experimentEnabled("head3d");
+const EXP_WORKER = experimentEnabled("worker");
+const EXP_ADAPTIVE = experimentEnabled("adaptive");
+// "diag": an on-screen readout for testers to copy when they report a problem (diag.js)
+const EXP_DIAG = experimentEnabled("diag");
+// Live HUD risk rows read the engine's own severity instead of score bands.
+const EXP_SEVLABEL = experimentEnabled("sevlabel");
+// Shoulders pinned to the bottom of the frame are unmeasured, not a shrug.
+const EXP_EDGE = experimentEnabled("edge");
+const EXP_SCOREV2 = experimentEnabled("scorev2");
+// Forward-head readings past 15 cm are unmeasured, not Critical.
+const EXP_FHPGUARD = experimentEnabled("fhpguard");
+// A whole-trunk side lean is one spine-lean finding, not three neck/shoulder ones.
+const EXP_TRUNKLEAN = experimentEnabled("trunklean");
+// The score is capped at 84 while a moderate fault lasts (head3d turns this on too).
+const EXP_MODCAP = experimentEnabled("modcap");
+// Experimental learned layer for slumped-back / leaning-in postures (synthetic-trained).
+const EXP_SLUMP = experimentEnabled("slump");
+// A head tilt is not a one-sided shrug.
+const EXP_TILTGUARD = experimentEnabled("tiltguard");
+if (EXP_DIAG) diagInstall();
 import PrecisionHud from "./features/analysis/PrecisionHud.jsx";
 import { buildLiveMeasurements, measurementValues } from "./features/analysis/liveMeasurements.js";
 import { createScoreV2, SCORE_VERSION } from "./features/analysis/scoreV2.js";
@@ -293,10 +334,10 @@ async function askGemini(prompt){
 
 
 // ── Local MediaPipe analysis (adapters for postureEngine result shape) ────
-function analyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,calib){
+function analyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,calib,ext){
   // postureEngine returns {score, metrics, alerts, recommendations, detected, lms(named), raw}
   // App expects  {overall, distCm, lo, hi, metrics, lms(landmark refs), raw}
-  const eng = _engAnalyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,calib);
+  const eng = _engAnalyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,calib,ext);
   if(!eng) return null;
   const dist = eng.metrics?.screen_distance;
   // lo/hi come from engine (no duplication)
@@ -493,6 +534,7 @@ function _angle3pt(a,b,c){
 // `detectedConditions` blocks for the exact source strings this must match.
 const METRIC_LABEL_AR = {
   neck_lean:          "ميل الرقبة",
+  slump_posture:       "قعدة مرخية",
   head_tilt:           "ميل الرأس",
   shoulder_level:      "توازن الكتفين",
   spine_lean:          "ميل العمود الفقري",
@@ -841,6 +883,218 @@ function _roundRect(ctx,x,y,w,h,r){
 
 
 // ── Auth ──────────────────────────────────────────────────────────
+function Auth({cs,t,darkMode,setDarkMode,lang,setLang,onAuth}){
+  const[tab,setTab]=useState("login");
+  const[email,setEmail]=useState(""),[pass,setPass]=useState("");
+  const[name,setName]=useState(""),[company,setCompany]=useState("");
+  const[loading,setLoading]=useState(false),[err,setErr]=useState("");
+  const[resetSent,setResetSent]=useState(false);
+  const[showPass,setShowPass]=useState(false);
+  const[passStrength,setPassStrength]=useState(0);
+  const isAr=lang==="ar";
+  const isAuto=isAutoApproveEmail(email);
+  const dir=isAr?"rtl":"ltr";
+  const inp={width:"100%",background:cs.inp,border:`0.5px solid ${cs.inpB}`,borderRadius:9,padding:"11px 14px",fontSize:13,color:cs.text,outline:"none",boxSizing:"border-box",marginBottom:10,direction:dir};
+
+  // password strength
+  function calcStrength(p){
+    let s=0;
+    if(p.length>=6)s++;if(p.length>=10)s++;
+    if(/[A-Z]/.test(p))s++;if(/[0-9]/.test(p))s++;if(/[^A-Za-z0-9]/.test(p))s++;
+    return s;
+  }
+  function onPassChange(v){setPass(v);if(tab==="signup")setPassStrength(calcStrength(v));}
+
+  const strengthColor=["#C6604F","#D6A24C","#D6A24C","#4FAE8E","#4FAE8E"][passStrength]||"#C6604F";
+  const strengthLabel=isAr
+    ?["ضعيفة جداً","ضعيفة","مقبولة","قوية","قوية جداً"][Math.min(passStrength,4)]
+    :["Very weak","Weak","Fair","Strong","Very strong"][Math.min(passStrength,4)];
+
+  function humanErr(msg){
+    // Firebase can return errors as: "Firebase: Error (auth/code)." or just the code
+    const code = (msg||"").match(/\(auth\/([^)]+)\)/)?.[1]
+               || (msg||"").replace(/^auth\//,"")
+               || msg || "";
+    const map={
+      "wrong-password":                         isAr?"كلمة المرور غلط":"Wrong password",
+      "invalid-credential":                     isAr?"البريد أو كلمة المرور غلط":"Invalid email or password",
+      "user-not-found":                         isAr?"مفيش حساب — سجّل حساب جديد":"No account found — please sign up",
+      "email-already-in-use":                   isAr?"البريد مسجّل — سجّل دخول":"Email already registered — sign in",
+      "weak-password":                          isAr?"كلمة المرور ضعيفة — 6 أحرف على الأقل":"Password too weak — 6+ chars",
+      "too-many-requests":                      isAr?"محاولات كتيرة — حاول بعد شوية":"Too many attempts — try later",
+      "network-request-failed":                 isAr?"مشكلة في الإنترنت":"Network error — check your connection",
+      "popup-blocked":                          isAr?"الـ popup اتحجب — جاري إعادة المحاولة...":"Popup blocked — trying redirect...",
+      "popup-closed-by-user":                   isAr?"أُغلق الـ popup":"Sign-in popup closed",
+      "cancelled-popup-request":                isAr?"أُغلق الـ popup":"Sign-in popup closed",
+      "invalid-email":                          isAr?"البريد الإلكتروني غير صحيح":"Invalid email address",
+      "user-disabled":                          isAr?"الحساب موقوف":"Account disabled — contact support",
+      "internal-error":                         isAr?"خطأ في Firebase — تأكد من الإعدادات":"Firebase error — check your configuration",
+      "operation-not-supported-in-this-environment": isAr?"جاري التوجيه...":"Redirecting to sign in...",
+      "account-exists-with-different-credential": isAr?"هذا البريد مسجّل بطريقة دخول مختلفة":"Account exists with a different sign-in method",
+      "requires-recent-login":                  isAr?"يجب إعادة تسجيل الدخول":"Please sign in again to continue",
+      "credential-already-in-use":              isAr?"هذا الحساب مرتبط بمستخدم آخر":"Credential already linked to another account",
+      "timeout":                                isAr?"انتهى الوقت — حاول تاني":"Timeout — please try again",
+    };
+    return map[code] || map[Object.keys(map).find(k => code.includes(k)) || ""]
+      || (isAr?"حدث خطأ — حاول تاني":"Something went wrong — please try again");
+  }
+
+  async function handleForgotPassword(){
+    if(!email.includes("@")){setErr(isAr?"أدخل بريدك أولاً":"Enter your email first");return;}
+    setLoading(true);setErr("");
+    try{await resetPassword(email);setResetSent(true);}
+    catch(e2){setErr(humanErr(e2.message));}
+    setLoading(false);
+  }
+
+  async function submit(e){
+    e.preventDefault();setErr("");setLoading(true);
+    if(!email.includes("@")){setErr(isAr?"البريد غير صحيح":"Invalid email");setLoading(false);return;}
+    if(pass.length<6){setErr(isAr?"كلمة المرور 6 أحرف على الأقل":"Password must be 6+ chars");setLoading(false);return;}
+    try{
+      if(tab==="login"){
+        const c=await signInEmail(email,pass);
+        onAuth(c.user);
+      } else {
+        const c=await signUpEmail(email,pass);
+        const refCode=window.__referral_code||null;
+        await createUserProfile(c.user.uid,{email,name:name.trim(),company:company.trim()},refCode);
+        onAuth(c.user,true);
+      }
+    }catch(e2){setErr(humanErr(e2.message));}
+    setLoading(false);
+  }
+
+  async function google(){
+    setErr("");setLoading(true);
+    try{
+      const c=await signInGoogle();
+      if(!c){
+        setErr(isAr?"جاري إعادة التوجيه لـ Google...":"Redirecting to Google...");
+        return;
+      }
+      let p=await getUserProfile(c.user.uid);
+      if(!p){
+        const refCode=window.__referral_code||null;
+        await createUserProfile(c.user.uid,{email:c.user.email,name:c.user.displayName||"",company:""},refCode);
+      }
+      onAuth(c.user);
+    }catch(e2){
+      const raw = e2?.code || e2?.message || String(e2);
+      console.error("🔴 Google auth error:", raw, e2);
+      setErr(humanErr(raw));
+    }
+    setLoading(false);
+  }
+
+  return(
+    <div dir={dir} style={{minHeight:"100vh",background:cs.bg,display:"flex",alignItems:"center",justifyContent:"center",padding:24,fontFamily:"'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif"}}>
+      <div style={{width:"100%",maxWidth:400}}>
+
+        {/* Controls */}
+        <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginBottom:14}}>
+          <button onClick={()=>setLang(lang==="en"?"ar":"en")} style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:7,padding:"5px 12px",fontSize:11,color:cs.text,cursor:"pointer"}}>{lang==="en"?"🇪🇬 عربي":"🇬🇧 EN"}</button>
+          <button onClick={()=>setDarkMode(!darkMode)} style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:7,padding:"5px 9px",fontSize:12,cursor:"pointer"}}>{darkMode?"☀️":"🌙"}</button>
+        </div>
+
+        {/* Logo */}
+        <div style={{textAlign:"center",marginBottom:24}}>
+          <div style={{width:48,height:48,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:13,display:"flex",alignItems:"center",justifyContent:"center",fontSize:23,margin:"0 auto 10px",boxShadow:"0 8px 24px rgba(26,86,219,.3)"}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+          <div style={{fontSize:20,fontWeight:700,color:cs.text}}>{t.appName}</div>
+          <div style={{fontSize:11,color:cs.muted,marginTop:3}}>{t.tagline}</div>
+        </div>
+
+        <div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:18,padding:24,boxShadow:"0 4px 24px rgba(0,0,0,.08)"}}>
+
+          {/* Tabs */}
+          <div style={{display:"flex",gap:3,background:"rgba(148,163,184,.07)",borderRadius:10,padding:4,marginBottom:20}}>
+            {[["login",t.signIn],["signup",t.signUp]].map(([tt,l])=>(
+              <button key={tt} onClick={()=>{setTab(tt);setErr("");setResetSent(false);}} style={{flex:1,padding:"9px 0",fontSize:12,fontWeight:600,color:tab===tt?"#fff":cs.muted,background:tab===tt?cs.blue:"transparent",border:"none",borderRadius:7,cursor:"pointer",transition:"all .2s"}}>{l}</button>
+            ))}
+          </div>
+
+          {/* Academic badge */}
+          {isAuto&&<div style={{background:"rgba(79,174,142,.08)",border:"0.5px solid rgba(79,174,142,.25)",borderRadius:9,padding:"9px 12px",marginBottom:14,fontSize:11,color:darkMode?"#6ee7b7":"#15803d",display:"flex",gap:8,alignItems:"center"}}>
+            <span style={{fontSize:15}}>🎓</span>
+            <span><strong>{isAr?"نطاق أكاديمي!":"Academic domain!"}</strong> {isAr?"Elite مجاناً لـ":"Elite free for"} {AUTO_APPROVE_DOMAIN}</span>
+          </div>}
+
+          {/* Google */}
+          <button onClick={google} disabled={loading} style={{width:"100%",background:cs.card2||"rgba(255,255,255,.04)",border:`1px solid ${cs.border}`,borderRadius:10,padding:"12px 0",fontSize:13,fontWeight:500,color:cs.text,cursor:loading?"not-allowed":"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:9,marginBottom:16,opacity:loading?.7:1,transition:"all .2s"}}>
+            <svg width="17" height="17" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.47 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            {loading?"...":(isAr?"الدخول بـ Google":"Continue with Google")}
+          </button>
+
+          {/* Divider */}
+          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
+            <div style={{flex:1,height:"0.5px",background:cs.border}}/>
+            <div style={{fontSize:10,color:cs.muted}}>{isAr?"أو بالبريد الإلكتروني":"or with email"}</div>
+            <div style={{flex:1,height:"0.5px",background:cs.border}}/>
+          </div>
+
+          <form onSubmit={submit}>
+            {tab==="signup"&&<>
+              <input value={name} onChange={e=>setName(e.target.value)} placeholder={isAr?"الاسم الكامل *":"Full name *"} required style={inp}/>
+              <input value={company} onChange={e=>setCompany(e.target.value)} placeholder={isAr?"الشركة (اختياري)":"Company (optional)"} style={inp}/>
+            </>}
+
+            <input value={email} onChange={e=>setEmail(e.target.value)} placeholder={isAr?"البريد الإلكتروني":"Email address"} type="email" required style={inp} autoComplete="email"/>
+
+            {/* Password + show/hide */}
+            <div style={{position:"relative",marginBottom:tab==="signup"&&pass?4:10}}>
+              <input value={pass} onChange={e=>onPassChange(e.target.value)} placeholder={isAr?"كلمة المرور":"Password"} type={showPass?"text":"password"} required minLength={6}
+                style={{...inp,marginBottom:0,paddingRight:isAr?"14px":"42px",paddingLeft:isAr?"42px":"14px"}} autoComplete={tab==="login"?"current-password":"new-password"}/>
+              <button type="button" onClick={()=>setShowPass(v=>!v)}
+                style={{position:"absolute",top:"50%",transform:"translateY(-50%)",right:isAr?"auto":"12px",left:isAr?"12px":"auto",background:"none",border:"none",cursor:"pointer",fontSize:15,color:cs.muted,padding:4,lineHeight:1}}>
+                {showPass?"🙈":"👁"}
+              </button>
+            </div>
+
+            {/* Password strength bar */}
+            {tab==="signup"&&pass&&<div style={{marginBottom:10}}>
+              <div style={{display:"flex",gap:3,marginBottom:3}}>
+                {[1,2,3,4,5].map(i=>(
+                  <div key={i} style={{flex:1,height:3,borderRadius:2,background:i<=passStrength?strengthColor:"rgba(148,163,184,.2)",transition:"background .3s"}}/>
+                ))}
+              </div>
+              <div style={{fontSize:9.5,color:strengthColor}}>{strengthLabel}</div>
+            </div>}
+
+            {/* Forgot password */}
+            {tab==="login"&&<div style={{textAlign:isAr?"left":"right",marginBottom:12}}>
+              <button type="button" onClick={handleForgotPassword} disabled={loading}
+                style={{background:"none",border:"none",fontSize:11,color:cs.blue,cursor:"pointer",padding:0,textDecoration:"underline"}}>
+                {isAr?"نسيت كلمة المرور؟":"Forgot password?"}
+              </button>
+            </div>}
+
+            {/* Reset sent */}
+            {resetSent&&<div style={{fontSize:11,color:darkMode?"#6ee7b7":"#15803d",marginBottom:12,background:"rgba(79,174,142,.07)",padding:"10px 12px",borderRadius:8,border:"0.5px solid rgba(79,174,142,.2)"}}>
+              ✅ {isAr?"تم إرسال رابط إعادة تعيين كلمة المرور — راجع بريدك":"Password reset link sent — check your email"}
+            </div>}
+
+            {/* Error */}
+            {err&&<div style={{fontSize:11,color:"#fca5a5",marginBottom:12,background:"rgba(198,96,79,.07)",padding:"10px 12px",borderRadius:8,border:"0.5px solid rgba(198,96,79,.2)"}}>{err}</div>}
+
+            <button type="submit" disabled={loading}
+              style={{width:"100%",background:"linear-gradient(135deg,#1a56db,#0891b2)",border:"none",borderRadius:10,padding:"12px 0",fontSize:13,fontWeight:700,color:"#fff",cursor:loading?"not-allowed":"pointer",opacity:loading?.7:1,marginBottom:4,boxShadow:"0 4px 14px rgba(26,86,219,.3)",transition:"all .2s"}}>
+              {loading?"...":(tab==="login"?(isAr?"تسجيل الدخول":"Sign In"):(isAr?"إنشاء حساب":"Create Account")+(isAuto?" — Elite Free":""))}
+            </button>
+          </form>
+        </div>
+
+        <div style={{textAlign:"center",marginTop:14,fontSize:10,color:cs.muted}}>
+          {isAr?"الدعم":"Support"}: <a href={`mailto:${SUPPORT_EMAIL}`} style={{color:cs.blue}}>{SUPPORT_EMAIL}</a>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ── Waiting Page ──────────────────────────────────────────────────
 
@@ -1077,7 +1331,7 @@ function Admin({adminUser,cs,t,onBack,addToast,lang}){
 
     <div style={{padding:"12px 19px",borderBottom:`0.5px solid ${cs.border}`,display:"flex",alignItems:"center",justifyContent:"space-between",background:cs.card}}>
       <div style={{display:"flex",alignItems:"center",gap:9}}>
-        <div style={{width:25,height:25,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:6,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13}}>◈</div>
+        <div style={{width:25,height:25,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:6,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
         <div><div style={{fontSize:12,fontWeight:700}}>Posmoz Admin</div><div style={{fontSize:9,color:cs.muted}}>{adminUser?.email}</div></div>
       </div>
       <div style={{display:"flex",gap:9,alignItems:"center"}}>
@@ -1430,6 +1684,37 @@ function UpgradePrompt({cs,t,reason,onUpgrade,onDismiss,onClose,lang}){
 }
 
 // ── Account Type + Device Onboarding ─────────────────────────────
+function AccountTypeSelect({cs,t,lang,onSelect}){
+  const isAr=lang==="ar";
+  const dir=isAr?"rtl":"ltr";
+  return <div dir={dir} style={{position:"fixed",inset:0,background:cs.bg,display:"flex",alignItems:"center",justifyContent:"center",zIndex:9000,fontFamily:"'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif",padding:24}}>
+    <div style={{maxWidth:480,width:"100%"}}>
+      <div style={{textAlign:"center",marginBottom:32}}>
+        <div style={{width:52,height:52,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,margin:"0 auto 14px"}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+        <div style={{fontSize:20,fontWeight:700,color:cs.text,marginBottom:6}}>{t.acctType}</div>
+        <div style={{fontSize:12,color:cs.muted}}>Posmoz</div>
+      </div>
+      <div style={{display:"grid",gap:14}}>
+        {[
+          {key:"company", icon:"🏢", title:t.acctCompany, desc:t.acctCompanyDesc, color:"#1a56db"},
+          {key:"personal", icon:"👤", title:t.acctPersonal, desc:t.acctPersonalDesc, color:"#0ea5e9"},
+        ].map(opt=>(
+          <div key={opt.key} onClick={()=>onSelect(opt.key)}
+            style={{background:cs.card,border:`1px solid ${cs.border}`,borderRadius:16,padding:"20px 22px",cursor:"pointer",display:"flex",alignItems:"center",gap:16,flexDirection:isAr?"row-reverse":"row",transition:"all .2s"}}
+            onMouseEnter={e=>{e.currentTarget.style.borderColor=opt.color;e.currentTarget.style.transform="translateY(-2px)";}}
+            onMouseLeave={e=>{e.currentTarget.style.borderColor=cs.border;e.currentTarget.style.transform="none";}}>
+            <div style={{fontSize:34,flexShrink:0}}>{opt.icon}</div>
+            <div style={{textAlign:isAr?"right":"left"}}>
+              <div style={{fontSize:15,fontWeight:700,color:cs.text,marginBottom:4}}>{opt.title}</div>
+              <div style={{fontSize:12,color:cs.muted,lineHeight:1.5}}>{opt.desc}</div>
+            </div>
+            <div style={{marginInlineStart:"auto",color:opt.color,fontSize:20,flexShrink:0}}>›</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>;
+}
 
 // DeviceSelect component removed — was defined but never rendered
 // anywhere (showDeviceSelect was never set to true), and offered Phone
@@ -2535,13 +2820,17 @@ export default function App(){
   const mpRef=useRef();const badRef=useRef(null);const lastAlRef=useRef(0);
   const lmSmootherRef   = useRef(null);
   const enhancerRef     = useRef(null);   // live precision layer (second model + exposure)
-  // Score v2 (ISO 11226 exposure, from liveMeasurements). On by default; `?score=v1`
-  // or localStorage posmoz_score=v1 shows the old weighted-average score for comparison.
+  const rateRef         = useRef(null);   // adaptive analysis rate (analysisRate.js)
+  const analysisIntervalRef = useRef(50); // ms between analyses: 50 while moving, slower once still
+  const pipelineRef     = useRef(null);   // id of the models that produced the current reading
+  // Score v2 (ISO 11226 exposure, from liveMeasurements). Behind the "scorev2" experiment
+  // (?exp=scorev2) until it is checked on real people: the head3d experiment showed that a
+  // change passing every synthetic test can still make real sessions worse.
   const scoreV2Ref      = useRef(null);
   const holdBreakShownRef = useRef(false);
   const[holdBreak,setHoldBreak]=useState(null);   // minutes held when the hold-based break was suggested
   const recorderRef     = useRef(null);   // research mode: numbers only, never images
-  const useScoreV2 = (()=>{ try{ return !(new URLSearchParams(window.location.search).get("score")==="v1" || localStorage.getItem("posmoz_score")==="v1"); }catch{ return true; } })();
+  const useScoreV2 = EXP_SCOREV2;
   const precTickRef     = useRef(0);
   const [precision, setPrecision] = useState(null);
   useEffect(() => () => { enhancerRef.current?.close(); enhancerRef.current = null; }, []);
@@ -2666,6 +2955,10 @@ export default function App(){
   // those 2 seconds. fullHistRef keeps the actual session, sampled ~every 2s so
   // an hour costs ~1800 numbers.
   const fullHistRef=useRef([]); const fullHistLastMsRef=useRef(0);
+  // Per-metric severity over the whole session, for the end-of-session summary
+  // (which used to describe only the last analysed frame).
+  const sessAggRef=useRef(null); if(!sessAggRef.current) sessAggRef.current=createSessionAggregator();
+  const slumpRef=useRef(null); if(EXP_SLUMP && !slumpRef.current) slumpRef.current=createSlumpTracker();
   const pushSessionScore=useCallback((v)=>{
     if(!Number.isFinite(v)) return;
     const now=Date.now();
@@ -3137,55 +3430,35 @@ export default function App(){
     if(!user)return;
     if(mpRef.current||window.__mpLoading)return;
     window.__mpLoading=true;
-    const CDN_BASE="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-    const SOURCES=[
-      { name:"self-hosted",
-        bundle:"/mediapipe/vision_bundle.mjs",
-        wasm:"/mediapipe/wasm",
-        model:"/mediapipe/pose_landmarker_full.task" },
-      { name:"cdn",
-        bundle:`${CDN_BASE}/vision_bundle.mjs`,
-        wasm:`${CDN_BASE}/wasm`,
-        model:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task" },
-    ];
+    // Sources (self-hosted first, CDN second), the delegate (GPU, or CPU
+    // where WebGL is a software rasteriser — the "GPU" delegate loads
+    // fine there and runs several times slower) and where inference runs
+    // are all decided in visionClient.js / mediapipeLoader.js. Inference
+    // runs in a worker: on the main thread each analysed frame blocked
+    // the page for 60–115 ms (docs/PERFORMANCE.md). The client falls
+    // back to the main thread by itself if the worker cannot start.
+    // "full" model: meaningfully more accurate landmarks than "lite",
+    // especially for subtle angles (neck lean, spine lean).
     const load=async()=>{
-      let lastErr=null;
-      for(const src of SOURCES){
       try{
-        const mod=await import(/* @vite-ignore */ src.bundle);
-        const fr=await mod.FilesetResolver.forVisionTasks(src.wasm);
-        // "full" model: meaningfully more accurate landmarks than "lite",
-        // especially for subtle angles (neck lean, spine lean). GPU
-        // delegate is what makes this affordable in real time — CPU alone
-        // is why "lite" was chosen originally. Falls back to CPU delegate
-        // (still on the "full" model) if GPU isn't available on this device.
-        const MODEL=src.model;
-        const opts={
-          runningMode:"VIDEO",numPoses:1,
-          minPoseDetectionConfidence:.3,minPosePresenceConfidence:.3,minTrackingConfidence:.3
-        };
-        let pl;
-        try{
-          pl=await mod.PoseLandmarker.createFromOptions(fr,{baseOptions:{modelAssetPath:MODEL,delegate:"GPU"},...opts});
-        }catch(gpuErr){
-          console.warn("GPU delegate unavailable, falling back to CPU:",gpuErr.message);
-          pl=await mod.PoseLandmarker.createFromOptions(fr,{baseOptions:{modelAssetPath:MODEL,delegate:"CPU"},...opts});
-        }
-        mpRef.current=pl;window.__mpPose=pl;setMpStatus("ready");
-        if(src.name!=="self-hosted"){
+        // EXPERIMENT "worker": inference in a worker measured well on one machine
+        // with no GPU, and was never run on a real GPU before it reached users.
+        // Off by default again: inference runs on the main thread as it always had.
+        const client=await createVisionClient({worker:EXP_WORKER});
+        // `face` is the worker's face detector, handed to the precision
+        // layer so it does not load a second runtime on the main thread.
+        client.pose.faceDetector=client.face;
+        mpRef.current=client.pose;window.__mpPose=client.pose;setMpStatus("ready");
+        if(client.source!=="self-hosted"){
           console.warn("[mediapipe] loaded from the CDN — the self-hosted assets in public/mediapipe are missing. Run `npm run build` (or scripts/fetch-mediapipe.mjs) so filtered networks still work.");
         }
-        return; // loaded — stop trying sources
       }catch(err){
-        lastErr=err;
-        console.warn(`[mediapipe] ${src.name} source failed:`,err?.message);
+        // Every source failed. The backend is the analysis from here, and the
+        // user needs to know the reading may be degraded rather than silently
+        // watching a frozen number.
+        console.warn("MediaPipe unavailable from all sources, using backend fallback:",err?.message);
+        setMpStatus("fallback");
       }
-      }
-      // Every source failed. The backend is the analysis from here, and the
-      // user needs to know the reading may be degraded rather than silently
-      // watching a frozen number.
-      console.warn("MediaPipe unavailable from all sources, using backend fallback:",lastErr?.message);
-      setMpStatus("fallback");
     };
     load();
     setTimeout(()=>{if(!mpRef.current&&mpStatus==="loading")setMpStatus("fallback");},18000);
@@ -3225,7 +3498,30 @@ export default function App(){
       rafRef.current = requestAnimationFrame(runLoop);
       return;
     }
+    // Below that ceiling the rate follows the person: 50 ms while they
+    // move, slower once they have been still for a couple of seconds —
+    // see analysisRate.js and the update further down.
+    if (_nowTs - lastAnalysisTsRef.current < analysisIntervalRef.current) {
+      rafRef.current = requestAnimationFrame(runLoop);
+      return;
+    }
     lastAnalysisTsRef.current = _nowTs;
+
+    // Pose inference runs in a worker (visionClient.js): the call returns
+    // the newest finished result, or `pending` when there is nothing new.
+    // Pending is not "nobody in frame" — and it has to be handled HERE,
+    // before the overlay is cleared, or the skeleton would blink off on
+    // every tick that has no new result. Ask again on the next animation
+    // frame (un-throttled: the call costs nothing).
+    let _det=null;
+    if(mpRef.current){
+      try{ _det=mpRef.current.detectForVideo(vid,performance.now()); }catch{ _det=null; } // a throw is re-raised below, inside the loop's own try
+      if(_det?.pending){
+        lastAnalysisTsRef.current=0;
+        rafRef.current=requestAnimationFrame(runLoop);
+        return;
+      }
+    }
 
     ov.width=W;ov.height=H;
     const ctx=ov.getContext("2d");ctx.clearRect(0,0,W,H);
@@ -3257,7 +3553,16 @@ export default function App(){
 
     if(mpRef.current){
       try{
-        const det=mpRef.current.detectForVideo(vidRef.current,performance.now());
+        const det=_det??mpRef.current.detectForVideo(vidRef.current,performance.now());
+        // Adaptive rate: posture changes over seconds, so a still person
+        // does not need 20 analyses a second. Any movement returns to the
+        // full rate on the next sample. Validation captures keep the full
+        // rate so their frame counts stay as specified.
+        if(!rateRef.current) rateRef.current=createRateController();
+        // EXPERIMENT "adaptive": measured on a photograph only. Off by default: a
+        // fixed 20 analyses/s, as before.
+        analysisIntervalRef.current = (!EXP_ADAPTIVE || clinicalSinkRef.current) ? 50 : rateRef.current.update(det.landmarks?.[0]||null,_nowTs);
+        mpRef.current.setMinInterval?.(analysisIntervalRef.current);
         if(det.landmarks?.length>0){
           window.__frameHadLandmarksOnce=true;
           // A body is visible again — clear the absence streak/banner (see
@@ -3316,21 +3621,38 @@ export default function App(){
             }
           }
           // 3-model fusion (MediaPipe + RTMW-x, motion-compensated) before smoothing
-          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData);
+          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D});
           let fusedLms=rawLms;
           try{ fusedLms=enhancerRef.current.fuse(rawLms,vidRef.current,W,H,performance.now()); }catch(e){ fusedLms=rawLms; }
           const lms=lmSmootherRef.current.smooth(fusedLms);
           totalRef.current++;
-          const rawResult=analyzeMP(lms,W,H,mode,calibData?.distCalibFactor,sessRef.current,calibData?.knownDistCm,calibData); // Side mode removed app-wide
+          // Head pitch (looking down / up) comes from the face model's 3-D head
+          // pose when it is fresh; the engine falls back to its landmark proxy
+          // otherwise. See analyzeMonitorHeight in postureEngine.js.
+          // EXPERIMENT "head3d" — off unless switched on per device (experiments.js).
+          // It went to everyone once and real sessions got worse, so until it is
+          // proven on people the engine scores head pitch as it did before.
+          const headPose=HEAD3D?(enhancerRef.current?.headPitch?.(performance.now())??null):null;
+          const engineExt=(HEAD3D||EXP_EDGE||EXP_FHPGUARD||EXP_TRUNKLEAN||EXP_MODCAP||EXP_TILTGUARD)?{...(HEAD3D?{head:headPose,moderateCap:true}:{}),...(EXP_EDGE?{edgeGuard:true}:{}),...(EXP_FHPGUARD?{fhpGuard:true}:{}),...(EXP_TRUNKLEAN?{trunkLean:true}:{}),...(EXP_MODCAP?{moderateCap:true}:{}),...(EXP_TILTGUARD?{tiltGuard:true}:{})}:null;
+          const rawResult=analyzeMP(lms,W,H,mode,calibData?.distCalibFactor,sessRef.current,calibData?.knownDistCm,calibData,engineExt); // Side mode removed app-wide
+          if(rawResult) rawResult.pipeline=pipelineRef.current; // which models produced this reading (one frame behind)
           clinicalSinkRef.current?.(lms,W,H,rawResult);
           // Live precision layer: runs beside the engine; it only replaces the distance
           // when this camera was calibrated with a measured distance (iris + real focal).
           try{
-            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData);
+            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D});
             else enhancerRef.current.setCalibration(calibData);
             const prec=enhancerRef.current.process(vidRef.current,lms,W,H,performance.now(),lastAnalRef.current?.overall??null);
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
             if(rawResult) rawResult.precision=prec;
+            pipelineRef.current=pipelineId({vision:mpRef.current?.info,precision:prec});
+            if(EXP_DIAG){
+              diagFrame(performance.now());
+              diagSet({pipeline:pipelineRef.current,experiments:activeExperiments().join(",")||"none",
+                headPitchMethod:rawResult?.bodyModules?.monitor?.method||"landmark_proxy",
+                rtmw:`${prec.rtmw?.state||"-"}${prec.rtmw?.reason?" ("+prec.rtmw.reason+")":""}`,
+                faceModel:prec.faceModel,score:rawResult?.overall??null,frame:`${W}x${H}`});
+            }
             // Single source of measurements → score v2.
             if(rawResult){
               const ms=buildLiveMeasurements({ prec, engine:rawResult, calib:calibData });
@@ -3338,7 +3660,7 @@ export default function App(){
               const v2=scoreV2Ref.current.update(performance.now(), ms);
               rawResult.v2={ ...v2, measurements:ms };
               // ISO 11226: a non-neutral head posture held 5+ minutes → suggest a movement break (once per hold).
-              if(v2.holdSec>=300 && !holdBreakShownRef.current){ holdBreakShownRef.current=true; startTransition(()=>setHoldBreak(Math.round(v2.holdSec/60))); }
+              if(useScoreV2 && v2.holdSec>=300 && !holdBreakShownRef.current){ holdBreakShownRef.current=true; startTransition(()=>setHoldBreak(Math.round(v2.holdSec/60))); }
               if(v2.holdSec===0) holdBreakShownRef.current=false;
               recorderRef.current?.push(performance.now(), measurementValues(ms), v2);
               // v2 drives the displayed score once it has a few seconds of valid frames;
@@ -3447,10 +3769,16 @@ export default function App(){
                 : "I can't see your hips, so slouch and twist detection won't work right now — try sitting a little further back or tilting the camera down.",
                 "info");
             }
+            if(EXP_SLUMP && slumpRef.current){
+              const sp=slumpRef.current.update(lms,W,H);
+              const sm=slumpMetric(sp,{learning:slumpRef.current.learning});
+              if(sm) finalResult.metrics={...finalResult.metrics, slump_posture:sm};
+            }
             finalResult.pain_prediction = updatePainPrediction(displayScore, finalResult.metrics);
             histRef.current.push(displayScore);
             if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
             pushSessionScore(displayScore);
+            sessAggRef.current.add(finalResult.metrics);
             lastAnalRef.current=finalResult;
             // Push to React at ~4Hz, not on every analysed frame.
             //
@@ -3897,6 +4225,7 @@ export default function App(){
             histRef.current.push(smoothed);
             if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
             pushSessionScore(smoothed);
+            sessAggRef.current.add(result.metrics);
             lastAnalRef.current=result;
             startTransition(()=>{ setHistory([...histRef.current]);setAnalysis(result); });
             const now=Date.now();
@@ -4213,6 +4542,8 @@ export default function App(){
       // The result modal's own "New Session" button reaches this in one click.
       histRef.current=[]; setHistory([]);
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
+      sessAggRef.current.reset();
+      slumpRef.current?.reset();
       goodRef.current=0; scoreV2Ref.current?.reset(); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
       totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0};
@@ -4221,6 +4552,7 @@ export default function App(){
       frameBufferRef.current?.clear();
       distSmootherRef.current?.reset();
       resetProportions();
+      enhancerRef.current?.resetSession?.(); // new session: relearn the head-pitch neutral
       resetScore();
       resetPainPrediction();
       insightsRef.current=null;setSessionInsights([]);
@@ -4390,6 +4722,7 @@ export default function App(){
     frameBufferRef.current?.clear();
     distSmootherRef.current?.reset();
     resetProportions();
+    enhancerRef.current?.resetSession?.(); // new session: relearn the head-pitch neutral
     lightCheckRef.current={t:0,canvas:lightCheckRef.current.canvas,wasLow:false};setLowLight(false);
     // Also clear on Stop (not just at the next session's beginScoring()) so
     // the "another person detected" banner doesn't linger on the idle
@@ -4548,9 +4881,12 @@ export default function App(){
       // have to read histRef/lastAnalRef live — which is what stopped the live
       // page's own session state from being cleared when the session ended.
       score_history: hist.slice(-600),
-      // Read by the summary's FindingsPanel: the whole metrics object, so the
-      // summary can EXPLAIN the session rather than name its worst number.
-      metrics: la.metrics || {},
+      // Read by the summary's FindingsPanel. Built from the whole session: a
+      // metric counts at the worst severity it held for at least 20% of its
+      // measured frames. It used to be the last frame's metrics, i.e. the
+      // moment the user reached for Stop & Save. Falls back to the last frame
+      // only if nothing was aggregated.
+      metrics: (()=>{ const sm=sessAggRef.current.summarize({minShare:0.2}); return Object.keys(sm).length? sm : (la.metrics||{}); })(),
     };
     // A report on a session that never happened.
     //
@@ -5360,7 +5696,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           fontSize: 38, color: "#fff", fontWeight: 800,
           boxShadow: "0 8px 32px rgba(26,86,219,.35)",
           userSelect: "none",
-        }}>◈</div>
+        }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
       </div>
 
       {/* Brand name */}
@@ -5628,7 +5964,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         background:"linear-gradient(135deg,#1a56db,#0891b2)",
         display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,
         boxShadow:"0 8px 24px rgba(26,86,219,.3)",marginBottom:8,
-      }}>◈</div>
+      }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
       <div style={{width:32,height:32,border:"3px solid rgba(26,86,219,.2)",borderTopColor:"#1a56db",
         borderRadius:"50%",animation:"authSpin 1s linear infinite"}}/>
       <div style={{color:cs.muted,fontSize:14}}>
@@ -5779,7 +6115,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         <div style={{width:"100%",maxWidth:520}}>
           {/* Logo */}
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:32,justifyContent:"center"}}>
-            <div style={{width:36,height:36,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}>◈</div>
+            <div style={{width:36,height:36,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
             <div style={{fontSize:18,fontWeight:700,color:cs.text}}>{t.appName}</div>
           </div>
 
@@ -6549,25 +6885,12 @@ async function downloadPDF(sessionOverride, isClinical=false){
               ))}
             </div>
 
-            {/* Top issue */}
-            {sessionResult.top_metric&&(
-              <div style={{background:"rgba(214,162,76,.07)",border:"1px solid rgba(214,162,76,.2)",borderRadius:12,padding:"10px 14px",marginBottom:20,textAlign:isAr?"right":"left"}}>
-                <div style={{fontSize:11,color:darkMode?"#D6A24C":"#b45309",fontWeight:700,marginBottom:3}}>
-                  {isAr?"أبرز مشكلة":"Top issue to fix"}
-                </div>
-                <div style={{fontSize:13,color:"#f0f6ff",fontWeight:500}}>
-                  {isAr
-                    ? `${METRIC_LABEL_AR[sessionResult.top_metric[0]]||sessionResult.top_metric[1]?.label} — النتيجة ${sessionResult.top_metric[1]?.score}/100`
-                    : `${sessionResult.top_metric[1]?.label} — score ${sessionResult.top_metric[1]?.score}/100`}
-                </div>
-              </div>
-            )}
-
-            {/* The findings, explained. Naming the lowest-scoring metric tells
-                a user which number was worst; it does not tell them what to
-                change. Same panel, same wording, as the live session — so the
-                summary cannot describe a measurement differently from the
-                screen the user was just looking at. */}
+            {/* Top issues only: up to three, each with a title, its severity
+                and one short line on what to do. The session summary used to
+                stack a top-issue box, every finding in full, a trend badge, an
+                improvement tip and a pain summary; testers read none of it.
+                The full detail stays on the live screen and in the PDF. Same
+                findings layer as the live session, so the wording matches. */}
             {sessionResult?.metrics && Object.keys(sessionResult.metrics).length > 0 && (
               <div style={{marginTop:14}}>
                 <Suspense fallback={null}>
@@ -6575,8 +6898,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     metrics={sessionResult.metrics}
                     cs={cs} isAr={isAr}
                     calibrated={!!calibData?.tolerances}
-                    variant="full"
-                    onCalibrate={()=>{setSessionResult(null);setShowCalibWizard(true);}}
+                    variant="summary"
                   />
                 </Suspense>
               </div>
@@ -6600,35 +6922,6 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-
-            {/* Trend badge */}
-            {sessionResult.trend && sessionResult.trend !== "stable" && (
-              <div style={{display:"flex",alignItems:"center",gap:8,background:sessionResult.trend==="improving"?"rgba(79,174,142,.08)":"rgba(198,96,79,.08)",border:`1px solid ${sessionResult.trend==="improving"?"rgba(79,174,142,.25)":"rgba(198,96,79,.25)"}`,borderRadius:12,padding:"9px 14px",marginBottom:12}}>
-                <span style={{fontSize:18}}>{sessionResult.trend==="improving"?"📈":"📉"}</span>
-                <div style={{fontSize:12,color:sessionResult.trend==="improving"?"#4FAE8E":"#C6604F",fontWeight:600}}>
-                  {sessionResult.trend==="improving"
-                    ?(isAr?"وضعيتك تتحسن خلال هذه الجلسة 💪":"Your posture improved during this session 💪")
-                    :(isAr?"وضعيتك تراجعت — خذ استراحة":"Posture declined — consider a break")}
-                </div>
-              </div>
-            )}
-
-            {/* Improvement tip */}
-            {sessionResult.improvement_tip && (
-              <div style={{background:"rgba(99,102,241,.07)",border:"1px solid rgba(99,102,241,.2)",borderRadius:12,padding:"10px 14px",marginBottom:12,textAlign:isAr?"right":"left"}}>
-                <div style={{fontSize:10,color:darkMode?"#818cf8":"#4338ca",fontWeight:700,marginBottom:3}}>
-                  💡 {isAr?"نصيحة للتحسين":"Improvement tip"}
-                </div>
-                <div style={{fontSize:12,color:"#e0e7ff",lineHeight:1.5}}>{sessionResult.improvement_tip}</div>
-              </div>
-            )}
-
-            {/* Pain prediction */}
-            {sessionResult.pain_summary && (
-              <div style={{background:"rgba(214,162,76,.07)",border:"1px solid rgba(214,162,76,.25)",borderRadius:12,padding:"9px 14px",marginBottom:12}}>
-                <div style={{fontSize:12,color:darkMode?"#D6A24C":"#b45309",fontWeight:600}}>{sessionResult.pain_summary}</div>
               </div>
             )}
 
@@ -7057,6 +7350,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           <canvas ref={ovRef} style={{position:"absolute",inset:0,width:"100%",height:"100%",transform:"scaleX(-1)",objectFit:isFs?"contain":"cover"}}/>
           <canvas ref={canvRef} style={{display:"none"}}/>
           {camActive && precision && <PrecisionHud data={precision} isAr={isAr} calibrated={!!calibData?.calib_version}/>}
+          {EXP_DIAG && <Suspense fallback={null}><DiagPanel/></Suspense>}
 
           {/* Viewfinder frame — this is a computer-vision scanner, so the
               signature visual treatment is a scan reticle (not a generic
@@ -7532,7 +7826,18 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   // Positioning adjustment" here instead of a real metric.
                   const worst = Object.entries(analysis?.metrics||{})
                     .filter(([k,v])=>!NON_POSTURAL_METRICS.has(k) && v && v.reliable!==false && typeof v.score==="number")
-                    .sort(([,a],[,b])=>a.score-b.score)[0];
+                    // `sevlabel`: rank by the engine's severity first, as the
+                    // findings do, then by score. By score alone a severe 15°
+                    // shoulder line lost the headline to a moderate forward
+                    // head with a lower raw score (camp R9b).
+                    .sort(([,a],[,b])=>{
+                      if(EXP_SEVLABEL){
+                        const R={severe:3,moderate:2,mild:1};
+                        const d=(R[b.severity]||0)-(R[a.severity]||0);
+                        if(d) return d;
+                      }
+                      return a.score-b.score;
+                    })[0];
                   if(!worst || worst[1].score >= 80) return null;
                   const label = isAr ? (METRIC_LABEL_AR[worst[0]]||worst[1].label) : worst[1].label;
                   return (
@@ -7636,13 +7941,23 @@ async function downloadPDF(sessionOverride, isClinical=false){
               // Same scoreTierColor() thresholds (70/55) as the badge above and
               // ScoreGauge — these bars used to use their own 80/60 split, a
               // third disagreeing color scheme on the same screen.
+              // `sevlabel`: the row's Low/Med/High comes from the engine's
+              // severity, the same classification that drives alerts, the
+              // findings and the score caps. With score bands, a row could read
+              // "High" (score < 55) while the engine called it mild, so the
+              // headline score next to it stayed "Excellent" (camp R13: neck
+              // High, score 93). normal/mild → Low, moderate → Med, severe → High.
+              const sevTier = (EXP_SEVLABEL && !unseen && m.severity)
+                ? ({severe:2, moderate:1}[m.severity] ?? 0) : null;
+              const tier = sevTier ?? (unseen ? null : s>=70 ? 0 : s>=55 ? 1 : 2);
               const col = learning ? "#818cf8"            // indigo — "in progress"
                         : unseen   ? "#64748b"            // slate  — "no data"
+                        : sevTier!=null ? scoreTierColor([100,60,0][sevTier]) // same palette as the score tiers
                         : scoreTierColor(s);
               const risk= learning ? (isAr?"يتعلم":"Settling")
                         : unseen   ? (isAr?"مش ظاهر":"no view")
-                        : s>=70    ? (isAr?"منخفض":"Low")
-                        : s>=55    ? (isAr?"متوسط":"Med")
+                        : tier===0 ? (isAr?"منخفض":"Low")
+                        : tier===1 ? (isAr?"متوسط":"Med")
                         :            (isAr?"مرتفع":"High");
               return (
                 <div key={i} style={{display:"flex",alignItems:"center",

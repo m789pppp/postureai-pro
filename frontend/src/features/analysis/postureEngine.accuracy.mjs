@@ -680,6 +680,77 @@ console.log("\nPRECISION — repeated readings of one pose under landmark noise"
             : `reported ${fmt(clipped?.value)}% as a real reading`);
   }
 
+  // Shoulders below the frame (camp 2026-11-15). With the face close, the
+  // shoulders leave the shot DOWNWARDS and the tracker pins them to the bottom
+  // border: the ear-to-shoulder gap shrinks and reads as a shrug. Behind the
+  // `edge` switch (ext.edgeGuard) that is refused, and shoulder level too.
+  {
+    const down = (l, dy) => l.map(p => p ? ({
+      ...p, x: Math.min(0.995, Math.max(0.005, p.x)),
+      y: Math.min(0.995, Math.max(0.005, p.y + dy)),
+      visibility: Math.max(p.visibility ?? 0, 0.92),
+    }) : p);
+    const run = (dy, ext) => {
+      resetProportions();
+      let r = null;
+      for (let i = 0; i < 130; i++) r = analyzeMP(down(renderSubject({}, {}, { distCm: 45 }), 0), W, H, "front", null, null, null, null, ext);
+      for (let i = 0; i < 60;  i++) r = analyzeMP(down(renderSubject({}, {}, { distCm: 45 }), dy), W, H, "front", null, null, null, null, ext);
+      return r?.metrics;
+    };
+    const inShot = run(0.45, { edgeGuard: true }), clipped = run(0.62, { edgeGuard: true }), shipped = run(0.62, null);
+    check("edge: shoulders low but still in shot are measured as before",
+          inShot?.shoulder_elevation?.reliable === true && inShot?.shoulder_level?.reliable === true);
+    check("edge: shoulders pinned to the bottom border are not read as a shrug",
+          clipped?.shoulder_elevation?.reliable === false,
+          `shipped engine reads ${fmt(shipped?.shoulder_elevation?.value)}% (${shipped?.shoulder_elevation?.severity})`);
+    check("edge: and shoulder level is reported unmeasured with them",
+          clipped?.shoulder_level?.reliable === false);
+  }
+
+  // Implausible forward head (camp R1: "31.1cm, ~64° pitch" sitting upright,
+  // five seconds into a session). Before the depth baseline exists FHP comes
+  // from the ear-to-shoulder fallback, which has no upper bound. Behind the
+  // `fhpguard` switch (ext.fhpGuard) anything past 15 cm is unmeasured.
+  {
+    const early = (fh, ext) => { resetProportions(); let r = null;
+      for (let i = 0; i < 10; i++) r = analyzeMP(renderSubject({ forwardHeadCm: fh }, {}, { distCm: 60 }), W, H, "front", null, null, null, null, ext);
+      return r?.metrics?.fhp_index; };
+    const shippedWild = early(30, null), guardedWild = early(30, { fhpGuard: true }), guardedReal = early(12, { fhpGuard: true });
+    check("fhpguard: a forward-head reading past 15 cm is reported unmeasured",
+          guardedWild?.reliable === false, `shipped engine reads ${fmt(shippedWild?.value)} cm`);
+    check("fhpguard: a large but possible forward head (12 cm) is still measured",
+          guardedReal?.reliable === true && guardedReal.value > 5, `${fmt(guardedReal?.value)} cm`);
+  }
+
+  // Trunk side lean with the hips out of frame (camp R6). The shipped engine
+  // spreads it over head tilt + neck lean + shoulder level and never names it.
+  // Behind the `trunklean` switch (ext.trunkLean) it is one spine-lean finding.
+  {
+    const noHips = l => l.map((p, i) => p && i >= 23 ? { ...p, visibility: 0.1 } : p);
+    const run = (pose, ext) => { resetProportions(); let r = null;
+      for (let i = 0; i < 130; i++) r = analyzeMP(noHips(renderSubject({}, {}, { distCm: 60 })), W, H, "front", null, null, null, null, ext);
+      for (let i = 0; i < 60;  i++) r = analyzeMP(noHips(renderSubject(pose, {}, { distCm: 60 })), W, H, "front", null, null, null, null, ext);
+      return r?.metrics; };
+    const shipped = run({ lateralLeanDeg: 10 }, null);
+    const lean = run({ lateralLeanDeg: 10 }, { trunkLean: true });
+    const leanL = run({ lateralLeanDeg: -10 }, { trunkLean: true });
+    const shTilt = run({ shoulderTiltDeg: 10 }, { trunkLean: true });
+    check("trunklean: a 10° trunk lean is named as spine lean",
+          lean?.spine_lean?.reliable === true && Math.abs((lean.spine_lean.value ?? 0) - 10) <= 2,
+          `shipped engine: spine ${shipped?.spine_lean?.reliable ? "measured" : "unmeasured"}, head tilt ${shipped?.head_tilt?.severity}, shoulder ${shipped?.shoulder_level?.severity}`);
+    check("trunklean: and is not also reported as head tilt, neck lean or shoulder level",
+          lean?.head_tilt?.severity === "normal" && lean?.neck_lean?.severity === "normal" && lean?.shoulder_level?.severity === "normal");
+    check("trunklean: the side is kept (left lean = negative)",
+          (lean?.spine_lean?.signed ?? 0) > 0 && (leanL?.spine_lean?.signed ?? 0) < 0);
+    { resetProportions(); _startFakeClock(); let r = null; const ext = { trunkLean: true, moderateCap: true };
+      for (let i = 0; i < 130; i++) { _tick(); r = analyzeMP(noHips(renderSubject({}, {}, { distCm: 60 })), W, H, "front", null, null, null, null, ext); }
+      for (let i = 0; i < 60;  i++) { _tick(); r = analyzeMP(noHips(renderSubject({ lateralLeanDeg: 10 }, {}, { distCm: 60 })), W, H, "front", null, null, null, null, ext); }
+      _stopFakeClock();
+      check("modcap: a held moderate trunk lean cannot score as Excellent", (r?.score ?? 100) <= 84, `score ${r?.score}`); }
+    check("trunklean: one raised shoulder with a level head is still a shoulder finding",
+          shTilt?.shoulder_level?.severity !== "normal" && shTilt?.spine_lean?.reliable !== true);
+  }
+
   // The engine has to HAND that fact to the UI, not merely act on it
   // internally. Everything above was already true before coverageDetail
   // existed — and the page still displayed a single unqualified score,
@@ -873,6 +944,130 @@ console.log("\nINVARIANCE — same posture, irrelevant variable changed");
   check("Zero and four centimetres of forward head are distinguishable",
     Math.abs((fwdRows[0].fhp ?? 0) - (fwdRows[2].fhp ?? 0)) >= 1,
     `0cm=${fmt(fwdRows[0].fhp)} vs 4cm=${fmt(fwdRows[2].fhp)}`);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
+
+{
+  // The landmark proxy reads a true 30° as about 9.5° (see the monitor block
+  // above), so looking down or up barely moved the score. With the face
+  // model's head pose supplied through `ext.head`, the engine must report the
+  // true angle from the user's neutral, score it, and raise the right alert.
+  // The rig's neckFlexDeg is the true angle; `cameraTilt` is added to the
+  // absolute reading to stand in for a laptop lid that is not vertical.
+  const readPitch = (deg, { cameraTilt = 0, neutralDeg = null, settle = 120, hold = 40, noise = 0, seed = 5 } = {}) => {
+    resetProportions();
+    _startFakeClock();
+    const rng = mulberry32(seed);
+    const n = () => (noise ? (rng() - 0.5) * 2 * noise : 0);
+    let r = null;
+    const frame = d => { _tick(); r = analyzeMP(renderSubject({ neckFlexDeg: Math.max(0, d) }), W, H, "front", null, null, null, null,
+      { head: { pitchDeg: d + cameraTilt + n(), neutralDeg } }); };
+    for (let i = 0; i < settle; i++) frame(0);
+    for (let i = 0; i < hold; i++) frame(deg);
+    _stopFakeClock();
+    return r;
+  };
+  const mon = r => r?.bodyModules?.monitor;
+  const has = (r, key) => (r?.alertKeys || r?.alerts || []).some(a => (a?.key ?? a?.id ?? a) === key || String(a?.text ?? a?.message ?? a).includes(key === "mon_low" ? "Looking down" : "Looking up"));
+
+  const rows = [0, 10, 20, 30, 40].map(d => ({ d, m: mon(readPitch(d)) }));
+  if (VERBOSE) rows.forEach(x => console.log(`    true ${String(x.d).padStart(2)}°  ->  ${fmt(x.m?.pitchDeg)}°  score ${x.m?.score}  ${x.m?.severity}  (${x.m?.method})`));
+  check("3-D head pitch is used when supplied", rows.every(x => x.m?.method === "face_3d"), rows.map(x => x.m?.method).join(","));
+  check("A true 30° reads as 30° (the proxy read ~9.5°)", Math.abs((rows[3].m?.pitchDeg ?? 0) - 30) <= 1, `${fmt(rows[3].m?.pitchDeg)}°`);
+  check("Every tested angle reads within 1° of the truth", rows.every(x => Math.abs((x.m?.pitchDeg ?? 99) - x.d) <= 1),
+    rows.map(x => `${x.d}→${fmt(x.m?.pitchDeg)}`).join(" "));
+  check("The first 10° of looking down cost nothing", rows[1].m?.score === 100 && rows[1].m?.severity === "normal", `score ${rows[1].m?.score}`);
+  check("Score falls steadily from 10° to 40°", rows[2].m?.score < rows[1].m?.score && rows[3].m?.score < rows[2].m?.score && rows[4].m?.score < rows[3].m?.score,
+    rows.map(x => x.m?.score).join(" > "));
+  check("Severity: normal below 20°, mild at 20°, moderate at 30°, severe at 40°",
+    rows[1].m?.severity === "normal" && rows[2].m?.severity === "mild" && rows[3].m?.severity === "moderate" && rows[4].m?.severity === "severe",
+    rows.map(x => x.m?.severity).join(","));
+
+  const r30 = readPitch(30), r10 = readPitch(10);
+  check("Looking down 30° raises the looking-down alert", has(r30, "mon_low") && !has(r30, "mon_hi"), JSON.stringify((r30?.alerts || []).slice(0, 3)).slice(0, 160));
+  check("Looking down 10° raises no gaze alert", !has(r10, "mon_low") && !has(r10, "mon_hi"));
+
+  const up = mon(readPitch(-15)), down15 = mon(readPitch(15));
+  check("Looking up reads negative and says 'above'", up?.pitchDeg <= -14 && up?.direction === "above", `${fmt(up?.pitchDeg)}° ${up?.direction}`);
+  check("Looking up 15° costs more than looking down 15°", up?.score < down15?.score, `up ${up?.score} vs down ${down15?.score}`);
+  const rUp = readPitch(-15);
+  check("Looking up 15° raises the looking-up alert", has(rUp, "mon_hi") && !has(rUp, "mon_low"));
+
+  // camera tilt: the same posture through a lid leaning 12° back must read the same
+  const flat = mon(readPitch(25)), tilted = mon(readPitch(25, { cameraTilt: 12 }));
+  check("A tilted camera does not change the reading (neutral is learned)", Math.abs((flat?.pitchDeg ?? 0) - (tilted?.pitchDeg ?? 99)) <= 0.5,
+    `${fmt(flat?.pitchDeg)}° vs ${fmt(tilted?.pitchDeg)}°`);
+  const cal = mon(readPitch(25, { cameraTilt: 12, neutralDeg: 12, settle: 5 }));
+  check("A calibrated neutral is used at once, without the learning period", cal?.method === "face_3d" && Math.abs((cal?.pitchDeg ?? 0) - 25) <= 0.5, `${fmt(cal?.pitchDeg)}°`);
+
+  // noise on the face model's angle must not flicker the reading
+  const noisy = [];
+  for (let i = 0; i < 12; i++) noisy.push(mon(readPitch(25, { noise: 1.5, seed: 40 + i }))?.pitchDeg);
+  const ns = stats(noisy);
+  check("±1.5° of noise on the head pose keeps the reading within 2.5° of the truth", ns.min >= 22.5 && ns.max <= 27.5, `${fmt(ns.min)}–${fmt(ns.max)}°`);
+
+  // A sustained moderate fault must not read as Excellent. Head rotation only,
+  // landmarks neutral, so nothing else in the composite moves.
+  const isolated = (deg, frames = 40, cap = true) => {
+    resetProportions(); _startFakeClock(); let r = null;
+    const f = d => { _tick(); r = analyzeMP(renderSubject({}), W, H, "front", null, null, null, null, { head: { pitchDeg: d, neutralDeg: null }, moderateCap: cap }); };
+    for (let i = 0; i < 120; i++) f(0);
+    for (let i = 0; i < frames; i++) f(deg);
+    _stopFakeClock();
+    return r;
+  };
+  const mod = isolated(35), mild = isolated(25), norm = isolated(15);
+  if (VERBOSE) console.log(`    head only: 15° → ${norm?.score}, 25° → ${mild?.score}, 35° → ${mod?.score}, 45° → ${isolated(45)?.score}`);
+  check("A head held 35° down (moderate) cannot read as Excellent", mod?.score <= 84 && mod?.score >= 70, `score ${mod?.score}`);
+  check("A mild or normal head pitch is not capped", mild?.score >= 85 && norm?.score >= 85, `25° → ${mild?.score}, 15° → ${norm?.score}`);
+  check("The moderate cap is opt-in: without it the score is what the weights give", isolated(35, 40, false)?.score >= 85, `score ${isolated(35, 40, false)?.score}`);
+  check("A brief moderate reading (under the dwell time) is not capped", isolated(35, 6)?.score >= 85, `score ${isolated(35, 6)?.score}`);
+
+  // Face lost at a steep angle: the reading is held while the landmarks still say "down".
+  {
+    resetProportions(); _startFakeClock(); let r = null;
+    const f = (d, face) => { _tick(); r = analyzeMP(renderSubject({ neckFlexDeg: Math.max(0, d) }), W, H, "front", null, null, null, null, face ? { head: { pitchDeg: d, neutralDeg: null } } : null); };
+    for (let i = 0; i < 120; i++) f(0, true);
+    for (let i = 0; i < 40; i++) f(45, true);
+    for (let i = 0; i < 40; i++) f(45, false);                 // 2 s without the face, head still down
+    const heldM = mon(r), heldAlert = has(r, "mon_low");
+    for (let i = 0; i < 80; i++) f(45, false);                 // 6 s in total: the hold has expired
+    const expired = mon(r);
+    for (let i = 0; i < 40; i++) f(45, true);
+    for (let i = 0; i < 10; i++) f(0, false);                  // head back up, face still missing
+    const released = mon(r);
+    _stopFakeClock();
+    check("Face lost while looking 45° down: the reading and alert are held", heldM?.method === "face_3d_held" && heldM?.severity === "severe" && heldAlert,
+      `${heldM?.method} ${heldM?.severity} alert=${heldAlert}`);
+    check("The hold expires after 5 s", expired?.method !== "face_3d_held", String(expired?.method));
+    check("The hold is released as soon as the landmarks show the head level again", released?.method !== "face_3d_held", String(released?.method));
+  }
+
+  // The neutral must be learned by time. A count of analyzer calls took 8-20 s on the
+  // real pipeline (one call in three frames, fewer frames when the person is still).
+  {
+    const engagedAfter = stepMs => {
+      resetProportions(); _startFakeClock(); let r = null, at = null;
+      for (let i = 1; i <= 200 && at === null; i++) {
+        _tick(stepMs);
+        r = analyzeMP(renderSubject({}), W, H, "front", null, null, null, null, { head: { pitchDeg: 7, neutralDeg: null } });
+        if (mon(r)?.method === "face_3d") at = i * stepMs;
+      }
+      _stopFakeClock();
+      return at;
+    };
+    const fast = engagedAfter(50), slow = engagedAfter(150);
+    check("The 3-D head pitch takes over within 3.5 s at 20 analyses/s", fast !== null && fast <= 3500, `${fast} ms`);
+    check("…and within 3.5 s at the slow rate (one analysis per 150 ms)", slow !== null && slow <= 3500, `${slow} ms`);
+  }
+
+  // no face model: behaviour is exactly the old one
+  const without = mon(read({ neckFlexDeg: 30 }));
+  check("Without a face reading the landmark proxy is still used", without?.method !== "face_3d" && without?.reliable !== undefined, String(without?.method));
+  const stale = (() => { resetProportions(); _startFakeClock(); let r; for (let i = 0; i < 60; i++) { _tick(); r = analyzeMP(renderSubject({}), W, H, "front", null, null, null, null, { head: null }); } _stopFakeClock(); return mon(r); })();
+  check("A missing head reading (face lost) falls back without error", stale?.method !== "face_3d");
 }
 
 // ═══════════════════════════════════════════════════════════════════

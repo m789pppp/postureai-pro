@@ -453,7 +453,17 @@ function _applyEliteElevation(data) {
   // ── Elite whitelist check FIRST — whitelisted users bypass ALL expiry logic ──
   // Founder accounts, university pilots, etc. are ALWAYS elite regardless of
   // subscription status, trial expiry, or payment history.
-  if (_shouldElevateToElite(data.email || "")) {
+  // The whitelist used to be checked against the `email` stored in the Firestore
+  // document only. A document whose email is missing, empty or out of date (an
+  // account created through another sign-in path, an edited profile) lost Elite
+  // even though the person signed in with a whitelisted address. For the signed-in
+  // user's OWN document the verified sign-in email is checked as well. It is never
+  // applied to anyone else's document (HR lists, admin views), and an unverified
+  // address does not count.
+  const me = auth.currentUser;
+  const ownDoc = !!me && (data.uid === me.uid || data.id === me.uid);
+  const verifiedOwnEmail = ownDoc && me.emailVerified ? (me.email || "") : "";
+  if (_shouldElevateToElite(data.email || "") || _shouldElevateToElite(verifiedOwnEmail)) {
     data.tier = "elite";
     data.is_trial = false;
     data.subscription_status = "active";
@@ -771,11 +781,20 @@ export const createDepartment  = async (data) => { const r=await addDoc(collecti
 export const deleteDepartment  = async (did) => deleteDoc(doc(db,"departments",did));
 
 export async function getDepartmentEmployees(companyId, departmentId) {
-  const constraints = [where("company_id","==",companyId)];
-  if (departmentId && departmentId!=="all") constraints.push(where("department_id","==",departmentId));
-  const q = query(collection(db,"users"), ...constraints, orderBy("name","asc"), limit(500));
-  const snaps = await getDocs(q);
-  return snaps.docs.map(d=>({id:d.id,...d.data()}));
+  // HR reads the roster through the server, not users/{uid} directly. A
+  // Firestore rule cannot hide fields, so a direct read exposed every
+  // employee's score whatever the organisation's privacy setting.
+  if (!companyId) return [];
+  const tok = await getAuthToken();
+  const r = await fetch(`${API_BASE_URL}/api/company/roster`, {
+    headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+  });
+  if (!r.ok) throw new Error(`roster ${r.status}`);
+  const d = await r.json();
+  const list = Array.isArray(d.employees) ? d.employees : [];
+  return departmentId && departmentId !== "all"
+    ? list.filter(e => e.department_id === departmentId)
+    : list;
 }
 
 // ── Payments ──────────────────────────────────────────────────────

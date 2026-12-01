@@ -147,6 +147,9 @@ const RELIABILITY_HYSTERESIS_FRAMES = 5;
  * a genuinely sustained bad posture is still caught well inside a second.
  */
 const ALERT_DWELL_MS = 1200;
+// Upper bound for a seated forward-head reading under the `fhpguard` switch.
+// A maximal chin poke is roughly 10-12 cm; past 15 cm the number is noise.
+const FHP_MAX_PLAUSIBLE_CM = 15;
 
 // ─── Scoring thresholds (synced with backend.py score_m calls) ─────
 const THR = {
@@ -743,6 +746,34 @@ function _updateDepthUsable(g, vis, W) {
 }
 
 let _protractBase = _makeBaseline(12, 25);
+// Head pitch from the face model (see analyzeMonitorHeight). The absolute angle
+// includes the camera's own tilt — a laptop lid leaning back reads as "looking
+// down" — so without a calibrated neutral the user's own settled pitch is
+// learned and the CHANGE from it is scored.
+// Learned by TIME, not by a count of calls: analyzeMonitorHeight runs on one frame in
+// three and the loop slows down for a still person, so a count-based baseline (45
+// calls) took 8 to 20 s to settle on a real pipeline and the 3-D reading sat unused
+// for all of it. The first second is skipped (the person is still settling), the next
+// two are sampled, and the median becomes the neutral.
+const HEAD_NEUTRAL_SKIP_MS = 1000, HEAD_NEUTRAL_LEARN_MS = 2000, HEAD_NEUTRAL_MIN_SAMPLES = 6;
+let _headNeutral = { t0: null, samples: [], value: null };
+function _learnHeadNeutral(pitchDeg) {
+  const h = _headNeutral;
+  if (h.value !== null || !Number.isFinite(pitchDeg)) return h.value;
+  const now = _engineNow();
+  if (h.t0 === null) h.t0 = now;
+  const age = now - h.t0;
+  if (age < HEAD_NEUTRAL_SKIP_MS) return null;
+  h.samples.push(pitchDeg);
+  if (age >= HEAD_NEUTRAL_SKIP_MS + HEAD_NEUTRAL_LEARN_MS && h.samples.length >= HEAD_NEUTRAL_MIN_SAMPLES) {
+    const sorted = h.samples.slice().sort((a, b) => a - b);
+    h.value = sorted[Math.floor(sorted.length / 2)];
+  }
+  return h.value;
+}
+let _headPitchLast = null;                 // last 3-D reading { t, out } — see the hold in analyzeMonitorHeight
+const HEAD_PITCH_HOLD_MS = 5000;
+const _engineNow = () => analyzeMP.__testNowMs ?? Date.now();
 
 let _yawWin      = [];
 let _yawUsedZ    = false;  // which estimator produced the last reading
@@ -947,6 +978,8 @@ export function resetProportions() {
   _earShBaseR = _makeBaseline(20, 35);
   _headShBase = _makeBaseline(15, 30);
   _protractBase = _makeBaseline(12, 25);
+  _headNeutral = { t0: null, samples: [], value: null };
+  _headPitchLast = null;
   _depthWin = [];
   _depthOK = false;
   _depthNoiseCm = 0;
@@ -968,6 +1001,7 @@ export function resetProportions() {
   analyzeMP._alertDwell = null;
   analyzeMP._hipsState = null;
   analyzeMP._severeDwell = null;
+  analyzeMP._moderateDwell = null;
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -2016,6 +2050,10 @@ function analyzeShoulderElevation(lms, W, H, prop, calib = null) {
     elevPct: Math.round(elevPct * 10) / 10,
     lElevPct: Math.round(lElevPct * 10) / 10,
     rElevPct: Math.round(rElevPct * 10) / 10,
+    // Signed per-side change of the ear-to-shoulder gap (+ = shrank), for the
+    // `tiltguard` switch in analyzeMP.
+    lDelta: (NEUTRAL_L - lGap) * 100,
+    rDelta: (NEUTRAL_R - rGap) * 100,
     asymmetric,
     score, severity,
     confidence: 82,
@@ -2304,7 +2342,46 @@ function analyzeElbow(lms, W, H) {
   return { angle: avg, idealMin: 90, idealMax: 120, score, severity, confidence: 80, reliable: true };
 }
 
-function analyzeMonitorHeight(lms, W, H, distCm, calib = null) {
+// Head pitch from the face model, in true degrees from the user's neutral.
+// RULA scores the neck 1 below 10 deg of flexion, 2 from 10 to 20, 3 above 20,
+// and any extension 4. The reading here is relative to the user's own neutral,
+// which already contains their normal downward gaze at the screen (OSHA
+// recommends the screen centre 15-20 deg below eye level). So the first 10 deg
+// of looking further down cost nothing, the score then falls to 75 at 20 deg
+// and 30 at 40 deg, and severity (and the alert) starts at 20 deg. Looking UP
+// counts double, following RULA's treatment of extension.
+const HEAD_PITCH_3D = { free: 10, ok: 10, bad: 30, sev: { mild: 20, moderate: 30, severe: 40 }, upFactor: 2 };
+
+/**
+ * @param {object|null} head  { pitchDeg, neutralDeg } from the face model:
+ *   pitchDeg    absolute head pitch, + = chin down (3-D head pose, not a landmark proxy)
+ *   neutralDeg  the calibrated neutral in the same convention, or null
+ */
+function analyzeMonitorHeight(lms, W, H, distCm, calib = null, head = null) {
+  // ── Preferred: the face model's 3-D head pose ───────────────────────────
+  // The landmark proxy further down reads a true 30 deg of pitch as about
+  // 9.5 deg and shifts by up to +/-10 deg with the shape of the face, so
+  // looking down or up barely moved the score. The face model measures the
+  // rotation itself. It is used whenever it is fresh and a neutral is known.
+  if (head && Number.isFinite(head.pitchDeg)) {
+    const neutral = Number.isFinite(head.neutralDeg) ? head.neutralDeg : _headNeutral.value;   // learned every frame in analyzeMP
+    if (neutral != null) {
+      const pitchDeg = Math.round((head.pitchDeg - neutral) * 10) / 10;
+      const eff = pitchDeg >= 0 ? pitchDeg : -pitchDeg * HEAD_PITCH_3D.upFactor;
+      const direction = Math.abs(pitchDeg) > 2 ? (pitchDeg > 0 ? "below" : "above") : "ok";
+      const offsetCm = direction !== "ok" && distCm > 20
+        ? Math.round(distCm * Math.tan(Math.min(60, Math.abs(pitchDeg)) * Math.PI / 180) * 10) / 10 : 0;
+      const out = { offsetCm, direction, pitchDeg,
+               score: scoreMetric(Math.max(0, eff - HEAD_PITCH_3D.free), 0, HEAD_PITCH_3D.ok, HEAD_PITCH_3D.bad),
+               severity: classify(eff, HEAD_PITCH_3D.sev),
+               confidence: Number.isFinite(head.neutralDeg) ? 88 : 80,
+               reliable: true, personalised: true, method: "face_3d" };
+      _headPitchLast = { t: _engineNow(), out };
+      return out;
+    }
+    // neutral still being learned: fall through to the landmark proxy for these first seconds
+  }
+
   const g   = i => lms[i];
   const vis = i => (g(i)?.visibility ?? 0) >= VIS_MIN;
   if (!vis(PL.L_EYE) || !vis(PL.R_EYE)) return { offsetCm: 0, direction: "ok", score: 90, severity: "normal", confidence: 0, reliable: false };
@@ -2352,6 +2429,18 @@ function analyzeMonitorHeight(lms, W, H, distCm, calib = null) {
   const severity = classify(Math.abs(pitchDeg), personalNeutral != null
     ? SEV.MONITOR_PITCH
     : { mild: 12, moderate: 18, severe: 25 });
+  // The face model tends to lose the face exactly when the head is turned far
+  // down or up. Dropping to this proxy at that moment would turn a 45 deg
+  // reading into about 14 deg and clear the alert while the posture is at its
+  // worst. So a recent 3-D reading that was already outside the normal band is
+  // held for a few seconds, for as long as this proxy still points the same way.
+  // Once the proxy says the head is back near level, or the hold expires, the
+  // proxy takes over as before.
+  const held = _headPitchLast;
+  if (held && held.out.severity !== "normal" && _engineNow() - held.t <= HEAD_PITCH_HOLD_MS &&
+      direction !== "ok" && direction === held.out.direction) {
+    return { ...held.out, confidence: 60, method: "face_3d_held" };
+  }
   return { offsetCm, direction, pitchDeg, score, severity,
            confidence: personalNeutral != null ? 72 : 55,
            reliable: true, personalised: personalNeutral != null };
@@ -2514,8 +2603,11 @@ function buildAlerts(modules, distCm, lo, hi, nowMs = Date.now()) {
     // (~10cm of phantom offset at 60cm), which sailed past a flat 5cm trigger
     // and gave a large subset of users a permanent, unclearable instruction to
     // move a monitor that was already at eye level.
-    add("mon_low",   monitor.reliable && monitor.direction === "below" && monitor.offsetCm > (monitor.personalised ? 5 : 14), `Looking down ~${monitor.offsetCm}cm below eye level — raise your monitor, or if you're checking a phone/notes, keep it brief`, imp("monitor", monitor)),
-    add("mon_hi",    monitor.reliable && monitor.direction === "above" && monitor.offsetCm > (monitor.personalised ? 5 : 14), `Looking up ~${monitor.offsetCm}cm above eye level — lower your monitor`, imp("monitor", monitor)),
+    // With the 3-D head pose the angle is real, so the alert follows its severity
+    // band (20 deg down / 10 deg up from neutral) instead of a centimetre offset
+    // tuned for the compressed landmark proxy.
+    add("mon_low",   monitor.reliable && monitor.direction === "below" && (String(monitor.method).startsWith("face_3d") ? monitor.severity !== "normal" : monitor.offsetCm > (monitor.personalised ? 5 : 14)), `Looking down ~${monitor.offsetCm}cm below eye level — raise your monitor, or if you're checking a phone/notes, keep it brief`, imp("monitor", monitor)),
+    add("mon_hi",    monitor.reliable && monitor.direction === "above" && (String(monitor.method).startsWith("face_3d") ? monitor.severity !== "normal" : monitor.offsetCm > (monitor.personalised ? 5 : 14)), `Looking up ~${monitor.offsetCm}cm above eye level — lower your monitor`, imp("monitor", monitor)),
     // Hand/chin-prop occlusion — see analyzeMP() for detection logic. This
     // is deliberately informational-only (no score weight): we can't
     // quantify the actual neck angle once an ear is occluded, so this just
@@ -2589,7 +2681,7 @@ function buildMeasurements({ neck, headTilt, shoulder, spine, yaw, trunkRot, elb
   };
 }
 
-export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartMs = null, calibKnownDistCm = null, calib = null) {
+export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartMs = null, calibKnownDistCm = null, calib = null, ext = null) {
   if (!lms || lms.length < 25) return null;
 
   // Quality gate — split into HARD blocks (genuinely nothing measurable —
@@ -2624,6 +2716,16 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
   // conversions for users whose shoulders differ from the 42 cm average
   // (adult range: ~32 cm narrow → ~52 cm broad).
   const prop = computeProportions(lms, W, H, calibKnownDistCm);
+  // opt-in `edge` (experiments.js): shAtEdge also covers a shoulder pinned to
+  // the BOTTOM border. With the face close to the camera the shoulders leave
+  // the frame downwards; the tracker keeps them, clamped to the bottom edge, so
+  // the ear-to-shoulder gap shrinks and reads as a shrug that is not there
+  // (camp 2026-11-15: shrug "High" with both shoulders out of shot). Under the
+  // switch a clamped shoulder also makes shoulder level unmeasured.
+  if (ext?.edgeGuard && !prop.shAtEdge) {
+    const ly = lms[PL.L_SHOULDER]?.y ?? 0.5, ry = lms[PL.R_SHOULDER]?.y ?? 0.5;
+    if (ly >= 0.988 || ry >= 0.988) prop.shAtEdge = true;
+  }
 
   // #17: frame-skip for expensive metrics — FHP, rounded shoulders, elbow,
   // and monitor angle are geometrically complex and stable over ~100ms.
@@ -2701,7 +2803,9 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
   // neutral posture measured during calibration.
   const neck     = analyzeNeckLean(lms, W, H, prop, calib);
   const headTilt = analyzeHeadTilt(lms, W, H, calib);
-  const shoulder = analyzeShoulderLevel(lms, W, H, prop, calib);
+  const shoulder = (ext?.edgeGuard && prop.shAtEdge)
+    ? { angle: 0, score: 90, severity: "normal", confidence: 0, reliable: false }
+    : analyzeShoulderLevel(lms, W, H, prop, calib);
   const yaw      = analyzeHeadYawModule(lms, W, H);
   const shoulderElev = analyzeShoulderElevation(lms, W, H, prop, calib);
   // Forward slouch and trunk twist — the two most common desk postures the
@@ -2713,13 +2817,15 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
   // IMPORTANT: rounded must be computed BEFORE spine because analyzeSpineLean
   // uses rounded.score as input. On non-skip frames, compute rounded fresh and
   // pass it directly to spine. On skip frames, use the cached value.
+  // Head-pitch neutral: fed on EVERY frame that carries a face reading (see _learnHeadNeutral).
+  if (ext?.head && !Number.isFinite(ext.head.neutralDeg)) _learnHeadNeutral(ext.head.pitchDeg);
   let rounded, fhp, elbow, monitor;
   if (!skipExpensive || !analyzeMP._cachedRounded) {
     rounded = analyzeRoundedShoulders(lms, prop, H, calib, torsoFlex?.angle);
     fhp     = analyzeFHP(lms, W, H, prop);
 
     elbow   = analyzeElbow(lms, W, H);
-    monitor = analyzeMonitorHeight(lms, W, H, distCm, calib);
+    monitor = analyzeMonitorHeight(lms, W, H, distCm, calib, ext?.head ?? null);
     // Keep each analyzer's OWN verdict before the debounce below overwrites
     // it. These four objects are cached and reused on the two skipped frames
     // out of every three, and the debounce assigns its output straight back
@@ -2750,6 +2856,15 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
     fhp     = analyzeMP._cachedFhp;
     elbow   = analyzeMP._cachedElbow;
     monitor = analyzeMP._cachedMonitor;
+  }
+
+  // With a face reading the head-pitch metric is one subtraction, so it is refreshed
+  // every frame instead of every third: at the slow analysis rate a cached value would
+  // lag a nod by almost half a second.
+  if (ext?.head) {
+    monitor = analyzeMonitorHeight(lms, W, H, distCm, calib, ext.head);
+    monitor._rawReliable = monitor.reliable;
+    analyzeMP._cachedMonitor = monitor;
   }
 
   // Sagittal forward-head, computed EVERY frame rather than inside the
@@ -2787,8 +2902,85 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
       };
     }
   }
+  // opt-in `fhpguard` (experiments.js): a forward head beyond what a seated
+  // person can physically hold is a measurement failure, not a finding. Before
+  // the depth baseline is learned (first seconds of a session), or when it
+  // refuses to learn, FHP comes from analyzeFHP's ear-to-shoulder offset, and on
+  // a real session that read "Forward head 31.1cm (~64° pitch)" as a Critical
+  // alert five seconds in, sitting upright (camp R1); head down 30° read
+  // 19.5cm. The depth path itself is capped at 25cm. The fallback stays in use
+  // below the cap: for someone who sits with the head forward from the start it
+  // is the only FHP reading there is.
+  if (ext?.fhpGuard && fhp.reliable && Number.isFinite(fhp.distCm) && fhp.distCm > FHP_MAX_PLAUSIBLE_CM) {
+    fhp = { ...fhp, reliable: false, _rawReliable: false, reason: "implausible" };
+  }
   // Spine runs every frame (fast) but depends on rounded.score from above
   const spine = analyzeSpineLean(lms, W, H, prop, rounded.score, calib);
+
+  // opt-in `tiltguard` (experiments.js). Shoulder elevation is the larger of
+  // the two ear-to-shoulder gaps' shrinkage, so a head tilt, which brings one
+  // ear down toward its shoulder (and lifts the other), read as a one-sided
+  // shrug. On the OpenSim fixture a 15° head tilt raised a "mild" shrug in
+  // every body and camera (validation/opensim). Under the switch, when the eye
+  // line is tilted against the shoulder line, the gap change that a tilt
+  // explains (equal and opposite on the two sides) is removed and only the
+  // part common to both sides counts as elevation.
+  if (ext?.tiltGuard && shoulderElev.reliable && headTilt.reliable && Number.isFinite(shoulderElev.lDelta)) {
+    const ang = (a, b) => Math.atan2((b.y - a.y) * H, (b.x - a.x) * W) * 180 / Math.PI;
+    const fold = d => { d = ((d + 540) % 360) - 180; return Math.abs(d) > 90 ? ((d + 360) % 360) - 180 : d; };
+    const rel = fold(ang(lms[PL.L_EYE], lms[PL.R_EYE]) - ang(lms[PL.L_SHOULDER], lms[PL.R_SHOULDER]));
+    if (Math.abs(rel) >= 5) {
+      const common = Math.max(0, Math.min(shoulderElev.lDelta, shoulderElev.rDelta, (shoulderElev.lDelta + shoulderElev.rDelta) / 2));
+      Object.assign(shoulderElev, {
+        elevPct: Math.round(common * 10) / 10,
+        score: scoreMetric(common, 0, THR.SHOULDER_ELEV.ok, THR.SHOULDER_ELEV.bad),
+        severity: classify(common, SEV.SHOULDER_ELEV), asymmetric: null, tiltCorrected: true,
+      });
+    }
+  }
+
+  // opt-in `trunklean` (experiments.js). At laptop distance the hips are out of
+  // frame, so spine lean is unmeasured, and a sideways lean of the whole trunk
+  // tilts the head and the shoulder line together. The engine then reported it
+  // three times, as head tilt + neck lean + shoulder level, and told the user to
+  // straighten the neck while the real cause, sitting off-centre, was never
+  // named (camp R6; synthetic 10° lean: head tilt severe, shoulder moderate,
+  // neck mild). Under the switch, when the eye line and the shoulder line tilt
+  // the same way by about the same angle, it is read as one trunk lean: spine
+  // lean is estimated from the shoulder line, and head tilt and neck lean are
+  // measured relative to the shoulders. A raised shoulder with a level head is
+  // unaffected (the eye line stays level), and so is a head tilt on level
+  // shoulders.
+  if (ext?.trunkLean && !spine.reliable && shoulder.reliable && headTilt.reliable && neck.reliable) {
+    const ang = (a, b) => Math.atan2((b.y - a.y) * H, (b.x - a.x) * W) * 180 / Math.PI;
+    const wrap = d => ((d + 540) % 360) - 180;
+    const shLine  = wrap(ang(lms[PL.L_SHOULDER], lms[PL.R_SHOULDER]) - 180);
+    const eyeLine = wrap(ang(lms[PL.L_EYE], lms[PL.R_EYE]) - 180);
+    const shTilt = Math.abs(shLine) > 90 ? wrap(shLine + 180) : shLine;
+    const eyeTilt = Math.abs(eyeLine) > 90 ? wrap(eyeLine + 180) : eyeLine;
+    if (Math.abs(shTilt) >= 5 && Math.sign(shTilt) === Math.sign(eyeTilt) && Math.abs(eyeTilt - shTilt) <= 4) {
+      const lean = Math.abs(shTilt);
+      // spine's sign convention (+ = leaning to the subject's right) matches the
+      // shoulder line's: a lean to the right lowers the right shoulder.
+      const leanSign = Math.sign(shoulder.signedRaw ?? shoulder.signedAngle ?? shTilt) || 1;
+      const leanThr = resolveThr(calib, "spine_angle", 0, THR.SPINE_LEAN.ok, THR.SPINE_LEAN.bad);
+      Object.assign(spine, {
+        angle: Math.round(lean), angleRaw: lean, signedAngle: Math.round(lean * leanSign * 10) / 10, signedRaw: lean * leanSign,
+        score: scoreMetric(lean, leanThr.ideal, leanThr.ok, leanThr.bad),
+        severity: classify(lean, SEV.SPINE), confidence: 60, reliable: true, source: "shoulders", estimated: true,
+      });
+      const relHead = Math.abs(eyeTilt - shTilt);
+      const htThr = resolveThr(calib, "head_tilt", 0, THR.HEAD_TILT.ok, THR.HEAD_TILT.bad);
+      Object.assign(headTilt, { angle: Math.round(relHead), angleRaw: relHead,
+        score: scoreMetric(relHead, htThr.ideal, htThr.ok, htThr.bad),
+        severity: classify(relHead, { mild: 3, moderate: 7, severe: 10 }), relativeToTrunk: true });
+      const relNeck = Math.max(0, (neck.angleRaw ?? neck.angle) - lean);
+      Object.assign(neck, { angle: Math.round(relNeck), angleRaw: relNeck,
+        score: scoreMetric(relNeck, 0, neck.okAdj ?? 6, neck.badAdj ?? 17),
+        severity: classify(relNeck, SEV.NECK), relativeToTrunk: true });
+      Object.assign(shoulder, { score: Math.max(shoulder.score, 90), severity: "normal", attributedTo: "trunk_lean" });
+    }
+  }
 
   // Debounce every module's `reliable` flag — see debounceReliable() for
   // why a raw per-frame flip is a real score-stability bug, not cosmetic.
@@ -3001,11 +3193,32 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
       _severeDwell[_k] = null;
     }
   }
+  // The same argument one band down. A sustained MODERATE fault in a
+  // low-weight metric barely moves a weighted average either: measured on
+  // the synthetic subject, a head held 35 deg down (moderate, alert firing)
+  // with everything else clean scored 95 — "Excellent posture, keep it up"
+  // printed under a standing instruction to stop looking down. A moderate
+  // fault that persists must not read as Excellent. It may still read as
+  // Good: the cap is one point under that boundary (85), nothing harsher.
+  // Same per-module dwell as above, so a noisy frame cannot trip it.
+  if (!analyzeMP._moderateDwell) analyzeMP._moderateDwell = Object.create(null);
+  const _moderateDwell = analyzeMP._moderateDwell;
+  let _anyModerateSustained = false;
+  for (const _k in _severeCandidates) {
+    const _m = _severeCandidates[_k];
+    if (_m?.reliable && (_m?.severity === "moderate" || _m?.severity === "severe")) {
+      if (_moderateDwell[_k] == null) _moderateDwell[_k] = _nowMs;
+      if (_nowMs - _moderateDwell[_k] >= ALERT_DWELL_MS) _anyModerateSustained = true;
+    } else {
+      _moderateDwell[_k] = null;
+    }
+  }
   // 69 — one point under gradeScore()'s "Good" boundary (70). The minimal
   // cap that satisfies "cannot read as Good/Excellent", not an arbitrarily
   // harsher one; the weighted average still decides how far below that a
   // frame with other real faults lands.
-  const overall = _anySevereSustained ? Math.min(_rawOverall, 69) : _rawOverall;
+  const overall = _anySevereSustained ? Math.min(_rawOverall, 69)
+    : (_anyModerateSustained && ext?.moderateCap) ? Math.min(_rawOverall, 84) : _rawOverall;   // opt-in: see experiments.js
 
   // Mispositioning is charged twice — once by capping distSc (which makes the
   // distance metric reflect reality) and once by positionPenalty (the ergonomic
