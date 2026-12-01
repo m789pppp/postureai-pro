@@ -31,6 +31,8 @@
  *   scorev2  the live score comes from score v2 (scoreV2.js: head flexion + forward head as
  *            one angle, ISO 11226 zones and holding time); distance no longer lowers it; a
  *            movement break is suggested after 5 min in the same non-neutral head posture.
+ *   headcard head flexion is divided by the gain the card-on-face check measured between
+ *            MediaPipe's pitch and the card's real angle (only when that check had r ≥ 0.9).
  *   camp     shorthand for all of the camp switches above plus diag (see PRESETS).
  */
 const KEY = "posmoz_exp";

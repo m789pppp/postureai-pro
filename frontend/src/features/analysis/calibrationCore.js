@@ -119,9 +119,10 @@ export function focalFromKnownDistance(irisPx, knownCm) {
 }
 
 /** Eye-to-camera distance in cm from iris size and focal length (pinhole model). */
-export function distanceFromIris(irisPx, focalPx) {
+export function distanceFromIris(irisPx, focalPx, irisMm = IRIS_DIAMETER_MM) {
   if (!(irisPx > 1) || !(focalPx > 0)) return NaN;
-  return (IRIS_DIAMETER_MM * focalPx) / irisPx / 10;
+  const mm = irisMm > 0 ? irisMm : IRIS_DIAMETER_MM;   // the person's own iris (card on the face) when measured
+  return (mm * focalPx) / irisPx / 10;
 }
 
 /**
