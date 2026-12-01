@@ -11,6 +11,9 @@
     "neck_lateral_deg": null,
     "head_tilt_deg": null,
     "shoulder_tilt_deg": null,
-    "spine_lateral_deg": null
+    "spine_lateral_deg": null,
+    "head_flexion_deg": null,
+    "protraction_cm": null,
+    "view_distance_cm": null
   }
 }

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { measureSideView, summarizeTrial, trialsToCsv, MEASURE_VERSION } from "./features/analysis/clinicalMeasure.js";
+import { measureSideView, summarizeTrial, trialsToCsv, frontViewValues, MEASURE_VERSION } from "./features/analysis/clinicalMeasure.js";
 import { pipelineOfFrames } from "./features/analysis/pipelineInfo.js";
 
 const HOLD_MS = 15000;
@@ -18,6 +18,9 @@ const LABELS = {
   cva_proxy_deg:         ["CVA proxy (ear-shoulder)", "CVA تقريبي (أذن-كتف)"],
   head_sagittal_deg:     ["Head sagittal angle", "زاوية الرأس الجانبية"],
   trunk_inclination_deg: ["Trunk inclination", "ميل الجذع للأمام"],
+  head_flexion_deg:      ["Head flexion (score v2)", "انحناء الراس (score v2)"],
+  protraction_cm:        ["Forward head, cm (score v2)", "الراس لقدام بالسم (score v2)"],
+  view_distance_cm:      ["Eye to camera (score v2)", "المسافة من العين للكاميرا (score v2)"],
 };
 const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { return []; } };
 const save = t => { try { localStorage.setItem(STORE, JSON.stringify(t)); } catch { /* kept in memory */ } };
@@ -44,7 +47,7 @@ export default function ClinicalCapture({ sinkRef, camActive, isAr, cs, onClose 
         const s = measureSideView(lms, W, H);
         values = s.values; reason = s.reason;
       } else {
-        values = result?.measurements || null;
+        values = frontViewValues(result);
         reason = values ? null : (result?.qualityReason || "no_reading");
       }
       const t = performance.now();

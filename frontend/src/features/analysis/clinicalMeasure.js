@@ -26,7 +26,7 @@ import { PL } from "./postureEngine.js";
  *                 refinement model is no longer loaded on devices without WebGPU.
  *                 Where it does run, its offset is averaged over time before fusion.
  */
-export const MEASURE_VERSION = "clinical-1.1";
+export const MEASURE_VERSION = "clinical-1.2";   // 1.2: front view adds the score v2 measurements
 
 const VIS_MIN = 0.55;
 /** Shoulder span / torso length above this means the subject is not in profile. */
@@ -165,4 +165,27 @@ export function trialsToCsv(trials) {
     }
   }
   return "\uFEFF" + rows.join("\r\n") + "\r\n";
+}
+
+/**
+ * Front camera: the engine's measurements plus the three score v2 measurements the
+ * card makes metric (head flexion, forward head in cm, viewing distance). These are
+ * what the product scores on, so they are what the study has to compare with a
+ * reference: inclinometer on the forehead for flexion, tape measure for distance.
+ * `method` keeps the source and reference frame, so gravity-referenced readings
+ * (desk step done) are never pooled with neutral-referenced ones.
+ */
+export const V2_STUDY_KEYS = ["head_flexion_deg", "protraction_cm", "view_distance_cm"];
+export function frontViewValues(result) {
+  const base = result?.measurements || null;
+  const v2 = result?.v2?.measurements || {};
+  const extra = {};
+  for (const k of V2_STUDY_KEYS) {
+    const m = v2[k];
+    if (!m) continue;
+    const v = Number.isFinite(m.value) ? m.value : null;
+    extra[k] = { value: v, signed: v, unit: m.unit, method: `v2_${m.source || "unknown"}_${m.ref || "none"}`, reliable: !!m.reliable && v != null };
+  }
+  if (!base && !Object.keys(extra).length) return null;
+  return { ...(base || {}), ...extra };
 }
