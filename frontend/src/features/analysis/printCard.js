@@ -1,7 +1,9 @@
 /**
  * printCard.js — opens the printable Posmoz card (A4: back + front side by side, to cut,
  * fold and glue). The front is the brand side; the back carries the calibration tag.
- * Any print size works: the calibration is scale-free, so there is nothing to measure.
+ * Print at actual size (100 %): the card is then exactly a bank card (85.6 × 54 mm) and the
+ * tag's black border 40 mm, which the card-on-face step needs for the person's own iris size.
+ * (The focal length alone is scale-free; a wrong print size is caught by the iris range check.)
  * Same design as the print-shop file handed to clients.
  */
 import { tagSvg, CARD_TAG_ID } from "./cardDetector.js";
@@ -40,11 +42,11 @@ const back = b => `
   <div class="side" style="left:${b+52}mm;top:0;width:${W-52+b}mm;height:${H+2*b}mm">
     <div class="sin" style="padding:${b+5.5}mm ${b+5}mm ${b+5}mm 4mm">
       <div class="ar st">كارت المعايرة</div>
-      <div class="ar sd">الكاميرا بتقيس عدستها بالمربع ده، فكل رقم يطلع بالسم والدرجة.</div>
+      <div class="ar sd">الكاميرا بتقيس عدستها ومسافتك ومقاس عينك بالمربع ده، فكل رقم يطلع بالسم والدرجة.</div>
       <ol class="ar steps">
         <li><b>1</b>دوس «عاير بالكارت»</li>
-        <li><b>2</b>ميّله على بُعد شبر</li>
-        <li><b>3</b>حطه نايم على المكتب</li>
+        <li><b>2</b>حطه على جبهتك</li>
+        <li><b>3</b>هز راسك بالراحة</li>
       </ol>
       <div class="en tiny">Keep flat · matte finish</div>
     </div>
@@ -87,8 +89,8 @@ body{font-family:Plex,Inter,sans-serif;-webkit-print-color-adjust:exact;print-co
 export function openPrintableCard(lang = "en") {
   const ar = lang === "ar";
   const note = ar
-    ? "<h3>طباعة في البيت</h3>اطبع الصفحة بأي مقاس. قصّ حوالين الكارتين مع بعض على الخط المتقطع الخارجي، واطويهم على الخط اللي في النص، والزقهم ضهر لضهر، ويُفضّل على كرتونة رفيعة عشان الكارت يفضل مفرود. استخدم ورق مطفي مش لامع عشان النور ميعكسش على المربع الأسود."
-    : "<h3>Printing at home</h3>Print this page at any size. Cut around both halves together along the outer dashed line, fold on the middle line and glue them back to back, ideally on thin card so it stays flat. Use matte paper, not glossy, so light does not glare on the black square.";
+    ? "<h3>طباعة في البيت</h3>اطبع الصفحة بالمقاس الحقيقي (Actual size أو 100%)، مش «Fit to page». قصّ حوالين الكارتين مع بعض على الخط المتقطع الخارجي، واطويهم على الخط اللي في النص، والزقهم ضهر لضهر، ويُفضّل على كرتونة رفيعة عشان الكارت يفضل مفرود. استخدم ورق مطفي مش لامع عشان النور ميعكسش على المربع الأسود. بعد ما تخلص حط عليه أي كارت بنك: لازم يبقوا نفس المقاس بالظبط."
+    : "<h3>Printing at home</h3>Print this page at actual size (100 %), not \"Fit to page\". Cut around both halves together along the outer dashed line, fold on the middle line and glue them back to back, ideally on thin card so it stays flat. Use matte paper, not glossy, so light does not glare on the black square. When done, lay any bank card on it: they must be exactly the same size.";
   const html = `<!doctype html><html lang="${ar ? "ar" : "en"}"><head><meta charset="utf-8"><title>Posmoz card</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;800&display=swap">
 <style>${css.replace(/font-family:Plex/g, 'font-family:"IBM Plex Sans Arabic"')}

@@ -29,6 +29,7 @@ import { headProtractionCm, neckLoadKg, shoulderWidthPx } from "./neckModel.js";
 import { captureSignature, loadReferenceSignature, cameraChange } from "./cameraDrift.js";
 import { createPostureStateMachine } from "./postureState.js";
 import { applyCorrection } from "./correction.js";
+import { pitchCheckUsable } from "./faceCard.js";
 
 // COCO-WholeBody-133 → MediaPipe-33 (same table as backend/ai/ensemble_pose.py)
 const F = k => 23 + k, LH = k => 91 + k, RH = k => 112 + k;
@@ -226,12 +227,13 @@ export function readingConfidence({ pose, faceFresh, calibScore, disagreement = 
  * @param {object} [o]
  * @param {object|false} [o.rtmw]  false = never load a refinement model. Otherwise overrides for
  *   the runner ({ model, providers, maxBenchMs }); `force: true` skips the device policy (bench only).
+ * @param {boolean} [o.headCardGain=false]  correct head pitch by the card-on-face check (experiment "headcard")
  * @param {boolean} [o.learnNeutral=false]  learn the head-pitch neutral in the first seconds when
  *   there is no calibrated one (experiment "head3d"); otherwise an uncalibrated neutral is 0.
  * @param {object|null} [o.face]   face detector that already runs elsewhere (visionClient's `face`):
  *   detectForVideo() returns the newest unread result or null.
  */
-export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, face: externalFace = null, learnNeutral = false } = {}) {
+export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, face: externalFace = null, learnNeutral = false, headCardGain = false } = {}) {
   let calib = initialCalib;
   // externalFace: the worker's face detector (visionClient) — nothing is loaded on the main thread then
   let face = externalFace, external = !!externalFace, loading = false, failed = false, n = 0, closed = false;
@@ -318,7 +320,7 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
           const cam = calib?.camera;
           const sameRes = cam && cam.width === W && cam.height === H;
           const focal = sameRes && cam.focal_source !== "estimated" ? cam.focal_px : focalFromHfov(W);
-          const d = distanceFromIris(ip, focal);
+          const d = distanceFromIris(ip, focal, calib?.iris_mm);
           if (Number.isFinite(d)) distCm = f.dist.filter(d, t);
         }
         faceLms = lm;
@@ -384,7 +386,10 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
       detectFace(video, W, H, tMs);             // no-op if fuse() already ran this frame
       const faceFresh = tMs - lastFaceT < 500;
       const neutral = neutralPitch();              // null for the first ~3 s of an uncalibrated session
-      const pitchRel = faceFresh && head && neutral != null ? HEAD_PITCH_SIGN * (head.pitch - neutral) : null;
+      let pitchRel = faceFresh && head && neutral != null ? HEAD_PITCH_SIGN * (head.pitch - neutral) : null;
+      // experiment "headcard": the card held on the face measured how MediaPipe's pitch reads
+      // against the real head angle (gain, sign). Divide it out when that check was clean.
+      if (pitchRel != null && headCardGain && pitchCheckUsable(calib?.head_check?.pitch)) pitchRel /= calib.head_check.pitch.gain;
       // bench-learned correction (calib.correction = correction.json) when one exists for this target
       const flexCorr = pitchRel == null ? null : applyCorrection(calib?.correction, "head_flexion_deg", { pitch_rel: pitchRel });
       const headFlexion = pitchRel == null ? null : Math.round((flexCorr ?? pitchRel) * 10) / 10;
@@ -395,7 +400,7 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
       if (faceFresh && cam && cam.width === W && cam.height === H && calib.iris_px_neutral && calib.shoulder_px_neutral) {
         const focal = cam.focal_source !== "estimated" ? cam.focal_px : focalFromHfov(W);
         const p = headProtractionCm({ headDistCm: distCm, shoulderPx: shoulderWidthPx(pose, W, H),
-          neutralHeadDistCm: distanceFromIris(calib.iris_px_neutral, focal), neutralShoulderPx: calib.shoulder_px_neutral });
+          neutralHeadDistCm: distanceFromIris(calib.iris_px_neutral, focal, calib.iris_mm), neutralShoulderPx: calib.shoulder_px_neutral });
         if (p != null) protractionCm = Math.round((applyCorrection(calib?.correction, "protraction_cm", { prot: p }) ?? p) * 10) / 10;
       }
       const sample = { headFlexion, distCm: faceFresh ? distCm : NaN, score };

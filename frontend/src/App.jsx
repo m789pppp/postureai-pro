@@ -117,6 +117,7 @@ const EXP_SEVLABEL = experimentEnabled("sevlabel");
 // Shoulders pinned to the bottom of the frame are unmeasured, not a shrug.
 const EXP_EDGE = experimentEnabled("edge");
 const EXP_SCOREV2 = experimentEnabled("scorev2");
+const EXP_HEADCARD = experimentEnabled("headcard");
 // Forward-head readings past 15 cm are unmeasured, not Critical.
 const EXP_FHPGUARD = experimentEnabled("fhpguard");
 // A whole-trunk side lean is one spine-lean finding, not three neck/shoulder ones.
@@ -1457,7 +1458,7 @@ function Admin({adminUser,cs,t,onBack,addToast,lang}){
 // research project. It is off unless explicitly asked for — ?validate=1, or
 // localStorage posmoz_validate=1 — and it renders nothing otherwise, so it
 // cannot appear in front of a participant by accident.
-function ValidationReadout({ analysis, isAr }) {
+function ValidationReadout({ analysis, isAr, calib }) {
   const [copied, setCopied] = useState(false);
   const rows = [
     ["head_yaw",           "Head yaw",        "°"],
@@ -1529,6 +1530,14 @@ function ValidationReadout({ analysis, isAr }) {
             {row("Eye distance", ms.view_distance_cm, "cm")}
             {row("Head roll", ms.head_roll_deg, "°")}
             {row("Camera pitch", ms.camera_pitch_deg, "°")}
+            {calib && (
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, lineHeight: 1.75 }}>
+                <span style={{ color: "#9fb8ae" }}>iris / head check</span>
+                <span style={{ color: "#eaf6f1", fontVariantNumeric: "tabular-nums" }}>
+                  {calib.iris_mm ? `${calib.iris_mm} mm (${calib.iris_source})` : "11.7 mm (population)"} · {calib.head_check?.pitch ? `gain ${calib.head_check.pitch.gain}, r ${calib.head_check.pitch.r}` : "—"}
+                </span>
+              </div>
+            )}
             <div style={{ display: "flex", justifyContent: "space-between", lineHeight: 1.75 }}>
               <span style={{ color: "#9fb8ae" }}>θ_eff / zone / hold</span>
               <span style={{ color: "#eaf6f1" }}>{v2.thetaEff ?? "—"}° · {v2.zone ?? "—"} · {v2.holdSec}s</span>
@@ -3621,7 +3630,7 @@ export default function App(){
             }
           }
           // 3-model fusion (MediaPipe + RTMW-x, motion-compensated) before smoothing
-          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D});
+          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
           let fusedLms=rawLms;
           try{ fusedLms=enhancerRef.current.fuse(rawLms,vidRef.current,W,H,performance.now()); }catch(e){ fusedLms=rawLms; }
           const lms=lmSmootherRef.current.smooth(fusedLms);
@@ -3640,7 +3649,7 @@ export default function App(){
           // Live precision layer: runs beside the engine; it only replaces the distance
           // when this camera was calibrated with a measured distance (iris + real focal).
           try{
-            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D});
+            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
             else enhancerRef.current.setCalibration(calibData);
             const prec=enhancerRef.current.process(vidRef.current,lms,W,H,performance.now(),lastAnalRef.current?.overall??null);
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
@@ -6657,7 +6666,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
   })();
 
   return(<ErrorBoundary><>
-    {_showValidation && <ValidationReadout analysis={analysis} isAr={isAr}/>}
+    {_showValidation && <ValidationReadout analysis={analysis} isAr={isAr} calib={calibData}/>}
     <style>{`
       @keyframes livePulse{0%,100%{opacity:1}50%{opacity:.4}}
       @keyframes countdownPop{0%{opacity:0;transform:scale(1.5)}30%{opacity:1;transform:scale(1)}100%{opacity:.85;transform:scale(1)}}

@@ -23,6 +23,13 @@ import { captureSignature, saveReferenceSignature } from "./features/analysis/ca
 import { bboxFromPose } from "./features/analysis/rtmwCore.js";
 import { detectTagInVideo } from "./features/analysis/cardDetector.js";
 import { createCardSession, NEED_VIEWS } from "./features/analysis/cardSession.js";
+import { HEAD_PITCH_SIGN } from "./features/analysis/liveEnhancer.js";
+
+// The person's own iris size from the card on the face, kept on this device for later
+// calibrations without the card (it belongs to the person, not the camera).
+const IRIS_KEY = "posmoz_iris_mm";
+const loadIrisMm = () => { try { const v = Number(localStorage.getItem(IRIS_KEY)); return v > 9 && v < 14 ? v : null; } catch { return null; } };
+const storeIrisMm = mm => { try { if (mm > 9 && mm < 14) localStorage.setItem(IRIS_KEY, String(mm)); } catch { /* ignore */ } };
 import { openPrintableCard } from "./features/analysis/printCard.js";
 
 // runtime + models: self-hosted first, CDN second; CPU delegate where WebGL is software
@@ -68,11 +75,11 @@ const TXT = {
     done: "Calibration complete", finish: "Start analysis →", retry: "Recalibrate",
     card: {
       title: "Posmoz card", print: "Print the card", withCard: "Calibrate with the card", noCard: "Continue without a card",
-      intro: "The card measures your camera's lens once, so every distance and angle is in real cm and degrees. Any print size works.",
-      views: "Hold the card about a hand-span from the camera and tilt it a different way each time", flat: "Now lay the card flat on the desk where the camera can see it",
-      skipFlat: "The camera can't see my desk", counter: "Angles captured",
-      hints: { show: "Show the card to the camera", closer: "Bring the card closer — about a hand-span from the camera", tiltMore: "Tilt the card more", turnOther: "Now tilt it a different way",
-               hold: "Hold it still", good: "Got it", layFlat: "Lay it flat on the desk", holdFlat: "Hold — reading the desk angle", done: "Done" },
+      intro: "Hold the card on your forehead for about 15 seconds. It measures your camera's lens, your real distance and your own eye size, so every number is in real cm and degrees. Print it at actual size (100 %): it should be exactly the size of a bank card.",
+      views: "Hold the card flat on your forehead (or your cheek, beside the eye), tag facing the camera, and slowly nod and turn your head", flat: "Optional: lay the card flat on the desk where the camera can see it, to read the camera's tilt",
+      skipFlat: "Skip this step", counter: "Angles captured",
+      hints: { show: "Put the card on your forehead, tag facing the camera", closer: "Bring your face a little closer to the camera", tiltMore: "Slowly nod and turn your head", turnOther: "Now the other way",
+               hold: "Hold still a second", good: "Got it", lookStraight: "Look straight at the camera, card on your forehead", layFlat: "Lay it flat on the desk", holdFlat: "Hold — reading the desk angle", done: "Done" },
       retry: "Those angles didn't agree. Let's take them again, a bit slower.",
     },
     checks: { person: "Only you", centered: "Centered", headroom: "Head height", distance: "Distance", facing: "Facing camera", lighting: "Lighting", still: "Still" },
@@ -107,11 +114,11 @@ const TXT = {
     done: "المعايرة خلصت", finish: "ابدأ التحليل ←", retry: "أعد المعايرة",
     card: {
       title: "كارت Posmoz", print: "اطبع الكارت", withCard: "عاير بالكارت", noCard: "كمّل من غير كارت",
-      intro: "الكارت بيقيس عدسة الكاميرا بتاعتك مرة واحدة، فكل المسافات والزوايا تطلع بالسم والدرجة الحقيقية. أي مقاس طباعة ينفع.",
-      views: "امسك الكارت على بُعد شبر من الكاميرا وميّله في اتجاه مختلف كل مرة", flat: "دلوقتي حط الكارت نايم على الترابيزة في مكان الكاميرا شايفاه",
-      skipFlat: "الكاميرا مش شايفة الترابيزة", counter: "زوايا اتسجلت",
-      hints: { show: "ورّي الكارت للكاميرا", closer: "قرّب الكارت من الكاميرا — حوالي شبر", tiltMore: "ميّل الكارت أكتر", turnOther: "ميّله في اتجاه تاني",
-               hold: "اثبت بيه", good: "تمام", layFlat: "حطه نايم على الترابيزة", holdFlat: "اثبت — بقيس ميل الترابيزة", done: "خلصنا" },
+      intro: "امسك الكارت على جبهتك حوالي 15 ثانية. بيقيس عدسة الكاميرا والمسافة الحقيقية ومقاس عينك إنت، فكل رقم يطلع بالسم والدرجة. اطبعه بالمقاس الحقيقي (100%): لازم يطلع قد كارت البنك بالظبط.",
+      views: "حط الكارت مفرود على جبهتك (أو على خدك جنب عينك) والمربع باصص للكاميرا، وهز راسك بالراحة فوق وتحت ويمين وشمال", flat: "اختياري: حط الكارت نايم على الترابيزة في مكان الكاميرا شايفاه عشان نعرف ميل الكاميرا",
+      skipFlat: "تخطّى الخطوة دي", counter: "زوايا اتسجلت",
+      hints: { show: "حط الكارت على جبهتك والمربع باصص للكاميرا", closer: "قرّب وشك من الكاميرا شوية", tiltMore: "هز راسك بالراحة فوق وتحت ويمين وشمال", turnOther: "دلوقتي ناحية تانية",
+               hold: "اثبت ثانية", good: "تمام", lookStraight: "بص للكاميرا على طول والكارت على جبهتك", layFlat: "حطه نايم على الترابيزة", holdFlat: "اثبت — بقيس ميل الترابيزة", done: "خلصنا" },
       retry: "الزوايا مطلعتش متفقة. هناخدها تاني بالراحة شوية.",
     },
     checks: { person: "إنت بس", centered: "في النص", headroom: "ارتفاع الراس", distance: "المسافة", facing: "باصص للكاميرا", lighting: "الإضاءة", still: "ثابت" },
@@ -158,6 +165,15 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
   const streamRef = useRef(null), poseRef = useRef(null), faceRef = useRef(null), rafRef = useRef(null);
   const stepRef = useRef(step); stepRef.current = step;
   const st = useRef({});                                // mutable loop state
+  // Card result → loop state (same path for the automatic finish and "skip the desk step").
+  const applyCardRef = useRef(null);
+  applyCardRef.current = r => {
+    const s = st.current;
+    s.cardResult = r; s.focal = r.focalPx; s.focalSource = "card";
+    s.cameraTilt = Number.isFinite(r.pitchDeg) ? { pitchDeg: r.pitchDeg } : null;
+    if (r.irisMm) { s.irisMm = r.irisMm; s.irisSource = "card"; storeIrisMm(r.irisMm); }
+    storeFocal(s.camKey, r.focalPx);
+  };
 
   useEffect(() => {
     const h = e => { if (e.key === "Escape") onSkip?.(); };
@@ -226,7 +242,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
     // camera). Nobody types a distance: with a real focal length the iris gives it.
     const focal = s.focal, focalSource = s.focalSource;
     const distanceMeasured = focalSource === "card";
-    const distNow = distanceFromIris(irisPx, focal);
+    const irisMm = s.irisMm || null, irisSource = s.irisSource || "population";
+    const distNow = distanceFromIris(irisPx, focal, irisMm);
 
     const baseline = {
       neck_angle: r1(R.neck.value), head_tilt: r1(R.tilt.value),
@@ -267,6 +284,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
         ...(s.cardResult ? { card_views: s.cardResult.views, card_reproj_px: Math.round(s.cardResult.reprojPx * 100) / 100 } : {}),
         ...(Number.isFinite(s.cameraTilt?.pitchDeg) ? { pitch_deg: r1(s.cameraTilt.pitchDeg) } : {}) },
       ...(irisPx > 1 ? { iris_px_neutral: r1(irisPx), iris_frac_neutral: Math.round((irisPx / W) * 1e5) / 1e5 } : {}),
+      // the person's own iris diameter (card held on the face); distanceFromIris() uses it
+      ...(irisMm ? { iris_mm: irisMm } : {}), iris_source: irisSource,
+      ...(s.cardResult?.faceDistCm ? { card_face_dist_cm: s.cardResult.faceDistCm } : {}),
+      ...(s.cardResult?.headCheck ? { head_check: s.cardResult.headCheck } : {}),
       ...(R.swpx.kept >= 3 ? { shoulder_px_neutral: r1(R.swpx.value) } : {}),
       ...(heads.length ? { head_pose_neutral: {
         pitch: r1(median(heads.map(h => h.pitch))), yaw: r1(median(heads.map(h => h.yaw))), roll: r1(median(heads.map(h => h.roll))) } } : {}),
@@ -333,7 +354,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
       const stored = loadFocal(s.camKey);
       s.focal = stored?.focalPx || focalFromHfov(s.W);
       s.focalSource = stored ? "stored" : "estimated";
-      s.card = createCardSession(s.W, s.H);
+      s.card = createCardSession(s.W, s.H, { mode: "face" });
+      s.irisMm = loadIrisMm(); s.irisSource = s.irisMm ? "stored" : "population";
       setModelsReady(true);
 
       const tick = () => {
@@ -353,6 +375,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
             const face = fres.faceLandmarks?.[0];
             s.head = fres.facialTransformationMatrixes?.[0] ? headPoseFromMatrix(fres.facialTransformationMatrixes[0].data) : null;
             const ip = irisDiameterPx(face, s.W, s.H);
+            // raw, same-frame reading for the card on the face (the smoothed value lags)
+            s.faceRead = s.head && Number.isFinite(ip) ? { n: s.n, irisPx: ip, pitch: HEAD_PITCH_SIGN * s.head.pitch, yaw: s.head.yaw } : null;
             s.irisPx = Number.isFinite(ip) ? (Number.isFinite(s.irisPx) ? s.irisPx * 0.7 + ip * 0.3 : ip) : NaN;
           } catch { /* keep last */ }
         }
@@ -363,7 +387,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
           s.motion = Number.isFinite(s.motion) ? s.motion * 0.8 + m * 0.2 : m;
         }
         s.prev = pose; s.prevT = now;
-        const distCm = distanceFromIris(s.irisPx, s.focal);
+        const distCm = distanceFromIris(s.irisPx, s.focal, s.irisMm);
         const ch = framingChecks({ pose, people, head: s.head, distCm, luma: s.luma, motion: s.motion });
 
         const mode = stepRef.current;
@@ -371,16 +395,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
           // detection is ~10-30 ms on a laptop; every 2nd frame keeps the preview smooth
           const tag = s.n % 2 === 0 ? detectTagInVideo(v, cardCanvas.current || (cardCanvas.current = document.createElement("canvas"))) : undefined;
           if (tag !== undefined) {
-            const cs = s.card.feed(tag);
+            const cs = s.card.feed(tag, s.faceRead?.n === s.n ? s.faceRead : null);
             s.lastTag = tag;
             setCardState(cs);
-            if (cs.phase === "done") {
-              s.cardResult = cs.result;
-              s.focal = cs.result.focalPx; s.focalSource = "card";
-              s.cameraTilt = Number.isFinite(cs.result.pitchDeg) ? { pitchDeg: cs.result.pitchDeg } : null;
-              storeFocal(s.camKey, cs.result.focalPx);
-              setStep("setup");
-            }
+            if (cs.phase === "done") { applyCardRef.current(cs.result); setStep("setup"); }
           }
           drawTag(canvasRef.current, s.lastTag, s.W, s.H, s.card.state.hint === "good" || s.card.state.hint === "holdFlat");
           return;
@@ -497,19 +515,18 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
             {step === "card" && (
               <div style={{ marginBottom: 12 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 8, textAlign: "center" }}>
-                  {cardState?.phase === "flat" ? t.card.flat : t.card.views}
+                  {cardState?.phase === "flat" ? t.card.flat : cardState?.phase === "iris" ? t.card.hints.lookStraight : t.card.views}
                 </div>
                 <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 8 }} aria-label={t.card.counter}>
-                  {Array.from({ length: NEED_VIEWS }, (_, i) => (
+                  {Array.from({ length: cardState?.need || NEED_VIEWS }, (_, i) => (
                     <span key={i} style={{ width: 22, height: 8, borderRadius: 99, background: i < (cardState?.views || 0) ? "#10b981" : "rgba(148,163,184,.25)", transition: "background .2s" }} />
                   ))}
                 </div>
                 {cardState?.error === "retry" && <div style={{ color: "#f59e0b", fontSize: 12, textAlign: "center", marginBottom: 6 }}>{t.card.retry}</div>}
-                {cardState?.phase === "flat" && (
+                {(cardState?.phase === "flat" || cardState?.phase === "iris") && (
                   <button onClick={() => {
-                    const s = st.current; const cs = s.card.skipFlat();
-                    s.cardResult = cs.result; s.focal = cs.result.focalPx; s.focalSource = "card"; s.cameraTilt = null;
-                    storeFocal(s.camKey, cs.result.focalPx); setCardState(cs); setStep("setup");
+                    const cs = st.current.card.skipFlat();
+                    applyCardRef.current(cs.result); setCardState(cs); setStep("setup");
                   }} style={{ ...btn("none", C.text), width: "100%", border: `1px solid ${C.border}`, padding: "9px 0" }}>{t.card.skipFlat}</button>
                 )}
               </div>

@@ -89,3 +89,26 @@ Before a validation run:
 The numbers marked CALIBRATE in `scoreV2.js` (yellow intensity slope, holding-time
 constant, recovery time, modifiers) are the ones to tune against physiotherapist
 RULA/ROSA ratings of the same sessions.
+
+## Card on the face (December 2026)
+
+The calibration card is now held on the forehead (or the cheek, beside the eye) while the
+person slowly nods and turns the head. One step gives:
+
+- focal length (same Zhang fit; each view averages 3 steady detections, 8 views),
+- the face's real distance from the card pose,
+- the person's own iris diameter (`calib.iris_mm`, `iris_source: card | stored | population`),
+  used by `distanceFromIris()` instead of the population 11.7 mm,
+- `calib.head_check`: least-squares gain and correlation of MediaPipe's head pitch/yaw
+  against the card's angle. Experiment `?exp=headcard` divides head flexion by that gain
+  when r ≥ 0.9 and 0.5 ≤ |gain| ≤ 2.
+
+Stated assumptions: the card is printed at 100 % (tag border 40 mm, card = bank-card size);
+the iris plane is 10 mm behind the card (forehead 10–15 mm, cheek 0–8 mm, so ±5 mm ≈ ±1 %
+at 45 cm). An iris outside 10.2–13.2 mm is refused (usually a wrong print scale).
+
+Simulation (faceCard.test.mjs, 0.25 px corner noise, 45 cm): focal −0.8 %, iris 12.28 vs
+12.3 mm, distance 45.3 vs 45 cm; a MediaPipe pitch reading 30 % low or with a flipped sign
+is detected. Not yet checked on a real face. First real-person check: hold the card on the
+forehead, nod ±25°, read `head_check` in the validation readout (`?validate=1`), and compare
+the face distance with a tape measure.
