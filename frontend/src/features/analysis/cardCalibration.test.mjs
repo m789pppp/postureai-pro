@@ -142,7 +142,7 @@ test("card session: views → focal → flat card → camera pitch, with user-fa
   const feedPose = (R, t) => { const c = project(R, t, F, W, H); s.feed({ corners: c }); return s.feed({ corners: c }); };
   assert.equal(s.feed(null).hint, "show");
   assert.equal(feedPose(rot(0, 0, 0), [-0.5, -0.5, 7]).hint, "tiltMore", "frontal card is refused");
-  const poses = [[25, 0, 5], [-22, 14, 0], [0, -28, 10], [28, 24, -6], [-16, -22, 18]];
+  const poses = [[25, 0, 5], [-22, 14, 0], [0, -28, 10], [28, 24, -6], [-16, -22, 18], [32, -12, 0]];
   let st;
   for (const p of poses) st = feedPose(rot(...p), [-0.5, -0.5, 7]);
   assert.equal(st.phase, "flat", JSON.stringify(st));
@@ -151,7 +151,10 @@ test("card session: views → focal → flat card → camera pitch, with user-fa
   const p = 12 * D, up = [0, -Math.cos(p), -Math.sin(p)], right = [1, 0, 0];
   const fwd = [up[1] * right[2] - up[2] * right[1], up[2] * right[0] - up[0] * right[2], up[0] * right[1] - up[1] * right[0]];
   const R = [0, 1, 2].map(i => [right[i], -fwd[i], up[i]]);
-  for (let i = 0; i < 10; i++) st = s.feed({ corners: project(R, [-0.5, 3, 7], F, W, H) });
+  // the card still held at the last tilt is not mistaken for the desk
+  for (let i = 0; i < 12; i++) st = s.feed({ corners: project(rot(-34, -6, 9), [-0.5, -0.5, 7], F, W, H) });
+  assert.equal(st.phase, "flat", "held card ignored");
+  for (let i = 0; i < 20; i++) st = s.feed({ corners: project(R, [-0.5, 3, 7], F, W, H) });
   assert.equal(st.phase, "done");
   near(st.result.focalPx, F, 1, "focal");
   near(st.result.pitchDeg, 12, 0.3, "camera pitch");
@@ -160,10 +163,11 @@ test("card session: views → focal → flat card → camera pitch, with user-fa
 test("card session: a repeated angle does not count twice, and the desk step can be skipped", () => {
   const s = createCardSession(W, H);
   const feedPose = (R, t) => { const c = project(R, t, F, W, H); s.feed({ corners: c }); return s.feed({ corners: c }); };
+  assert.equal(feedPose(rot(25, 0, 0), [-0.5, -0.5, 30]).hint, "closer", "a card far away is asked to come closer");
   feedPose(rot(25, 0, 0), [-0.5, -0.5, 7]);
   assert.equal(feedPose(rot(26, 0, 0), [-0.5, -0.5, 7]).hint, "turnOther");
   assert.equal(s.state.views, 1);
-  for (const p of [[-22, 14, 0], [0, -28, 10], [28, 24, -6], [-16, -22, 18]]) feedPose(rot(...p), [-0.5, -0.5, 7]);
+  for (const p of [[-22, 14, 0], [0, -28, 10], [28, 24, -6], [-16, -22, 18], [32, -12, 0]]) feedPose(rot(...p), [-0.5, -0.5, 7]);
   assert.equal(s.state.phase, "flat");
   const done = s.skipFlat();
   assert.equal(done.phase, "done");

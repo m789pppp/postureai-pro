@@ -88,22 +88,24 @@ function fitW(rows) {
 export function focalFromViews(views) {
   const Hs = views.map(v => homographyFromSquare(v)).filter(Boolean);
   if (Hs.length < 3) return null;
-  const per = Hs.map(Hm => {
-    const rows = viewConstraints(Hm);
-    const w = fitW(rows);
-    return { rows, f: w > 0 ? 1 / Math.sqrt(w) : NaN };
-  });
-  let use = per.filter(p => Number.isFinite(p.f));
-  if (use.length < 3) return null;
-  // reject single-view outliers (near-frontal views give wild values), then refit jointly
-  const fs = use.map(p => p.f).sort((a, b) => a - b);
-  const med = fs[fs.length >> 1];
-  const mad = fs.map(f => Math.abs(f - med)).sort((a, b) => a - b)[fs.length >> 1] || med * 0.02;
-  const kept = use.filter(p => Math.abs(p.f - med) <= Math.max(3 * 1.4826 * mad, med * 0.05));
-  if (kept.length < 3) return null;
-  const w = fitW(kept.flatMap(p => p.rows));
+  const per = Hs.map(Hm => viewConstraints(Hm));
+  // Joint least squares over every view, then drop views whose constraints disagree
+  // with the joint fit (a blurred or half-occluded frame) and refit. Single views are
+  // never solved on their own: with a small, mildly tilted card one view's estimate
+  // can be negative or wild while the joint fit is still well determined.
+  let use = per.map((rows, i) => ({ rows, i }));
+  let w = fitW(use.flatMap(p => p.rows));
+  for (let iter = 0; iter < 2 && w > 0 && use.length > 3; iter++) {
+    const res = use.map(p => Math.hypot(...p.rows.map(r => r.A * w + r.B)));
+    const med = [...res].sort((a, b) => a - b)[res.length >> 1] || 0;
+    const keep = use.filter((_, k) => res[k] <= Math.max(3 * med, 1e-12));
+    if (keep.length < 3 || keep.length === use.length) break;
+    use = keep; w = fitW(use.flatMap(p => p.rows));
+  }
   if (!(w > 0)) return null;
-  return { focalPx: 1 / Math.sqrt(w), used: kept.length, rejected: per.length - kept.length };
+  // conditioning: how much the constraints actually depend on w (frontal views ≈ 0)
+  const leverage = Math.sqrt(use.flatMap(p => p.rows).reduce((s, r) => s + r.A * r.A, 0) / (use.length * 2));
+  return { focalPx: 1 / Math.sqrt(w), used: use.length, rejected: per.length - use.length, leverage };
 }
 
 /**

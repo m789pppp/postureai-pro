@@ -72,9 +72,9 @@ const TXT = {
     card: {
       title: "Posmoz card", print: "Print the card", withCard: "Calibrate with the card", noCard: "Continue without a card",
       intro: "The card measures your camera's lens once, so every distance and angle is in real cm and degrees. Any print size works.",
-      views: "Hold the card up and tilt it a different way each time", flat: "Now lay the card flat on the desk where the camera can see it",
+      views: "Hold the card about a hand-span from the camera and tilt it a different way each time", flat: "Now lay the card flat on the desk where the camera can see it",
       skipFlat: "The camera can't see my desk", counter: "Angles captured",
-      hints: { show: "Show the card to the camera", tiltMore: "Tilt the card more", turnOther: "Now tilt it a different way",
+      hints: { show: "Show the card to the camera", closer: "Bring the card closer — about a hand-span from the camera", tiltMore: "Tilt the card more", turnOther: "Now tilt it a different way",
                hold: "Hold it still", good: "Got it", layFlat: "Lay it flat on the desk", holdFlat: "Hold — reading the desk angle", done: "Done" },
       retry: "Those angles didn't agree. Let's take them again, a bit slower.",
     },
@@ -111,9 +111,9 @@ const TXT = {
     card: {
       title: "كارت Posmoz", print: "اطبع الكارت", withCard: "عاير بالكارت", noCard: "كمّل من غير كارت",
       intro: "الكارت بيقيس عدسة الكاميرا بتاعتك مرة واحدة، فكل المسافات والزوايا تطلع بالسم والدرجة الحقيقية. أي مقاس طباعة ينفع.",
-      views: "امسك الكارت قدام الكاميرا وميّله في اتجاه مختلف كل مرة", flat: "دلوقتي حط الكارت نايم على الترابيزة في مكان الكاميرا شايفاه",
+      views: "امسك الكارت على بُعد شبر من الكاميرا وميّله في اتجاه مختلف كل مرة", flat: "دلوقتي حط الكارت نايم على الترابيزة في مكان الكاميرا شايفاه",
       skipFlat: "الكاميرا مش شايفة الترابيزة", counter: "زوايا اتسجلت",
-      hints: { show: "ورّي الكارت للكاميرا", tiltMore: "ميّل الكارت أكتر", turnOther: "ميّله في اتجاه تاني",
+      hints: { show: "ورّي الكارت للكاميرا", closer: "قرّب الكارت من الكاميرا — حوالي شبر", tiltMore: "ميّل الكارت أكتر", turnOther: "ميّله في اتجاه تاني",
                hold: "اثبت بيه", good: "تمام", layFlat: "حطه نايم على الترابيزة", holdFlat: "اثبت — بقيس ميل الترابيزة", done: "خلصنا" },
       retry: "الزوايا مطلعتش متفقة. هناخدها تاني بالراحة شوية.",
     },
@@ -268,7 +268,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
       spreads_deg: { neck: r1(R.neck.spread), tilt: r1(R.tilt.spread), shoulder: r1(R.shoulder.spread), spine: r1(R.spine.spread) },
       camera: { width: W, height: H, focal_px: Math.round(focal), focal_source: focalSource,
         ...(s.cardResult ? { card_views: s.cardResult.views, card_reproj_px: Math.round(s.cardResult.reprojPx * 100) / 100 } : {}),
-        ...(Number.isFinite(s.cameraTilt?.pitchDeg) ? { pitch_deg: r1(s.cameraTilt.pitchDeg), roll_deg: r1(s.cameraTilt.rollDeg) } : {}) },
+        ...(Number.isFinite(s.cameraTilt?.pitchDeg) ? { pitch_deg: r1(s.cameraTilt.pitchDeg) } : {}) },
       ...(irisPx > 1 ? { iris_px_neutral: r1(irisPx), iris_frac_neutral: Math.round((irisPx / W) * 1e5) / 1e5 } : {}),
       ...(R.swpx.kept >= 3 ? { shoulder_px_neutral: r1(R.swpx.value) } : {}),
       ...(heads.length ? { head_pose_neutral: {
@@ -382,7 +382,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
             if (cs.phase === "done") {
               s.cardResult = cs.result;
               s.focal = cs.result.focalPx; s.focalSource = "card";
-              s.cameraTilt = Number.isFinite(cs.result.pitchDeg) ? { pitchDeg: cs.result.pitchDeg, rollDeg: cs.result.rollDeg } : null;
+              s.cameraTilt = Number.isFinite(cs.result.pitchDeg) ? { pitchDeg: cs.result.pitchDeg } : null;
               storeFocal(s.camKey, cs.result.focalPx);
               setStep("setup");
             }

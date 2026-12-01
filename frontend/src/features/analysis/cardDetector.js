@@ -113,5 +113,20 @@ export function detectTagInVideo(video, canvas, maxW = 800) {
   ctx.drawImage(video, 0, 0, w, h);
   const tag = detectTag(ctx.getImageData(0, 0, w, h));
   if (!tag) return null;
-  return { ...tag, corners: tag.corners.map(p => ({ x: p.x / s, y: p.y / s })), areaPx: tag.areaPx / (s * s) };
+  let corners = tag.corners.map(p => ({ x: p.x / s, y: p.y / s }));
+  if (s < 1) {
+    // Found on the small copy for speed; refine the corners on the full-resolution frame,
+    // which is what the focal length precision depends on (~2 px → ~0.6 px corner error).
+    const full = canvas.__full || (canvas.__full = document.createElement("canvas"));
+    full.width = W; full.height = H;
+    const fctx = full.getContext("2d", { willReadFrequently: true });
+    fctx.drawImage(video, 0, 0, W, H);
+    const pad = 12, xs = corners.map(p => p.x), ys = corners.map(p => p.y);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad));
+    const x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
+    const roi = fctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+    const ref = refineCorners(roi, corners.map(p => ({ x: p.x - x0, y: p.y - y0 })));
+    if (ref) corners = ref.map(p => ({ x: p.x + x0, y: p.y + y0 }));
+  }
+  return { ...tag, corners, areaPx: tag.areaPx / (s * s) };
 }
