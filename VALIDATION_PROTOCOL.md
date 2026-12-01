@@ -112,3 +112,33 @@ Simulation (faceCard.test.mjs, 0.25 px corner noise, 45 cm): focal −0.8 %, iri
 is detected. Not yet checked on a real face. First real-person check: hold the card on the
 forehead, nod ±25°, read `head_check` in the validation readout (`?validate=1`), and compare
 the face distance with a tape measure.
+
+## Front-camera pilot with the card (score v2 measurements)
+
+What the product scores on is front-camera head flexion, forward head in cm and
+eye-to-camera distance. The study panel (front camera) now records these three as
+`head_flexion_deg`, `protraction_cm`, `view_distance_cm` (measure version clinical-1.2).
+Their `method` carries the source and reference frame (`v2_face_matrix_gravity` when the
+desk step was done, `v2_face_matrix_neutral` when it was skipped); the analyser keeps
+different methods apart.
+
+Per participant, about 15 minutes:
+
+1. Calibrate with the card on the forehead (the desk step if the desk is in view).
+   Note `iris` and `head check` from the `?validate=1` readout.
+2. Open the study panel, choose **Front camera**, participant code, rater code.
+3. Posture `habitual`: the participant works as they normally do for a minute, then
+   holds it. Tape the outer eye corner to camera lens distance, and read the phone
+   inclinometer held flat on the forehead (zeroed in a neutral, level-gaze posture).
+   Capture 15 s, twice. References: tape cm for `view_distance_cm`, inclinometer degrees
+   for `head_flexion_deg`. This is the primary posture in criteria.json: the reference
+   varies between people, which is what ICC needs.
+4. Optional bias checks: postures `flex15` and `flex30` (look down until the phone reads
+   about 15° and 30°) and `dist45` / `dist75`. A fixed reference within a posture gives
+   bias and limits of agreement, not ICC.
+5. Export CSV, fill `reference_value`, run
+   `node validation/analyze.mjs file.csv --out results`.
+
+10–15 participants is a pilot: it shows bias and gross errors and sizes the real
+study. Validity verdicts need the `min_participants` in criteria.json (33) and
+`loa_max` limits set by the PI before the first participant.

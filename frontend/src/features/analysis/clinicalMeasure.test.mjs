@@ -1,7 +1,7 @@
 /** Ground-truth checks for the validation-study readings. */
 import { analyzeMP, PL, resetProportions } from "./postureEngine.js";
 import { renderSubject } from "./syntheticSubject.mjs";
-import { measureSideView, summarizeTrial, trialsToCsv } from "./clinicalMeasure.js";
+import { measureSideView, summarizeTrial, trialsToCsv, frontViewValues } from "./clinicalMeasure.js";
 
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => { if (ok) pass++; else { fail++; console.log(`FAIL ${name} ${detail}`); } };
@@ -79,6 +79,20 @@ check("pipeline column: recorded value, or unknown when the trial has none",
   csv.split("\r\n")[0].split(",").includes("pipeline") && csv.includes(`"unknown"`) &&
   trialsToCsv([{ participantId: "P1", trial: 1, view: "side", posture: "p", rater: "R", capturedAt: "x", summary: s, pipeline: "mp0.10.14-pose_full/cpu/worker" }]).includes(`"mp0.10.14-pose_full/cpu/worker"`));
 check("reference column present and blank", csv.split("\r\n")[0].includes("reference_value") && csv.split("\r\n")[1].endsWith(",,"));
+
+// Front view: the score v2 measurements reach the study export, with their reference frame.
+const fv = frontViewValues({
+  measurements: { head_yaw_deg: entry(3) },
+  v2: { measurements: {
+    head_flexion_deg: { key: "head_flexion_deg", unit: "deg", value: 18.2, reliable: true, source: "face_matrix", ref: "gravity" },
+    protraction_cm:   { key: "protraction_cm", unit: "cm", value: null, reliable: false, source: "iris_shoulder", ref: "neutral" },
+    view_distance_cm: { key: "view_distance_cm", unit: "cm", value: 58, reliable: true, source: "iris", ref: "camera" } } },
+});
+check("front view keeps engine measurements", fv.head_yaw_deg.value === 3);
+check("front view adds v2 head flexion with its reference", fv.head_flexion_deg.value === 18.2 && fv.head_flexion_deg.method === "v2_face_matrix_gravity" && fv.head_flexion_deg.reliable);
+check("front view: a missing v2 value is not reliable", fv.protraction_cm.reliable === false);
+check("front view: v2 distance in cm", fv.view_distance_cm.unit === "cm" && fv.view_distance_cm.value === 58);
+check("front view: nothing to read gives null", frontViewValues({}) === null);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

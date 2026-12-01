@@ -93,10 +93,12 @@ const iccRow = (base, analysis, instrument, m) => (m && m.length >= 3 ? { ...bas
 
 export function analyse(rows, criteria) {
   const results = [], points = [], verdicts = [];
-  const groups = groupBy(rows, r => [r.view, r.posture, r.metric].join("|"));
+  // Method is part of the group: the same metric measured against a different reference
+  // (score v2 head flexion vs gravity or vs the person's neutral) must not be pooled.
+  const groups = groupBy(rows, r => [r.view, r.posture, r.metric, r.method || ""].join("|"));
   for (const [key, all] of Object.entries(groups)) {
-    const [view, posture, metric] = key.split("|");
-    const base = { view, posture, metric, unit: all[0].unit };
+    const [view, posture, metric, method] = key.split("|");
+    const base = { view, posture, metric, method, unit: all[0].unit };
     const usable = all.filter(r => r.usable && r.app != null);
     const usableRate = usable.length / all.length;
 
@@ -149,7 +151,7 @@ export function judge(metric, validity, ba, criteria) {
 }
 
 const f = (v, d = 3) => (v == null || !Number.isFinite(v) ? "" : v.toFixed(d));
-const RESULT_COLS = ["view","posture","metric","unit","analysis","instrument","n","k","icc","lower","upper","iccC","iccCLower","iccCUpper","sem","mdc95","bias","biasLower","biasUpper","sdDiff","loaLower","loaUpper","loaLowerCiLow","loaLowerCiHigh","loaUpperCiLow","loaUpperCiHigh","maxAbsError","mae","slope","slopeP","usableRate"];
+const RESULT_COLS = ["view","posture","metric","method","unit","analysis","instrument","n","k","icc","lower","upper","iccC","iccCLower","iccCUpper","sem","mdc95","bias","biasLower","biasUpper","sdDiff","loaLower","loaUpper","loaLowerCiLow","loaLowerCiHigh","loaUpperCiLow","loaUpperCiHigh","maxAbsError","mae","slope","slopeP","usableRate"];
 
 function resultsCsv(results) {
   return [RESULT_COLS.join(","), ...results.map(r => RESULT_COLS.map(c => (typeof r[c] === "number" ? f(r[c], 4) : (r[c] ?? ""))).join(","))].join("\n") + "\n";
