@@ -28,6 +28,9 @@
  *   tiltguard a head tilt no longer reads as a one-sided shoulder shrug.
  *   slump    experimental learned layer (slumpModel.js, trained on the OpenSim fixture only)
  *            that names a slumped-back or leaning-in posture against the user's first seconds.
+ *   scorev2  the live score comes from score v2 (scoreV2.js: head flexion + forward head as
+ *            one angle, ISO 11226 zones and holding time); distance no longer lowers it; a
+ *            movement break is suggested after 5 min in the same non-neutral head posture.
  *   camp     shorthand for all of the camp switches above plus diag (see PRESETS).
  */
 const KEY = "posmoz_exp";

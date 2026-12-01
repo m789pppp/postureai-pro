@@ -16,11 +16,14 @@ import { saveCalibration } from "./firebase.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import {
   framingChecks, poseMotion, irisDiameterPx, headPoseFromMatrix, focalFromHfov,
-  focalFromKnownDistance, distanceFromIris, robustMean, median, calibrationQuality,
+  distanceFromIris, robustMean, median, calibrationQuality,
   DIST_RANGE_CM,
 } from "./features/analysis/calibrationCore.js";
 import { captureSignature, saveReferenceSignature } from "./features/analysis/cameraDrift.js";
 import { bboxFromPose } from "./features/analysis/rtmwCore.js";
+import { detectTagInVideo } from "./features/analysis/cardDetector.js";
+import { createCardSession, NEED_VIEWS } from "./features/analysis/cardSession.js";
+import { openPrintableCard } from "./features/analysis/printCard.js";
 
 // runtime + models: self-hosted first, CDN second; CPU delegate where WebGL is software
 import { loadVision, createTask, MP_SOURCES } from "./features/analysis/mediapipeLoader.js";
@@ -32,7 +35,6 @@ const MAX_CAPTURE_MS = 15000;
 const MIN_FRAMES = 10;
 const FOCAL_KEY = "posmoz_camera_focal_v1";
 
-const LM = { NOSE: 0, L_EYE: 2, R_EYE: 5, L_EAR: 7, R_EAR: 8, L_SHOULDER: 11, R_SHOULDER: 12 };
 
 // ── angle helpers — identical to the legacy wizard / postureEngine.js ─────────
 const angleV = (p1, p2) => { const dx = Math.abs(p2.x - p1.x), dy = Math.abs(p2.y - p1.y); return dy < 0.001 ? 90 : Math.abs(Math.atan2(dx, dy) * 180 / Math.PI); };
@@ -64,8 +66,15 @@ const TXT = {
     setup: "Get into position", setupSub: "Capture starts automatically when everything is green",
     capture: "Hold still — measuring", paused: "Paused — ", readyMsg: "Perfect — hold still",
     done: "Calibration complete", finish: "Start analysis →", retry: "Recalibrate",
-    distLabel: "Measured distance eyes → screen (optional, cm)",
-    distHint: "Measure once with a tape for high-precision distance on this camera.",
+    card: {
+      title: "Posmoz card", print: "Print the card", withCard: "Calibrate with the card", noCard: "Continue without a card",
+      intro: "The card measures your camera's lens once, so every distance and angle is in real cm and degrees. Any print size works.",
+      views: "Hold the card about a hand-span from the camera and tilt it a different way each time", flat: "Now lay the card flat on the desk where the camera can see it",
+      skipFlat: "The camera can't see my desk", counter: "Angles captured",
+      hints: { show: "Show the card to the camera", closer: "Bring the card closer — about a hand-span from the camera", tiltMore: "Tilt the card more", turnOther: "Now tilt it a different way",
+               hold: "Hold it still", good: "Got it", layFlat: "Lay it flat on the desk", holdFlat: "Hold — reading the desk angle", done: "Done" },
+      retry: "Those angles didn't agree. Let's take them again, a bit slower.",
+    },
     checks: { person: "Only you", centered: "Centered", headroom: "Head height", distance: "Distance", facing: "Facing camera", lighting: "Lighting", still: "Still" },
     hints: {
       person: "Make sure only you are in view, head and shoulders visible",
@@ -78,8 +87,8 @@ const TXT = {
     },
     quality: "Calibration quality", grade: { high: "High precision", good: "Good", low: "Low — recalibrate recommended" },
     reasons: { few_frames: "Not enough steady frames", movement: "You moved during measurement", outliers: "Some frames were unstable",
-               distance_estimated: "Distance estimated (add a measured distance for higher precision)", no_face_model: "Face model unavailable — head pose estimated" },
-    distEst: "estimated", distMeas: "measured", cam: "camera",
+               distance_estimated: "Distance estimated (calibrate with the Posmoz card for real cm)", no_face_model: "Face model unavailable — head pose estimated" },
+    distEst: "estimated", distMeas: "measured", distCard: "card", cam: "camera",
     labels: { neck: "Neck", tilt: "Head tilt", shoulder: "Shoulders", spine: "Spine", head: "Head pitch", dist: "Distance" },
     errCam: "Camera access denied. Please allow the camera and try again.",
     errModel: "Couldn't load the AI models. Check your internet connection and try again.",
@@ -96,8 +105,15 @@ const TXT = {
     setup: "اظبط مكانك", setupSub: "التصوير هيبدأ لوحده لما كل حاجة تبقى خضرا",
     capture: "اثبت — جاري القياس", paused: "متوقف — ", readyMsg: "تمام — اثبت كده",
     done: "المعايرة خلصت", finish: "ابدأ التحليل ←", retry: "أعد المعايرة",
-    distLabel: "المسافة المقاسة من عينك للشاشة (اختياري، سم)",
-    distHint: "قيسها مرة واحدة بالمتر عشان دقة عالية للمسافة على الكاميرا دي.",
+    card: {
+      title: "كارت Posmoz", print: "اطبع الكارت", withCard: "عاير بالكارت", noCard: "كمّل من غير كارت",
+      intro: "الكارت بيقيس عدسة الكاميرا بتاعتك مرة واحدة، فكل المسافات والزوايا تطلع بالسم والدرجة الحقيقية. أي مقاس طباعة ينفع.",
+      views: "امسك الكارت على بُعد شبر من الكاميرا وميّله في اتجاه مختلف كل مرة", flat: "دلوقتي حط الكارت نايم على الترابيزة في مكان الكاميرا شايفاه",
+      skipFlat: "الكاميرا مش شايفة الترابيزة", counter: "زوايا اتسجلت",
+      hints: { show: "ورّي الكارت للكاميرا", closer: "قرّب الكارت من الكاميرا — حوالي شبر", tiltMore: "ميّل الكارت أكتر", turnOther: "ميّله في اتجاه تاني",
+               hold: "اثبت بيه", good: "تمام", layFlat: "حطه نايم على الترابيزة", holdFlat: "اثبت — بقيس ميل الترابيزة", done: "خلصنا" },
+      retry: "الزوايا مطلعتش متفقة. هناخدها تاني بالراحة شوية.",
+    },
     checks: { person: "إنت بس", centered: "في النص", headroom: "ارتفاع الراس", distance: "المسافة", facing: "باصص للكاميرا", lighting: "الإضاءة", still: "ثابت" },
     hints: {
       person: "اتأكد إنك لوحدك في الصورة وراسك وكتفك باينين",
@@ -110,8 +126,8 @@ const TXT = {
     },
     quality: "جودة المعايرة", grade: { high: "دقة عالية", good: "كويسة", low: "ضعيفة — يُفضّل تعيدها" },
     reasons: { few_frames: "اللقطات الثابتة مش كفاية", movement: "اتحركت أثناء القياس", outliers: "فيه لقطات مش مستقرة",
-               distance_estimated: "المسافة تقديرية (اكتب مسافة مقاسة لدقة أعلى)", no_face_model: "موديل الوش مش متاح — ميل الراس تقديري" },
-    distEst: "تقديرية", distMeas: "مقاسة", cam: "الكاميرا",
+               distance_estimated: "المسافة تقديرية (عاير بكارت Posmoz عشان سم حقيقي)", no_face_model: "موديل الوش مش متاح — ميل الراس تقديري" },
+    distEst: "تقديرية", distMeas: "مقاسة", distCard: "بالكارت", cam: "الكاميرا",
     labels: { neck: "الرقبة", tilt: "ميل الراس", shoulder: "الكتفين", spine: "الضهر", head: "انحناء الراس", dist: "المسافة" },
     errCam: "الكاميرا مرفوضة. اسمح بالكاميرا وجرّب تاني.",
     errModel: "ما قدرتش أحمّل موديلات الذكاء الاصطناعي. اتأكد من النت وجرّب تاني.",
@@ -134,11 +150,11 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
   const [checks, setChecks] = useState(null);
   const [live, setLive] = useState({ distCm: NaN, distSource: "estimated" });
   const [progress, setProgress] = useState(0);
-  const [knownDistanceCm, setKnownDistanceCm] = useState("");
+  const [cardState, setCardState] = useState(null);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
 
-  const videoRef = useRef(null), canvasRef = useRef(null), lumaCanvas = useRef(null);
+  const videoRef = useRef(null), canvasRef = useRef(null), lumaCanvas = useRef(null), cardCanvas = useRef(null);
   const streamRef = useRef(null), poseRef = useRef(null), faceRef = useRef(null), rafRef = useRef(null);
   const stepRef = useRef(step); stepRef.current = step;
   const st = useRef({});                                // mutable loop state
@@ -206,14 +222,11 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
     const heads = frames.map(f => f.head).filter(Boolean);
     const irises = frames.map(f => f.irisPx).filter(v => v > 1);
     const irisPx = median(irises);
-    const known = parseFloat(knownDistanceCm);
-    const distanceMeasured = known >= 20 && known <= 150;
-    let focal = s.focal, focalSource = s.focalSource;
-    if (distanceMeasured && irisPx > 1) {
-      focal = focalFromKnownDistance(irisPx, known); focalSource = "measured";
-      storeFocal(s.camKey, focal);
-    }
-    const distNow = distanceMeasured ? known : distanceFromIris(irisPx, focal);
+    // The focal length comes from the card (or a previous card calibration of this
+    // camera). Nobody types a distance: with a real focal length the iris gives it.
+    const focal = s.focal, focalSource = s.focalSource;
+    const distanceMeasured = focalSource === "card";
+    const distNow = distanceFromIris(irisPx, focal);
 
     const baseline = {
       neck_angle: r1(R.neck.value), head_tilt: r1(R.tilt.value),
@@ -250,7 +263,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
       calib_version: 2,
       calib_quality: quality,
       spreads_deg: { neck: r1(R.neck.spread), tilt: r1(R.tilt.spread), shoulder: r1(R.shoulder.spread), spine: r1(R.spine.spread) },
-      camera: { width: W, height: H, focal_px: Math.round(focal), focal_source: focalSource },
+      camera: { width: W, height: H, focal_px: Math.round(focal), focal_source: focalSource,
+        ...(s.cardResult ? { card_views: s.cardResult.views, card_reproj_px: Math.round(s.cardResult.reprojPx * 100) / 100 } : {}),
+        ...(Number.isFinite(s.cameraTilt?.pitchDeg) ? { pitch_deg: r1(s.cameraTilt.pitchDeg) } : {}) },
       ...(irisPx > 1 ? { iris_px_neutral: r1(irisPx), iris_frac_neutral: Math.round((irisPx / W) * 1e5) / 1e5 } : {}),
       ...(R.swpx.kept >= 3 ? { shoulder_px_neutral: r1(R.swpx.value) } : {}),
       ...(heads.length ? { head_pose_neutral: {
@@ -261,7 +276,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
     const ipdFrac = R.ipd.value;
     if (Number.isFinite(distNow) && ipdFrac > 0 && (distanceMeasured || focalSource === "stored")) {
       calib.distance_calibrated_cm = Math.round(distNow);
-      calib.distance_source = distanceMeasured ? "measured" : "iris_stored_camera";
+      calib.distance_source = distanceMeasured ? "iris_card_focal" : "iris_stored_camera";
       calib.distCalibFactor = Math.round(distNow * ipdFrac * 1e5) / 1e5;
       calib.knownDistCm = Math.round(distNow);
     } else if (Number.isFinite(distNow)) {
@@ -280,11 +295,11 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
     setStep("done");
     if (uid) { try { await saveCalibration(uid, calib); } catch (e) { console.warn("Calibration save:", e); } }
     try { localStorage.setItem("posture_calibration", JSON.stringify(calib)); } catch { /* ignore */ }
-  }, [knownDistanceCm, stopAll, t, uid]);
+  }, [stopAll, t, uid]);
   const finishRef = useRef(finish); finishRef.current = finish;   // loop always calls the latest
 
   // ── camera + models + loop (one load for setup and capture) ───────────────
-  const running = step === "setup" || step === "capture";
+  const running = step === "card" || step === "setup" || step === "capture";
   useEffect(() => {
     if (!running || rafRef.current) return;
     let destroyed = false;
@@ -318,6 +333,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
       const stored = loadFocal(s.camKey);
       s.focal = stored?.focalPx || focalFromHfov(s.W);
       s.focalSource = stored ? "stored" : "estimated";
+      s.card = createCardSession(s.W, s.H);
       setModelsReady(true);
 
       const tick = () => {
@@ -351,6 +367,24 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
         const ch = framingChecks({ pose, people, head: s.head, distCm, luma: s.luma, motion: s.motion });
 
         const mode = stepRef.current;
+        if (mode === "card") {
+          // detection is ~10-30 ms on a laptop; every 2nd frame keeps the preview smooth
+          const tag = s.n % 2 === 0 ? detectTagInVideo(v, cardCanvas.current || (cardCanvas.current = document.createElement("canvas"))) : undefined;
+          if (tag !== undefined) {
+            const cs = s.card.feed(tag);
+            s.lastTag = tag;
+            setCardState(cs);
+            if (cs.phase === "done") {
+              s.cardResult = cs.result;
+              s.focal = cs.result.focalPx; s.focalSource = "card";
+              s.cameraTilt = Number.isFinite(cs.result.pitchDeg) ? { pitchDeg: cs.result.pitchDeg } : null;
+              storeFocal(s.camKey, cs.result.focalPx);
+              setStep("setup");
+            }
+          }
+          drawTag(canvasRef.current, s.lastTag, s.W, s.H, s.card.state.hint === "good" || s.card.state.hint === "holdFlat");
+          return;
+        }
         if (mode === "setup") {
           s.readySince = ch.ready ? (s.readySince ?? now) : null;
           if (s.readySince && now - s.readySince > READY_HOLD_MS) {
@@ -417,14 +451,20 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
                 </div>
               ))}
             </div>
-            <div style={{ display: "flex", gap: 10 }}>
+            <div style={{ background: "rgba(16,185,129,.07)", border: "1px solid rgba(16,185,129,.25)", borderRadius: 12, padding: "12px 14px", marginBottom: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 4 }}>{t.card.title}</div>
+              <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.6, marginBottom: 10 }}>{t.card.intro}</div>
+              <button onClick={() => openPrintableCard(lang)} style={{ ...btn("none", "#10b981"), width: "100%", border: "1px solid rgba(16,185,129,.4)", padding: "9px 0" }}>{t.card.print}</button>
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button onClick={onSkip} style={{ ...btn("none", C.muted), flex: 1, border: `1px solid ${C.border}` }}>{t.skip}</button>
-              <button onClick={() => setStep("setup")} style={{ ...btn("#1a56db"), flex: 2 }}>{t.start}</button>
+              <button onClick={() => setStep("setup")} style={{ ...btn("none", C.text), flex: 1, border: `1px solid ${C.border}` }}>{t.card.noCard}</button>
+              <button onClick={() => { setCardState(null); setStep("card"); }} style={{ ...btn("#1a56db"), flex: 2 }}>{t.card.withCard}</button>
             </div>
           </>
         )}
 
-        {(step === "setup" || step === "capture") && (
+        {(step === "card" || step === "setup" || step === "capture") && (
           <>
             <div style={{ position: "relative", borderRadius: 16, overflow: "hidden", background: "#000", aspectRatio: "16/9", marginBottom: 12 }}>
               <video ref={videoRef} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
@@ -434,10 +474,17 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
               )}
               {modelsReady && (
                 <div style={{ position: "absolute", top: 10, insetInlineStart: 10, background: "rgba(0,0,0,.6)", color: "white", fontSize: 12, padding: "5px 10px", borderRadius: 99 }}>
-                  📏 <bdi dir="ltr">{Number.isFinite(live.distCm) ? `~${Math.round(live.distCm)} cm` : "—"}</bdi> · {live.distSource === "estimated" ? t.distEst : t.distMeas}
+                  📏 <bdi dir="ltr">{Number.isFinite(live.distCm) ? `~${Math.round(live.distCm)} cm` : "—"}</bdi> · {live.distSource === "estimated" ? t.distEst : live.distSource === "card" ? t.distCard : t.distMeas}
                 </div>
               )}
-              {modelsReady && (
+              {modelsReady && step === "card" && (
+                <div style={{ position: "absolute", bottom: 12, left: 0, right: 0, textAlign: "center" }}>
+                  <span style={{ background: cardState?.hint === "good" || cardState?.hint === "holdFlat" ? "rgba(16,185,129,.92)" : "rgba(15,23,42,.82)", color: "white", fontSize: 13, fontWeight: 600, padding: "7px 16px", borderRadius: 99 }}>
+                    {t.card.hints[cardState?.hint || "show"]}
+                  </span>
+                </div>
+              )}
+              {modelsReady && step !== "card" && (
                 <div style={{ position: "absolute", bottom: 12, left: 0, right: 0, textAlign: "center" }}>
                   <span style={{ background: checks?.ready ? "rgba(16,185,129,.92)" : "rgba(15,23,42,.82)", color: "white", fontSize: 13, fontWeight: 600, padding: "7px 16px", borderRadius: 99 }}>
                     {step === "capture"
@@ -447,7 +494,27 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
                 </div>
               )}
             </div>
-            {checks && (
+            {step === "card" && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 8, textAlign: "center" }}>
+                  {cardState?.phase === "flat" ? t.card.flat : t.card.views}
+                </div>
+                <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 8 }} aria-label={t.card.counter}>
+                  {Array.from({ length: NEED_VIEWS }, (_, i) => (
+                    <span key={i} style={{ width: 22, height: 8, borderRadius: 99, background: i < (cardState?.views || 0) ? "#10b981" : "rgba(148,163,184,.25)", transition: "background .2s" }} />
+                  ))}
+                </div>
+                {cardState?.error === "retry" && <div style={{ color: "#f59e0b", fontSize: 12, textAlign: "center", marginBottom: 6 }}>{t.card.retry}</div>}
+                {cardState?.phase === "flat" && (
+                  <button onClick={() => {
+                    const s = st.current; const cs = s.card.skipFlat();
+                    s.cardResult = cs.result; s.focal = cs.result.focalPx; s.focalSource = "card"; s.cameraTilt = null;
+                    storeFocal(s.camKey, cs.result.focalPx); setCardState(cs); setStep("setup");
+                  }} style={{ ...btn("none", C.text), width: "100%", border: `1px solid ${C.border}`, padding: "9px 0" }}>{t.card.skipFlat}</button>
+                )}
+              </div>
+            )}
+            {checks && step !== "card" && (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(100px,1fr))", gap: 6, marginBottom: 12 }}>
                 {checks.items.map(it => (
                   <div key={it.key} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 9px", borderRadius: 9, fontSize: 11.5,
@@ -456,15 +523,6 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
                     <span>{it.ok ? "●" : "○"}</span><span style={{ color: C.text }}>{t.checks[it.key]}</span>
                   </div>
                 ))}
-              </div>
-            )}
-            {step === "setup" && (
-              <div style={{ marginBottom: 8 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: C.text, marginBottom: 4 }}>{t.distLabel}</label>
-                <input type="number" inputMode="decimal" min="20" max="150" value={knownDistanceCm} placeholder="55"
-                  onChange={e => setKnownDistanceCm(e.target.value)}
-                  style={{ width: "100%", boxSizing: "border-box", background: "rgba(148,163,184,.08)", border: `1px solid ${C.border}`, borderRadius: 9, padding: "9px 12px", fontSize: 14, color: C.text }} />
-                <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>{t.distHint}</div>
               </div>
             )}
             {error && <div style={{ color: "#ef4444", fontSize: 12, margin: "8px 0", textAlign: "center" }}>{error}</div>}
@@ -548,6 +606,18 @@ function frameLuma(video, ref) {
     for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
     return sum / (d.length / 4);
   } catch { return NaN; }
+}
+
+function drawTag(canvas, tag, W, H, good) {
+  if (!canvas || !W) return;
+  if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+  if (!tag) return;
+  ctx.save();
+  ctx.strokeStyle = good ? "#10b981" : "#f59e0b"; ctx.lineWidth = Math.max(3, W / 300);
+  ctx.beginPath(); tag.corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke();
+  ctx.restore();
 }
 
 function draw(canvas, pose, W, H, ready, progress) {
