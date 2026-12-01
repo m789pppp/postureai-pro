@@ -9,9 +9,11 @@ if (typeof window !== 'undefined') {
   });
 }
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, startTransition } from "react";
-import { API_BASE_URL, apiHealthCheck } from "./config/api.js";
+import { API_BASE_URL } from "./config/api.js";
 import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent } from "./lib/consent.js";
 import { decimate, sessionTrend, NON_POSTURAL_METRICS } from "./lib/clinicalMetrics.js";
+import { createSessionAggregator } from "./lib/sessionFindings.js";
+import { createSlumpTracker, slumpMetric } from "./features/analysis/slumpModel.js";
 import {
   auth, db, signInGoogle, getGoogleRedirectResult, signInEmail, signUpEmail, logOut, resetPassword,
   onAuthStateChanged, createUserProfile, getUserProfile,
@@ -30,25 +32,20 @@ const TherapistMarketplace = lazy(()=>import("./TherapistMarketplace.jsx").then(
 const SymptomCorrelation = lazy(()=>import("./SymptomCorrelation.jsx").then(m=>({default:m.SymptomCorrelation})));
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { CalibrationWizard, useCalibration } from "./PostureCalibration.jsx";
-import { BreakTimer, useBreakTimer, useScoreSmoothing, useSoundFeedback, usePainPrediction } from "./PostureUtils.jsx";
+import { useBreakTimer, useScoreSmoothing, useSoundFeedback, usePainPrediction } from "./PostureUtils.jsx";
 import { AICoach } from "./AICoach.jsx";
 import { preloadAIInsights } from "./aiPreloader.js";
-import { NotificationsHub, useNotifications } from "./NotificationsHub.jsx";
+import { NotificationsHub } from "./NotificationsHub.jsx";
 import { OnboardingWizard } from "./OnboardingWizard.jsx";
 const GamificationPanel = lazy(()=>import("./Gamification.jsx").then(m=>({default:m.GamificationPanel})));
-import { BillingModal, PLANS } from "./Billing.jsx";
-import { AnalysisAPI, ReportAPI, EmailAPI, EnterpriseAPI, AdminAPI, AIAPI, PaymentAPI, NotifyAPI, FamilyAPI, apiFetch } from "./services/api.js";
+import { BillingModal } from "./Billing.jsx";
+import { AnalysisAPI, EmailAPI, PaymentAPI, FamilyAPI, apiFetch } from "./services/api.js";
 import { geminiAnalysis as _aiAnalysis } from "./gemini.js";
 import { getLocalAIStatus, onLocalAIStatus } from "./localAI.js";
-import { useToasts, useOnline, useKeyboardShortcut } from "./hooks/index.js";
-import { Toasts, Ring, MetRow, Skeleton, TierBadge, EmptyState, Btn, BarChart, OfflineBanner, SessionDetailModal, ModalPortal } from "./ui/index.jsx";
-import {
-  LT, Icon, IconBtn, Btn as LiveBtn, StatusPill, SectionCard, StatTile, MetricRow,
-  LiveHeader, ScoreGauge, AICoachCard, CameraFrame, CameraOverlay, OverlayCard, StartingRing,
-  CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha,
-  Switch, SettingsRow, SettingsDivider,
-} from "./LiveUI.jsx";
-import { gradeScore, gradeScoreAr, gradeContext, scoreColor, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions } from "./features/analysis/postureEngine.js";
+import { useToasts, useOnline } from "./hooks/index.js";
+import { Toasts, EmptyState, Btn, BarChart, OfflineBanner, ModalPortal } from "./ui/index.jsx";
+import { LT, Icon, Btn as LiveBtn, SectionCard, StatTile, LiveHeader, ScoreGauge, AICoachCard, CameraOverlay, StartingRing, CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha, Switch, SettingsRow, SettingsDivider } from "./LiveUI.jsx";
+import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions } from "./features/analysis/postureEngine.js";
 import { speakCoach, setVoiceCoachEnabled, stopSpeaking, isVoiceCoachEnabled, primeSpeech, hasVoiceFor, resetSpeechCooldown } from "./lib/voiceCoach.js";
 // Rendered inline in the Live session-settings panel (and, as a full card, on
 // the account settings page) so the coach's accent/voice/speed are reachable
@@ -68,9 +65,8 @@ import { tierAtLeast, qualityFor } from "./lib/tierQuality.js";
 import { EnterpriseAdminTools }from "./EnterpriseAdminTools.jsx";
 import LandingPageV7 from "./LandingPageV7.jsx";
 import { DemoWelcome, DemoDashboard, clearDemoOnExit } from "./DemoModeUI.jsx";
-import { saveDemoSession } from "./DemoMode.js";
 const Landing = LandingPageV7; // alias so <Landing> works
-import { CompanyOnboarding, CompanyBar, useCompany } from "./CompanySystem.jsx";
+import { CompanyOnboarding, useCompany } from "./CompanySystem.jsx";
 import { handleSSORedirect } from "./EnterpriseSSO.jsx";
 // initSentry moved to sentry.js (V12)
 const CertBadgeModal = lazy(()=>import("./CertificatePage.jsx").then(m=>({default:m.CertBadgeModal})));
@@ -89,18 +85,15 @@ import { drawFaceBlur } from "./lib/faceBlur.js";
 import AccountSwitcher from "./AccountSwitcher.jsx";
 import PricingPage from "./PricingPage.jsx";
 import InviteAccept from "./InviteAccept.jsx";
-import { NotFound } from "./ErrorPage.jsx";
 import SessionComparison from "./SessionComparison.jsx";
 import TrendChart from "./TrendChart.jsx";
 import { ShareCard }        from "./ShareCard.jsx";
-import { CookieConsent, LegalFooter } from "./LegalCompliance.jsx";
 import { QAAccuracyTest } from "./QAAccuracyTest.jsx";
-import { ProductTour, TourTrigger } from "./ProductTour.jsx";
+import { ProductTour } from "./ProductTour.jsx";
 import AnnouncementsBar    from "./AnnouncementsBar.jsx";
 import SecurityCenter       from "./SecurityCenter.jsx";
 import FeatureFlags         from "./FeatureFlags.jsx";
 import OnboardingAnalytics  from "./OnboardingAnalytics.jsx";
-import { initSentry, identifyUser, captureError } from "./sentry.js";
 import { AccountActivity } from "./AccountActivity.jsx";
 // ── Merged from v13 & v18 ─────────────────────────────────────────
 import { HelpCenter }     from "./HelpCenter.jsx";
@@ -108,7 +101,37 @@ import { APIChangelog }   from "./APIChangelog.jsx";
 import EmbedWidget        from "./EmbedWidget.jsx";
 // Live precision layer: RTMW-x + Face Landmarker fusion, iris distance, exposure, confidence.
 import { createLiveEnhancer } from "./features/analysis/liveEnhancer.js";
+import { createVisionClient } from "./features/analysis/visionClient.js";
+import { createRateController } from "./features/analysis/analysisRate.js";
+import { pipelineId } from "./features/analysis/pipelineInfo.js";
+import { experimentEnabled, activeExperiments } from "./features/analysis/experiments.js";
+import { diagInstall, diagFrame, diagSet } from "./features/analysis/diag.js";
+const DiagPanel = lazy(() => import("./features/analysis/DiagPanel.jsx"));
+const HEAD3D = experimentEnabled("head3d");
+const EXP_WORKER = experimentEnabled("worker");
+const EXP_ADAPTIVE = experimentEnabled("adaptive");
+// "diag": an on-screen readout for testers to copy when they report a problem (diag.js)
+const EXP_DIAG = experimentEnabled("diag");
+// Live HUD risk rows read the engine's own severity instead of score bands.
+const EXP_SEVLABEL = experimentEnabled("sevlabel");
+// Shoulders pinned to the bottom of the frame are unmeasured, not a shrug.
+const EXP_EDGE = experimentEnabled("edge");
+const EXP_SCOREV2 = experimentEnabled("scorev2");
+// Forward-head readings past 15 cm are unmeasured, not Critical.
+const EXP_FHPGUARD = experimentEnabled("fhpguard");
+// A whole-trunk side lean is one spine-lean finding, not three neck/shoulder ones.
+const EXP_TRUNKLEAN = experimentEnabled("trunklean");
+// The score is capped at 84 while a moderate fault lasts (head3d turns this on too).
+const EXP_MODCAP = experimentEnabled("modcap");
+// Experimental learned layer for slumped-back / leaning-in postures (synthetic-trained).
+const EXP_SLUMP = experimentEnabled("slump");
+// A head tilt is not a one-sided shrug.
+const EXP_TILTGUARD = experimentEnabled("tiltguard");
+if (EXP_DIAG) diagInstall();
 import PrecisionHud from "./features/analysis/PrecisionHud.jsx";
+import { buildLiveMeasurements, measurementValues } from "./features/analysis/liveMeasurements.js";
+import { createScoreV2, SCORE_VERSION } from "./features/analysis/scoreV2.js";
+import { createSessionRecorder, researchModeOn } from "./features/analysis/sessionRecorder.js";
 
 // API URL: set VITE_API_URL in .env.local for production
 // Example: VITE_API_URL=https://your-backend.example.com/api
@@ -128,7 +151,7 @@ const TR = {
 // Annual = 20% discount (2 months free) — applied at checkout, not stored here
 // ══════════════════════════════════════════════════════════════════
 const ALLOW_FRAME_UPLOAD = false; // Camera images stay on the device. Guarded by claims.test.mjs.
-const COUPONS = {}; // Coupons validated server-side via /api/coupon/validate
+ // Coupons validated server-side via /api/coupon/validate
 
 // ── B2C Pricing (Egypt + Gulf) ────────────────────────────────────
 // Egypt: Kashier in EGP | Gulf/Global: Stripe in USD
@@ -250,21 +273,10 @@ for(const k in B2B_TIERS){
 }
 
 // Helper: is this a B2B tier ID?
-const isB2BTier = (id) => id && id.startsWith("b2b_");
 // Helper: is this a B2C tier ID?
-const isB2CTier = (id) => id && !id.startsWith("b2b_");
 
 // ── Currency-aware price getter ──────────────────────────────────
 // region: "EG" → EGP, anything else (Gulf/intl) → USD
-function getTierPrice(tierId, period="monthly", region="EG"){
-  const t = TIERS[tierId];
-  if(!t) return null;
-  const currency = region==="EG" ? "egp" : "usd";
-  return t[`price_${currency}_${period}`];
-}
-function getCurrencySymbol(region="EG"){
-  return region==="EG" ? "EGP" : "USD";
-}
 
 // ── Tier ID normaliser ──────────────────────────────────────────────
 const TIER_NORMALIZE={
@@ -283,18 +295,6 @@ const TIER_NORMALIZE={
 const normalizeTier=(t)=>{const k=String(t||"").toLowerCase().trim();return TIER_NORMALIZE[k]||k||"standard";};
 
 // ── Payment Methods — Kashier ─────────────────────────────────────
-const PAY_METHODS = [
-  {id:"visa_card",   name:"Visa / Mastercard", nameAr:"فيزا / ماستركارد",
-   icon:"💳", color:"#1a56db", instant:true,
-   desc:"Activated immediately after payment",
-   descAr:"يُفعَّل الاشتراك فور الدفع",
-   type:"card"},
-  {id:"vodafone_cash", name:"Vodafone Cash",  nameAr:"Vodafone Cash",
-   icon:"📱", color:"#e4002b", instant:true,
-   desc:"Pay via Kashier Vodafone Cash wallet",
-   descAr:"ادفع عبر Vodafone Cash بـ Kashier",
-   type:"wallet"},
-];
 
 // Personal/individual users share the same TIERS pricing as companies —
 // acct_type ("individual" vs "company") determines seat count display only.
@@ -324,7 +324,6 @@ const LIGHT = {bg:"#f1f5f9",card:"#ffffff",card2:"#f8fafc",border:"rgba(100,116,
 // ── Helpers ───────────────────────────────────────────────────────
 const sc    = v => v>=70?"#4FAE8E":v>=55?"#D6A24C":"#C6604F"; // aligned to gradeScore's tier boundaries (85/70/55/40) — see postureEngine.js
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
-const LM = {NOSE:0,L_EYE:2,R_EYE:5,L_EAR:7,R_EAR:8,L_SHOULDER:11,R_SHOULDER:12,L_HIP:23,R_HIP:24,L_KNEE:25,R_KNEE:26,L_ANKLE:27,R_ANKLE:28};
 // ── API wrappers (use service layer with auth) ────────────────────
 async function askGemini(prompt){
   try{
@@ -333,37 +332,12 @@ async function askGemini(prompt){
   }catch{return null;}
 }
 
-async function initKashier({tier,user_email,user_name,billing,uid="",coupon_code,discount_code,discount_pct=0}){
-  try{
-    const {getAuthToken} = await import("./firebase.js");
-    const tok = await getAuthToken().catch(()=>null);
-    const r = await fetch("/api/kashier/create-order",{
-      method:"POST",
-      headers:{"Content-Type":"application/json",...(tok?{Authorization:"Bearer "+tok}:{})},
-      body:JSON.stringify({
-        tier, billing, uid,
-        coupon_code: coupon_code||undefined,
-        discount_code: discount_code||undefined,
-        discount_pct: discount_pct||0,
-        billing_data:{
-          email:user_email,
-          first_name:user_name?.split(" ")[0]||"Customer",
-          last_name:user_name?.split(" ").slice(1).join(" ")||"",
-        }
-      })
-    });
-    const d = await r.json();
-    if(d?.redirect_url) return{type:"redirect",url:d.redirect_url,creditApplied:d.credit_applied_egp||0};
-    if(d?.error) console.error("Kashier error:",d.error);
-  }catch(e){console.error("Kashier:",e);}
-  return null;
-}
 
 // ── Local MediaPipe analysis (adapters for postureEngine result shape) ────
-function analyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,calib){
+function analyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,calib,ext){
   // postureEngine returns {score, metrics, alerts, recommendations, detected, lms(named), raw}
   // App expects  {overall, distCm, lo, hi, metrics, lms(landmark refs), raw}
-  const eng = _engAnalyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,calib);
+  const eng = _engAnalyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,calib,ext);
   if(!eng) return null;
   const dist = eng.metrics?.screen_distance;
   // lo/hi come from engine (no duplication)
@@ -560,6 +534,7 @@ function _angle3pt(a,b,c){
 // `detectedConditions` blocks for the exact source strings this must match.
 const METRIC_LABEL_AR = {
   neck_lean:          "ميل الرقبة",
+  slump_posture:       "قعدة مرخية",
   head_tilt:           "ميل الرأس",
   shoulder_level:      "توازن الكتفين",
   spine_lean:          "ميل العمود الفقري",
@@ -572,19 +547,6 @@ const METRIC_LABEL_AR = {
   monitor_height:      "ارتفاع الشاشة",
   torso_flexion:       "انحناء الجذع للأمام",
   trunk_rotation:      "التفاف الجذع",
-};
-const CONDITION_NAME_AR = {
-  "Neck Lean":          "ميل الرقبة",
-  "Forward Head":       "بروز الرأس للأمام",
-  "Head Tilt":          "ميل الرأس",
-  "Shoulder Imbalance": "عدم توازن الكتفين",
-  "Rounded Shoulders":  "انحناء الكتفين",
-  "Spine Lean":         "ميل العمود الفقري",
-  "Shoulder Elevation": "ارتفاع الكتفين",
-  "Monitor/Gaze Angle": "زاوية الشاشة/النظر",
-  "Hand/Chin Prop":     "إسناد اليد على الذقن",
-  "Forward Slouch":     "انحناء للأمام",
-  "Trunk Rotation":     "التفاف الجذع",
 };
 
 // Pick the single most actionable correction cue from the current analysis —
@@ -918,25 +880,6 @@ function _roundRect(ctx,x,y,w,h,r){
 
 
 // ── Onboarding Tour ───────────────────────────────────────────────
-function Onboard({cs,t,done}){
-  const[step,setStep]=useState(0);
-  const steps=[{e:"◈",ti:t.ob1,d:t.ob1d},{e:"📊",ti:t.ob2,d:t.ob2d},{e:"📷",ti:t.ob3,d:t.ob3d},{e:"🚀",ti:t.ob4,d:t.ob4d}];
-  const s=steps[step];
-  return <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.50)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:8888}}>
-    <div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:20,padding:36,maxWidth:400,width:"90%",textAlign:"center"}}>
-      <div style={{fontSize:48,marginBottom:14}}>{s.e}</div>
-      <div style={{fontSize:17,fontWeight:700,color:cs.text,marginBottom:10}}>{s.ti}</div>
-      <div style={{fontSize:13,color:cs.muted,lineHeight:1.7,marginBottom:24}}>{s.d}</div>
-      <div style={{display:"flex",justifyContent:"center",gap:6,marginBottom:22}}>
-        {steps.map((_,i)=><div key={i} style={{width:i===step?20:7,height:7,borderRadius:99,background:i===step?"#1a56db":"rgba(148,163,184,.2)",transition:"all .3s"}}/>)}
-      </div>
-      <div style={{display:"flex",gap:10,justifyContent:"center"}}>
-        <button onClick={done} style={{background:"none",border:`0.5px solid ${cs.border}`,borderRadius:9,padding:"9px 18px",fontSize:12,color:cs.muted,cursor:"pointer"}}>{t.skip}</button>
-        {step<steps.length-1?<Btn cs={cs} onClick={()=>setStep(step+1)}>{t.next}</Btn>:<Btn cs={cs} onClick={done}>{t.finish}</Btn>}
-      </div>
-    </div>
-  </div>;
-}
 
 
 // ── Auth ──────────────────────────────────────────────────────────
@@ -1056,7 +999,7 @@ function Auth({cs,t,darkMode,setDarkMode,lang,setLang,onAuth}){
 
         {/* Logo */}
         <div style={{textAlign:"center",marginBottom:24}}>
-          <div style={{width:48,height:48,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:13,display:"flex",alignItems:"center",justifyContent:"center",fontSize:23,margin:"0 auto 10px",boxShadow:"0 8px 24px rgba(26,86,219,.3)"}}>◈</div>
+          <div style={{width:48,height:48,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:13,display:"flex",alignItems:"center",justifyContent:"center",fontSize:23,margin:"0 auto 10px",boxShadow:"0 8px 24px rgba(26,86,219,.3)"}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
           <div style={{fontSize:20,fontWeight:700,color:cs.text}}>{t.appName}</div>
           <div style={{fontSize:11,color:cs.muted,marginTop:3}}>{t.tagline}</div>
         </div>
@@ -1154,149 +1097,8 @@ function Auth({cs,t,darkMode,setDarkMode,lang,setLang,onAuth}){
 }
 
 // ── Waiting Page ──────────────────────────────────────────────────
-function Waiting({paymentId,payMethod,amount,tier,refCode,onSuccess,cs,t}){
-  const[status,setStatus]=useState("pending"),[payData,setPayData]=useState(null);
-  useEffect(()=>{const unsub=listenToPayment(paymentId,d=>{setPayData(d);if(d.status==="confirmed"){setStatus("confirmed");onSuccess();}else if(d.status==="rejected")setStatus("rejected");});return unsub;},[paymentId]);
-  const pm=PAY_METHODS.find(p=>p.id===payMethod),tierInfo=TIERS[tier];
-  return <div style={{minHeight:"100vh",background:cs.bg,display:"flex",alignItems:"center",justifyContent:"center",padding:24,fontFamily:"'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif"}}>
-    <div style={{maxWidth:480,width:"100%"}}>
-      {status==="confirmed"?(<div style={{background:cs.card,border:"0.5px solid rgba(79,174,142,.4)",borderRadius:16,padding:36,textAlign:"center"}}>
-        <div style={{fontSize:52,marginBottom:12}}>✅</div>
-        <div style={{fontSize:20,fontWeight:700,color:cs.text,marginBottom:8}}>{t.payOK}</div>
-        <div style={{fontSize:13,color:cs.muted}}>{t.planActive} {tierInfo?.name}</div>
-      </div>):status==="rejected"?(<div style={{background:cs.card,border:"0.5px solid rgba(198,96,79,.4)",borderRadius:16,padding:36,textAlign:"center"}}>
-        <div style={{fontSize:52,marginBottom:12}}>❌</div>
-        <div style={{fontSize:20,fontWeight:700,color:cs.text,marginBottom:8}}>{t.payFail}</div>
-        <div style={{fontSize:12,color:cs.muted,marginBottom:16}}>{payData?.reject_reason||"Not verified"}</div>
-        <Btn cs={cs} onClick={()=>window.location.reload()}>{t.tryAgain}</Btn>
-      </div>):(<div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:16,padding:24}}>
-        <div style={{textAlign:"center",marginBottom:20}}>
-          <div style={{width:50,height:50,border:"3px solid rgba(214,162,76,.3)",borderTop:"3px solid #D6A24C",borderRadius:"50%",margin:"0 auto 12px",animation:"spin 1.2s linear infinite"}}/>
-          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-          <div style={{fontSize:16,fontWeight:700,color:cs.text,marginBottom:4}}>{t.waitConfirm}</div>
-          <div style={{fontSize:11,color:cs.muted}}>{t.adminReview}</div>
-        </div>
-        <div style={{background:"rgba(148,163,184,.05)",border:`0.5px solid ${cs.border}`,borderRadius:10,padding:14,marginBottom:12}}>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-            {[["Plan",tierInfo?.name],["Amount",`${amount?.toLocaleString()} EGP`],["Method",pm?.name],["Reference",refCode]].map(([k,v])=>(
-              <div key={k}><div style={{fontSize:9,color:cs.muted,textTransform:"uppercase",marginBottom:2}}>{k}</div><div style={{fontSize:12,fontWeight:600,color:cs.text,fontFamily:k==="Reference"?"monospace":undefined}}>{v}</div></div>
-            ))}
-          </div>
-        </div>
-        <div style={{fontSize:11,color:cs.muted,lineHeight:1.7}}>
-          {pm?.number&&<><strong style={{color:cs.text}}>📱 {pm.number}</strong><br/></>}
-          {pm?.ipa&&<><strong style={{color:cs.text}}>⚡ {pm.ipa}</strong><br/></>}
-          <strong style={{color:"#fcd34d"}}>Ref: {refCode}</strong><br/>
-          <span style={{fontSize:10}}>Send proof: <strong>{SUPPORT_EMAIL}</strong> · WhatsApp: <strong>{ADMIN_PHONE}</strong></span>
-        </div>
-      </div>)}
-    </div>
-  </div>;
-}
 
 // ── Profile Page ──────────────────────────────────────────────────
-function Profile({user,profile,sessions,cs,t,onBack,onSave,addToast,lang}){
-  const isAr=lang==="ar";
-  const[name,setName]=useState(profile?.name||"");
-  const[company,setCompany]=useState(profile?.company||"");
-  const[saving,setSaving]=useState(false);
-  const[refStats,setRefStats]=useState(null);
-  const[showReferralProgram,setShowReferralProgram]=useState(false);
-  const[showIntegrationsHub,setShowIntegrationsHub]=useState(false);
-  const[viewSession,setViewSession]=useState(null);
-  const isElite=tierAtLeast(profile?.tier,"elite");
-  useEffect(()=>{ getReferralStats(user.uid).then(setRefStats).catch(()=>{}); },[user.uid]);
-  const refLink=refStats?.ref_code?`${window.location.origin}?ref=${refStats.ref_code}`:"";
-  // BUG FIX: these used to be derived from `sessions` (the capped
-  // 50-session array), not the authoritative persistent counters that
-  // firebase.js's saveSession() already maintains on every save. Any user
-  // with more than 50 lifetime sessions saw "Total Sessions: 50" frozen
-  // forever, and an average computed only over their 50 most recent
-  // sessions instead of their true lifetime average.
-  const totalSessions=profile?.sessions_count ?? sessions?.length ?? 0;
-  const avgScore=profile?.avg_score ?? (sessions?.length?Math.round(sessions?.reduce((a,s)=>a+(s.avg_score||0),0)/sessions?.length):0);
-  const inp={width:"100%",background:cs.inp,border:`0.5px solid ${cs.inpB}`,borderRadius:9,padding:"11px 14px",fontSize:13,color:cs.text,outline:"none",boxSizing:"border-box",marginBottom:12};
-  async function save(){
-    setSaving(true);
-    try{
-      await updateUserProfile(user.uid,{name:name.trim(),company:company.trim()});
-      onSave({...profile,name:name.trim(),company:company.trim()});addToast(t.save+" ✓","success");
-    }catch{addToast(isAr?"خطأ في الحفظ":"Error saving","error");}
-    setSaving(false);
-  }
-  return <div style={{minHeight:"100vh",background:cs.bg,fontFamily:"'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif",overflowY:"auto"}}>
-    <div style={{maxWidth:700,margin:"0 auto",padding:"26px 18px 52px"}}>
-      <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:24}}>
-        <button onClick={onBack} style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:7,padding:"7px 14px",fontSize:11,color:cs.muted,cursor:"pointer"}}>{t.backToApp}</button>
-        <div style={{fontSize:15,fontWeight:700,color:cs.text}}>👤 {t.profile}</div>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:13,marginBottom:13}}>
-        <div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:13,padding:20}}>
-          <div style={{fontSize:12,fontWeight:700,color:cs.text,marginBottom:14}}>{t.editProfile}</div>
-          <div style={{width:58,height:58,borderRadius:"50%",background:"linear-gradient(135deg,#1a56db,#0891b2)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,color:"white",margin:"0 auto 12px"}}>{(profile?.name||user.email||"U")[0].toUpperCase()}</div>
-          <div style={{fontSize:11,color:cs.muted,textAlign:"center",marginBottom:16}}>{user.email}</div>
-          <input value={name} onChange={e=>setName(e.target.value)} placeholder={t.fullName} style={inp}/>
-          <input value={company} onChange={e=>setCompany(e.target.value)} placeholder={t.company} style={inp}/>
-          <Btn cs={cs} style={{width:"100%"}} onClick={save} disabled={saving}>{saving?(isAr?"جاري الحفظ...":"Saving..."):t.save}</Btn>
-        </div>
-        <div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:13,padding:20}}>
-          <div style={{fontSize:12,fontWeight:700,color:cs.text,marginBottom:14}}>{t.profileStats||"Statistics"}</div>
-          {[[t.totalSess,totalSessions],[t.avgScore,avgScore+"/100"],[t.planLabel||"Plan",qualityFor(profile?.tier).label[isAr?"ar":"en"]],[t.memberSince,profile?.created_at?.toDate?.()?.toLocaleDateString?.()||"—"]].map(([k,v])=>(
-            <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"9px 0",borderBottom:`0.5px solid ${cs.border}`}}>
-              <span style={{fontSize:12,color:cs.muted}}>{k}</span><span style={{fontSize:12,fontWeight:600,color:cs.text}}>{v}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:13,padding:20,marginBottom:13}}>
-        <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:11}}>
-          <span style={{fontSize:20}}>🤝</span>
-          <div><div style={{fontSize:12,fontWeight:700,color:cs.text}}>{t.referral}</div><div style={{fontSize:11,color:cs.muted}}>{t.referralDesc}</div></div>
-        </div>
-        <div style={{display:"flex",gap:7,marginBottom:refStats?.credits>0?8:0}}>
-          <div style={{flex:1,background:cs.inp,border:`0.5px solid ${cs.inpB}`,borderRadius:8,padding:"8px 11px",fontSize:10,color:cs.muted,fontFamily:"monospace",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{refLink||"…"}</div>
-          <Btn cs={cs} onClick={()=>{navigator.clipboard.writeText(refLink);addToast(t.copied,"success");}} disabled={!refLink} style={{padding:"8px 13px",fontSize:11,flexShrink:0}}>{t.copyLink}</Btn>
-          <Btn cs={cs} onClick={()=>setShowReferralProgram(true)} style={{padding:"8px 13px",fontSize:11,flexShrink:0}}>{isAr?"التفاصيل":"Details"}</Btn>
-        </div>
-        {refStats?.credits>0&&<div style={{fontSize:11,color:"#4FAE8E",fontWeight:700}}>💰 {refStats.credits} EGP {isAr?"رصيد متاح":"credit available"}</div>}
-      </div>
-      {showReferralProgram&&<ErrorBoundary key="referralprogram"><Suspense fallback={null}><ReferralProgram profile={profile} cs={cs} lang={lang} onClose={()=>setShowReferralProgram(false)}/></Suspense></ErrorBoundary>}
-      <div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:13,padding:20,marginBottom:13}}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-          <div style={{display:"flex",alignItems:"center",gap:9}}>
-            <span style={{fontSize:20}}>🔌</span>
-            <div><div style={{fontSize:12,fontWeight:700,color:cs.text}}>{isAr?"التكاملات":"Integrations"}</div><div style={{fontSize:11,color:cs.muted}}>{isAr?"Slack، Teams، Zapier، Webhooks وأكتر":"Slack, Teams, Zapier, Webhooks & more"}</div></div>
-          </div>
-          <Btn cs={cs} onClick={()=>setShowIntegrationsHub(true)} style={{padding:"8px 13px",fontSize:11,flexShrink:0}}>{isAr?"فتح":"Open"}</Btn>
-        </div>
-      </div>
-      {showIntegrationsHub&&<ErrorBoundary key="integrationshub"><Suspense fallback={null}><IntegrationsHub profile={profile} cs={cs} lang={lang} onClose={()=>setShowIntegrationsHub(false)}/></Suspense></ErrorBoundary>}
-      {sessions?.length>0&&<div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:13,padding:20,marginBottom:13}}>
-        <div style={{fontSize:12,fontWeight:700,color:cs.text,marginBottom:13}}>{t.sessionHist||"Session History"}</div>
-        <BarChart data={sessions?.slice(0,10).reverse().map((s,i)=>({l:`S${i+1}`,v:s.avg_score||0}))} color="#1a56db" cs={cs}/>
-        <div style={{marginTop:13,display:"grid",gap:5}}>
-          {sessions?.slice(0,5).map((s,i)=>(
-            <div key={i} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",borderBottom:`0.5px solid ${cs.border}`}}>
-              <div style={{width:7,height:7,borderRadius:"50%",background:sc(s.avg_score||0),flexShrink:0}}/>
-              <span style={{fontSize:10,color:cs.muted,flex:1}}>{s.created_at?.toDate?.()?.toLocaleDateString?.()}</span>
-              <span style={{fontSize:10,color:cs.muted}}>{s.mode} · {s.tier}</span>
-              <span style={{fontSize:11,fontWeight:700,color:sc(s.avg_score||0)}}>{s.avg_score||0}/100</span>
-              {isElite
-                ? <button onClick={()=>setViewSession(s)} title={isAr?"كل بيانات الجلسة":"Full session data"}
-                    style={{background:"none",border:"none",color:cs.muted,cursor:"pointer",fontSize:13,padding:2}}
-                    aria-label={isAr?"عرض تفاصيل الجلسة":"View session details"}>ℹ️</button>
-                : <span title={isAr?"متاح لأعضاء Elite فقط":"Elite members only"}
-                    style={{fontSize:11,opacity:.35}}>🔒</span>}
-            </div>
-          ))}
-        </div>
-      </div>}
-      {viewSession&&<SessionDetailModal session={viewSession} allSessions={sessions} profile={profile} cs={cs} isAr={isAr} addToast={addToast} onClose={()=>setViewSession(null)}/>}
-      {/* Cancel Subscription */}
-      {profile?.tier&&profile.tier!=="standard"&&<CancelSubscriptionCard profile={profile} user={user} cs={cs} addToast={addToast} isAr={isAr}/>}
-    </div>
-  </div>;
-}
 
 // ── Payment Success / Cancelled Screen ───────────────────────────
 function PaymentResultScreen({result, cs, lang, onContinue}){
@@ -1346,50 +1148,6 @@ function PaymentResultScreen({result, cs, lang, onContinue}){
 }
 
 // ── Cancel Subscription — inline confirm (no window.confirm) ──────
-function CancelSubscriptionCard({profile,user,cs,addToast,isAr}){
-  const[step,setStep]=useState(0); // 0=idle 1=confirm 2=done
-  const[loading,setLoading]=useState(false);
-  const t={
-    title:   isAr?"⚠️ إلغاء الاشتراك":"⚠️ Cancel Subscription",
-    desc:    isAr?`سيتم إلغاء خطة ${profile.tier}. ستحتفظ بالوصول حتى نهاية فترة الفوترة ثم تعود للخطة المجانية.`:`Your ${profile.tier} plan will be cancelled. You'll keep access until the end of your billing period, then revert to Standard.`,
-    btn:     isAr?"إلغاء الاشتراك":"Cancel subscription",
-    sure:    isAr?"هل أنت متأكد؟ هذا لا يمكن التراجع عنه.":"Are you sure? This cannot be undone.",
-    confirm: isAr?"تأكيد الإلغاء":"Yes, cancel",
-    back:    isAr?"لا، ابقَ":"No, keep it",
-    done:    isAr?"تم إرسال طلب الإلغاء — سيتم المعالجة خلال 24 ساعة":"Cancellation request sent — admin will process within 24h",
-  };
-  const doCancel=async()=>{
-    setLoading(true);
-    try{
-      EmailAPI.invoice({email:user.email,name:profile?.name||"",tier:profile?.tier||"",amount:0,billing:"cancelled",ref:"CANCEL-"+Date.now()}).catch(e=>console.warn("[Email]",e.message));
-    }catch(e){ console.warn("[cancel] email failed:",e?.code||e?.message); }
-    addToast(t.done,"info");
-    setStep(2);
-    setLoading(false);
-  };
-  if(step===2)return(
-    <div style={{background:"rgba(79,174,142,.05)",border:"0.5px solid rgba(79,174,142,.2)",borderRadius:13,padding:16,marginBottom:13,textAlign:"center"}}>
-      <div style={{fontSize:20,marginBottom:6}}>✓</div>
-      <div style={{fontSize:12,color:"#6ee7b7"}}>{t.done}</div>
-    </div>
-  );
-  return(
-    <div style={{background:"rgba(198,96,79,.04)",border:"0.5px solid rgba(198,96,79,.2)",borderRadius:13,padding:18,marginBottom:13}}>
-      <div style={{fontSize:12,fontWeight:700,color:"#fca5a5",marginBottom:6}}>{t.title}</div>
-      <div style={{fontSize:11,color:cs.muted,marginBottom:12,lineHeight:1.6}}>{t.desc}</div>
-      {step===0&&<button onClick={()=>setStep(1)} style={{background:"rgba(198,96,79,.1)",border:"0.5px solid rgba(198,96,79,.3)",borderRadius:8,padding:"8px 16px",fontSize:11,color:"#fca5a5",cursor:"pointer",fontWeight:600}}>{t.btn}</button>}
-      {step===1&&<div>
-        <div style={{fontSize:12,fontWeight:600,color:"#fca5a5",marginBottom:10}}>{t.sure}</div>
-        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-          <button onClick={()=>setStep(0)} style={{background:"rgba(148,163,184,.1)",border:"0.5px solid rgba(148,163,184,.2)",borderRadius:8,padding:"8px 14px",fontSize:11,color:cs.muted,cursor:"pointer",fontWeight:600}}>{t.back}</button>
-          <button onClick={doCancel} disabled={loading} style={{background:"rgba(198,96,79,.15)",border:"0.5px solid rgba(198,96,79,.4)",borderRadius:8,padding:"8px 14px",fontSize:11,color:"#fca5a5",cursor:loading?"not-allowed":"pointer",fontWeight:700,opacity:loading?.7:1}}>
-            {loading?"...":`${t.confirm}`}
-          </button>
-        </div>
-      </div>}
-    </div>
-  );
-}
 
 // ── Leaderboard ───────────────────────────────────────────────────
 function Leaderboard({users,cs,t,onBack,lang}){
@@ -1573,7 +1331,7 @@ function Admin({adminUser,cs,t,onBack,addToast,lang}){
 
     <div style={{padding:"12px 19px",borderBottom:`0.5px solid ${cs.border}`,display:"flex",alignItems:"center",justifyContent:"space-between",background:cs.card}}>
       <div style={{display:"flex",alignItems:"center",gap:9}}>
-        <div style={{width:25,height:25,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:6,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13}}>◈</div>
+        <div style={{width:25,height:25,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:6,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
         <div><div style={{fontSize:12,fontWeight:700}}>Posmoz Admin</div><div style={{fontSize:9,color:cs.muted}}>{adminUser?.email}</div></div>
       </div>
       <div style={{display:"flex",gap:9,alignItems:"center"}}>
@@ -1681,303 +1439,6 @@ function Admin({adminUser,cs,t,onBack,addToast,lang}){
 // production is PricingPage.jsx (a separate file), reached via page==="pricing".
 // Kept here rather than deleted in case it's intentionally staged for a future
 // flow — but do not assume changes here affect what users see today.
-function Pricing({user,profile,cs,t,onBack,onPaid,initialPlan,initialBilling,addToast,lang}){
-  const isAr=lang==="ar";
-  const[selTier,setSelTier]=useState(initialPlan||"professional");
-  const[billing,setBilling]=useState(initialBilling||"monthly");
-  const[seats,setSeats]=useState(profile?.seats||25);
-  const[payMethod,setPayMethod]=useState("visa_card");
-  const[step,setStep]=useState(initialPlan?"method":"plan");
-  const[paymentId,setPaymentId]=useState(null);
-  const[proc,setProc]=useState(false);
-  const[aiTip,setAiTip]=useState(null);
-  const[kashierUrl,setKashierUrl]=useState(null);
-  const[walletNumber,setWalletNumber]=useState("");
-  const[walletStep,setWalletStep]=useState(false);
-  const[coupon,setCoupon]=useState("");
-  const[couponData,setCouponData]=useState(null);
-  const[couponErr,setCouponErr]=useState("");
-  const[couponChecking,setCouponChecking]=useState(false);
-  // Referral credit (EGP, from a prior /api/referral/track welcome credit or
-  // a converted referral) is applied automatically server-side in
-  // /api/kashier/create-order — no client-side discount math needed here.
-  const[referralCreditApplied,setReferralCreditApplied]=useState(0);
-
-  // Persist kashier URL across accidental back-navigations
-  useEffect(()=>{
-    const saved=sessionStorage.getItem("kashier_pending_url");
-    const savedStep=sessionStorage.getItem("kashier_pending_step");
-    if(saved&&savedStep==="kashier"){setKashierUrl(saved);setStep("kashier");}
-  },[]);
-
-  // Debounced coupon validation — fires 600ms after user stops typing
-  useEffect(()=>{
-    if(!coupon.trim()){setCouponData(null);setCouponErr("");return;}
-    const id=setTimeout(async()=>{
-      setCouponChecking(true);
-      try{
-        const r=await PaymentAPI.validateCoupon({code:coupon.trim().toUpperCase()});
-        const d=await r.json();
-        if(d.valid){setCouponData({discount:d.discount,label:d.label});setCouponErr("");}
-        else{setCouponErr(t.couponBad);setCouponData(null);}
-      }catch{setCouponErr(isAr?"الباك اند مش شغال":"Backend offline");setCouponData(null);}
-      setCouponChecking(false);
-    },600);
-    return()=>clearTimeout(id);
-  },[coupon]);
-
-  const tier=TIERS[selTier] || TIERS["standard"];
-  const basePrice=billing==="monthly"?tier.price_monthly:tier.price_yearly;
-  // B2C: no seat-based pricing
-  const subtotal=basePrice?Math.round(basePrice):null;
-  const disc=couponData?couponData.discount:0;
-  const price=subtotal?Math.round(subtotal*(1-disc/100)):null;
-  const seatAddon=0; // B2C: no seat addon
-
-  useEffect(()=>{
-    if(step==="plan"&&price&&price>0){
-      askGemini(`In 2 sentences, why is ${tier.name} Posmoz at ${price} EGP/${billing==="monthly"?"month":"year"} good ROI for Egyptian companies? Focus on sick-leave cost savings.`).then(setAiTip);
-    }
-  },[selTier,billing,seats,step]);
-
-  // applyCoupon now just triggers the debounce via setCoupon
-  async function applyCoupon(){
-    const code=coupon.trim().toUpperCase();
-    if(!code){setCouponErr(t.couponBad);return;}
-    // Force immediate check
-    setCouponChecking(true);
-    try{
-      const r=await PaymentAPI.validateCoupon({code});
-      const d=await r.json();
-      if(d.valid){setCouponData({discount:d.discount,label:d.label});setCouponErr("");addToast(t.couponOK+` (${d.label})`,"success");}
-      else{setCouponErr(t.couponBad);setCouponData(null);}
-    }catch{setCouponErr(isAr?"الباك اند مش شغال":"Backend offline");setCouponData(null);}
-    setCouponChecking(false);
-  }
-
-  async function doKashier(){
-    setProc(true);
-    const result=await initKashier({
-      tier:selTier,user_email:user.email,
-      user_name:profile?.name||"",billing,
-      uid:user?.uid||"",
-      coupon_code: couponData ? coupon.trim().toUpperCase() : undefined,
-      discount_code: couponData ? coupon.trim().toUpperCase() : undefined,
-      discount_pct: disc || 0});
-    if(result?.creditApplied) setReferralCreditApplied(result.creditApplied);
-    if(result?.type==="redirect"&&result?.url){
-      sessionStorage.setItem("kashier_pending_url",result.url);
-      sessionStorage.setItem("kashier_pending_step","kashier");
-      setKashierUrl(result.url);setStep("kashier");
-    }else{
-      // This is what a customer sees when the payment provider is not
-      // reachable, so it says something a customer can act on. The previous
-      // text — "Kashier not configured — check Vercel env vars" — was an
-      // instruction to the developer, shown to the person trying to pay.
-      // The diagnostic detail is still logged in initKashier above.
-      addToast(isAr
-        ? "تعذّر بدء عملية الدفع دلوقتي. لسه محدش اتخصم منه حاجة — جرّب تاني، ولو فضلت المشكلة كلّمنا."
-        : "We couldn't start the payment right now. Nothing has been charged — please try again, or contact us if it keeps happening.",
-        "error");
-    }
-    setProc(false);
-  }
-
-  if(step==="waiting")return <Waiting paymentId={paymentId} payMethod={payMethod} amount={price}
-    tier={selTier} refCode={""} onSuccess={()=>{sessionStorage.removeItem("kashier_pending_url");sessionStorage.removeItem("kashier_pending_step");onPaid();}} cs={cs} t={t}/>;
-
-  if(step==="kashier")return <div style={{minHeight:"100vh",background:cs.bg,display:"flex",flexDirection:"column",fontFamily:"'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif"}}>
-    <div style={{padding:"12px 18px",borderBottom:"0.5px solid "+cs.border,display:"flex",alignItems:"center",gap:11,background:cs.card}}>
-      <button aria-label="Go back" onClick={()=>{sessionStorage.removeItem("kashier_pending_url");sessionStorage.removeItem("kashier_pending_step");setStep("method");}} style={{background:cs.inp,border:"0.5px solid "+cs.border,borderRadius:7,padding:"6px 11px",fontSize:11,color:cs.muted,cursor:"pointer"}}>{isAr?"→ ":"← "}{isAr?"رجوع":"Back"}</button>
-      <div style={{fontSize:12,fontWeight:600,color:cs.text}}>{"🔒 "}{isAr?"دفع آمن عبر Kashier":"Secure payment via Kashier"}{" — "}{price?.toLocaleString()}{" EGP"}</div>
-    </div>
-    <iframe src={kashierUrl} style={{flex:1,border:"none",width:"100%"}} title="Kashier Checkout"/>
-  </div>;
-
-  return <div dir={isAr?"rtl":"ltr"} style={{minHeight:"100vh",background:cs.bg,fontFamily:"'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif",overflowY:"auto"}}>
-    <div style={{maxWidth:880,margin:"0 auto",padding:"24px 17px 52px"}}>
-      {/* Header */}
-      <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:20,flexDirection:isAr?"row-reverse":"row"}}>
-        <button onClick={onBack} style={{background:cs.inp,border:`0.5px solid ${cs.border}`,borderRadius:7,padding:"6px 12px",fontSize:11,color:cs.muted,cursor:"pointer"}}>{isAr?"→ رجوع":"← Back"}</button>
-        <div>
-          <div style={{fontSize:14,fontWeight:700,color:cs.text}}>{t.choosePlan}</div>
-          <div style={{fontSize:10,color:cs.muted}}>{isAr?"7 أيام مجاناً · إلغاء في أي وقت":"7-day free trial · Cancel anytime"} · {SUPPORT_EMAIL}</div>
-        </div>
-      </div>
-
-      {/* Payment step progress indicator */}
-      {(()=>{
-        const steps=[
-          {key:"plan",   label:isAr?"اختار الباقة":"Choose Plan"},
-          {key:"method", label:isAr?"طريقة الدفع":"Payment"},
-          {key:"kashier", label:isAr?"إتمام الدفع":"Checkout"},
-        ];
-        const currentIdx=steps.findIndex(s=>s.key===step);
-        return <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:0,marginBottom:22}}>
-          {steps.map((s,i)=>(
-            <React.Fragment key={s.key}>
-              {i>0&&<div style={{width:32,height:1.5,background:i<=currentIdx?cs.blue:cs.border,transition:"background .3s"}}/>}
-              <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
-                <div style={{width:24,height:24,borderRadius:"50%",
-                  background:i<currentIdx?"rgba(26,86,219,.2)":i===currentIdx?cs.blue:"transparent",
-                  border:`2px solid ${i<=currentIdx?cs.blue:cs.border}`,
-                  display:"flex",alignItems:"center",justifyContent:"center",
-                  fontSize:10,fontWeight:700,color:i===currentIdx?"#fff":i<currentIdx?cs.blue:cs.muted,
-                  transition:"all .3s"}}>
-                  {i<currentIdx?"✓":i+1}
-                </div>
-                <div style={{fontSize:9,color:i===currentIdx?cs.text:cs.muted,fontWeight:i===currentIdx?600:400}}>{s.label}</div>
-              </div>
-            </React.Fragment>
-          ))}
-        </div>;
-      })()}
-
-      {/* Step: plan selection */}
-      {step==="plan"&&<>
-        {/* Billing toggle */}
-        <div style={{display:"flex",justifyContent:"center",marginBottom:22}}>
-          <div style={{display:"flex",gap:3,background:"rgba(148,163,184,.07)",borderRadius:10,padding:4}}>
-            {[["monthly",t.monthly],["yearly",t.yearly]].map(([b,l])=>(
-              <button key={b} onClick={()=>setBilling(b)} style={{padding:"8px 17px",fontSize:12,fontWeight:600,
-                color:billing===b?cs.text:cs.muted,background:billing===b?cs.blue:"transparent",
-                border:"none",borderRadius:7,cursor:"pointer",position:"relative"}}>
-                {l}{b==="yearly"&&<span style={{position:"absolute",top:-8,right:-4,background:"#4FAE8E",color:"white",fontSize:10,fontWeight:700,padding:"1px 6px",borderRadius:99}}>-17%</span>}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Tier cards */}
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12,marginBottom:24}}>
-          {Object.values(TIERS).map(tt=>{
-            const sel=selTier===tt.id;
-            const mp=billing==="monthly"?tt.price_monthly:tt.price_yearly;
-            const total=mp?Math.round(mp*(1-disc/100)):null;
-            return <div key={tt.id} onClick={()=>setSelTier(tt.id)}
-              style={{background:sel?tt.colorDim:cs.card,border:`${sel?"1.5":"0.5"}px solid ${sel?tt.color+"60":cs.border}`,
-                borderRadius:14,padding:"18px 16px",cursor:"pointer",position:"relative",transition:"all .2s",
-                textAlign:isAr?"right":"left"}}>
-              {tt.badge&&<div style={{position:"absolute",top:-9,left:"50%",transform:"translateX(-50%)",
-                background:tt.color,color:"white",fontSize:8,fontWeight:700,padding:"2px 10px",borderRadius:99}}>
-                {isAr&&tt.badge==="Most Popular"?"الأشهر":tt.badge}</div>}
-              <div style={{fontSize:13,fontWeight:700,color:sel?cs.text:"#94a3b8",marginBottom:2}}>{tt.name}</div>
-              <div style={{fontSize:9,color:cs.muted,marginBottom:8}}>{tt.accuracy} accuracy · up to {tt.seats} seats</div>
-              <div style={{fontSize:22,fontWeight:700,color:tt.color,marginBottom:4}}>
-                {total?<>{total.toLocaleString()}<span style={{fontSize:11,fontWeight:400}}> EGP/{isAr?"شهر":"mo"}</span></>:<span style={{fontSize:14}}>{isAr?"حسب الطلب":"Custom"}</span>}
-              </div>
-              <div style={{marginTop:8,display:"flex",flexDirection:"column",gap:3}}>
-                {tt.features.map((f,i)=><div key={i} style={{fontSize:10,color:cs.muted,display:"flex",gap:5,alignItems:"flex-start",flexDirection:isAr?"row-reverse":"row"}}>
-                  <span style={{color:"#4FAE8E",flexShrink:0}}>✓</span>{f}
-                </div>)}
-              </div>
-            </div>;
-          })}
-        </div>
-
-        {/* Seat info — flat-rate pricing, no per-seat addon. Each tier has a
-            fixed employee cap (see tier.seats) included in the base price. */}
-        <div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:12,padding:"14px 18px",marginBottom:16}}>
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",flexDirection:isAr?"row-reverse":"row"}}>
-            <div style={{fontSize:12,fontWeight:600,color:cs.text}}>{isAr?"الموظفون المشمولون":"Employees included"}</div>
-            <div style={{fontSize:14,fontWeight:700,color:cs.blue}}>
-              {tier.seats<0?(isAr?"غير محدود":"Unlimited"):`${isAr?"حتى":"Up to"} ${tier.seats}`}
-            </div>
-          </div>
-          <div style={{fontSize:10,color:cs.muted,marginTop:4}}>
-            {isAr?"السعر ثابت للباقة بالكامل — بدون رسوم إضافية للمقعد":"Flat price for the whole plan — no per-seat fees"}
-          </div>
-        </div>
-
-        {/* Coupon */}
-        <div style={{marginBottom:6}}>
-          <div style={{display:"flex",gap:7,flexDirection:isAr?"row-reverse":"row"}}>
-            <div style={{flex:1,position:"relative"}}>
-              <input value={coupon} onChange={e=>setCoupon(e.target.value.toUpperCase())}
-                placeholder={isAr?"كود الخصم (سيُطبَّق تلقائياً)":"Coupon code (auto-validates)"}
-                style={{width:"100%",boxSizing:"border-box",background:cs.inp,border:`0.5px solid ${couponErr?"#C6604F":couponData?"rgba(79,174,142,.5)":cs.border}`,
-                  borderRadius:8,padding:"9px 30px 9px 12px",fontSize:12,color:cs.text,outline:"none"}}/>
-              {couponChecking&&<div style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",fontSize:11,color:cs.muted,animation:"spin 0.7s linear infinite"}}>⟳</div>}
-              {!couponChecking&&couponData&&<div style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",fontSize:13,color:"#4FAE8E"}}>✓</div>}
-              {!couponChecking&&couponErr&&coupon&&<div style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",fontSize:13,color:"#C6604F"}}>✗</div>}
-            </div>
-            <button onClick={applyCoupon} disabled={couponChecking||!coupon.trim()} style={{background:coupon.trim()?cs.blue:"rgba(148,163,184,.2)",color:"white",border:"none",borderRadius:8,
-              padding:"9px 16px",fontSize:11,fontWeight:600,cursor:coupon.trim()?"pointer":"default",transition:"background .2s"}}>{t.applyCoupon}</button>
-          </div>
-          {couponErr&&<div style={{fontSize:11,color:"#C6604F",marginTop:4}}>{couponErr}</div>}
-          {couponData&&<div style={{fontSize:11,color:"#4FAE8E",marginTop:4}}>✓ {couponData.label} {isAr?"مطبّق":"applied"}</div>}
-          {referralCreditApplied>0&&<div style={{fontSize:11,color:"#4FAE8E",marginTop:4}}>🔗 {isAr?`تم تطبيق ${referralCreditApplied} جنيه من رصيد الإحالة`:`${referralCreditApplied} EGP referral credit applied`}</div>}
-        </div>
-
-        {/* Price summary */}
-        {price&&<div style={{background:"rgba(99,102,241,.06)",border:"0.5px solid rgba(99,102,241,.2)",borderRadius:11,padding:"14px 16px",marginBottom:20}}>
-          <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:cs.muted,marginBottom:4,flexDirection:isAr?"row-reverse":"row"}}>
-            <span>{tier.name} ({billing})</span>
-            <span>{subtotal?.toLocaleString()} EGP</span>
-          </div>
-          {disc>0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#4FAE8E",marginBottom:4,flexDirection:isAr?"row-reverse":"row"}}>
-            <span>Discount ({disc}%)</span><span>-{(subtotal-price).toLocaleString()} EGP</span>
-          </div>}
-          <div style={{display:"flex",justifyContent:"space-between",fontSize:15,fontWeight:700,color:cs.text,paddingTop:8,borderTop:`0.5px solid ${cs.border}`,flexDirection:isAr?"row-reverse":"row"}}>
-            <span>{isAr?"الإجمالي":"Total"}</span><span style={{color:"#6366f1"}}>{price.toLocaleString()} EGP/{billing==="monthly"?isAr?"شهر":"mo":isAr?"سنة":"yr"}</span>
-          </div>
-        </div>}
-
-        {/* AI tip */}
-        {aiTip&&<div style={{background:"rgba(79,174,142,.05)",border:"0.5px solid rgba(79,174,142,.2)",borderRadius:10,padding:"11px 14px",marginBottom:20,fontSize:11,color:"#94a3b8",lineHeight:1.6}}>
-          🤖 {aiTip}
-        </div>}
-
-        <Btn cs={cs} style={{width:"100%",padding:"14px 0",fontSize:13}} disabled={!price}
-          onClick={()=>setStep("method")}>{t.continuePay}</Btn>
-        <div style={{textAlign:"center",marginTop:12,fontSize:10,color:cs.muted}}>
-          {isAr?"دفع آمن عبر Kashier · SSL محمي · لا تُحفَظ بيانات البطاقة":"Secure payment via Kashier · SSL encrypted · Card data never stored"}
-        </div>
-      </>}
-
-      {/* Step: payment method */}
-      {step==="method"&&<>
-        <div style={{marginBottom:20,fontSize:13,color:cs.muted,textAlign:"center"}}>
-          {tier.name} · {price?.toLocaleString()} EGP/{billing==="monthly"?isAr?"شهر":"mo":isAr?"سنة":"yr"} · {tier.seats<0?(isAr?"موظفون غير محدودون":"unlimited employees"):`${isAr?"حتى":"up to"} ${tier.seats} ${isAr?"موظف":"employees"}`}
-          <button onClick={()=>setStep("plan")} style={{background:"none",border:"none",color:cs.blue,cursor:"pointer",fontSize:11,marginInlineStart:8}}>{isAr?"تغيير":"Change"}</button>
-        </div>
-
-        {/* Only 2 automatic methods */}
-        <div style={{display:"grid",gap:10,marginBottom:22}}>
-          {PAY_METHODS.map(pm=>(
-            <div key={pm.id} onClick={()=>setPayMethod(pm.id)}
-              style={{background:payMethod===pm.id?`rgba(${pm.id==="visa_card"?"26,86,219":"228,0,43"},.07)`:cs.card,
-                border:`${payMethod===pm.id?"1.5":"0.5"}px solid ${payMethod===pm.id?pm.color+"50":cs.border}`,
-                borderRadius:12,padding:"14px 16px",cursor:"pointer",display:"flex",alignItems:"center",
-                gap:12,flexDirection:isAr?"row-reverse":"row"}}>
-              <div style={{fontSize:24,flexShrink:0}}>{pm.icon}</div>
-              <div style={{flex:1,textAlign:isAr?"right":"left"}}>
-                <div style={{fontSize:13,fontWeight:600,color:cs.text}}>{isAr?pm.nameAr:pm.name}</div>
-                <div style={{fontSize:10,color:cs.muted,marginTop:2}}>{isAr?pm.descAr:pm.desc}</div>
-              </div>
-              {pm.instant&&<span style={{background:"rgba(79,174,142,.12)",color:"#4FAE8E",fontSize:8.5,fontWeight:700,padding:"2px 8px",borderRadius:99}}>{isAr?"فوري":"INSTANT"}</span>}
-            </div>
-          ))}
-        </div>
-
-        {/* Vodafone Cash wallet number input */}
-        {payMethod==="vodafone_cash"&&walletStep&&<div style={{marginBottom:16}}>
-          <input value={walletNumber} onChange={e=>setWalletNumber(e.target.value)}
-            placeholder={isAr?"رقم Vodafone Cash (01XXXXXXXXX)":"Vodafone Cash number (01XXXXXXXXX)"}
-            style={{width:"100%",background:cs.inp,border:`0.5px solid ${cs.border}`,borderRadius:8,
-              padding:"10px 12px",fontSize:12,color:cs.text,outline:"none"}}/>
-        </div>}
-
-        <Btn cs={cs} style={{width:"100%",padding:"14px 0",fontSize:13}} disabled={proc}
-          onClick={doKashier}>{proc?"...":(isAr?`ادفع ${price?.toLocaleString()} EGP`:`Pay ${price?.toLocaleString()} EGP`)}</Btn>
-
-        <div style={{textAlign:"center",marginTop:14,fontSize:10,color:cs.muted}}>
-          🔒 {isAr?"مؤمّن بـ Kashier — PCI DSS compliant":"Secured by Kashier — PCI DSS compliant"}
-        </div>
-      </>}
-    </div>
-  </div>;
-}
 
 // ── Validation readout ────────────────────────────────────────────────
 //
@@ -2050,6 +1511,41 @@ function ValidationReadout({ analysis, isAr }) {
           </div>
         );
       })}
+      {analysis?.v2 && (() => {
+        const v2 = analysis.v2, ms = v2.measurements || {};
+        const row = (label, m, unit) => (
+          <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 8, lineHeight: 1.75 }}>
+            <span style={{ color: m?.reliable ? "#9fb8ae" : "#6a7f77" }}>{label}</span>
+            <span style={{ color: m?.reliable ? "#eaf6f1" : "#6a7f77", fontVariantNumeric: "tabular-nums" }}>
+              {m?.value ?? "—"}{m?.value != null ? unit : ""}{m?.ref ? <span style={{ color: "#6a7f77", marginInlineStart: 6 }}>{m.ref}</span> : null}
+            </span>
+          </div>
+        );
+        return (
+          <div style={{ marginTop: 7, paddingTop: 6, borderTop: "1px solid rgba(120,200,175,.18)" }}>
+            <strong style={{ fontSize: 10, color: "#7fd6bb" }}>SCORE V2 · {v2.version}</strong>
+            {row("Head flexion", ms.head_flexion_deg, "°")}
+            {row("Protraction", ms.protraction_cm, "cm")}
+            {row("Eye distance", ms.view_distance_cm, "cm")}
+            {row("Head roll", ms.head_roll_deg, "°")}
+            {row("Camera pitch", ms.camera_pitch_deg, "°")}
+            <div style={{ display: "flex", justifyContent: "space-between", lineHeight: 1.75 }}>
+              <span style={{ color: "#9fb8ae" }}>θ_eff / zone / hold</span>
+              <span style={{ color: "#eaf6f1" }}>{v2.thetaEff ?? "—"}° · {v2.zone ?? "—"} · {v2.holdSec}s</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", lineHeight: 1.75 }}>
+              <span style={{ color: "#9fb8ae" }}>live / session / eye</span>
+              <span style={{ color: "#eaf6f1" }}>{v2.liveScore ?? "—"} · {v2.sessionScore ?? (v2.insufficient ? "n/a" : "—")} · {v2.eyeScore ?? "—"}</span>
+            </div>
+            {typeof window !== "undefined" && window.posmozDownloadRecording && (
+              <button onClick={() => window.posmozDownloadRecording()} style={{ marginTop: 6, width: "100%", background: "none",
+                border: "1px solid rgba(120,200,175,.35)", borderRadius: 5, color: "#7fd6bb", fontSize: 10, padding: "3px 0", cursor: "pointer", fontFamily: "inherit" }}>
+                download recording (numbers only)
+              </button>
+            )}
+          </div>
+        );
+      })()}
       <div style={{ marginTop: 7, paddingTop: 6, borderTop: "1px solid rgba(120,200,175,.18)",
         display: "flex", justifyContent: "space-between" }}>
         <span style={{ color: "#9fb8ae" }}>overall</span>
@@ -2194,7 +1690,7 @@ function AccountTypeSelect({cs,t,lang,onSelect}){
   return <div dir={dir} style={{position:"fixed",inset:0,background:cs.bg,display:"flex",alignItems:"center",justifyContent:"center",zIndex:9000,fontFamily:"'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif",padding:24}}>
     <div style={{maxWidth:480,width:"100%"}}>
       <div style={{textAlign:"center",marginBottom:32}}>
-        <div style={{width:52,height:52,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,margin:"0 auto 14px"}}>◈</div>
+        <div style={{width:52,height:52,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,margin:"0 auto 14px"}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
         <div style={{fontSize:20,fontWeight:700,color:cs.text,marginBottom:6}}>{t.acctType}</div>
         <div style={{fontSize:12,color:cs.muted}}>Posmoz</div>
       </div>
@@ -2369,7 +1865,6 @@ export default function App(){
   const[backendDown,setBackendDown]=useState(false); // true when /api/analyze fails repeatedly in fallback mode — see runLoop
   const[profile,setProfile]=useState(null);
   const[authChecked,setAuthChecked]=useState(false);
-  const[startupError,setStartupError]=useState(null);
 
   // ── ABSOLUTE SAFETY NET — app MUST unblock within 6s no matter what ──
   // Calls goLandingUnlessDeepLinked, which is declared further down. That is
@@ -2633,8 +2128,6 @@ export default function App(){
   const[analysis,setAnalysis]=useState(null);
   const[history,setHistory]=useState([]);
   const[sessionTime,setSessionTime]=useState(0);
-  const[goodF,setGoodF]=useState(0);
-  const[totalF,setTotalF]=useState(0);
   const[alertCounts,setAlertCounts]=useState({total:0,neck:0,dist:0});
   const[alerts,setAlerts]=useState([]);
   // "Select mode to begin" was the default before Phone/Side modes were
@@ -2841,8 +2334,6 @@ export default function App(){
   const[companyId,setCompanyId]=useState(null);
   const[showUpgrade,setShowUpgrade]=useState(false);
   const[upgradeReason,setUpgradeReason]=useState("");
-  const[showAcctSelect,setShowAcctSelect]=useState(false);
-  const[showDeviceSelect,setShowDeviceSelect]=useState(false);
   // Persisted. It was `useState(true)` with no setter call anywhere in the
   // codebase, so "remind me to take breaks" was a permanent, unreachable yes.
   const[breakReminder,setBreakReminder]=useState(()=>{
@@ -2939,7 +2430,7 @@ export default function App(){
   }, [savedCalib]);
 
   // Score smoothing
-  const { smoothed: smoothedScore, push: pushScore, reset: resetScore } = useScoreSmoothing(10000, 6000);
+  const { push: pushScore, reset: resetScore } = useScoreSmoothing(10000, 6000);
 
   // Break timer
   const { showBreak, dismiss: dismissBreak, snooze: snoozeBreak } =
@@ -3016,7 +2507,6 @@ export default function App(){
       import("./services/api.js").then(({getAuthToken})=>getAuthToken().then(setAuthToken));
     }
   },[page,showOnboardingAnalytics,user,authToken]);
-  const[showLegalCompliance,setShowLegalCompliance]=useState(false);
 
   // ── Core derived constants (moved up: must be declared before any JSX
   // that references them — healthConsentModalEl below uses cs/isAr/dir
@@ -3047,8 +2537,8 @@ export default function App(){
     // a break reminder is not a posture failure, and 0 rendered it with the
     // red "your posture is critical" dot.
     if(desktopNotifs) sendDesktopNotif(
-      isAr?`وقت الاستراحة! مرّت ${breakIntervalMin} دقيقة — خذ استراحة دقيقتين`
-          :`Break time! ${breakIntervalMin} min passed — take a 2-min stretch`,
+      isAr?`وقت الاستراحة! مرّت ${breakIntervalMin} دقيقة — خد استراحة حركة قصيرة`
+          :`Break time! ${breakIntervalMin} min passed — take a short movement break`,
       100, { lang: isAr?"ar":"en" }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3124,7 +2614,7 @@ export default function App(){
   /** Withdraw camera consent. The invite page has always told users they
       "can revoke consent at any time from your account settings" — there was
       no such control anywhere, and the backend revoke endpoint had no
-      caller. */
+      caller. Wired to the Privacy row in Settings (PanelSettings). */
   async function revokeCameraConsent(){
     healthConsentRef.current=false;
     try{localStorage.removeItem("posmoz_health_consent_v1");}catch{}
@@ -3210,7 +2700,6 @@ export default function App(){
   const[showLiveSettings,setShowLiveSettings]=useState(false);
   const[isSavingSession,setIsSavingSession]=useState(false);
   const[hoverBarIdx,setHoverBarIdx]=useState(null);
-  const[showAllMetrics,setShowAllMetrics]=useState(false);
   const[showBillingDashboard,setShowBillingDashboard]=useState(false);
   const[showReferralProgram,setShowReferralProgram]=useState(false);
   const[showIntegrationsHub,setShowIntegrationsHub]=useState(false);
@@ -3261,14 +2750,13 @@ export default function App(){
     setPage("home"); // FIX: go to home first, don't force camera
   },[user]);
   const[showBilling,setShowBilling]=useState(false);
-  const[rsiData,setRsiData]=useState(null);
   const[showAdmin,setShowAdmin]=useState(false);
   const[showMRR,setShowMRR]=useState(false);
   const[showHelp,setShowHelp]=useState(false);
   const[showChangelog,setShowChangelog]=useState(false);
   const { company } = useCompany(profile);
   // ── SW update banner ───────────────────────────────────────────
-  const [swUpdateReady, setSwUpdateReady] = useState(false);
+  const [, setSwUpdateReady] = useState(false);
   useEffect(()=>{
     const fn = () => setSwUpdateReady(true);
     window.addEventListener("sw-update-available", fn);
@@ -3332,6 +2820,17 @@ export default function App(){
   const mpRef=useRef();const badRef=useRef(null);const lastAlRef=useRef(0);
   const lmSmootherRef   = useRef(null);
   const enhancerRef     = useRef(null);   // live precision layer (second model + exposure)
+  const rateRef         = useRef(null);   // adaptive analysis rate (analysisRate.js)
+  const analysisIntervalRef = useRef(50); // ms between analyses: 50 while moving, slower once still
+  const pipelineRef     = useRef(null);   // id of the models that produced the current reading
+  // Score v2 (ISO 11226 exposure, from liveMeasurements). Behind the "scorev2" experiment
+  // (?exp=scorev2) until it is checked on real people: the head3d experiment showed that a
+  // change passing every synthetic test can still make real sessions worse.
+  const scoreV2Ref      = useRef(null);
+  const holdBreakShownRef = useRef(false);
+  const[holdBreak,setHoldBreak]=useState(null);   // minutes held when the hold-based break was suggested
+  const recorderRef     = useRef(null);   // research mode: numbers only, never images
+  const useScoreV2 = EXP_SCOREV2;
   const precTickRef     = useRef(0);
   const [precision, setPrecision] = useState(null);
   useEffect(() => () => { enhancerRef.current?.close(); enhancerRef.current = null; }, []);
@@ -3456,6 +2955,10 @@ export default function App(){
   // those 2 seconds. fullHistRef keeps the actual session, sampled ~every 2s so
   // an hour costs ~1800 numbers.
   const fullHistRef=useRef([]); const fullHistLastMsRef=useRef(0);
+  // Per-metric severity over the whole session, for the end-of-session summary
+  // (which used to describe only the last analysed frame).
+  const sessAggRef=useRef(null); if(!sessAggRef.current) sessAggRef.current=createSessionAggregator();
+  const slumpRef=useRef(null); if(EXP_SLUMP && !slumpRef.current) slumpRef.current=createSlumpTracker();
   const pushSessionScore=useCallback((v)=>{
     if(!Number.isFinite(v)) return;
     const now=Date.now();
@@ -3927,55 +3430,35 @@ export default function App(){
     if(!user)return;
     if(mpRef.current||window.__mpLoading)return;
     window.__mpLoading=true;
-    const CDN_BASE="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-    const SOURCES=[
-      { name:"self-hosted",
-        bundle:"/mediapipe/vision_bundle.mjs",
-        wasm:"/mediapipe/wasm",
-        model:"/mediapipe/pose_landmarker_full.task" },
-      { name:"cdn",
-        bundle:`${CDN_BASE}/vision_bundle.mjs`,
-        wasm:`${CDN_BASE}/wasm`,
-        model:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task" },
-    ];
+    // Sources (self-hosted first, CDN second), the delegate (GPU, or CPU
+    // where WebGL is a software rasteriser — the "GPU" delegate loads
+    // fine there and runs several times slower) and where inference runs
+    // are all decided in visionClient.js / mediapipeLoader.js. Inference
+    // runs in a worker: on the main thread each analysed frame blocked
+    // the page for 60–115 ms (docs/PERFORMANCE.md). The client falls
+    // back to the main thread by itself if the worker cannot start.
+    // "full" model: meaningfully more accurate landmarks than "lite",
+    // especially for subtle angles (neck lean, spine lean).
     const load=async()=>{
-      let lastErr=null;
-      for(const src of SOURCES){
       try{
-        const mod=await import(/* @vite-ignore */ src.bundle);
-        const fr=await mod.FilesetResolver.forVisionTasks(src.wasm);
-        // "full" model: meaningfully more accurate landmarks than "lite",
-        // especially for subtle angles (neck lean, spine lean). GPU
-        // delegate is what makes this affordable in real time — CPU alone
-        // is why "lite" was chosen originally. Falls back to CPU delegate
-        // (still on the "full" model) if GPU isn't available on this device.
-        const MODEL=src.model;
-        const opts={
-          runningMode:"VIDEO",numPoses:1,
-          minPoseDetectionConfidence:.3,minPosePresenceConfidence:.3,minTrackingConfidence:.3
-        };
-        let pl;
-        try{
-          pl=await mod.PoseLandmarker.createFromOptions(fr,{baseOptions:{modelAssetPath:MODEL,delegate:"GPU"},...opts});
-        }catch(gpuErr){
-          console.warn("GPU delegate unavailable, falling back to CPU:",gpuErr.message);
-          pl=await mod.PoseLandmarker.createFromOptions(fr,{baseOptions:{modelAssetPath:MODEL,delegate:"CPU"},...opts});
-        }
-        mpRef.current=pl;window.__mpPose=pl;setMpStatus("ready");
-        if(src.name!=="self-hosted"){
+        // EXPERIMENT "worker": inference in a worker measured well on one machine
+        // with no GPU, and was never run on a real GPU before it reached users.
+        // Off by default again: inference runs on the main thread as it always had.
+        const client=await createVisionClient({worker:EXP_WORKER});
+        // `face` is the worker's face detector, handed to the precision
+        // layer so it does not load a second runtime on the main thread.
+        client.pose.faceDetector=client.face;
+        mpRef.current=client.pose;window.__mpPose=client.pose;setMpStatus("ready");
+        if(client.source!=="self-hosted"){
           console.warn("[mediapipe] loaded from the CDN — the self-hosted assets in public/mediapipe are missing. Run `npm run build` (or scripts/fetch-mediapipe.mjs) so filtered networks still work.");
         }
-        return; // loaded — stop trying sources
       }catch(err){
-        lastErr=err;
-        console.warn(`[mediapipe] ${src.name} source failed:`,err?.message);
+        // Every source failed. The backend is the analysis from here, and the
+        // user needs to know the reading may be degraded rather than silently
+        // watching a frozen number.
+        console.warn("MediaPipe unavailable from all sources, using backend fallback:",err?.message);
+        setMpStatus("fallback");
       }
-      }
-      // Every source failed. The backend is the analysis from here, and the
-      // user needs to know the reading may be degraded rather than silently
-      // watching a frozen number.
-      console.warn("MediaPipe unavailable from all sources, using backend fallback:",lastErr?.message);
-      setMpStatus("fallback");
     };
     load();
     setTimeout(()=>{if(!mpRef.current&&mpStatus==="loading")setMpStatus("fallback");},18000);
@@ -4015,7 +3498,30 @@ export default function App(){
       rafRef.current = requestAnimationFrame(runLoop);
       return;
     }
+    // Below that ceiling the rate follows the person: 50 ms while they
+    // move, slower once they have been still for a couple of seconds —
+    // see analysisRate.js and the update further down.
+    if (_nowTs - lastAnalysisTsRef.current < analysisIntervalRef.current) {
+      rafRef.current = requestAnimationFrame(runLoop);
+      return;
+    }
     lastAnalysisTsRef.current = _nowTs;
+
+    // Pose inference runs in a worker (visionClient.js): the call returns
+    // the newest finished result, or `pending` when there is nothing new.
+    // Pending is not "nobody in frame" — and it has to be handled HERE,
+    // before the overlay is cleared, or the skeleton would blink off on
+    // every tick that has no new result. Ask again on the next animation
+    // frame (un-throttled: the call costs nothing).
+    let _det=null;
+    if(mpRef.current){
+      try{ _det=mpRef.current.detectForVideo(vid,performance.now()); }catch{ _det=null; } // a throw is re-raised below, inside the loop's own try
+      if(_det?.pending){
+        lastAnalysisTsRef.current=0;
+        rafRef.current=requestAnimationFrame(runLoop);
+        return;
+      }
+    }
 
     ov.width=W;ov.height=H;
     const ctx=ov.getContext("2d");ctx.clearRect(0,0,W,H);
@@ -4047,7 +3553,16 @@ export default function App(){
 
     if(mpRef.current){
       try{
-        const det=mpRef.current.detectForVideo(vidRef.current,performance.now());
+        const det=_det??mpRef.current.detectForVideo(vidRef.current,performance.now());
+        // Adaptive rate: posture changes over seconds, so a still person
+        // does not need 20 analyses a second. Any movement returns to the
+        // full rate on the next sample. Validation captures keep the full
+        // rate so their frame counts stay as specified.
+        if(!rateRef.current) rateRef.current=createRateController();
+        // EXPERIMENT "adaptive": measured on a photograph only. Off by default: a
+        // fixed 20 analyses/s, as before.
+        analysisIntervalRef.current = (!EXP_ADAPTIVE || clinicalSinkRef.current) ? 50 : rateRef.current.update(det.landmarks?.[0]||null,_nowTs);
+        mpRef.current.setMinInterval?.(analysisIntervalRef.current);
         if(det.landmarks?.length>0){
           window.__frameHadLandmarksOnce=true;
           // A body is visible again — clear the absence streak/banner (see
@@ -4106,22 +3621,57 @@ export default function App(){
             }
           }
           // 3-model fusion (MediaPipe + RTMW-x, motion-compensated) before smoothing
-          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData);
+          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D});
           let fusedLms=rawLms;
           try{ fusedLms=enhancerRef.current.fuse(rawLms,vidRef.current,W,H,performance.now()); }catch(e){ fusedLms=rawLms; }
           const lms=lmSmootherRef.current.smooth(fusedLms);
-          totalRef.current++;setTotalF(totalRef.current);
-          const rawResult=analyzeMP(lms,W,H,mode,calibData?.distCalibFactor,sessRef.current,calibData?.knownDistCm,calibData); // Side mode removed app-wide
+          totalRef.current++;
+          // Head pitch (looking down / up) comes from the face model's 3-D head
+          // pose when it is fresh; the engine falls back to its landmark proxy
+          // otherwise. See analyzeMonitorHeight in postureEngine.js.
+          // EXPERIMENT "head3d" — off unless switched on per device (experiments.js).
+          // It went to everyone once and real sessions got worse, so until it is
+          // proven on people the engine scores head pitch as it did before.
+          const headPose=HEAD3D?(enhancerRef.current?.headPitch?.(performance.now())??null):null;
+          const engineExt=(HEAD3D||EXP_EDGE||EXP_FHPGUARD||EXP_TRUNKLEAN||EXP_MODCAP||EXP_TILTGUARD)?{...(HEAD3D?{head:headPose,moderateCap:true}:{}),...(EXP_EDGE?{edgeGuard:true}:{}),...(EXP_FHPGUARD?{fhpGuard:true}:{}),...(EXP_TRUNKLEAN?{trunkLean:true}:{}),...(EXP_MODCAP?{moderateCap:true}:{}),...(EXP_TILTGUARD?{tiltGuard:true}:{})}:null;
+          const rawResult=analyzeMP(lms,W,H,mode,calibData?.distCalibFactor,sessRef.current,calibData?.knownDistCm,calibData,engineExt); // Side mode removed app-wide
+          if(rawResult) rawResult.pipeline=pipelineRef.current; // which models produced this reading (one frame behind)
           clinicalSinkRef.current?.(lms,W,H,rawResult);
           // Live precision layer: runs beside the engine; it only replaces the distance
           // when this camera was calibrated with a measured distance (iris + real focal).
           try{
-            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData);
+            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D});
             else enhancerRef.current.setCalibration(calibData);
             const prec=enhancerRef.current.process(vidRef.current,lms,W,H,performance.now(),lastAnalRef.current?.overall??null);
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
             if(rawResult) rawResult.precision=prec;
-            if(++precTickRef.current%6===0) startTransition(()=>setPrecision(prec));
+            pipelineRef.current=pipelineId({vision:mpRef.current?.info,precision:prec});
+            if(EXP_DIAG){
+              diagFrame(performance.now());
+              diagSet({pipeline:pipelineRef.current,experiments:activeExperiments().join(",")||"none",
+                headPitchMethod:rawResult?.bodyModules?.monitor?.method||"landmark_proxy",
+                rtmw:`${prec.rtmw?.state||"-"}${prec.rtmw?.reason?" ("+prec.rtmw.reason+")":""}`,
+                faceModel:prec.faceModel,score:rawResult?.overall??null,frame:`${W}x${H}`});
+            }
+            // Single source of measurements → score v2.
+            if(rawResult){
+              const ms=buildLiveMeasurements({ prec, engine:rawResult, calib:calibData });
+              if(!scoreV2Ref.current) scoreV2Ref.current=createScoreV2({ age: profile?.age_group==="child" ? "child" : "adult" });
+              const v2=scoreV2Ref.current.update(performance.now(), ms);
+              rawResult.v2={ ...v2, measurements:ms };
+              // ISO 11226: a non-neutral head posture held 5+ minutes → suggest a movement break (once per hold).
+              if(useScoreV2 && v2.holdSec>=300 && !holdBreakShownRef.current){ holdBreakShownRef.current=true; startTransition(()=>setHoldBreak(Math.round(v2.holdSec/60))); }
+              if(v2.holdSec===0) holdBreakShownRef.current=false;
+              recorderRef.current?.push(performance.now(), measurementValues(ms), v2);
+              // v2 drives the displayed score once it has a few seconds of valid frames;
+              // until then (face model still loading) the old score is shown rather than nothing.
+              if(useScoreV2 && v2.liveScore!=null && v2.validSec>=5){
+                rawResult.overall_v1=rawResult.overall;
+                rawResult.overall=v2.liveScore;
+                rawResult.scoreVersion=SCORE_VERSION;
+              }
+            }
+            if(++precTickRef.current%6===0) startTransition(()=>setPrecision({ ...prec, v2: rawResult?.v2 }));
           }catch(e){ /* precision layer must never break the main loop */ }
           // Stabilize distance via sliding median — fixes ±10pt IPD jitter
           if(rawResult?.distCm && distSmootherRef.current){
@@ -4134,7 +3684,7 @@ export default function App(){
           // NOT `score` (the engine's raw field name) — must read `overall` here
           // or this entire 60-frame trimmed-mean pipeline silently never fires.
           let result = rawResult;
-          if(rawResult?.overall != null && frameBufferRef.current){
+          if(rawResult?.overall != null && frameBufferRef.current && !rawResult.scoreVersion){
             frameBufferRef.current.push({score: rawResult.overall});
             const buffered = frameBufferRef.current.trimmedMean("score");
             if(buffered != null){
@@ -4191,7 +3741,7 @@ export default function App(){
             // onboarding. Using the engine's own result directly removes the
             // second, broken calculation instead of trying to patch it.
             const finalResult = result;
-            if(finalResult.overall>=65){goodRef.current++;setGoodF(goodRef.current);}
+            if(finalResult.overall>=65){goodRef.current++;}
             // Score pipeline: buffer(60frames) → calibration → EMA smoother → UI
             const smoothed1=pushScore(finalResult.overall);
             const displayScore = smoothed1 ?? finalResult.overall;
@@ -4219,10 +3769,16 @@ export default function App(){
                 : "I can't see your hips, so slouch and twist detection won't work right now — try sitting a little further back or tilting the camera down.",
                 "info");
             }
+            if(EXP_SLUMP && slumpRef.current){
+              const sp=slumpRef.current.update(lms,W,H);
+              const sm=slumpMetric(sp,{learning:slumpRef.current.learning});
+              if(sm) finalResult.metrics={...finalResult.metrics, slump_posture:sm};
+            }
             finalResult.pain_prediction = updatePainPrediction(displayScore, finalResult.metrics);
             histRef.current.push(displayScore);
             if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
             pushSessionScore(displayScore);
+            sessAggRef.current.add(finalResult.metrics);
             lastAnalRef.current=finalResult;
             // Push to React at ~4Hz, not on every analysed frame.
             //
@@ -4664,11 +4220,12 @@ export default function App(){
             const smoothed = d.overall;
             const result={...d, overall: smoothed};
             result.pain_prediction = updatePainPrediction(smoothed, result.metrics);
-            totalRef.current++;setTotalF(totalRef.current);
-            if(smoothed>=65){goodRef.current++;setGoodF(goodRef.current);}
+            totalRef.current++;
+            if(smoothed>=65){goodRef.current++;}
             histRef.current.push(smoothed);
             if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
             pushSessionScore(smoothed);
+            sessAggRef.current.add(result.metrics);
             lastAnalRef.current=result;
             startTransition(()=>{ setHistory([...histRef.current]);setAnalysis(result); });
             const now=Date.now();
@@ -4810,7 +4367,6 @@ export default function App(){
   // see themselves and adjust framing before anything is recorded. A
   // Cancel button is visible the whole time this is showing.
   async function openPreview(){
-    const effectiveMode = mode || "laptop";
     if (!mode) { setMode("laptop"); }
     setCameraStatus("requesting");
     try{
@@ -4986,14 +4542,17 @@ export default function App(){
       // The result modal's own "New Session" button reaches this in one click.
       histRef.current=[]; setHistory([]);
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
-      goodRef.current=0; setGoodF(0);
-      totalRef.current=0; setTotalF(0);
+      sessAggRef.current.reset();
+      slumpRef.current?.reset();
+      goodRef.current=0; scoreV2Ref.current?.reset(); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
+      totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0};
       alRef.current=[]; setAlerts([]);
       lmSmootherRef.current?.reset();
       frameBufferRef.current?.clear();
       distSmootherRef.current?.reset();
       resetProportions();
+      enhancerRef.current?.resetSession?.(); // new session: relearn the head-pitch neutral
       resetScore();
       resetPainPrediction();
       insightsRef.current=null;setSessionInsights([]);
@@ -5163,6 +4722,7 @@ export default function App(){
     frameBufferRef.current?.clear();
     distSmootherRef.current?.reset();
     resetProportions();
+    enhancerRef.current?.resetSession?.(); // new session: relearn the head-pitch neutral
     lightCheckRef.current={t:0,canvas:lightCheckRef.current.canvas,wasLow:false};setLowLight(false);
     // Also clear on Stop (not just at the next session's beginScoring()) so
     // the "another person detected" banner doesn't linger on the idle
@@ -5321,9 +4881,12 @@ export default function App(){
       // have to read histRef/lastAnalRef live — which is what stopped the live
       // page's own session state from being cleared when the session ended.
       score_history: hist.slice(-600),
-      // Read by the summary's FindingsPanel: the whole metrics object, so the
-      // summary can EXPLAIN the session rather than name its worst number.
-      metrics: la.metrics || {},
+      // Read by the summary's FindingsPanel. Built from the whole session: a
+      // metric counts at the worst severity it held for at least 20% of its
+      // measured frames. It used to be the last frame's metrics, i.e. the
+      // moment the user reached for Stop & Save. Falls back to the last frame
+      // only if nothing was aggregated.
+      metrics: (()=>{ const sm=sessAggRef.current.summarize({minShare:0.2}); return Object.keys(sm).length? sm : (la.metrics||{}); })(),
     };
     // A report on a session that never happened.
     //
@@ -5385,6 +4948,13 @@ export default function App(){
         score_curve_span_s:dur,
         alert_causes: alRef.current.map(a=>({cause:a.cause||"posture",hour:a.time?.split(":")?.[0]||"0",severity:a.severity||"mild"})), // #9
         metrics:la.metrics||{},
+        // Score v2 summary: exposure by ISO 11226 zone, holding times, and the
+        // measurement values of the last frame. Numbers only.
+        ...(scoreV2Ref.current ? (()=>{ const v=scoreV2Ref.current.snapshot(); return { score_version:v.version,
+          v2:{ session_score:v.sessionScore, insufficient:v.insufficient, valid_share:v.validShare, tracked_s:v.trackedSec,
+               zone_share:{ green:Math.round(v.shares.green*100)/100, yellow:Math.round(v.shares.yellow*100)/100, red:Math.round(v.shares.red*100)/100 },
+               longest_hold_s:v.longestHoldSec, eye_score:v.eyeScore,
+               last_measurements: la.v2?.measurements ? measurementValues(la.v2.measurements) : null } }; })() : {}),
         ai_tip:       la.ai_tip||la.ai_insight||la.claude_analysis||"",
         improvement_tip: result.improvement_tip||"",
         pain_summary:    result.pain_summary||null,
@@ -5509,8 +5079,8 @@ export default function App(){
       // sessionResult rather than from these refs.
       histRef.current=[]; setHistory([]);
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
-      goodRef.current=0; setGoodF(0);
-      totalRef.current=0; setTotalF(0);
+      goodRef.current=0; scoreV2Ref.current?.reset(); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
+      totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0}; setAlertCounts({total:0,neck:0,dist:0});
       alRef.current=[]; setAlerts([]);
       setSessionTime(0);
@@ -6126,7 +5696,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           fontSize: 38, color: "#fff", fontWeight: 800,
           boxShadow: "0 8px 32px rgba(26,86,219,.35)",
           userSelect: "none",
-        }}>◈</div>
+        }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
       </div>
 
       {/* Brand name */}
@@ -6394,7 +5964,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         background:"linear-gradient(135deg,#1a56db,#0891b2)",
         display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,
         boxShadow:"0 8px 24px rgba(26,86,219,.3)",marginBottom:8,
-      }}>◈</div>
+      }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
       <div style={{width:32,height:32,border:"3px solid rgba(26,86,219,.2)",borderTopColor:"#1a56db",
         borderRadius:"50%",animation:"authSpin 1s linear infinite"}}/>
       <div style={{color:cs.muted,fontSize:14}}>
@@ -6545,7 +6115,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         <div style={{width:"100%",maxWidth:520}}>
           {/* Logo */}
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:32,justifyContent:"center"}}>
-            <div style={{width:36,height:36,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}>◈</div>
+            <div style={{width:36,height:36,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
             <div style={{fontSize:18,fontWeight:700,color:cs.text}}>{t.appName}</div>
           </div>
 
@@ -6785,7 +6355,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
   // ── HOME PAGE ─────────────────────────────────────────────────────
   const tierList=isAr?Object.values(TIERS).slice().reverse():Object.values(TIERS);
   const allModes=Object.values(MC); // Phone/Side removed app-wide — MC now only has laptop
-  const modeList=allModes; // no filtering needed with a single mode
+   // no filtering needed with a single mode
 
   if(page==="home") return(
     <ErrorBoundary key="page-home">
@@ -6932,6 +6502,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         allUsers={allUsers} setAllUsers={setAllUsers}
         tier={effectiveTier} setTier={setTier} mode={mode} setMode={setMode}
         setPage={setPage} startCamera={startCamera} addToast={addToast} goToBreak={goToBreak}
+        onRevokeCameraConsent={revokeCameraConsent}
         setShowCertModal={setShowCertModal}
         setShowDashboard={setShowDashboard} setShowCoach={setShowCoach}
         setShowGamification={setShowGamification} setShowBilling={setShowBilling}
@@ -6972,7 +6543,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         calibData={calibData} Toasts={Toasts} toasts={toasts} dismissToast={dismissToast}
         NavAvatarDropdown={NavAvatarDropdown} UpgradePrompt={UpgradePrompt}
         showUpgrade={showUpgrade} upgradeReason={upgradeReason}
-        setShowUpgrade={setShowUpgrade} BreakTimer={BreakTimer}
+        setShowUpgrade={setShowUpgrade}
         CalibrationWizard={CalibrationWizard} setCalibData={setCalibData}
         toast={addToast}
         downloadPDF={downloadPDF}
@@ -7314,25 +6885,12 @@ async function downloadPDF(sessionOverride, isClinical=false){
               ))}
             </div>
 
-            {/* Top issue */}
-            {sessionResult.top_metric&&(
-              <div style={{background:"rgba(214,162,76,.07)",border:"1px solid rgba(214,162,76,.2)",borderRadius:12,padding:"10px 14px",marginBottom:20,textAlign:isAr?"right":"left"}}>
-                <div style={{fontSize:11,color:darkMode?"#D6A24C":"#b45309",fontWeight:700,marginBottom:3}}>
-                  {isAr?"أبرز مشكلة":"Top issue to fix"}
-                </div>
-                <div style={{fontSize:13,color:"#f0f6ff",fontWeight:500}}>
-                  {isAr
-                    ? `${METRIC_LABEL_AR[sessionResult.top_metric[0]]||sessionResult.top_metric[1]?.label} — النتيجة ${sessionResult.top_metric[1]?.score}/100`
-                    : `${sessionResult.top_metric[1]?.label} — score ${sessionResult.top_metric[1]?.score}/100`}
-                </div>
-              </div>
-            )}
-
-            {/* The findings, explained. Naming the lowest-scoring metric tells
-                a user which number was worst; it does not tell them what to
-                change. Same panel, same wording, as the live session — so the
-                summary cannot describe a measurement differently from the
-                screen the user was just looking at. */}
+            {/* Top issues only: up to three, each with a title, its severity
+                and one short line on what to do. The session summary used to
+                stack a top-issue box, every finding in full, a trend badge, an
+                improvement tip and a pain summary; testers read none of it.
+                The full detail stays on the live screen and in the PDF. Same
+                findings layer as the live session, so the wording matches. */}
             {sessionResult?.metrics && Object.keys(sessionResult.metrics).length > 0 && (
               <div style={{marginTop:14}}>
                 <Suspense fallback={null}>
@@ -7340,8 +6898,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     metrics={sessionResult.metrics}
                     cs={cs} isAr={isAr}
                     calibrated={!!calibData?.tolerances}
-                    variant="full"
-                    onCalibrate={()=>{setSessionResult(null);setShowCalibWizard(true);}}
+                    variant="summary"
                   />
                 </Suspense>
               </div>
@@ -7365,35 +6922,6 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-
-            {/* Trend badge */}
-            {sessionResult.trend && sessionResult.trend !== "stable" && (
-              <div style={{display:"flex",alignItems:"center",gap:8,background:sessionResult.trend==="improving"?"rgba(79,174,142,.08)":"rgba(198,96,79,.08)",border:`1px solid ${sessionResult.trend==="improving"?"rgba(79,174,142,.25)":"rgba(198,96,79,.25)"}`,borderRadius:12,padding:"9px 14px",marginBottom:12}}>
-                <span style={{fontSize:18}}>{sessionResult.trend==="improving"?"📈":"📉"}</span>
-                <div style={{fontSize:12,color:sessionResult.trend==="improving"?"#4FAE8E":"#C6604F",fontWeight:600}}>
-                  {sessionResult.trend==="improving"
-                    ?(isAr?"وضعيتك تتحسن خلال هذه الجلسة 💪":"Your posture improved during this session 💪")
-                    :(isAr?"وضعيتك تراجعت — خذ استراحة":"Posture declined — consider a break")}
-                </div>
-              </div>
-            )}
-
-            {/* Improvement tip */}
-            {sessionResult.improvement_tip && (
-              <div style={{background:"rgba(99,102,241,.07)",border:"1px solid rgba(99,102,241,.2)",borderRadius:12,padding:"10px 14px",marginBottom:12,textAlign:isAr?"right":"left"}}>
-                <div style={{fontSize:10,color:darkMode?"#818cf8":"#4338ca",fontWeight:700,marginBottom:3}}>
-                  💡 {isAr?"نصيحة للتحسين":"Improvement tip"}
-                </div>
-                <div style={{fontSize:12,color:"#e0e7ff",lineHeight:1.5}}>{sessionResult.improvement_tip}</div>
-              </div>
-            )}
-
-            {/* Pain prediction */}
-            {sessionResult.pain_summary && (
-              <div style={{background:"rgba(214,162,76,.07)",border:"1px solid rgba(214,162,76,.25)",borderRadius:12,padding:"9px 14px",marginBottom:12}}>
-                <div style={{fontSize:12,color:darkMode?"#D6A24C":"#b45309",fontWeight:600}}>{sessionResult.pain_summary}</div>
               </div>
             )}
 
@@ -7822,6 +7350,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           <canvas ref={ovRef} style={{position:"absolute",inset:0,width:"100%",height:"100%",transform:"scaleX(-1)",objectFit:isFs?"contain":"cover"}}/>
           <canvas ref={canvRef} style={{display:"none"}}/>
           {camActive && precision && <PrecisionHud data={precision} isAr={isAr} calibrated={!!calibData?.calib_version}/>}
+          {EXP_DIAG && <Suspense fallback={null}><DiagPanel/></Suspense>}
 
           {/* Viewfinder frame — this is a computer-vision scanner, so the
               signature visual treatment is a scan reticle (not a generic
@@ -8297,7 +7826,18 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   // Positioning adjustment" here instead of a real metric.
                   const worst = Object.entries(analysis?.metrics||{})
                     .filter(([k,v])=>!NON_POSTURAL_METRICS.has(k) && v && v.reliable!==false && typeof v.score==="number")
-                    .sort(([,a],[,b])=>a.score-b.score)[0];
+                    // `sevlabel`: rank by the engine's severity first, as the
+                    // findings do, then by score. By score alone a severe 15°
+                    // shoulder line lost the headline to a moderate forward
+                    // head with a lower raw score (camp R9b).
+                    .sort(([,a],[,b])=>{
+                      if(EXP_SEVLABEL){
+                        const R={severe:3,moderate:2,mild:1};
+                        const d=(R[b.severity]||0)-(R[a.severity]||0);
+                        if(d) return d;
+                      }
+                      return a.score-b.score;
+                    })[0];
                   if(!worst || worst[1].score >= 80) return null;
                   const label = isAr ? (METRIC_LABEL_AR[worst[0]]||worst[1].label) : worst[1].label;
                   return (
@@ -8401,13 +7941,23 @@ async function downloadPDF(sessionOverride, isClinical=false){
               // Same scoreTierColor() thresholds (70/55) as the badge above and
               // ScoreGauge — these bars used to use their own 80/60 split, a
               // third disagreeing color scheme on the same screen.
+              // `sevlabel`: the row's Low/Med/High comes from the engine's
+              // severity, the same classification that drives alerts, the
+              // findings and the score caps. With score bands, a row could read
+              // "High" (score < 55) while the engine called it mild, so the
+              // headline score next to it stayed "Excellent" (camp R13: neck
+              // High, score 93). normal/mild → Low, moderate → Med, severe → High.
+              const sevTier = (EXP_SEVLABEL && !unseen && m.severity)
+                ? ({severe:2, moderate:1}[m.severity] ?? 0) : null;
+              const tier = sevTier ?? (unseen ? null : s>=70 ? 0 : s>=55 ? 1 : 2);
               const col = learning ? "#818cf8"            // indigo — "in progress"
                         : unseen   ? "#64748b"            // slate  — "no data"
+                        : sevTier!=null ? scoreTierColor([100,60,0][sevTier]) // same palette as the score tiers
                         : scoreTierColor(s);
               const risk= learning ? (isAr?"يتعلم":"Settling")
                         : unseen   ? (isAr?"مش ظاهر":"no view")
-                        : s>=70    ? (isAr?"منخفض":"Low")
-                        : s>=55    ? (isAr?"متوسط":"Med")
+                        : tier===0 ? (isAr?"منخفض":"Low")
+                        : tier===1 ? (isAr?"متوسط":"Med")
                         :            (isAr?"مرتفع":"High");
               return (
                 <div key={i} style={{display:"flex",alignItems:"center",
@@ -9327,6 +8877,25 @@ async function downloadPDF(sessionOverride, isClinical=false){
           </div>
         )}
 
+        {/* Hold-based break (score v2): same head posture held past the ISO 11226 limit */}
+        {holdBreak!=null&&!streakAlert&&(
+          <div style={{margin:"10px 14px",background:"rgba(14,165,233,.08)",border:"1px solid rgba(14,165,233,.3)",borderRadius:12,padding:"12px 14px"}}>
+            <div style={{fontSize:13,fontWeight:700,color:darkMode?"#7dd3fc":"#0369a1",marginBottom:4}}>
+              {isAr?`راسك فضلت في نفس الوضع المايل حوالي ${holdBreak} دقايق`:`Your head has held the same forward position for about ${holdBreak} minutes`}
+            </div>
+            <div style={{fontSize:11,color:cs.muted,marginBottom:10}}>
+              {isAr?"الثبات الطويل في وضع واحد هو اللي بيتعب الرقبة. دقيقتين حركة هيفرقوا.":"Holding one posture for long is what tires the neck. Two minutes of movement helps."}
+            </div>
+            <div style={{display:"flex",gap:6}}>
+              <button className="liveui-focusable" onClick={()=>{setHoldBreak(null);goToBreak();}} style={{background:"rgba(14,165,233,.18)",border:"1px solid rgba(14,165,233,.4)",borderRadius:8,padding:"7px 16px",fontSize:12,fontWeight:700,color:darkMode?"#7dd3fc":"#0369a1",cursor:"pointer"}}>
+                {isAr?"ابدأ استراحة حركة":"Start a movement break"}
+              </button>
+              <button className="liveui-focusable" onClick={()=>setHoldBreak(null)} style={{background:"rgba(148,163,184,.06)",border:`1px solid ${cs.border}`,borderRadius:8,padding:"7px 14px",fontSize:12,color:cs.muted,cursor:"pointer"}}>
+                {isAr?"بعدين":"Later"}
+              </button>
+            </div>
+          </div>
+        )}
         {/* #10 Streak protection alert */}
         {streakAlert&&(
           <div style={{margin:"10px 14px",background:"rgba(214,162,76,.08)",border:"1px solid rgba(214,162,76,.35)",borderRadius:12,padding:"12px 14px"}}>
@@ -9385,7 +8954,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           <div style={{margin:"10px 14px",background:"rgba(214,162,76,.08)",border:"1px solid rgba(214,162,76,.3)",borderRadius:12,padding:"12px 14px",textAlign:"center",animation:"fadeUp .3s ease"}}>
             <div style={{fontSize:14,fontWeight:700,color:darkMode?"#fcd34d":"#b45309",marginBottom:4}}>⏰ {isAr?"وقت استراحة!":"Break time!"}</div>
             <div style={{fontSize:11,color:cs.muted,marginBottom:10}}>
-              {isAr?`${breakIntervalMin} دقيقة مرت — استرح دقيقتين`:`${breakIntervalMin} min passed — take a 2-min stretch`}
+              {isAr?`${breakIntervalMin} دقيقة مرت — خد استراحة حركة قصيرة`:`${breakIntervalMin} min passed — take a short movement break`}
             </div>
             <div style={{display:"flex",gap:6,justifyContent:"center"}}>
               <button className="liveui-focusable" onClick={()=>{dismissBreak();goToBreak();}}

@@ -35,6 +35,11 @@ export default defineConfig({
     },
     chunkSizeWarningLimit: 400,
     rollupOptions: {
+      // perf.html (pipeline benchmark) and bench.html (Posmoz Bench recorder for the
+      // validation camp) are noindex tool pages. They have to be in the build so they
+      // can be used on real phones and laptops from the deployed site; bench.html was
+      // left out and only worked under `npm run dev`.
+      input: { main: 'index.html', perf: 'perf.html', bench: 'bench.html' },
       output: {
         entryFileNames: 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
@@ -187,9 +192,7 @@ export default defineConfig({
 
           // ── 5. Marketing / standalone pages ───────────────────────
           if (id.includes('/src/LandingPageV7') ||
-              id.includes('/src/StandaloneLayout') ||
-              id.includes('/src/sharedTokens') ||
-              id.includes('/src/lpShared'))                       return 'landing';
+              id.includes('/src/StandaloneLayout'))               return 'landing';
           if (id.includes('/src/ProductPage'))                    return 'page-product';
           if (id.includes('/src/SolutionsPage'))                  return 'page-solutions';
           if (id.includes('/src/PricingPageLP'))                  return 'page-pricing';

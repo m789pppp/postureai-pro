@@ -100,8 +100,20 @@ jobs:
       - name: Pull Vercel project config
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
 
-      - name: Build project artifacts
-        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
-
-      - name: Deploy prebuilt artifacts
-        run: vercel deploy --prebuilt --prod --archive=tgz --token=${{ secrets.VERCEL_TOKEN }}
+      # Build on Vercel, not on this runner.
+      #
+      # This job used to run `vercel build` here and upload the result with
+      # `vercel deploy --prebuilt`. A runner cannot do that for this project:
+      #   1. `vercel pull` cannot download the project's Sensitive environment
+      #      variables. It writes the literal text "[SENSITIVE]" in their place
+      #      (10 of them), so a build on the runner is made with placeholder
+      #      values. Had it succeeded it would have published a site built
+      #      from those placeholders.
+      #   2. It never did succeed: first "spawn uv ENOENT" (no uv on the
+      #      runner), and with uv installed, "No interpreter found for
+      #      executable name `[SENSITIVE]`" — one of those placeholders used
+      #      as the Python interpreter.
+      # Uploading the source and letting Vercel build it uses the real
+      # environment variables and Vercel's own Python and uv.
+      - name: Deploy to production (built on Vercel)
+        run: vercel deploy --prod --archive=tgz --token=${{ secrets.VERCEL_TOKEN }}

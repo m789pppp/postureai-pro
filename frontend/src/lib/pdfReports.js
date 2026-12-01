@@ -248,7 +248,6 @@ const PDF_FLAGS = {
 };
 
 // ── Spacing — 8pt grid ────────────────────────────────────────────
-const SP = { xs:2, sm:4, md:8, lg:12, xl:20, xxl:32, page:18 };
 
 
 // ── Core helpers ───────────────────────────────────────────────────
@@ -298,7 +297,6 @@ function tc(doc,...c){doc.setTextColor(...c);}
 function lw(doc,w){doc.setLineWidth(w);}
 function rr(doc,x,y,w,h,r=3,m="F"){doc.roundedRect(x,y,w,h,r,r,m);}
 function hr(doc,x,y,w,col=PDF_TOKENS.border,thickness=0.18){dc(doc,...col);lw(doc,thickness);doc.line(x,y,x+w,y);lw(doc,0.3);}
-function vl(doc,x,y,h,col=PDF_TOKENS.border){dc(doc,...col);lw(doc,0.18);doc.line(x,y,x,y+h);lw(doc,0.3);}
 
 // Truncate a single-line string with "…" so it never overflows a fixed-width
 // slot (table cell, footer strip, badge) — must be called AFTER the font
@@ -728,7 +726,6 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   const hist     = session.score_history||[];
   const metrics  = session.metrics||{};
   const aiText   = session.ai_tip||session.ai_insight||session.claude_analysis||aiSummary||"";
-  const painSum  = session.pain_summary||"";
   const name     = profile?.name||user?.displayName||user?.email?.split("@")[0]||(isAr?"مستخدم":"User");
   const email    = user?.email||"";
   const company  = profile?.company_name||profile?.organization||"—";
@@ -790,7 +787,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
     fc(doc,...BG2); doc.rect(0,0,W,22,"F"); fc(doc,...ACCENT); doc.rect(0,0,W,2,"F");
     _logo(doc,ml,5,12,_logoSm);
     sf(8.5,"bold"); tc(doc,...TEXT); doc.text("POSMOZ",ml+16,11.5);
-    sf(5.5,"normal"); tc(doc,...TEXT2); doc.text("HEALTH INTELLIGENCE",ml+16,16.5);
+    sf(5.5,"normal"); tc(doc,...TEXT2); doc.text("AI POSTURE COACHING",ml+16,16.5);
     sf(9,"bold"); tc(doc,...TEXT); doc.text(isAr?"تقرير تحليل الوضعية الشخصي":"Personal Posture Analysis Report",60,10);
     sf(6,"normal"); tc(doc,...TEXT3); doc.text(isAr?"تحليل الوضعية بالذكاء الاصطناعي":"AI-POWERED POSTURE INSIGHTS",60,16);
     // Tier badge
@@ -955,7 +952,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
     fc(doc,...BG2); doc.rect(0,0,W,15,"F"); fc(doc,...ACCENT); doc.rect(0,0,W,1.6,"F");
     _logo(doc,ml,3,9,_logoSm);
     sf(7.5,"bold"); tc(doc,...TEXT); doc.text("POSMOZ",ml+13,8);
-    sf(4.5,"normal"); tc(doc,...TEXT2); doc.text("HEALTH INTELLIGENCE",ml+13,13);
+    sf(4.5,"normal"); tc(doc,...TEXT2); doc.text("AI POSTURE COACHING",ml+13,13);
     sf(6,"normal"); tc(doc,...TEXT3);
     doc.text(`${isAr?"جلسة":"Session"} #${realIdx}  •  ${dayStr}, ${timeStr}`,W-mr,10,{align:"right"});
     fc(doc,...BORDER); doc.rect(0,15,W,.5,"F");
@@ -1131,7 +1128,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   fc(doc,...BG2); doc.rect(0,0,W,22,"F"); fc(doc,...ACCENT); doc.rect(0,0,W,2,"F");
   _logo(doc,ml,5,12,_logoSm);
   sf(8.5,"bold"); tc(doc,...TEXT); doc.text("POSMOZ",ml+16,11.5);
-  sf(5.5,"normal"); tc(doc,...TEXT2); doc.text("HEALTH INTELLIGENCE",ml+16,16.5);
+  sf(5.5,"normal"); tc(doc,...TEXT2); doc.text("AI POSTURE COACHING",ml+16,16.5);
   sf(9,"bold"); tc(doc,...TEXT); doc.text(isAr?"تقرير تحليل الوضعية الشخصي":"Personal Posture Analysis Report",60,10);
   sf(6,"normal"); tc(doc,...TEXT3); doc.text(isAr?"تحليل الوضعية بالذكاء الاصطناعي":"AI-POWERED POSTURE INSIGHTS",60,16);
   const tbw2=doc.getTextWidth(tierLbl)+10;
@@ -1266,7 +1263,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   doc.addPage(); fc(doc,...BG); doc.rect(0,0,W,H,"F");
   fc(doc,...BG2);doc.rect(0,0,W,15,"F");fc(doc,...ACCENT);doc.rect(0,0,W,1.6,"F");
   _logo(doc,ml,3,9,_logoSm);sf(7.5,"bold");tc(doc,...TEXT);doc.text("POSMOZ",ml+13,8);
-  sf(4.5,"normal");tc(doc,...TEXT2);doc.text("HEALTH INTELLIGENCE",ml+13,13);
+  sf(4.5,"normal");tc(doc,...TEXT2);doc.text("AI POSTURE COACHING",ml+13,13);
   sf(6,"normal");tc(doc,...TEXT3);doc.text(`${isAr?"جلسة":"Session"} #${realIdx}  •  ${dayStr}, ${timeStr}`,W-mr,10,{align:"right"});
   fc(doc,...BORDER);doc.rect(0,15,W,.5,"F");
   y=22;
@@ -1402,7 +1399,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
     fc(doc,...BG2); doc.rect(0,0,W,15,"F"); fc(doc,...ACCENT); doc.rect(0,0,W,1.6,"F");
     _logo(doc,ml,3,9,_logoSm);
     sf(7.5,"bold"); tc(doc,...TEXT); doc.text("POSMOZ",ml+13,8);
-    sf(4.5,"normal"); tc(doc,...TEXT2); doc.text("HEALTH INTELLIGENCE",ml+13,13);
+    sf(4.5,"normal"); tc(doc,...TEXT2); doc.text("AI POSTURE COACHING",ml+13,13);
     sf(6,"bold"); tc(doc,...tierCol); doc.text(String(label),W-mr,10,{align:"right"});
     fc(doc,...BORDER); doc.rect(0,15,W,.5,"F");
     return 24;
@@ -1610,7 +1607,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
     doc.addPage(); fc(doc,...BG); doc.rect(0,0,W,H,"F");
     fc(doc,...BG2);doc.rect(0,0,W,15,"F");fc(doc,...ACCENT);doc.rect(0,0,W,1.6,"F");
     _logo(doc,ml,3,9,_logoSm);sf(7.5,"bold");tc(doc,...TEXT);doc.text("POSMOZ",ml+13,8);
-    sf(4.5,"normal");tc(doc,...TEXT2);doc.text("HEALTH INTELLIGENCE",ml+13,13);
+    sf(4.5,"normal");tc(doc,...TEXT2);doc.text("AI POSTURE COACHING",ml+13,13);
     sf(6,"normal");tc(doc,...TEXT3);doc.text(isAr?"رؤى Elite":"ELITE INSIGHTS",W-mr,10,{align:"right"});
     fc(doc,...BORDER);doc.rect(0,15,W,.5,"F");
     y=24;
@@ -2397,7 +2394,6 @@ export async function generateComparisonPDF({ session1, session2, sessions=[], p
   const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   await Promise.all([_ensureCairoFont(doc,isAr), _ensureLogo()]);
   const W=210, H=297, ml=18, mr=18, cw=W-ml-mr;
-  const sf  = (sz,st="normal") => font(doc,sz,st,isAr&&_cairoLoaded);
   const now = new Date();
   const nowStr = now.toLocaleDateString(isAr?"ar-EG":"en-US",{year:"numeric",month:"long",day:"numeric"});
   const name   = profile?.name||user?.displayName||user?.email?.split("@")[0]||(isAr?"مستخدم":"User");
@@ -3083,7 +3079,6 @@ export async function generateLongitudinalPDF({ sessions=[], profile, user, lang
   const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   await Promise.all([_ensureCairoFont(doc,isAr), _ensureLogo()]);
   const W=210,H=297,ml=18,mr=18,cw=W-ml-mr;
-  const sf = (sz,st="normal") => font(doc,sz,st,isAr&&_cairoLoaded);
   const _rawName4 = profile?.name||user?.displayName||(isAr?"مستخدم":"User");
   const name   = _rawName4.replace(/[\r\n]+/g,' ').replace(/\s{2,}/g,' ').trim();
   const now    = new Date();
@@ -3773,7 +3768,7 @@ export async function generateQuarterlyWellnessReport({
 
   // Posmoz logo area
   sf(11, "bold"); tc(doc, 212, 175, 55);
-  doc.text("🦅  POSMOZ HEALTH INTELLIGENCE", ml, 20);
+  doc.text("POSMOZ", ml, 20);
   sf(7, "normal"); tc(doc, 140, 150, 170);
   doc.text(isAr ? "منصة ذكاء صحة بيئة العمل" : "Workplace Health Intelligence Platform", ml, 27);
 
@@ -4023,7 +4018,7 @@ export async function generateQuarterlyWellnessReport({
     doc.setPage(p);
     fc(doc, 10, 15, 30); doc.rect(0, H - 14, W, 14, "F");
     sf(5.5, "normal"); tc(doc, 140, 150, 170);
-    doc.text(isAr ? "🦅 Posmoz · posmoz.com · ليس تشخيصاً طبياً" : "🦅 Posmoz · posmoz.com · Not a medical diagnosis", ml, H - 6);
+    doc.text(isAr ? "Posmoz · posmoz.com · ليس تشخيصاً طبياً" : "Posmoz · posmoz.com · Not a medical diagnosis", ml, H - 6);
     doc.text(isAr ? `صفحة ${p} من ${pgs}` : `Page ${p} of ${pgs}`, W - mr, H - 6, { align: "right" });
     doc.text(isAr ? "سري — للاستخدام الداخلي فقط" : "CONFIDENTIAL — Internal Use Only", W / 2, H - 6, { align: "center" });
   }
@@ -4213,7 +4208,7 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
     for (let p = 1; p <= pgs; p++) {
       doc.setPage(p);
       sf(6, "normal"); tc(doc, ...PDF_TOKENS.light);
-      doc.text("🦅 Posmoz", ml, H - 8);
+      doc.text("Posmoz", ml, H - 8);
       doc.text(isAr ? `صفحة ${p} من ${pgs}` : `Page ${p} of ${pgs}`, W - mr, H - 8, { align: "right" });
     }
   };
@@ -4222,7 +4217,7 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
   fc(doc, ...PDF_TOKENS.slate); doc.rect(0, 0, W, H, "F");
   fc(doc, 212, 175, 55); doc.rect(0, 78, W, 1.5, "F");
   sf(11, "bold"); tc(doc, 212, 175, 55);
-  doc.text("🦅  POSMOZ", ml, 24);
+  doc.text("POSMOZ", ml, 24);
   sf(24, "bold"); tc(doc, 240, 246, 255);
   doc.text(isAr ? "تقرير بصمة الوضعية" : "Posture DNA Report", W / 2, 130, { align: "center" });
   sf(11, "normal"); tc(doc, 180, 190, 210);

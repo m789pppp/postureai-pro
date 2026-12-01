@@ -40,6 +40,14 @@ try {
 // App.jsx for identifyUser/captureError — but its initSentry() was never
 // actually called, so it silently did nothing. Fixed to use the real one.
 import { initSentry } from "./sentry.js";
+import { activeExperiments } from "./features/analysis/experiments.js";
+
+// Read ?exp= on the very first page load. experiments.js saves the switches to
+// localStorage only the first time it is asked, and nothing on the landing page
+// asks, so by the time the app code ran the URL was /auth#live and the switch
+// was lost (CAMP_FINDINGS F1). Asking here keeps "open the site once with
+// ?exp=a,b" working from any page.
+activeExperiments();
 
 // ── Global error safety net ──────────────────────────────────────
 // Catches unhandled promise rejections (e.g. Firestore permission errors,
@@ -144,12 +152,6 @@ if ("Notification" in window && Notification.permission === "default") {
 const path = window.location.pathname;
 
 // ── Preload hints for faster navigation ──────────────────────────
-function preloadChunk(href) {
-  const link = document.createElement('link');
-  link.rel = 'modulepreload';
-  link.href = href;
-  document.head.appendChild(link);
-}
 
 // Prefetch firebase-auth on all pages (always needed after login)
 // Use requestIdleCallback to not block initial render
@@ -365,4 +367,19 @@ if (CRISP_ID && typeof window !== "undefined") {
       ["streak",    user.streak || 0],
     ]]]);
   };
+}
+
+// ── Cookie consent banner ─────────────────────────────────────────
+// The banner existed and analytics above waits for its answer, but nothing ever
+// rendered it, so the question was never asked. It gets its own root so every
+// entry point (landing, app, standalone pages, shared reports) shows it once.
+// Not inside an iframe: the embed widget runs on other people's sites.
+if (typeof window !== "undefined" && window.self === window.top) {
+  import("./LegalCompliance.jsx").then(({ CookieConsent }) => {
+    if (!CookieConsent || document.getElementById("cookie-consent-root")) return;
+    const el = document.createElement("div");
+    el.id = "cookie-consent-root";
+    document.body.appendChild(el);
+    createRoot(el).render(<CookieConsent />);
+  }).catch(() => {});
 }

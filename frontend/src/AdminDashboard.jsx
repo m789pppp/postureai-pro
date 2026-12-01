@@ -2,11 +2,8 @@
  * Posmoz — Admin Dashboard v2
  * Premium redesign: refined dark, clear hierarchy, modern sidebar
  */
-import { useState, useEffect, useCallback, useRef } from "react";
-import {
-  getAllUsers, getAllPayments, confirmPayment, rejectPayment,
-  updateUserTier, updateUserProfile, getCompany,
-} from "./firebase.js";
+import { useState, useEffect, useCallback } from "react";
+import { getAllUsers, getAllPayments, confirmPayment, rejectPayment, updateUserTier } from "./firebase.js";
 import { apiFetch } from "./services/api.js";
 
 // ── Design tokens ──────────────────────────────────────────────────
@@ -39,7 +36,6 @@ const TOKENS = {
 
 const fmt   = d => d?.toDate?.()?.toLocaleDateString() || d?.split?.("T")[0] || "—";
 const money = n => n ? `${Number(n).toLocaleString()} EGP` : "—";
-const scoreColor = v => v >= 75 ? TOKENS.green : v >= 50 ? TOKENS.amber : TOKENS.red;
 const tierMeta = {
   elite:        { color: TOKENS.purple, bg: TOKENS.purpleBg, label: "Elite" },
   professional: { color: TOKENS.sky,    bg: TOKENS.skyBg,    label: "Pro" },
@@ -468,7 +464,7 @@ export function AdminDashboard({ adminProfile, cs, lang = "en", onBack,
               background:`linear-gradient(135deg, ${TOKENS.blue}, #0891b2)`,
               display:"flex", alignItems:"center", justifyContent:"center",
               fontSize:18, fontWeight:700, color:"white", letterSpacing:"-1px",
-            }}>◈</div>
+            }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
             <div>
               <div style={{ fontSize:13, fontWeight:700, color:TOKENS.text, lineHeight:1 }}>Posmoz</div>
               <div style={{ fontSize:9, color:TOKENS.muted, fontWeight:500, letterSpacing:".06em", marginTop:2 }}>INTELLIGENCE CONSOLE</div>

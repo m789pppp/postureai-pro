@@ -5,11 +5,11 @@
  * Design: Premium dark SaaS, Stripe/Linear/Vercel quality
  * RTL-ready · Mobile-first · Accessibility: WCAG 2.1 AA
  */
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ContactModal } from "./ContactModal.jsx";
 import { LegalModal } from "./LegalCompliance.jsx";
-import { ONLINE_PAYMENT_LIVE, whatsappActivationLink, activateLabel, activationPromise } from "./lib/salesWhatsapp.js";
+import { ONLINE_PAYMENT_LIVE, whatsappActivationLink, activateLabel } from "./lib/salesWhatsapp.js";
 // Same hand-rolled stroke-icon set used throughout the authenticated app
 // (sidebar, dashboard). The Features/How-It-Works sections here used raw
 // platform emoji (🎯🔮🔥🤖) as their icon language instead — emoji render
@@ -19,7 +19,6 @@ import { Icon } from "./LiveUI.jsx";
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
 const CALENDLY_URL  = import.meta.env.VITE_CALENDLY_URL  || `mailto:${import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com"}?subject=Demo%20Request%20—%20Posmoz%20PostureAI&body=Hi%2C%20I%27d%20like%20to%20book%20a%20demo.%0A%0ACompany%3A%0ATeam%20size%3A%0ACountry%3A`;
-const APP_URL       = typeof window !== "undefined" ? window.location.origin : "";
 
 // ── SPA navigation — dispatches event instead of full-page reload ─
 function navTo(path) {
@@ -72,69 +71,42 @@ function HeroReveal({ children, delay = 0, y = 22, style = {}, className }) {
 
 // Stagger container — wraps a group of children so they cascade in
 // one after another on scroll, instead of each needing its own delay.
-function Stagger({ children, gap = 0.08, style = {}, className }) {
+// `revealed`: once a group has played its entrance, children that mount later
+// (the pricing cards swap when Individual/Company changes) must appear at rest.
+// whileInView only fires once, so a card that mounted after it stayed at the
+// "hidden" variant — opacity 0 — until something else re-rendered the group.
+const StaggerRevealed = createContext(false);
+function Stagger({ children, gap = 0.08, style = {}, className, onRevealed }) {
   const reduce = useReducedMotion();
+  const [revealed, setRevealed] = useState(false);
   return (
-    <motion.div
-      className={className}
-      style={style}
-      initial={reduce ? false : "hidden"}
-      whileInView="show"
-      viewport={{ once: true, amount: 0.15 }}
-      variants={{ hidden:{}, show:{ transition:{ staggerChildren: gap } } }}
-    >{children}</motion.div>
+    <StaggerRevealed.Provider value={revealed || !!reduce}>
+      <motion.div
+        className={className}
+        style={style}
+        initial={reduce ? false : "hidden"}
+        whileInView="show"
+        animate={revealed ? "show" : undefined}
+        onViewportEnter={() => { if (!revealed) { setRevealed(true); onRevealed?.(); } }}
+        viewport={{ once: true, amount: 0.15 }}
+        variants={{ hidden:{}, show:{ transition:{ staggerChildren: gap } } }}
+      >{children}</motion.div>
+    </StaggerRevealed.Provider>
   );
 }
 function StaggerItem({ children, y = 24, style = {}, className }) {
+  const revealed = useContext(StaggerRevealed);
   return (
     <motion.div
       className={className}
       style={style}
+      initial={revealed ? false : undefined}
       variants={{ hidden:{ opacity:0, y }, show:{ opacity:1, y:0,
         transition:{ duration:.55, ease:[0.22,1,0.36,1] } } }}
     >{children}</motion.div>
   );
 }
 
-function AnimNum({ to, suffix = "", prefix = "", decimals = 0 }) {
-  const ref = useRef(null);
-  const [vis, setVis] = useState(false);
-  const [v, setV] = useState(0);
-  const started = useRef(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); obs.disconnect(); } }, { threshold: 0.1, rootMargin:"0px 0px -20px 0px" });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!vis || started.current) return;
-    started.current = true;
-    const n = parseFloat(String(to)) || 0;
-    const dur = 1600, start = performance.now();
-    let raf;
-    const tick = now => {
-      const p = Math.min((now - start) / dur, 1);
-      setV((1 - Math.pow(1 - p, 4)) * n);
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else setV(n);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { if (raf) cancelAnimationFrame(raf); }; // cleanup on unmount
-  }, [vis, to]);
-  // Reset only when target value actually changes (prevents flicker on re-render)
-  const prevTo = useRef(to);
-  useEffect(() => {
-    if (prevTo.current !== to) {
-      prevTo.current = to;
-      started.current = false;
-      setVis(false);
-      setTimeout(() => setVis(true), 50);
-    }
-  }, [to]);
-  return <span ref={ref}>{prefix}{v.toFixed(decimals)}{suffix}</span>;
-}
 
 // ── Currency detection ──────────────────────────────────────────────
 // Real IP-based country lookup (not language!) — a Saudi visitor browsing
@@ -517,7 +489,7 @@ function Nav({ lang, setLang, onCTA }) {
               display:"flex", alignItems:"center", justifyContent:"center",
               fontSize:18, color:"#fff", fontWeight:900,
               boxShadow:"0 4px 16px rgba(26,86,219,.45)",
-            }}>◈</div>
+            }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
             <div style={{ lineHeight:1.15 }}>
               <div style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:"-.025em", fontFamily:FONT_DISPLAY }}>Posmoz</div>
               <div style={{ fontSize:10.5, color:"#8896ac", letterSpacing:".05em", textTransform:"uppercase", marginTop:1 }}>{ar ? "تدريب الوضعية بالذكاء الاصطناعي" : "AI Posture Coaching"}</div>
@@ -1823,9 +1795,10 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
     if (modeProp && modeProp !== prevModeProp.current) {
       prevModeProp.current = modeProp;
       setLocalMode(modeProp);
+      setMobileCol(null);
     }
   }, [modeProp]);
-  const switchLocalMode = (m) => { setLocalMode(m); onModeChange?.(m); };
+  const switchLocalMode = (m) => { if (m === localMode) return; setLocalMode(m); setMobileCol(null); onModeChange?.(m); };
 
   const isCompany = localMode === "company";
 
@@ -2561,44 +2534,6 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
 // FAQItem/FAQ used to live here if this needs restoring later.
 
 // ── Mid-page CTA
-function MidCTA({ lang, onCTA, variant="features" }) {
-  const ar = lang === "ar";
-  const msgs = {
-    features: {
-      en: { h:"Seen enough? Start free in 60 seconds.", sub:"No credit card · Works in your browser · Cancel anytime", cta:"Start Free Trial →" },
-      ar: { h:"شفت كفاية؟ ابدأ مجاناً في 60 ثانية.", sub:"بدون بطاقة · في المتصفح · إلغاء في أي وقت", cta:"ابدأ مجاناً ←" },
-    },
-    cases: {
-      // "50+ teams" contradicted the same 50+ figure used everywhere else on
-      // this page, where it means 50+ beta *users* (see SocialProof and Stats).
-      // One page cannot claim both; users is what the rest of the copy supports.
-      en: { h:"Be one of the first to try it.", sub:"7-day free trial, full access, no commitment.", cta:"Try Posmoz Free →" },
-      ar: { h:"كن من أوائل اللي يجرّبوه.", sub:"تجربة مجانية 7 أيام، وصول كامل، بدون التزام.", cta:"جرّب Posmoz مجاناً ←" },
-    },
-  };
-  const m = (msgs[variant]||msgs.features)[ar?"ar":"en"];
-  return (
-    <div style={{ margin:"0 0 0", padding:"0 24px" }}>
-      <div className="lp-wrap">
-        <div style={{
-          background:"linear-gradient(120deg,rgba(79,124,249,.08),rgba(16,217,160,.04))",
-          border:`1px solid rgba(79,124,249,.18)`, borderRadius:20,
-          padding:"28px 32px", display:"flex", alignItems:"center",
-          gap:24, flexWrap:"wrap", justifyContent:"space-between",
-        }}>
-          <div>
-            <div style={{ fontSize:17, fontWeight:700, color:LPV7_TOKENS.text, marginBottom:5, fontFamily:FONT_DISPLAY }}>{m.h}</div>
-            <div style={{ fontSize:12.5, color:LPV7_TOKENS.muted }}>{m.sub}</div>
-          </div>
-          <button type="button" className="lp-btn lp-btn-primary" onClick={e=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup");}}
-            style={{...btn("primary","md"), whiteSpace:"nowrap", flexShrink:0}}>
-            {m.cta}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function FinalCTA({ lang, onCTA }) {
   const ar = lang === "ar";
@@ -2618,7 +2553,7 @@ function FinalCTA({ lang, onCTA }) {
               display:"flex", alignItems:"center", justifyContent:"center",
               fontSize:30, color:"#fff", fontWeight:800,
               boxShadow:"0 8px 28px rgba(26,86,219,.45)",
-            }}>◈</div>
+            }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
             <h2 style={{ ...TYPE.h2, color:LPV7_TOKENS.text, margin:"0 0 14px", fontFamily:FONT_DISPLAY,
               fontSize:"clamp(22px,3vw,34px)" }}>
               {ar ? "ابدأ تحسين صحة فريقك اليوم" : "Start improving your team's health today"}
@@ -2827,7 +2762,7 @@ function Footer({ lang }) {
                 display:"flex", alignItems:"center", justifyContent:"center",
                 fontSize:17, color:"#fff", fontWeight:900,
                 boxShadow:"0 4px 14px rgba(26,86,219,.4)",
-              }}>◈</div>
+              }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
               <div style={{ lineHeight:1.2 }}>
                 <div style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:"-.025em", fontFamily:FONT_DISPLAY }}>Posmoz</div>
                 <div style={{ fontSize:10.5, color:"#8896ac", letterSpacing:".05em", textTransform:"uppercase" }}>{ar ? "تدريب الوضعية بالذكاء الاصطناعي" : "AI Posture Coaching"}</div>
