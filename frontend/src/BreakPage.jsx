@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { playSuccessChime, playPostureAlert } from "./PostureUtils.jsx";
-import { routineFor, POSTURE_REFERENCE, postureChecklist, CREDIT } from "./lib/exerciseMedia.js";
+import { routineFor, ergonomicTips, POSTURE_REFERENCE, postureChecklist, CREDIT } from "./lib/exerciseMedia.js";
 import { Icon } from "./LiveUI.jsx";
 
 // ── Desk-friendly guided break routine ──────────────────────────────
@@ -248,6 +248,15 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
                 ))}
               </ul>
             </div>
+            {ergonomicTips(alertCauses, isAr).length > 0 && (
+              <div style={{ textAlign:isAr?"right":"left", background:"rgba(14,165,233,.07)", border:"1px solid rgba(14,165,233,.22)",
+                borderRadius:12, padding:"12px 14px", marginBottom:18 }}>
+                <div style={{ fontSize:12, fontWeight:700, color:text, marginBottom:6 }}>{isAr?"ظبط مكتبك":"Adjust your desk"}</div>
+                {ergonomicTips(alertCauses, isAr).map(tip => (
+                  <div key={tip} style={{ fontSize:12, color:muted2, lineHeight:1.7 }}>• {tip}</div>
+                ))}
+              </div>
+            )}
             <button onClick={onExit} style={btn(`linear-gradient(135deg,${ACCENT},#2563eb)`,"#fff",{ padding:"14px 40px", width:"auto" })}>
               {isAr?"العودة للجلسة":"Back to session"}
             </button>
@@ -301,6 +310,11 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
               <div style={{ fontSize:13, color:muted2, lineHeight:1.7, maxWidth:380, margin:"0 auto 10px" }}>
                 {isAr?ex.dar:ex.dens}
               </div>
+              {(ex.why||ex.whyAr) && (
+                <div style={{ fontSize:12, color:ACCENT, lineHeight:1.6, maxWidth:380, margin:"0 auto 10px" }}>
+                  {isAr?ex.whyAr:ex.why}
+                </div>
+              )}
               {/* The count on its own line — it used to be the tail of a sentence
                   someone was trying to read while already moving. */}
               <div style={{ display:"inline-block", fontSize:12, fontWeight:700, color:ACCENT,

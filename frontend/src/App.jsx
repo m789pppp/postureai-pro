@@ -88,6 +88,9 @@ import EmbedWidget        from "./EmbedWidget.jsx";
 // Live precision layer: RTMW-x + Face Landmarker fusion, iris distance, exposure, confidence.
 import { createLiveEnhancer } from "./features/analysis/liveEnhancer.js";
 import PrecisionHud from "./features/analysis/PrecisionHud.jsx";
+import { buildLiveMeasurements, measurementValues } from "./features/analysis/liveMeasurements.js";
+import { createScoreV2, SCORE_VERSION } from "./features/analysis/scoreV2.js";
+import { createSessionRecorder, researchModeOn } from "./features/analysis/sessionRecorder.js";
 
 // API URL: set VITE_API_URL in .env.local for production
 // Example: VITE_API_URL=https://your-backend.example.com/api
@@ -1254,6 +1257,41 @@ function ValidationReadout({ analysis, isAr }) {
           </div>
         );
       })}
+      {analysis?.v2 && (() => {
+        const v2 = analysis.v2, ms = v2.measurements || {};
+        const row = (label, m, unit) => (
+          <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 8, lineHeight: 1.75 }}>
+            <span style={{ color: m?.reliable ? "#9fb8ae" : "#6a7f77" }}>{label}</span>
+            <span style={{ color: m?.reliable ? "#eaf6f1" : "#6a7f77", fontVariantNumeric: "tabular-nums" }}>
+              {m?.value ?? "—"}{m?.value != null ? unit : ""}{m?.ref ? <span style={{ color: "#6a7f77", marginInlineStart: 6 }}>{m.ref}</span> : null}
+            </span>
+          </div>
+        );
+        return (
+          <div style={{ marginTop: 7, paddingTop: 6, borderTop: "1px solid rgba(120,200,175,.18)" }}>
+            <strong style={{ fontSize: 10, color: "#7fd6bb" }}>SCORE V2 · {v2.version}</strong>
+            {row("Head flexion", ms.head_flexion_deg, "°")}
+            {row("Protraction", ms.protraction_cm, "cm")}
+            {row("Eye distance", ms.view_distance_cm, "cm")}
+            {row("Head roll", ms.head_roll_deg, "°")}
+            {row("Camera pitch", ms.camera_pitch_deg, "°")}
+            <div style={{ display: "flex", justifyContent: "space-between", lineHeight: 1.75 }}>
+              <span style={{ color: "#9fb8ae" }}>θ_eff / zone / hold</span>
+              <span style={{ color: "#eaf6f1" }}>{v2.thetaEff ?? "—"}° · {v2.zone ?? "—"} · {v2.holdSec}s</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", lineHeight: 1.75 }}>
+              <span style={{ color: "#9fb8ae" }}>live / session / eye</span>
+              <span style={{ color: "#eaf6f1" }}>{v2.liveScore ?? "—"} · {v2.sessionScore ?? (v2.insufficient ? "n/a" : "—")} · {v2.eyeScore ?? "—"}</span>
+            </div>
+            {typeof window !== "undefined" && window.posmozDownloadRecording && (
+              <button onClick={() => window.posmozDownloadRecording()} style={{ marginTop: 6, width: "100%", background: "none",
+                border: "1px solid rgba(120,200,175,.35)", borderRadius: 5, color: "#7fd6bb", fontSize: 10, padding: "3px 0", cursor: "pointer", fontFamily: "inherit" }}>
+                download recording (numbers only)
+              </button>
+            )}
+          </div>
+        );
+      })()}
       <div style={{ marginTop: 7, paddingTop: 6, borderTop: "1px solid rgba(120,200,175,.18)",
         display: "flex", justifyContent: "space-between" }}>
         <span style={{ color: "#9fb8ae" }}>overall</span>
@@ -2497,6 +2535,13 @@ export default function App(){
   const mpRef=useRef();const badRef=useRef(null);const lastAlRef=useRef(0);
   const lmSmootherRef   = useRef(null);
   const enhancerRef     = useRef(null);   // live precision layer (second model + exposure)
+  // Score v2 (ISO 11226 exposure, from liveMeasurements). On by default; `?score=v1`
+  // or localStorage posmoz_score=v1 shows the old weighted-average score for comparison.
+  const scoreV2Ref      = useRef(null);
+  const holdBreakShownRef = useRef(false);
+  const[holdBreak,setHoldBreak]=useState(null);   // minutes held when the hold-based break was suggested
+  const recorderRef     = useRef(null);   // research mode: numbers only, never images
+  const useScoreV2 = (()=>{ try{ return !(new URLSearchParams(window.location.search).get("score")==="v1" || localStorage.getItem("posmoz_score")==="v1"); }catch{ return true; } })();
   const precTickRef     = useRef(0);
   const [precision, setPrecision] = useState(null);
   useEffect(() => () => { enhancerRef.current?.close(); enhancerRef.current = null; }, []);
@@ -3286,7 +3331,25 @@ export default function App(){
             const prec=enhancerRef.current.process(vidRef.current,lms,W,H,performance.now(),lastAnalRef.current?.overall??null);
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
             if(rawResult) rawResult.precision=prec;
-            if(++precTickRef.current%6===0) startTransition(()=>setPrecision(prec));
+            // Single source of measurements → score v2.
+            if(rawResult){
+              const ms=buildLiveMeasurements({ prec, engine:rawResult, calib:calibData });
+              if(!scoreV2Ref.current) scoreV2Ref.current=createScoreV2({ age: profile?.age_group==="child" ? "child" : "adult" });
+              const v2=scoreV2Ref.current.update(performance.now(), ms);
+              rawResult.v2={ ...v2, measurements:ms };
+              // ISO 11226: a non-neutral head posture held 5+ minutes → suggest a movement break (once per hold).
+              if(v2.holdSec>=300 && !holdBreakShownRef.current){ holdBreakShownRef.current=true; startTransition(()=>setHoldBreak(Math.round(v2.holdSec/60))); }
+              if(v2.holdSec===0) holdBreakShownRef.current=false;
+              recorderRef.current?.push(performance.now(), measurementValues(ms), v2);
+              // v2 drives the displayed score once it has a few seconds of valid frames;
+              // until then (face model still loading) the old score is shown rather than nothing.
+              if(useScoreV2 && v2.liveScore!=null && v2.validSec>=5){
+                rawResult.overall_v1=rawResult.overall;
+                rawResult.overall=v2.liveScore;
+                rawResult.scoreVersion=SCORE_VERSION;
+              }
+            }
+            if(++precTickRef.current%6===0) startTransition(()=>setPrecision({ ...prec, v2: rawResult?.v2 }));
           }catch(e){ /* precision layer must never break the main loop */ }
           // Stabilize distance via sliding median — fixes ±10pt IPD jitter
           if(rawResult?.distCm && distSmootherRef.current){
@@ -3299,7 +3362,7 @@ export default function App(){
           // NOT `score` (the engine's raw field name) — must read `overall` here
           // or this entire 60-frame trimmed-mean pipeline silently never fires.
           let result = rawResult;
-          if(rawResult?.overall != null && frameBufferRef.current){
+          if(rawResult?.overall != null && frameBufferRef.current && !rawResult.scoreVersion){
             frameBufferRef.current.push({score: rawResult.overall});
             const buffered = frameBufferRef.current.trimmedMean("score");
             if(buffered != null){
@@ -4150,7 +4213,7 @@ export default function App(){
       // The result modal's own "New Session" button reaches this in one click.
       histRef.current=[]; setHistory([]);
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
-      goodRef.current=0;
+      goodRef.current=0; scoreV2Ref.current?.reset(); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
       totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0};
       alRef.current=[]; setAlerts([]);
@@ -4549,6 +4612,13 @@ export default function App(){
         score_curve_span_s:dur,
         alert_causes: alRef.current.map(a=>({cause:a.cause||"posture",hour:a.time?.split(":")?.[0]||"0",severity:a.severity||"mild"})), // #9
         metrics:la.metrics||{},
+        // Score v2 summary: exposure by ISO 11226 zone, holding times, and the
+        // measurement values of the last frame. Numbers only.
+        ...(scoreV2Ref.current ? (()=>{ const v=scoreV2Ref.current.snapshot(); return { score_version:v.version,
+          v2:{ session_score:v.sessionScore, insufficient:v.insufficient, valid_share:v.validShare, tracked_s:v.trackedSec,
+               zone_share:{ green:Math.round(v.shares.green*100)/100, yellow:Math.round(v.shares.yellow*100)/100, red:Math.round(v.shares.red*100)/100 },
+               longest_hold_s:v.longestHoldSec, eye_score:v.eyeScore,
+               last_measurements: la.v2?.measurements ? measurementValues(la.v2.measurements) : null } }; })() : {}),
         ai_tip:       la.ai_tip||la.ai_insight||la.claude_analysis||"",
         improvement_tip: result.improvement_tip||"",
         pain_summary:    result.pain_summary||null,
@@ -4673,7 +4743,7 @@ export default function App(){
       // sessionResult rather than from these refs.
       histRef.current=[]; setHistory([]);
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
-      goodRef.current=0;
+      goodRef.current=0; scoreV2Ref.current?.reset(); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
       totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0}; setAlertCounts({total:0,neck:0,dist:0});
       alRef.current=[]; setAlerts([]);
@@ -8492,6 +8562,25 @@ async function downloadPDF(sessionOverride, isClinical=false){
           </div>
         )}
 
+        {/* Hold-based break (score v2): same head posture held past the ISO 11226 limit */}
+        {holdBreak!=null&&!streakAlert&&(
+          <div style={{margin:"10px 14px",background:"rgba(14,165,233,.08)",border:"1px solid rgba(14,165,233,.3)",borderRadius:12,padding:"12px 14px"}}>
+            <div style={{fontSize:13,fontWeight:700,color:darkMode?"#7dd3fc":"#0369a1",marginBottom:4}}>
+              {isAr?`راسك فضلت في نفس الوضع المايل حوالي ${holdBreak} دقايق`:`Your head has held the same forward position for about ${holdBreak} minutes`}
+            </div>
+            <div style={{fontSize:11,color:cs.muted,marginBottom:10}}>
+              {isAr?"الثبات الطويل في وضع واحد هو اللي بيتعب الرقبة. دقيقتين حركة هيفرقوا.":"Holding one posture for long is what tires the neck. Two minutes of movement helps."}
+            </div>
+            <div style={{display:"flex",gap:6}}>
+              <button className="liveui-focusable" onClick={()=>{setHoldBreak(null);goToBreak();}} style={{background:"rgba(14,165,233,.18)",border:"1px solid rgba(14,165,233,.4)",borderRadius:8,padding:"7px 16px",fontSize:12,fontWeight:700,color:darkMode?"#7dd3fc":"#0369a1",cursor:"pointer"}}>
+                {isAr?"ابدأ استراحة حركة":"Start a movement break"}
+              </button>
+              <button className="liveui-focusable" onClick={()=>setHoldBreak(null)} style={{background:"rgba(148,163,184,.06)",border:`1px solid ${cs.border}`,borderRadius:8,padding:"7px 14px",fontSize:12,color:cs.muted,cursor:"pointer"}}>
+                {isAr?"بعدين":"Later"}
+              </button>
+            </div>
+          </div>
+        )}
         {/* #10 Streak protection alert */}
         {streakAlert&&(
           <div style={{margin:"10px 14px",background:"rgba(214,162,76,.08)",border:"1px solid rgba(214,162,76,.35)",borderRadius:12,padding:"12px 14px"}}>

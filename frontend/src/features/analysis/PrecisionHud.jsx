@@ -13,10 +13,10 @@ export default function PrecisionHud({ data, isAr = false, calibrated = false })
   const T = isAr
     ? { conf: "الثقة", dist: "المسافة", head: "انحناء الراس", time: "وقت الخطر", flex: "راس منحنية", close: "قريب جدًا",
         cal: "معايرة", est: "تقديري", models: ["", "موديل واحد", "موديلين", "٣ موديلات"][data.models || 1], neutral: "عن وضعك الطبيعي",
-        agree: "اتفاق الموديلات", loading: "تحميل RTMW", fwd: "الراس لقدام", load: "حِمل الرقبة (تقدير)", camMoved: "الكاميرا اتحركت — أعد المعايرة" }
+        agree: "اتفاق الموديلات", zone: "المنطقة", zones: { green: "مريحة", yellow: "مجهِدة", red: "خطر" }, hold: "ثابت فيها", loading: "تحميل RTMW", fwd: "الراس لقدام", load: "حِمل الرقبة (تقدير)", camMoved: "الكاميرا اتحركت — أعد المعايرة" }
     : { conf: "Confidence", dist: "Distance", head: "Head flexion", time: "Time at risk", flex: "Head down", close: "Too close",
         cal: "calibrated", est: "estimated", models: `${data.models || 1} model${(data.models || 1) > 1 ? "s" : ""}`, neutral: "vs your neutral",
-        agree: "Model agreement", loading: "Loading RTMW", fwd: "Forward head", load: "Neck load (est.)", camMoved: "Camera moved — recalibrate" };
+        agree: "Model agreement", zone: "Zone", zones: { green: "Comfortable", yellow: "Strain", red: "Risk" }, hold: "held", loading: "Loading RTMW", fwd: "Forward head", load: "Neck load (est.)", camMoved: "Camera moved — recalibrate" };
   const c = data.confidence;
   const confCol = c >= 80 ? "#10b981" : c >= 60 ? "#38bdf8" : "#f59e0b";
   const hf = data.headFlexion;
@@ -59,6 +59,12 @@ export default function PrecisionHud({ data, isAr = false, calibrated = false })
       )}
       {data.neckLoadKg != null && (
         <div style={row}><span style={{ color: "#b4c2d6" }}>{T.load}</span><bdi dir="ltr">{`~${data.neckLoadKg} kg`}</bdi></div>
+      )}
+      {data.v2?.zone && (
+        <div style={row}><span style={{ color: "#b4c2d6" }}>{T.zone} <bdi dir="ltr" style={{ color: "#8a9bb3" }}>ISO 11226</bdi></span>
+          <span style={{ fontWeight: 700, color: data.v2.zone === "green" ? "#10b981" : data.v2.zone === "yellow" ? "#f59e0b" : "#ef4444" }}>
+            {T.zones[data.v2.zone]}{data.v2.holdSec > 0 ? <span style={{ color: "#8a9bb3", fontWeight: 400 }}> · <bdi dir="ltr">{`${Math.floor(data.v2.holdSec / 60)}:${String(data.v2.holdSec % 60).padStart(2, "0")}`}</bdi> {T.hold}</span> : null}
+          </span></div>
       )}
       {data.agreement != null && (
         <div style={row}><span style={{ color: "#b4c2d6" }}>{T.agree}</span><bdi dir="ltr" style={{ color: data.agreement >= 70 ? "#10b981" : "#f59e0b", fontWeight: 600 }}>{data.agreement}%</bdi></div>

@@ -64,3 +64,28 @@ survive contact with a real camera, and which of them need adjusting. If they
 match, the accuracy figures in this repo stop being a claim about a model and
 become a claim about the product — and that is a sentence you can put in front
 of an ethics committee.
+
+## Score v2 and the Posmoz card (December 2026)
+
+The live score now comes from score v2 (`features/analysis/scoreV2.js`): head flexion
+and forward head combined into one angle, ISO 11226 zones, and holding time. The old
+weighted-average score is still available for comparison with `?score=v1`.
+
+Before a validation run:
+
+1. Print the Posmoz card from the calibration screen (any size) and calibrate with it:
+   tilt it until the five bars fill, then lay it flat on the desk if the camera can see
+   it. The calibration result then shows the distance as measured by the card.
+2. Open the live page with `?validate=1`. The readout gains a SCORE V2 block: head
+   flexion (and whether it is relative to gravity or to your neutral), protraction,
+   eye distance, θ_eff, zone, holding time, live and session scores.
+3. Run the poses in the table above. Expected for v2: sitting upright reads green;
+   chin forward raises protraction and θ_eff; looking down raises head flexion;
+   moving the chair closer changes eye distance and nothing else.
+4. Press "download recording (numbers only)". Replay it with
+   `node validation/replayScore.mjs "<file>.json"` to compare scorer changes on the
+   same real session.
+
+The numbers marked CALIBRATE in `scoreV2.js` (yellow intensity slope, holding-time
+constant, recovery time, modifiers) are the ones to tune against physiotherapist
+RULA/ROSA ratings of the same sessions.

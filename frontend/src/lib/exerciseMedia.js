@@ -87,6 +87,33 @@ export const BREAK_ROUTINE = [
     targets: ["fhp", "neck", "mon_low"],
   },
   {
+    id: "thoracic_ext", icon: "🪑", img: null,   // no licensed illustration yet
+    en: "Upper-Back Extension", ar: "فرد أعلى الضهر",
+    dens: "Sit to the back of the chair, hands behind your head, elbows wide. Gently arch your upper back over the backrest and look slightly up. Keep your lower back still.",
+    dar: "اقعد لآخر الكرسي، إيديك ورا راسك والكوعين مفتوحين. افرد أعلى ضهرك على ضهر الكرسي بالراحة وبص لفوق شوية. خلي أسفل ضهرك ثابت.",
+    why: "Opens the upper back that rounds forward at the screen.", whyAr: "بيفتح أعلى الضهر اللي بيتقوّس لقدام قدام الشاشة.",
+    reps: "8× — hold 3s", repsAr: "٨ مرات — اثبت ٣ ثوانٍ", dur: 30,
+    targets: ["slouch", "spine", "fhp", "round"],
+  },
+  {
+    id: "pec_stretch", icon: "🚪", img: null,   // no licensed illustration yet
+    en: "Chest Stretch", ar: "فرد الصدر",
+    dens: "Stand in a doorway, forearms on the frame at shoulder height. Step one foot forward until you feel a stretch across the chest. No doorway: clasp your hands behind your back and lift them slightly.",
+    dar: "اقف في باب وحط ساعديك على الحلق في مستوى كتفك. اتقدم برجل واحدة لحد ما تحس بشد في صدرك. مفيش باب؟ شبّك إيديك ورا ضهرك وارفعهم شوية.",
+    why: "A tight chest pulls the shoulders forward.", whyAr: "الصدر المشدود بيشد الكتف لقدام.",
+    reps: "Hold 30s, breathe", repsAr: "اثبت ٣٠ ثانية واتنفس", dur: 30,
+    targets: ["round", "sh", "shrug"],
+  },
+  {
+    id: "back_extension", icon: "🧍", img: null,   // no illustration needed
+    en: "Standing Back Extension", ar: "فرد الضهر واقف",
+    dens: "Stand, hands on your lower back, feet hip-width apart. Gently lean back a little, then return. Small and slow — skip it if your back hurts.",
+    dar: "اقف وإيديك على أسفل ضهرك والرجلين بعرض الحوض. ميّل لورا شوية بالراحة وارجع. حركة صغيرة وبطيئة — سيبه لو ضهرك بيوجعك.",
+    why: "Reverses the long forward bend of sitting.", whyAr: "عكس الانحناء الطويل لقدام وانت قاعد.",
+    reps: "5× slowly", repsAr: "٥ مرات بالراحة", dur: 20,
+    targets: ["slouch", "spine", "posture"],
+  },
+  {
     id: "neck_bends", icon: "↔️", img: "/exercises/neck-bends.webp",
     en: "Side Neck Stretch", ar: "شد الرقبة الجانبي",
     dens: "Tilt one ear toward that shoulder. Let the opposite shoulder stay down.",
@@ -116,6 +143,7 @@ export const BREAK_ROUTINE = [
   {
     id: "wrist_extensor", icon: "✋", img: "/exercises/wrist-extensor.webp",
     en: "Wrist Stretch", ar: "شد الرسغ",
+    why: "For hands that spend the day on the mouse and keyboard.", whyAr: "للإيد اللي شغالة طول اليوم على الماوس والكيبورد.",
     dens: "Straighten one arm, palm down, and let the wrist bend down. With the other hand, gently press the back of the hand toward you until you feel the stretch on top of the forearm.",
     dar: "مُدّ دراعك وكفّك لتحت، وسيب رسغك ينزل لتحت. بإيدك التانية اضغط على ضهر الكف ناحيتك بلطف لحد ما تحس بالشد فوق الساعد.",
     reps: "15s each hand", repsAr: "١٥ ثانية لكل يد", dur: 30,
@@ -124,6 +152,7 @@ export const BREAK_ROUTINE = [
   {
     id: "finger_extensions", icon: "🖐️", img: "/exercises/finger-extensions.webp",
     en: "Finger Spread", ar: "فرد الأصابع",
+    why: "Opens the hand after hours of typing and clicking.", whyAr: "بتفتح الإيد بعد ساعات كتابة وضغط على الماوس.",
     dens: "Spread your fingers wide against light resistance — a rubber band works, or press against your other hand.",
     dar: "افرد صوابعك بالعافية شوية — بأستيك أو بالضغط على إيدك التانية.",
     reps: "10× each hand", repsAr: "١٠ مرات لكل يد", dur: 20,
@@ -158,9 +187,36 @@ export const BREAK_ROUTINE = [
  * Nothing is removed — a break is worth doing in full — but the exercise that
  * addresses the measured fault is the one on screen when the timer starts.
  */
+export const CORE_IDS = ["neck_glide", "thoracic_ext", "pec_stretch", "back_extension", "wrist_extensor", "eyes_202020"];
+const MAX_EXTRA = 2;
+
 export function routineFor(causes = []) {
-  if (!causes.length) return BREAK_ROUTINE;
   const norm = causes.map(c => String(c).replace(/_(sev|mid|cl|c|f|hi|lo|low)$/, ""));
-  const score = ex => ex.targets.reduce((n, t) => n + norm.filter(c => c === t).length, 0);
-  return [...BREAK_ROUTINE].sort((a, b) => score(b) - score(a));
+  const hits = ex => ex.targets.reduce((n, t) => n + norm.filter(c => c === t).length, 0);
+  const core = BREAK_ROUTINE.filter(e => CORE_IDS.includes(e.id));
+  // Up to two extra exercises for what the session actually flagged; with nothing
+  // flagged, the two that cover the most common desk faults.
+  const extras = BREAK_ROUTINE.filter(e => !CORE_IDS.includes(e.id) && hits(e) > 0)
+    .sort((a, b) => hits(b) - hits(a)).slice(0, MAX_EXTRA);
+  const fill = extras.length ? extras : BREAK_ROUTINE.filter(e => ["scap_squeeze", "chair_squat"].includes(e.id));
+  // The exercise for the top measured fault goes first; the eye break always closes.
+  const list = [...core.filter(e => e.id !== "eyes_202020"), ...fill];
+  list.sort((a, b) => hits(b) - hits(a));
+  return [...list, ...core.filter(e => e.id === "eyes_202020")];
+}
+
+/** Desk set-up advice for faults a stretch does not fix. */
+export function ergonomicTips(causes = [], isAr = false) {
+  const norm = new Set(causes.map(c => String(c).replace(/_(sev|mid|cl|c|f|hi|lo|low)$/, "")));
+  const tips = [];
+  if (norm.has("elbow")) tips.push(isAr
+    ? "كوعك كان مفرود أو مرفوع: قرّب الكيبورد والماوس لجسمك وخلي الكوع قريب من ٩٠°."
+    : "Your elbows were reaching: bring the keyboard and mouse closer so your elbows rest near 90°.");
+  if (norm.has("mon_low")) tips.push(isAr
+    ? "الشاشة واطية: ارفعها بحيث حافتها العليا تبقى في مستوى عينك."
+    : "The screen sits low: raise it so its top edge is at eye level.");
+  if (norm.has("dist")) tips.push(isAr
+    ? "كنت قريب من الشاشة: خلي بينك وبينها حوالي طول دراعك."
+    : "You were close to the screen: keep it about an arm's length away.");
+  return tips;
 }
