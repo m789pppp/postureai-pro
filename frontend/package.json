@@ -29,16 +29,16 @@
     "test:findings": "node src/lib/findings.test.mjs && node src/lib/sessionFindings.test.mjs",
     "test:opensim": "node scripts/opensim-replay.mjs --check && node src/features/analysis/slumpModel.test.mjs",
     "test:tiers": "node src/lib/tierQuality.test.mjs",
-    "test:precision": "node --test src/features/analysis/calibrationCore.test.mjs src/features/analysis/liveEnhancer.test.mjs src/features/analysis/drift.test.mjs src/features/analysis/neckModel.test.mjs src/features/analysis/rtmwCore.test.mjs src/features/analysis/correction.test.mjs src/features/analysis/rtmwPolicy.test.mjs src/features/analysis/mediapipeLoader.test.mjs src/features/analysis/visionClient.test.mjs src/features/analysis/analysisRate.test.mjs src/features/analysis/experiments.test.mjs src/features/analysis/diag.test.mjs scripts/replay-bench.test.mjs src/bench/perfCore.test.mjs",
+    "test:precision": "node --test src/features/analysis/distanceGate.test.mjs src/features/analysis/calibrationCore.test.mjs src/features/analysis/liveEnhancer.test.mjs src/features/analysis/drift.test.mjs src/features/analysis/neckModel.test.mjs src/features/analysis/rtmwCore.test.mjs src/features/analysis/correction.test.mjs src/features/analysis/rtmwPolicy.test.mjs src/features/analysis/mediapipeLoader.test.mjs src/features/analysis/visionClient.test.mjs src/features/analysis/analysisRate.test.mjs src/features/analysis/experiments.test.mjs src/features/analysis/diag.test.mjs scripts/replay-bench.test.mjs src/bench/perfCore.test.mjs",
     "build:livetest": "vite build --config scripts/livetest/vite.config.livetest.js",
     "test:live": "node scripts/livetest/run-live-session.mjs",
     "bench:perf": "node scripts/perf-bench.mjs",
     "bench:replay": "node scripts/replay-bench.mjs",
     "bench:smoothing": "node scripts/smoothing-bench.mjs",
     "test:contract": "node --test src/features/analysis/measurementContract.test.mjs",
-    "test:card": "node --test src/features/analysis/cardCalibration.test.mjs src/features/analysis/faceCard.test.mjs",
+    "test:card": "node --test src/features/analysis/cardCalibration.test.mjs src/features/analysis/faceCard.test.mjs src/features/analysis/deviceTilt.test.mjs",
     "test:score": "node --test src/features/analysis/scoreV2.test.mjs",
-    "test:break": "node --test src/lib/exerciseMedia.test.mjs"
+    "test:break": "node --test src/lib/exerciseMedia.test.mjs src/lib/consent.test.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^0.10.14",

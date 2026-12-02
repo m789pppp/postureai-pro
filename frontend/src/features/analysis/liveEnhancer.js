@@ -30,6 +30,7 @@ import { captureSignature, loadReferenceSignature, cameraChange } from "./camera
 import { createPostureStateMachine } from "./postureState.js";
 import { applyCorrection } from "./correction.js";
 import { pitchCheckUsable } from "./faceCard.js";
+import { createDistanceGate } from "./distanceGate.js";
 
 // COCO-WholeBody-133 → MediaPipe-33 (same table as backend/ai/ensemble_pose.py)
 const F = k => 23 + k, LH = k => 91 + k, RH = k => 112 + k;
@@ -245,6 +246,7 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
   // the neutral. An absolute angle includes the camera's own tilt: on a laptop whose lid
   // leans back, a level head read as "+13° head flexion" and counted toward "head down".
   const pitchNeutral = createNeutralLearner();
+  const distGate = createDistanceGate();
   // learnNeutral is opt-in (experiment "head3d"). Off, an uncalibrated session reads against 0 as it always did.
   const neutralPitch = () => { const n = calib?.head_pose_neutral?.pitch; return typeof n === "number" ? n : learnNeutral ? pitchNeutral.value : 0; };
   const postureSM = createPostureStateMachine();
@@ -321,7 +323,8 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
           const sameRes = cam && cam.width === W && cam.height === H;
           const focal = sameRes && cam.focal_source !== "estimated" ? cam.focal_px : focalFromHfov(W);
           const d = distanceFromIris(ip, focal, calib?.iris_mm);
-          if (Number.isFinite(d)) distCm = f.dist.filter(d, t);
+          const g = distGate.push(d);                  // blink / glare spikes held back
+          if (g != null) distCm = f.dist.filter(g, t);
         }
         faceLms = lm;
         lastFaceT = tMs;
