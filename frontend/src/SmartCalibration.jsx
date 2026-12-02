@@ -79,7 +79,7 @@ function storeFocal(camKey, focalPx) {
 const TXT = {
   en: {
     title: "Smart Calibration", sub: "Measures your neutral posture — about 10 seconds",
-    steps: ["Frame", "Card", "Neutral"],
+    steps: ["Frame", "Card", "Neutral"], quickTitle: "Quick check",
     introTitle: "Let's set you up", introSub: "About 30 seconds, once. After this every number is in real degrees and centimetres.",
     introSteps: [["🪑", "Sit the way you work", "Laptop where it usually is, light in front of you"], ["🪪", "Card on your forehead", "Slowly nod and turn your head"], ["🧍", "Sit tall for 3 seconds", "This becomes your own neutral"]],
     go: "Let's start", noCardNow: "I don't have the card now", printLink: "Print the card",
@@ -127,7 +127,7 @@ const TXT = {
   },
   ar: {
     title: "المعايرة الذكية", sub: "بتقيس وضعك الطبيعي — حوالي ١٠ ثواني",
-    steps: ["الإطار", "الكارت", "وضعك الطبيعي"],
+    steps: ["الإطار", "الكارت", "وضعك الطبيعي"], quickTitle: "فحص سريع",
     introTitle: "يلا نظبطك", introSub: "حوالي ٣٠ ثانية ومرة واحدة بس. بعدها كل رقم بيطلع بالدرجة والسم الحقيقيين.",
     introSteps: [["🪑", "اقعد زي ما بتشتغل", "اللابتوب في مكانه والنور قدامك"], ["🪪", "الكارت على جبهتك", "هز راسك بالراحة فوق وتحت ويمين وشمال"], ["🧍", "اقعد مفرود ٣ ثواني", "ده هيبقى وضعك الطبيعي"]],
     go: "يلا نبدأ", noCardNow: "مش معايا الكارت دلوقتي", printLink: "اطبع الكارت",
@@ -175,13 +175,15 @@ const TXT = {
   },
 };
 
-export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorIrisMm = null }) {
+export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorIrisMm = null, quick = null, carryPitch = null }) {
   useBodyScrollLock();
   const t = TXT[lang] || TXT.en;
   const isAr = lang === "ar";
   const C = cs || { bg: "#0d1a2e", card: "#05101f", border: "rgba(148,163,184,.1)", text: "#f0f4f8", muted: "#7b8aa3", blue: "#1a56db" };
 
-  const [step, setStep] = useState("intro");           // intro | setup | capture | done
+  // quick = the 5-second re-check after a change of place: frame + sit tall, no intro and
+  // no card (the lens and the person's iris size did not change)
+  const [step, setStep] = useState(quick ? "setup" : "intro");           // intro | setup | card | capture | done
   const [modelsReady, setModelsReady] = useState(false);
   const [checks, setChecks] = useState(null);
   const [live, setLive] = useState({ distCm: NaN, distSource: "estimated" });
@@ -193,7 +195,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const videoRef = useRef(null), canvasRef = useRef(null), lumaCanvas = useRef(null), cardCanvas = useRef(null);
   const streamRef = useRef(null), poseRef = useRef(null), faceRef = useRef(null), rafRef = useRef(null);
   const stepRef = useRef(step); stepRef.current = step;
-  const st = useRef({});                                // mutable loop state
+  const st = useRef(quick ? { wantCard: false } : {});   // mutable loop state
   // Card result → loop state (same path for the automatic finish and "skip the desk step").
   const applyCardRef = useRef(null);
   // Phone/tablet: the motion sensor gives the camera pitch, so the desk step is not needed.
@@ -276,6 +278,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     const focal = s.focal, focalSource = s.focalSource;
     const distanceMeasured = focalSource === "card";
     const irisMm = s.irisMm || null, irisSource = s.irisSource || "population";
+    // Quick re-check with the camera where it was: keep the measured camera tilt.
+    if (!Number.isFinite(s.cameraTilt?.pitchDeg) && Number.isFinite(carryPitch?.pitch_deg))
+      s.cameraTilt = { pitchDeg: carryPitch.pitch_deg, source: carryPitch.pitch_source || "card" };
     // No card on the desk (or no card at all): the phone's sensor, when there is one.
     if (!Number.isFinite(s.cameraTilt?.pitchDeg) && Number.isFinite(tiltRef.current?.pitch))
       s.cameraTilt = { pitchDeg: tiltRef.current.pitch, source: "sensor" };
@@ -355,7 +360,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     setStep("done");
     if (uid) { try { await saveCalibration(uid, calib); } catch (e) { console.warn("Calibration save:", e); } }
     try { localStorage.setItem("posture_calibration", JSON.stringify(calib)); } catch { /* ignore */ }
-  }, [stopAll, t, uid]);
+  }, [stopAll, t, uid, carryPitch]);
   const finishRef = useRef(finish); finishRef.current = finish;   // loop always calls the latest
 
   // ── camera + models + loop (one load for setup and capture) ───────────────
@@ -502,6 +507,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const wantCard = st.current.wantCard !== false;
   const stepIdx = step === "card" ? 1 : step === "capture" ? 2 : step === "setup" ? (st.current.cardResult ? 2 : 0) : step === "done" ? 3 : -1;
   const stepLabels = wantCard ? t.steps : [t.steps[0], t.steps[2]];
+  const title = quick ? t.quickTitle : t.title;
   const shownIdx = wantCard ? stepIdx : (stepIdx >= 2 ? 1 : stepIdx === 3 ? 2 : stepIdx);
   const autoContinue = step === "done" && result && !(result.quality_warnings?.length) && result.calib_quality?.grade !== "low";
   const begin = withCard => { st.current.wantCard = withCard; startTilt(); setCardState(null); setStep("setup"); };
@@ -536,7 +542,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       {/* top bar: brand · steps · close */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px", borderBottom: "1px solid rgba(148,163,184,.12)" }}>
         <div style={{ width: 30, height: 30, borderRadius: 9, background: "linear-gradient(135deg,#1a56db,#10b981)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 }}>P</div>
-        <div style={{ fontSize: 14, fontWeight: 700 }}>{t.title}</div>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>{title}</div>
         <div style={{ flex: 1, display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }} aria-label="progress">
           {stepIdx >= 0 && stepLabels.map((l, i) => {
             const done = i < shownIdx, on = i === shownIdx;

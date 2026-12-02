@@ -132,6 +132,7 @@ if (EXP_DIAG) diagInstall();
 import PrecisionHud from "./features/analysis/PrecisionHud.jsx";
 import { buildLiveMeasurements, measurementValues } from "./features/analysis/liveMeasurements.js";
 import { createScoreV2, SCORE_VERSION } from "./features/analysis/scoreV2.js";
+import { createSetupCheck, SETUP_WINDOW_S } from "./features/analysis/setupCheck.js";
 import { createSessionRecorder, researchModeOn } from "./features/analysis/sessionRecorder.js";
 
 // API URL: set VITE_API_URL in .env.local for production
@@ -2403,8 +2404,8 @@ export default function App(){
   const mismatchToldRef = useRef(false);
   useEffect(()=>{
     if(camActive && effCalib?.camera_mismatch && !mismatchToldRef.current){
-      mismatchToldRef.current=true; setCalibNudge(true);
-      addToast(isAr?"الكاميرا دي غير اللي عملت عليها المعايرة — الأرقام تقديرية لحد ما تعاير تاني":"This isn't the camera you calibrated on: numbers are estimates until you calibrate again","warn");
+      mismatchToldRef.current=true;
+      setSetupChanged({ reasons:["device"], distNow:null, distCal:null });
     }
   },[camActive, effCalib]);
   // Show calibration nudge after 3 min of an uncalibrated session
@@ -2948,21 +2949,26 @@ export default function App(){
   const startCameraRef = useRef(null);     // latest startCamera (assigned where it is declared)
   const autoConfirmRef = useRef(false);    // skip the "Start session" tap right after calibrating
   const confirmStartRef = useRef(null);
-  // Calibration asked for while a session is running (the in-session nudge, the sidebar):
-  // the calibration opens its own camera and models, and running both at once is what
-  // makes a laptop stutter. So it waits until the session has ended and its summary is closed.
-  const calibAfterSessionRef = useRef(false);
-  function openCalibration(){
-    if(camActive){
-      calibAfterSessionRef.current=true;
-      addToast(isAr?"هنعمل المعايرة أول ما الجلسة دي تخلص":"Calibration will open as soon as this session ends","info");
-      return;
-    }
+  // Calibration asked for while a session is running (the in-session nudge, the sidebar,
+  // "you changed place"): the calibration opens its own camera and models, and running
+  // both at once is what makes a laptop stutter. So the session is PAUSED (timer frozen,
+  // camera released, nothing saved), calibrated, and resumed with the new calibration.
+  const resumeAfterCalibRef = useRef(false);
+  // "Did you change place?" — read in the first seconds of each session (setupCheck.js)
+  const setupCheckRef = useRef(null), setupStartRef = useRef(0);
+  const [setupChanged, setSetupChanged] = useState(null);
+  const resumeRef = useRef(null);                       // latest resumeSession
+  const [quickCalib, setQuickCalib] = useState(null);   // { reasons } when it is the 5-second re-check
+  function openCalibration(quick=null){
+    if(camActive){ if(!isPaused) pauseSession(); resumeAfterCalibRef.current=true; }
+    setQuickCalib(quick);
     setShowCalibWizard(true);
   }
   // Calibration closed (done or skipped): if it was opened by "Start", start now. The
   // wizard has released its camera by then; the short delay lets the OS hand it over.
   const resumePendingStart = () => {
+    setQuickCalib(null);
+    if(resumeAfterCalibRef.current){ resumeAfterCalibRef.current=false; setTimeout(()=>resumeRef.current?.(),400); return; }
     if(!pendingStartRef.current) return;
     pendingStartRef.current=false;
     autoConfirmRef.current=true;   // they already framed themselves: go straight to the 3-2-1
@@ -3698,6 +3704,13 @@ export default function App(){
             const prec=enhancerRef.current.process(vidRef.current,lms,W,H,performance.now(),lastAnalRef.current?.overall??null);
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
             if(rawResult) rawResult.precision=prec;
+            if(setupCheckRef.current){
+              setupCheckRef.current.push(prec);
+              if(performance.now()-setupStartRef.current > SETUP_WINDOW_S*1000){
+                const r=setupCheckRef.current.decide(); setupCheckRef.current=null;
+                if(r && !effCalib?.camera_mismatch) setSetupChanged(r);
+              }
+            }
             pipelineRef.current=pipelineId({vision:mpRef.current?.info,precision:prec});
             if(EXP_DIAG){
               diagFrame(performance.now());
@@ -4615,7 +4628,7 @@ export default function App(){
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
       sessAggRef.current.reset();
       slumpRef.current?.reset();
-      goodRef.current=0; scoreV2Ref.current?.reset(); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
+      goodRef.current=0; scoreV2Ref.current?.reset(); setupCheckRef.current=calibData?createSetupCheck(calibData):null; setupStartRef.current=performance.now(); setSetupChanged(null); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
       totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0};
       alRef.current=[]; setAlerts([]);
@@ -4739,13 +4752,6 @@ export default function App(){
   }
 
   const[sessionResult,setSessionResult]=useState(null);
-  // …and opens once the session is over and its summary has been closed.
-  useEffect(()=>{
-    if(calibAfterSessionRef.current && !camActive && !sessionResult && !previewPhase){
-      calibAfterSessionRef.current=false;
-      setShowCalibWizard(true);
-    }
-  },[camActive, sessionResult, previewPhase]);
   // requestFullscreen() promotes the camera wrapper into the browser's TOP
   // LAYER, which paints above every stacking context on the page. Nothing in
   // this app can out-rank it: the session-summary modal sits at z-index 2000,
@@ -5166,7 +5172,7 @@ export default function App(){
       // sessionResult rather than from these refs.
       histRef.current=[]; setHistory([]);
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
-      goodRef.current=0; scoreV2Ref.current?.reset(); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
+      goodRef.current=0; scoreV2Ref.current?.reset(); setupCheckRef.current=calibData?createSetupCheck(calibData):null; setupStartRef.current=performance.now(); setSetupChanged(null); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
       totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0}; setAlertCounts({total:0,neck:0,dist:0});
       alRef.current=[]; setAlerts([]);
@@ -5384,6 +5390,7 @@ export default function App(){
     if(!isPaused) { try{ v.play?.().catch(()=>{}); }catch{} }
   },[page,isPaused]);
 
+  resumeRef.current = resumeSession;
   async function resumeSession(){
     // Reentrancy guard: isPaused is React state, so a genuine double-click
     // can fire this twice with both invocations still reading the same
@@ -6503,7 +6510,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           }).catch(()=>{});
         }
       }}/></ErrorBoundary>}
-      {showCalibWizard&&<ErrorBoundary key="calibwizard"><CalibrationWizard uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} cs={cs} lang={lang} onDone={d=>{
+      {showCalibWizard&&<ErrorBoundary key="calibwizard"><CalibrationWizard uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null} cs={cs} lang={lang} onDone={d=>{
         // Attach the user's current avg score as baseline — drift detection
         // uses this to suggest recalibration when posture improves significantly.
         //
@@ -6775,7 +6782,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         the page==="home" branch's own return. Clicking any of them here
         set the state and nothing happened: no modal, no error, just a
         dead button. Mounted here too so it actually opens on this page. */}
-    {showCalibWizard&&<ErrorBoundary key="calibwizard-live"><CalibrationWizard uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} cs={cs} lang={lang} onDone={d=>{setCalibData(d);setCalibStale(false);setShowCalibWizard(false);addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");resumePendingStart();}} onSkip={()=>{setShowCalibWizard(false);resumePendingStart();}}/></ErrorBoundary>}
+    {showCalibWizard&&<ErrorBoundary key="calibwizard-live"><CalibrationWizard uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null} cs={cs} lang={lang} onDone={d=>{setCalibData(d);setCalibStale(false);setShowCalibWizard(false);addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");resumePendingStart();}} onSkip={()=>{setShowCalibWizard(false);resumePendingStart();}}/></ErrorBoundary>}
     {showClinical&&(isAdmin||profile?.study_access===true)&&<ErrorBoundary key="clinical-live"><Suspense fallback={null}><ClinicalCapture sinkRef={clinicalSinkRef} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowClinical(false)}/></Suspense></ErrorBoundary>}
     {showQATest&&<ErrorBoundary key="qatest-live"><QAAccuracyTest analysis={analysis} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowQATest(false)}/></ErrorBoundary>}
     {/* The 4 modals below are triggered from buttons on THIS page (Billing/
@@ -8904,6 +8911,38 @@ async function downloadPDF(sessionOverride, isClinical=false){
         )}
 
         {/* Tools moved to Dashboard — see HomePage tools tab */}
+
+        {/* "You changed place" — from the first seconds of the session (setupCheck.js) or a
+            different camera. A 5-second re-check (frame + sit tall) keeps the lens and your
+            own eye size; a new camera needs the full calibration. The session is paused
+            while it runs, not ended. */}
+        {setupChanged && camActive && (()=>{
+          const r=setupChanged.reasons, device=r.includes("device");
+          const why = device
+            ? (isAr?"الكاميرا دي غير اللي عملت عليها المعايرة، فالأرقام تقديرية دلوقتي.":"This is not the camera you calibrated on, so the numbers are estimates for now.")
+            : r.includes("distance") && setupChanged.distNow && setupChanged.distCal
+            ? (isAr?`بعدك عن الكاميرا اتغير من ${setupChanged.distCal} لـ ${setupChanged.distNow} سم.`:`Your distance from the camera changed from ${setupChanged.distCal} to ${setupChanged.distNow} cm.`)
+            : (isAr?"الكاميرا اتحركت أو المكان اتغير من وقت المعايرة.":"The camera moved, or the place changed, since you calibrated.");
+          return (
+            <div role="status" style={{margin:"10px 14px 0",background:"rgba(59,130,246,.08)",border:"1px solid rgba(59,130,246,.35)",borderRadius:10,padding:"11px 12px",display:"flex",alignItems:"center",gap:10}}>
+              <span style={{fontSize:18,flexShrink:0}}>📍</span>
+              <div style={{flex:1}}>
+                <div style={{fontSize:12,fontWeight:700,color:cs.text,marginBottom:2}}>{isAr?"شكلك غيّرت مكانك":"Looks like you changed place"}</div>
+                <div style={{fontSize:11,color:cs.muted,lineHeight:1.5}}>{why}</div>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:4,flexShrink:0}}>
+                <button className="liveui-focusable" onClick={()=>{const q=device?null:{reasons:r};setSetupChanged(null);openCalibration(q);}}
+                  style={{fontSize:11,fontWeight:700,padding:"6px 10px",background:"#1a56db",border:"none",borderRadius:8,color:"#fff",cursor:"pointer",whiteSpace:"nowrap"}}>
+                  {device?(isAr?"معايرة":"Calibrate"):(isAr?"فحص سريع ٥ ثواني":"5-second check")}
+                </button>
+                <button className="liveui-focusable" onClick={()=>setSetupChanged(null)}
+                  style={{fontSize:10.5,padding:"3px 8px",background:"transparent",border:"none",color:cs.muted,cursor:"pointer"}}>
+                  {isAr?"كمّل كده":"Keep going"}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* In-session calibration nudge — appears after 3 min without calibration.
             Dismissible so it doesn't block the interface. */}
