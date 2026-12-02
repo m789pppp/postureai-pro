@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { playSuccessChime, playPostureAlert } from "./PostureUtils.jsx";
+import ExerciseFigure, { hasFigure } from "./components/ExerciseFigure.jsx";
 import { routineFor, ergonomicTips, POSTURE_REFERENCE, postureChecklist, CREDIT, kidsRoutineFor, kidsPostureChecklist, kidsTips } from "./lib/exerciseMedia.js";
 
 // Kids' break: on for a child profile, and a parent or teacher can switch it on this device.
@@ -327,6 +328,12 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
                       style={{ color:"#64748b" }}>{CREDIT.licence}</a>
                     {CREDIT.changed && (isAr ? " · معدّلة الحجم" : " · resized")}
                   </div>
+                </div>
+              )}
+              {/* No licensed photo (or it failed): our own drawn figure doing the movement. */}
+              {(!ex.img || exImgFailed[ex.id]) && hasFigure(ex.id) && (
+                <div style={{ display:"flex", justifyContent:"center", marginBottom:12 }}>
+                  <ExerciseFigure id={ex.id} size={176} color={ACCENT} label={isAr?ex.ar:ex.en}/>
                 </div>
               )}
               <div style={{ fontSize:19, fontWeight:800, margin:"4px 0 8px" }}>{ex.icon} {isAr?ex.ar:ex.en}</div>

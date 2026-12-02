@@ -16,6 +16,7 @@ import { ONLINE_PAYMENT_LIVE, whatsappActivationLink, activateLabel } from "./li
 // differently per OS/browser and read as a generic template rather than a
 // designed product, right in the section meant to show off the product.
 import { Icon } from "./LiveUI.jsx";
+import ExerciseFigure from "./components/ExerciseFigure.jsx";
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
 const CALENDLY_URL  = import.meta.env.VITE_CALENDLY_URL  || `mailto:${import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com"}?subject=Demo%20Request%20—%20Posmoz%20PostureAI&body=Hi%2C%20I%27d%20like%20to%20book%20a%20demo.%0A%0ACompany%3A%0ATeam%20size%3A%0ACountry%3A`;
@@ -1696,6 +1697,62 @@ function HowItWorks({ lang }) {
   );
 }
 
+// ── A session, from the person's side ─────────────────────────────
+// How It Works above is the company's view (roster, reports). This is what one person
+// actually does and sees, drawn, so a visitor understands it in five seconds.
+function SessionMock({ ar }) {
+  return (
+    <svg viewBox="0 0 200 200" width="150" height="150" role="img" aria-label={ar ? "شاشة الجلسة" : "Live session screen"}
+      style={{ display:"block", background:"rgba(59,130,246,.08)", borderRadius:18 }}>
+      <rect x="22" y="30" width="156" height="104" rx="10" fill="#0f172a" stroke="rgba(148,163,184,.4)" strokeWidth="3"/>
+      <circle cx="68" cy="82" r="28" fill="none" stroke="rgba(148,163,184,.25)" strokeWidth="8"/>
+      <circle cx="68" cy="82" r="28" fill="none" stroke="#10b981" strokeWidth="8" strokeLinecap="round" strokeDasharray="144 176" transform="rotate(-90 68 82)"/>
+      <text x="68" y="89" textAnchor="middle" fontSize="20" fontWeight="800" fill="#e2e8f0">82</text>
+      <rect x="110" y="62" width="54" height="8" rx="4" fill="#10b981"/>
+      <rect x="110" y="78" width="38" height="8" rx="4" fill="#f59e0b"/>
+      <rect x="110" y="94" width="18" height="8" rx="4" fill="#ef4444"/>
+      <rect x="84" y="140" width="32" height="8" rx="3" fill="rgba(148,163,184,.5)"/>
+      <rect x="60" y="150" width="80" height="6" rx="3" fill="rgba(148,163,184,.35)"/>
+    </svg>
+  );
+}
+
+function SessionJourney({ lang }) {
+  const ar = lang === "ar";
+  const steps = [
+    { fig:"setup_card", t: ar ? "الكارت على جبهتك" : "Card on your forehead",
+      d: ar ? "١٥ ثانية مرة واحدة: الكاميرا تعرف المسافة الحقيقية ومقاس عينك." : "15 seconds, once: the camera learns your real distance and your own eye size." },
+    { fig:"setup_tall", t: ar ? "اقعد واشتغل عادي" : "Sit and work as usual",
+      d: ar ? "القياس بيحصل على جهازك. الفيديو مبيطلعش منه." : "Measuring happens on your device. The video never leaves it." },
+    { mock:true, t: ar ? "تشوف راسك فين بالدرجة" : "See where your head is, in degrees",
+      d: ar ? "تنبيه هادي لما راسك تفضل مايلة لفترة، مش على كل حركة." : "A quiet nudge when your head stays down for a while, not on every movement." },
+    { fig:"scap_squeeze", t: ar ? "بريك على حسب اللي اتقاس" : "A break built from what was measured",
+      d: ar ? "٣ دقايق حركات للمشكلة اللي ظهرت في جلستك." : "Three minutes of movements for what your session showed." },
+  ];
+  return (
+    <section className="lp-section" style={{ background:LPV7_TOKENS.bg }}>
+      <div className="lp-wrap">
+        <SectionHead eyebrow={ar ? "جلستك" : "Your session"}
+          title={ar ? "سهلة من أول دقيقة" : "Easy from the first minute"}
+          sub={ar ? "ده كل اللي هتعمله وهتشوفه" : "This is everything you will do and see"}/>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))", gap:16 }}>
+          {steps.map((s, i) => (
+            <div key={i} className="lp-lift" style={{ ...card(), padding:"22px 18px 20px", textAlign:"center", display:"flex", flexDirection:"column", alignItems:"center", gap:12 }}>
+              <div style={{ position:"relative" }}>
+                {s.mock ? <SessionMock ar={ar}/> : <ExerciseFigure id={s.fig} size={150} color={LPV7_TOKENS.blue} label={s.t}/>}
+                <span style={{ position:"absolute", top:-8, insetInlineStart:-8, width:28, height:28, borderRadius:"50%", background:LPV7_TOKENS.blue,
+                  color:"#fff", fontSize:13, fontWeight:700, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:FONT_MONO }}>{i + 1}</span>
+              </div>
+              <h3 style={{ ...TYPE.h3, color:LPV7_TOKENS.text, margin:0, fontFamily:FONT_DISPLAY, fontSize:17 }}>{s.t}</h3>
+              <p style={{ ...TYPE.bodySm, color:LPV7_TOKENS.sub, margin:0, lineHeight:1.65 }}>{s.d}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ── Case Studies ──────────────────────────────────────────────────
 function CaseStudies({ lang }) {
   const ar = lang === "ar";
@@ -2932,6 +2989,7 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
       <Stats lang={lang}/>
       <Features lang={lang}/>
       <HowItWorks lang={lang}/>
+      <SessionJourney lang={lang}/>
       <CaseStudies lang={lang}/>
       <Pricing lang={lang} onCTA={handleCTA} mode={mode} onModeChange={setMode} isEgypt={isEgypt} setCurrencyOverride={setOverride}/>
       {/* <Testimonials/> and <FAQ/> removed — see the notes at their former definitions. */}

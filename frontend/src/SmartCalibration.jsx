@@ -25,6 +25,9 @@ import { detectTagInVideo } from "./features/analysis/cardDetector.js";
 import { createCardSession, NEED_VIEWS } from "./features/analysis/cardSession.js";
 import { HEAD_PITCH_SIGN } from "./features/analysis/liveEnhancer.js";
 import { startTiltReader } from "./features/analysis/deviceTilt.js";
+import ExerciseFigure, { hasFigure } from "./components/ExerciseFigure.jsx";
+
+const INTRO_FIG = ["setup_sit", "setup_card", "setup_tall"];   // drawn figures for the three intro steps
 
 // The person's own iris size from the card on the face. It belongs to the PERSON, not the
 // device: on a shared laptop (school lab, office hot desk) a device-wide value would give
@@ -555,7 +558,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
             <div style={{ display: "grid", gap: 10, marginBottom: 24, textAlign: "start" }}>
               {t.introSteps.map(([icon, a, b], i) => (
                 <div key={i} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: "13px 15px" }}>
-                  <div style={{ width: 42, height: 42, borderRadius: 12, background: "rgba(26,86,219,.18)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 21, flexShrink: 0 }}>{icon}</div>
+                  <div style={{ flexShrink: 0 }} aria-hidden="true">
+                    {hasFigure(INTRO_FIG[i]) ? <ExerciseFigure id={INTRO_FIG[i]} size={64} color="#3b82f6" bg="rgba(26,86,219,.14)" /> : <span style={{ fontSize: 21 }}>{icon}</span>}
+                  </div>
                   <div><div style={{ fontSize: 14, fontWeight: 700 }}>{a}</div><div style={{ fontSize: 12.5, color: "#94a3b8", marginTop: 2 }}>{b}</div></div>
                 </div>
               ))}
