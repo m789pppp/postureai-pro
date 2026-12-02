@@ -43,7 +43,9 @@ import { loadVision, createTask, MP_SOURCES } from "./features/analysis/mediapip
 
 const CAPTURE_MS = 3000;       // seconds of *good* (all-green) time we measure
 const TARGET_FRAMES = 30;      // frames expected in that time even on a slow CPU-only laptop
-const READY_HOLD_MS = 1200;    // all checks green this long → capture starts
+const READY_HOLD_MS = 1200;
+const CARD_STALL_MS = 6000;      // no tag this long → show help (Apple HIG: assist as soon as progress stalls)
+const AUTO_CONTINUE_MS = 2600;   // success screen → session, when nothing needs the person's attention    // all checks green this long → capture starts
 const MAX_CAPTURE_MS = 15000;
 const MIN_FRAMES = 10;
 const FOCAL_KEY = "posmoz_camera_focal_v1";
@@ -74,6 +76,15 @@ function storeFocal(camKey, focalPx) {
 const TXT = {
   en: {
     title: "Smart Calibration", sub: "Measures your neutral posture — about 10 seconds",
+    steps: ["Frame", "Card", "Neutral"],
+    introTitle: "Let's set you up", introSub: "About 30 seconds, once. After this every number is in real degrees and centimetres.",
+    introSteps: [["🪑", "Sit the way you work", "Laptop where it usually is, light in front of you"], ["🪪", "Card on your forehead", "Slowly nod and turn your head"], ["🧍", "Sit tall for 3 seconds", "This becomes your own neutral"]],
+    go: "Let's start", noCardNow: "I don't have the card now", printLink: "Print the card",
+    stallCard: "Can't see the card yet: make sure the whole black square is visible and there's no glare on it.",
+    noCardInstead: "Continue without the card",
+    frameTitle: "Fit yourself in the outline", cardTitle: "Card on your forehead", neutralTitle: "Sit tall and look at the screen",
+    doneTitle: "You're all set", doneSub: "Your session starts now", continueNow: "Start now",
+    factDist: "Distance", factCam: "Camera tilt", factQuality: "Calibration",
     intro: ["Sit upright the way you want to sit while working", "Laptop at its usual spot, screen tilted toward you", "Good light in front of you, not behind"],
     start: "Start", skip: "Skip for now", loading: "Loading AI models…",
     setup: "Get into position", setupSub: "Capture starts automatically when everything is green",
@@ -113,6 +124,15 @@ const TXT = {
   },
   ar: {
     title: "المعايرة الذكية", sub: "بتقيس وضعك الطبيعي — حوالي ١٠ ثواني",
+    steps: ["الإطار", "الكارت", "وضعك الطبيعي"],
+    introTitle: "يلا نظبطك", introSub: "حوالي ٣٠ ثانية ومرة واحدة بس. بعدها كل رقم بيطلع بالدرجة والسم الحقيقيين.",
+    introSteps: [["🪑", "اقعد زي ما بتشتغل", "اللابتوب في مكانه والنور قدامك"], ["🪪", "الكارت على جبهتك", "هز راسك بالراحة فوق وتحت ويمين وشمال"], ["🧍", "اقعد مفرود ٣ ثواني", "ده هيبقى وضعك الطبيعي"]],
+    go: "يلا نبدأ", noCardNow: "مش معايا الكارت دلوقتي", printLink: "اطبع الكارت",
+    stallCard: "لسه مش شايف الكارت: اتأكد إن المربع الأسود باين كله ومفيش نور بيعكس عليه.",
+    noCardInstead: "كمّل من غير كارت",
+    frameTitle: "خلّي نفسك جوه الإطار", cardTitle: "الكارت على جبهتك", neutralTitle: "اقعد مفرود وبص للشاشة",
+    doneTitle: "كده جاهز", doneSub: "الجلسة هتبدأ دلوقتي", continueNow: "ابدأ دلوقتي",
+    factDist: "المسافة", factCam: "ميل الكاميرا", factQuality: "المعايرة",
     intro: ["اقعد مستقيم بالشكل اللي عايز تشتغل بيه", "اللابتوب في مكانه المعتاد والشاشة مايلة ناحيتك", "خلي النور قدامك مش وراك"],
     start: "ابدأ", skip: "تخطي دلوقتي", loading: "جاري تحميل موديلات الذكاء الاصطناعي…",
     setup: "اظبط مكانك", setupSub: "التصوير هيبدأ لوحده لما كل حاجة تبقى خضرا",
@@ -411,20 +431,27 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           if (tag !== undefined) {
             const cs = s.card.feed(tag, s.faceRead?.n === s.n ? s.faceRead : null);
             s.lastTag = tag;
-            setCardState(cs);
+            if (tag) s.cardSeenAt = now;
+            const stall = !tag && now - (s.cardSeenAt ?? now) > CARD_STALL_MS;
+            // re-render only when something the person sees changes (not 15× a second)
+            const key = `${cs.phase}|${cs.hint}|${cs.views}|${cs.error}|${stall}`;
+            if (key !== s.cardKey) { s.cardKey = key; setCardState({ ...cs, stall }); }
             const sensorPitch = tiltRef.current?.pitch;
             if (cs.phase === "flat" && Number.isFinite(sensorPitch)) {
               const done = s.card.skipFlat();
               applyCardRef.current({ ...done.result, pitchDeg: sensorPitch, pitchSource: "sensor" }); setStep("setup");
             } else if (cs.phase === "done") { applyCardRef.current(cs.result); setStep("setup"); }
           }
-          drawTag(canvasRef.current, s.lastTag, s.W, s.H, s.card.state.hint === "good" || s.card.state.hint === "holdFlat");
+          const cst = s.card.state;
+          drawTag(canvasRef.current, s.lastTag, s.W, s.H, cst.hint === "good" || cst.hint === "holdFlat", cst.views, cst.need);
           return;
         }
         if (mode === "setup") {
           s.readySince = ch.ready ? (s.readySince ?? now) : null;
           if (s.readySince && now - s.readySince > READY_HOLD_MS) {
-            s.frames = []; s.readyMs = 0; s.captureStart = now; setError(""); setStep("capture");
+            s.readySince = null;
+            if (s.wantCard && !s.cardResult) { s.cardSeenAt = now; setCardState(null); setStep("card"); }
+            else { s.frames = []; s.readyMs = 0; s.captureStart = now; setError(""); setStep("capture"); }
           }
         } else if (mode === "capture") {
           if (ch.ready) {
@@ -436,8 +463,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           if ((p >= 1 && s.frames.length >= MIN_FRAMES) || now - s.captureStart > MAX_CAPTURE_MS) { cancelAnimationFrame(rafRef.current); rafRef.current = null; finishRef.current(); return; }
         }
         if (s.n % 4 === 0) {
-          setChecks(ch);
-          setLive({ distCm, distSource: s.focalSource });
+          const key = `${ch.ready}|${ch.firstFail}|${ch.items.map(i => +i.ok).join("")}`;
+          if (key !== s.checksKey) { s.checksKey = key; setChecks(ch); }
+          if (s.n % 12 === 0) setLive({ distCm, distSource: s.focalSource });
         }
         draw(canvasRef.current, pose, s.W, s.H, ch.ready, mode === "capture" ? Math.min(1, s.readyMs / CAPTURE_MS) : null);
       };
@@ -463,170 +491,197 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const firstHint = checks && !checks.ready ? hintFor(checks.firstFail, checks.items.find(i => i.key === checks.firstFail)?.value) : null;
   const btn = (bg, color = "white") => ({ background: bg, border: "none", borderRadius: 10, padding: "12px 0", fontSize: 13, fontWeight: 600, color, cursor: "pointer" });
 
+  // ── which of the three steps the person is on (frame → card → neutral) ──
+  const wantCard = st.current.wantCard !== false;
+  const stepIdx = step === "card" ? 1 : step === "capture" ? 2 : step === "setup" ? (st.current.cardResult ? 2 : 0) : step === "done" ? 3 : -1;
+  const stepLabels = wantCard ? t.steps : [t.steps[0], t.steps[2]];
+  const shownIdx = wantCard ? stepIdx : (stepIdx >= 2 ? 1 : stepIdx === 3 ? 2 : stepIdx);
+  const autoContinue = step === "done" && result && !(result.quality_warnings?.length) && result.calib_quality?.grade !== "low";
+  const begin = withCard => { st.current.wantCard = withCard; startTilt(); setCardState(null); setStep("setup"); };
+
+  // the one instruction that matters right now
+  let headline = "", subline = "", good = false;
+  if (step === "setup") {
+    headline = st.current.cardResult ? t.neutralTitle : t.frameTitle;
+    subline = checks?.ready ? `✓ ${t.readyMsg}` : (firstHint || t.setup);
+    good = !!checks?.ready;
+  } else if (step === "card") {
+    headline = cardState?.phase === "flat" ? t.card.flat : t.cardTitle;
+    subline = cardState?.stall ? t.stallCard : t.card.hints[cardState?.hint || "show"];
+    good = cardState?.hint === "good" || cardState?.hint === "holdFlat";
+  } else if (step === "capture") {
+    headline = t.neutralTitle;
+    subline = checks?.ready ? `${t.capture} · ${Math.round(progress * 100)}%` : `${t.paused}${firstHint || ""}`;
+    good = !!checks?.ready;
+  }
+
   return (
-    <div dir={isAr ? "rtl" : "ltr"} style={{ position: "fixed", inset: 0, background: "rgba(2,6,23,.72)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9000 }}
-      onClick={e => { if (e.target === e.currentTarget) onSkip?.(); }}>
-      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 22, padding: "26px 24px", width: "min(760px, 96vw)", maxHeight: "94vh", overflowY: "auto", boxShadow: "0 30px 80px rgba(0,0,0,.45)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
-          <div style={{ width: 40, height: 40, borderRadius: 12, background: "linear-gradient(135deg,#1a56db,#10b981)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>
-            {step === "done" ? "✓" : "◎"}
-          </div>
-          <div>
-            <div style={{ fontSize: 17, fontWeight: 700, color: C.text }}>{t.title}</div>
-            <div style={{ fontSize: 12, color: C.muted }}>{step === "setup" ? t.setupSub : t.sub}</div>
-          </div>
+    <div dir={isAr ? "rtl" : "ltr"} role="dialog" aria-modal="true" aria-label={t.title}
+      style={{ position: "fixed", inset: 0, zIndex: 9000, background: "#020617", color: "#f8fafc", display: "flex", flexDirection: "column", fontFamily: "inherit" }}>
+      <style>{`
+        @keyframes pzFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+        @keyframes pzPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+        @keyframes pzBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+        .pz-fade{animation:pzFade .35s ease both}
+        @media (prefers-reduced-motion: reduce){.pz-fade,.pz-pop{animation:none!important}}
+      `}</style>
+
+      {/* top bar: brand · steps · close */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px", borderBottom: "1px solid rgba(148,163,184,.12)" }}>
+        <div style={{ width: 30, height: 30, borderRadius: 9, background: "linear-gradient(135deg,#1a56db,#10b981)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 }}>P</div>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>{t.title}</div>
+        <div style={{ flex: 1, display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }} aria-label="progress">
+          {stepIdx >= 0 && stepLabels.map((l, i) => {
+            const done = i < shownIdx, on = i === shownIdx;
+            return (
+              <div key={l} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 99, fontSize: 12, fontWeight: 600,
+                background: on ? "rgba(26,86,219,.22)" : done ? "rgba(16,185,129,.14)" : "rgba(148,163,184,.08)",
+                color: on ? "#bfdbfe" : done ? "#6ee7b7" : "#94a3b8", border: `1px solid ${on ? "rgba(59,130,246,.5)" : "transparent"}`, transition: "all .3s" }}>
+                <span>{done ? "✓" : <bdi>{i + 1}</bdi>}</span><span>{l}</span>
+              </div>
+            );
+          })}
         </div>
+        <button onClick={() => { stopAll(); onSkip?.(); }} aria-label={t.skip} title={t.skip}
+          style={{ background: "rgba(148,163,184,.1)", border: "none", color: "#cbd5e1", width: 34, height: 34, borderRadius: 10, cursor: "pointer", fontSize: 16 }}>✕</button>
+      </div>
+
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "12px 16px 16px", overflowY: "auto" }}>
 
         {step === "intro" && (
-          <>
-            <div style={{ display: "grid", gap: 10, marginBottom: 20 }}>
-              {t.intro.map((tip, i) => (
-                <div key={i} style={{ display: "flex", gap: 12, alignItems: "center", background: "rgba(26,86,219,.07)", border: "1px solid rgba(26,86,219,.18)", borderRadius: 12, padding: "12px 14px" }}>
-                  <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#1a56db", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{i + 1}</div>
-                  <div style={{ fontSize: 13, color: C.text }}>{tip}</div>
+          <div className="pz-fade" style={{ width: "min(560px, 100%)", textAlign: "center" }}>
+            <div style={{ fontSize: 26, fontWeight: 800, marginBottom: 6 }}>{t.introTitle}</div>
+            <div style={{ fontSize: 14, color: "#94a3b8", lineHeight: 1.7, marginBottom: 22 }}>{t.introSub}</div>
+            <div style={{ display: "grid", gap: 10, marginBottom: 24, textAlign: "start" }}>
+              {t.introSteps.map(([icon, a, b], i) => (
+                <div key={i} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: "13px 15px" }}>
+                  <div style={{ width: 42, height: 42, borderRadius: 12, background: "rgba(26,86,219,.18)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 21, flexShrink: 0 }}>{icon}</div>
+                  <div><div style={{ fontSize: 14, fontWeight: 700 }}>{a}</div><div style={{ fontSize: 12.5, color: "#94a3b8", marginTop: 2 }}>{b}</div></div>
                 </div>
               ))}
             </div>
-            <div style={{ background: "rgba(16,185,129,.07)", border: "1px solid rgba(16,185,129,.25)", borderRadius: 12, padding: "12px 14px", marginBottom: 14 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 4 }}>{t.card.title}</div>
-              <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.6, marginBottom: 10 }}>{t.card.intro}</div>
-              <button onClick={() => openPrintableCard(lang)} style={{ ...btn("none", "#10b981"), width: "100%", border: "1px solid rgba(16,185,129,.4)", padding: "9px 0" }}>{t.card.print}</button>
+            <button onClick={() => begin(true)} style={{ ...btn("linear-gradient(135deg,#1a56db,#0ea5e9)"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.go}</button>
+            <div style={{ display: "flex", justifyContent: "center", gap: 18, flexWrap: "wrap", fontSize: 13 }}>
+              <button onClick={() => begin(false)} style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.noCardNow}</button>
+              <button onClick={() => openPrintableCard(lang)} style={{ background: "none", border: "none", color: "#6ee7b7", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.printLink}</button>
             </div>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button onClick={onSkip} style={{ ...btn("none", C.muted), flex: 1, border: `1px solid ${C.border}` }}>{t.skip}</button>
-              <button onClick={() => { startTilt(); setStep("setup"); }} style={{ ...btn("none", C.text), flex: 1, border: `1px solid ${C.border}` }}>{t.card.noCard}</button>
-              <button onClick={() => { startTilt(); setCardState(null); setStep("card"); }} style={{ ...btn("#1a56db"), flex: 2 }}>{t.card.withCard}</button>
-            </div>
-          </>
+          </div>
         )}
 
-        {(step === "card" || step === "setup" || step === "capture") && (
+        {running && (
           <>
-            <div style={{ position: "relative", borderRadius: 16, overflow: "hidden", background: "#000", aspectRatio: "16/9", marginBottom: 12 }}>
+            {/* the stage keeps the camera's 16:9 so the outline and the video line up */}
+            <div style={{ position: "relative", width: "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", borderRadius: 18, overflow: "hidden", background: "#000",
+              boxShadow: `0 0 0 2px ${good ? "rgba(16,185,129,.7)" : "rgba(148,163,184,.15)"}, 0 24px 60px rgba(0,0,0,.5)`, transition: "box-shadow .3s" }}>
               <video ref={videoRef} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
               <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transform: "scaleX(-1)" }} />
               {!modelsReady && !error && (
-                <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontSize: 13, background: "rgba(0,0,0,.45)" }}>{t.loading}</div>
-              )}
-              {modelsReady && (
-                <div style={{ position: "absolute", top: 10, insetInlineStart: 10, background: "rgba(0,0,0,.6)", color: "white", fontSize: 12, padding: "5px 10px", borderRadius: 99 }}>
-                  📏 <bdi dir="ltr">{Number.isFinite(live.distCm) ? `~${Math.round(live.distCm)} cm` : "—"}</bdi> · {live.distSource === "estimated" ? t.distEst : live.distSource === "card" ? t.distCard : t.distMeas}
+                <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center", fontSize: 13, background: "rgba(2,6,23,.75)" }}>
+                  <div style={{ width: 34, height: 34, borderRadius: "50%", border: "3px solid rgba(148,163,184,.25)", borderTopColor: "#3b82f6", animation: "spin 0.9s linear infinite" }} />
+                  <style>{"@keyframes spin{to{transform:rotate(360deg)}}"}</style>
+                  {t.loading}
                 </div>
               )}
-              {modelsReady && step === "card" && (
-                <div style={{ position: "absolute", bottom: 12, left: 0, right: 0, textAlign: "center" }}>
-                  <span style={{ background: cardState?.hint === "good" || cardState?.hint === "holdFlat" ? "rgba(16,185,129,.92)" : "rgba(15,23,42,.82)", color: "white", fontSize: 13, fontWeight: 600, padding: "7px 16px", borderRadius: 99 }}>
-                    {t.card.hints[cardState?.hint || "show"]}
-                  </span>
-                </div>
-              )}
-              {modelsReady && step !== "card" && (
-                <div style={{ position: "absolute", bottom: 12, left: 0, right: 0, textAlign: "center" }}>
-                  <span style={{ background: checks?.ready ? "rgba(16,185,129,.92)" : "rgba(15,23,42,.82)", color: "white", fontSize: 13, fontWeight: 600, padding: "7px 16px", borderRadius: 99 }}>
-                    {step === "capture"
-                      ? (checks?.ready ? `${t.capture} · ${Math.round(progress * 100)}%` : `${t.paused}${firstHint || ""}`)
-                      : (checks?.ready ? `✓ ${t.readyMsg}` : firstHint || t.setup)}
-                  </span>
+              {modelsReady && Number.isFinite(live.distCm) && (
+                <div style={{ position: "absolute", top: 10, insetInlineStart: 10, background: "rgba(2,6,23,.7)", fontSize: 12, padding: "5px 10px", borderRadius: 99 }}>
+                  📏 <bdi dir="ltr">~{Math.round(live.distCm)} cm</bdi> · {live.distSource === "estimated" ? t.distEst : live.distSource === "card" ? t.distCard : t.distMeas}
                 </div>
               )}
             </div>
+
+            {/* one instruction at a time, big */}
+            <div key={headline} className="pz-fade" style={{ textAlign: "center", marginTop: 14, width: "min(640px, 100%)" }}>
+              <div style={{ fontSize: 20, fontWeight: 800 }}>{headline}</div>
+              <div aria-live="polite" style={{ fontSize: 14.5, marginTop: 6, minHeight: 22, color: good ? "#6ee7b7" : cardState?.stall && step === "card" ? "#fcd34d" : "#cbd5e1", transition: "color .25s" }}>{subline}</div>
+            </div>
+
             {step === "card" && (
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 8, textAlign: "center" }}>
-                  {cardState?.phase === "flat" ? t.card.flat : cardState?.phase === "iris" ? t.card.hints.lookStraight : t.card.views}
-                </div>
-                <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 8 }} aria-label={t.card.counter}>
+              <div style={{ marginTop: 10, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "flex", gap: 6 }} aria-label={t.card.counter}>
                   {Array.from({ length: cardState?.need || NEED_VIEWS }, (_, i) => (
-                    <span key={i} style={{ width: 22, height: 8, borderRadius: 99, background: i < (cardState?.views || 0) ? "#10b981" : "rgba(148,163,184,.25)", transition: "background .2s" }} />
+                    <span key={i} style={{ width: 22, height: 7, borderRadius: 99, background: i < (cardState?.views || 0) ? "#10b981" : "rgba(148,163,184,.25)", transition: "background .25s" }} />
                   ))}
                 </div>
-                {cardState?.error === "retry" && <div style={{ color: "#f59e0b", fontSize: 12, textAlign: "center", marginBottom: 6 }}>{t.card.retry}</div>}
-                {(cardState?.phase === "flat" || cardState?.phase === "iris") && (
-                  <button onClick={() => {
-                    const cs = st.current.card.skipFlat();
-                    applyCardRef.current(cs.result); setCardState(cs); setStep("setup");
-                  }} style={{ ...btn("none", C.text), width: "100%", border: `1px solid ${C.border}`, padding: "9px 0" }}>{t.card.skipFlat}</button>
-                )}
+                {cardState?.error === "retry" && <div style={{ color: "#fcd34d", fontSize: 12.5 }}>{t.card.retry}</div>}
+                <div style={{ display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
+                  {(cardState?.phase === "flat" || cardState?.phase === "iris") && (
+                    <button onClick={() => { const cs2 = st.current.card.skipFlat(); applyCardRef.current(cs2.result); setCardState(cs2); setStep("setup"); }}
+                      style={{ ...btn("rgba(148,163,184,.12)", "#e2e8f0"), padding: "8px 16px" }}>{t.card.skipFlat}</button>
+                  )}
+                  {cardState?.phase !== "flat" && cardState?.phase !== "iris" && (
+                    <button onClick={() => { st.current.wantCard = false; setStep("setup"); }}
+                      style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: 12.5, textDecoration: "underline" }}>{t.noCardInstead}</button>
+                  )}
+                </div>
               </div>
             )}
+
             {checks && step !== "card" && (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(100px,1fr))", gap: 6, marginBottom: 12 }}>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginTop: 12, width: "min(640px, 100%)" }}>
                 {checks.items.map(it => (
-                  <div key={it.key} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 9px", borderRadius: 9, fontSize: 11.5,
-                    background: it.ok ? "rgba(16,185,129,.1)" : "rgba(245,158,11,.1)", border: `1px solid ${it.ok ? "rgba(16,185,129,.35)" : "rgba(245,158,11,.35)"}`,
-                    color: it.ok ? "#10b981" : "#f59e0b", transition: "all .25s" }}>
-                    <span>{it.ok ? "●" : "○"}</span><span style={{ color: C.text }}>{t.checks[it.key]}</span>
+                  <div key={it.key} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 99, fontSize: 12,
+                    background: it.ok ? "rgba(16,185,129,.12)" : "rgba(148,163,184,.08)", color: it.ok ? "#6ee7b7" : "#94a3b8", transition: "all .25s" }}>
+                    <span aria-hidden="true">{it.ok ? "✓" : "○"}</span><span>{t.checks[it.key]}</span>
                   </div>
                 ))}
               </div>
             )}
-            {error && <div style={{ color: "#ef4444", fontSize: 12, margin: "8px 0", textAlign: "center" }}>{error}</div>}
-            <button onClick={() => { stopAll(); onSkip?.(); }} style={{ ...btn("none", C.muted), width: "100%", fontSize: 11, padding: 6 }}>{t.skip}</button>
+            {error && <div style={{ color: "#fca5a5", fontSize: 13, marginTop: 10, textAlign: "center" }}>{error}</div>}
           </>
         )}
 
         {step === "done" && result && (
-          <>
-            <QualityBanner q={result.calib_quality} t={t} C={C} />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8, margin: "14px 0" }}>
-              {[[t.labels.neck, result.neck_angle, 5, 12], [t.labels.tilt, result.head_tilt, 3, 8],
-                [t.labels.shoulder, result.shoulder_tilt, 3, 8], [t.labels.spine, result.spine_angle, 5, 12]].map(([label, val, ok, warn]) => {
-                const a = Math.abs(val || 0), col = a <= ok ? "#10b981" : a <= warn ? "#f59e0b" : "#ef4444";
-                return (
-                  <div key={label} style={{ background: `${col}12`, border: `1px solid ${col}40`, borderRadius: 11, padding: "10px 12px" }}>
-                    <div style={{ fontSize: 11, color: C.muted }}>{label}</div>
-                    <div style={{ fontSize: 20, fontWeight: 700, color: col }}>{val}°</div>
-                  </div>
-                );
-              })}
-              {result.head_pose_neutral && (
-                <div style={{ background: "rgba(26,86,219,.08)", border: "1px solid rgba(26,86,219,.25)", borderRadius: 11, padding: "10px 12px" }}>
-                  <div style={{ fontSize: 11, color: C.muted }}>{t.labels.head}</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: C.text }}>{result.head_pose_neutral.pitch}°</div>
-                </div>
-              )}
-              {(result.distance_calibrated_cm || result.distance_estimate_cm) && (
-                <div style={{ background: "rgba(26,86,219,.08)", border: "1px solid rgba(26,86,219,.25)", borderRadius: 11, padding: "10px 12px" }}>
-                  <div style={{ fontSize: 11, color: C.muted }}>{t.labels.dist} · {result.distance_calibrated_cm ? t.distMeas : t.distEst}</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: C.text }}>{result.distance_calibrated_cm || result.distance_estimate_cm} cm</div>
-                </div>
-              )}
-            </div>
-            {result.quality_warnings?.length > 0 && (
-              <div style={{ background: "rgba(245,158,11,.08)", border: "1px solid rgba(245,158,11,.3)", borderRadius: 11, padding: "10px 14px", marginBottom: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#f59e0b", marginBottom: 6 }}>{t.warnTitle}</div>
-                {result.quality_warnings.map((w, i) => <div key={i} style={{ fontSize: 12, color: "#fbbf24", lineHeight: 1.6 }}>• {w}</div>)}
-              </div>
-            )}
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => { setResult(null); setProgress(0); setChecks(null); setModelsReady(false); setStep("setup"); }}
-                style={{ ...btn("none", C.text), flex: 1, border: `1px solid ${C.border}` }}>{t.retry}</button>
-              <button onClick={() => onDone(result)} style={{ ...btn("#10b981"), flex: 2 }}>{t.finish}</button>
-            </div>
-          </>
+          <DoneScreen result={result} t={t} btn={btn} auto={autoContinue}
+            onContinue={() => onDone(result)}
+            onRetry={() => { setResult(null); setProgress(0); setChecks(null); setModelsReady(false); st.current.cardResult = null; setStep("setup"); }} />
         )}
       </div>
     </div>
   );
 }
 
-function QualityBanner({ q, t, C }) {
-  if (!q) return null;
-  const col = q.grade === "high" ? "#10b981" : q.grade === "good" ? "#3b82f6" : "#f59e0b";
-  const R = 26, L = 2 * Math.PI * R;
+/** Success: confirm, show the three numbers that matter, then carry on by itself. */
+function DoneScreen({ result, t, btn, auto, onContinue, onRetry }) {
+  useEffect(() => {
+    if (!auto) return;
+    const id = setTimeout(onContinue, AUTO_CONTINUE_MS);
+    return () => clearTimeout(id);
+  }, [auto, onContinue]);
+  const q = result.calib_quality;
+  const dist = result.distance_calibrated_cm || result.distance_estimate_cm;
+  const facts = [
+    [t.factDist, dist ? `${dist} cm` : "—", result.distance_calibrated_cm ? t.distMeas : t.distEst],
+    [t.factCam, Number.isFinite(result.camera?.pitch_deg) ? `${result.camera.pitch_deg}°` : "—", ""],
+    [t.factQuality, q ? t.grade[q.grade] : "—", q ? `${q.score}/100` : ""],
+  ];
   return (
-    <div style={{ display: "flex", gap: 14, alignItems: "center", background: `${col}10`, border: `1px solid ${col}40`, borderRadius: 14, padding: "12px 14px" }}>
-      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r={R} fill="none" stroke="rgba(148,163,184,.2)" strokeWidth="6" />
-        <circle cx="32" cy="32" r={R} fill="none" stroke={col} strokeWidth="6" strokeLinecap="round"
-          strokeDasharray={`${(q.score / 100) * L} ${L}`} transform="rotate(-90 32 32)" />
-        <text x="32" y="37" textAnchor="middle" fontSize="15" fontWeight="700" fill={col}>{q.score}</text>
-      </svg>
-      <div>
-        <div style={{ fontSize: 11, color: C.muted }}>{t.quality}</div>
-        <div style={{ fontSize: 16, fontWeight: 700, color: col }}>{t.grade[q.grade]}</div>
-        {q.reasons.map(r => <div key={r} style={{ fontSize: 11, color: C.muted, lineHeight: 1.5 }}>• {t.reasons[r]}</div>)}
+    <div className="pz-fade" style={{ width: "min(560px, 100%)", textAlign: "center" }}>
+      <div className="pz-pop" style={{ width: 84, height: 84, borderRadius: "50%", margin: "0 auto 16px", background: "rgba(16,185,129,.15)", border: "2px solid #10b981",
+        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40, color: "#10b981", animation: "pzPop .5s ease both" }}>✓</div>
+      <div style={{ fontSize: 26, fontWeight: 800 }}>{t.doneTitle}</div>
+      <div style={{ fontSize: 14, color: "#94a3b8", marginTop: 4, marginBottom: 20 }}>{auto ? t.doneSub : t.warnTitle}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, marginBottom: 16 }}>
+        {facts.map(([l, v, sub]) => (
+          <div key={l} style={{ background: "rgba(148,163,184,.07)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 12, padding: "12px 8px" }}>
+            <div style={{ fontSize: 11.5, color: "#94a3b8" }}>{l}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, marginTop: 3 }}><bdi dir="ltr">{v}</bdi></div>
+            {sub && <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{sub}</div>}
+          </div>
+        ))}
       </div>
+      {result.quality_warnings?.length > 0 && (
+        <div style={{ background: "rgba(245,158,11,.08)", border: "1px solid rgba(245,158,11,.3)", borderRadius: 12, padding: "10px 14px", marginBottom: 14, textAlign: "start" }}>
+          {result.quality_warnings.map((w, i) => <div key={i} style={{ fontSize: 12.5, color: "#fcd34d", lineHeight: 1.7 }}>• {w}</div>)}
+        </div>
+      )}
+      {q?.reasons?.length > 0 && !auto && (
+        <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 14 }}>{q.reasons.map(r => t.reasons[r]).join(" · ")}</div>
+      )}
+      <button onClick={onContinue} style={{ ...btn("#10b981"), width: "100%", padding: "13px 0", fontSize: 15, borderRadius: 12, position: "relative", overflow: "hidden" }}>
+        {auto && <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,.18)", transformOrigin: "left", animation: `pzBar ${AUTO_CONTINUE_MS}ms linear both` }} />}
+        <span style={{ position: "relative" }}>{t.continueNow}</span>
+      </button>
+      <button onClick={onRetry} style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: 13, marginTop: 10, textDecoration: "underline" }}>{t.retry}</button>
     </div>
   );
 }
@@ -643,14 +698,57 @@ function frameLuma(video, ref) {
   } catch { return NaN; }
 }
 
-function drawTag(canvas, tag, W, H, good) {
+// ── overlay: the outline the person fits into ────────────────────────────────
+// Head oval + shoulders, the same geometry framingChecks() scores against. Outside
+// the outline the picture is dimmed (like Face ID's circle), so the eye goes where
+// the body should be. Colour: white = not found yet, amber = adjust, green = good.
+function silhouette(W, H) {
+  const hx = W / 2, hy = H * 0.36, rx = W * 0.075, ry = H * 0.16;
+  const p = new Path2D();
+  p.ellipse(hx, hy, rx, ry, 0, 0, Math.PI * 2);
+  const body = new Path2D();
+  body.moveTo(W * 0.22, H);
+  body.bezierCurveTo(W * 0.23, H * 0.74, W * 0.34, H * 0.66, hx - rx * 0.5, hy + ry * 0.98);
+  body.lineTo(hx + rx * 0.5, hy + ry * 0.98);
+  body.bezierCurveTo(W * 0.66, H * 0.66, W * 0.77, H * 0.74, W * 0.78, H);
+  body.closePath();
+  return { head: p, body, hx, hy, rx, ry };
+}
+
+function paintFrame(ctx, W, H, col) {
+  const g = silhouette(W, H);
+  ctx.save();
+  ctx.fillStyle = "rgba(2,6,23,.55)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fill(g.head); ctx.fill(g.body);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.lineWidth = Math.max(2.5, W / 380); ctx.strokeStyle = col; ctx.globalAlpha = 0.95;
+  ctx.stroke(g.head); ctx.stroke(g.body);
+  ctx.restore();
+  return g;
+}
+
+function drawTag(canvas, tag, W, H, good, views = 0, need = 0) {
   if (!canvas || !W) return;
   if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, W, H);
+  const g = paintFrame(ctx, W, H, tag ? (good ? "#10b981" : "#f59e0b") : "rgba(255,255,255,.85)");
+  // Face ID-style ticks around the head: one per angle the card still needs
+  if (need > 0) {
+    const R = Math.max(g.rx, g.ry) + Math.max(14, W / 70);
+    for (let i = 0; i < need; i++) {
+      const a0 = -Math.PI / 2 + (i / need) * Math.PI * 2 + 0.08, a1 = a0 + (Math.PI * 2) / need - 0.16;
+      ctx.beginPath(); ctx.lineWidth = Math.max(5, W / 160); ctx.lineCap = "round";
+      ctx.strokeStyle = i < views ? "#10b981" : "rgba(148,163,184,.35)";
+      ctx.ellipse(g.hx, g.hy, g.rx + (R - Math.max(g.rx, g.ry)), g.ry + (R - Math.max(g.rx, g.ry)), 0, a0, a1);
+      ctx.stroke();
+    }
+  }
   if (!tag) return;
   ctx.save();
-  ctx.strokeStyle = good ? "#10b981" : "#f59e0b"; ctx.lineWidth = Math.max(3, W / 300);
+  ctx.strokeStyle = good ? "#10b981" : "#f59e0b"; ctx.lineWidth = Math.max(3, W / 300); ctx.lineJoin = "round";
   ctx.beginPath(); tag.corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke();
   ctx.restore();
 }
@@ -660,31 +758,22 @@ function draw(canvas, pose, W, H, ready, progress) {
   if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, W, H);
-  const col = ready ? "#10b981" : "#f59e0b";
-  // silhouette guide: head oval + shoulder line
-  const hx = W / 2, hy = H * 0.36, rx = W * 0.075, ry = H * 0.16;
+  const col = !pose ? "rgba(255,255,255,.85)" : ready ? "#10b981" : "#f59e0b";
+  const g = paintFrame(ctx, W, H, col);
   ctx.save();
-  ctx.lineWidth = Math.max(2, W / 400); ctx.setLineDash([10, 8]); ctx.strokeStyle = col; ctx.globalAlpha = 0.9;
-  ctx.beginPath(); ctx.ellipse(hx, hy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(W * 0.25, H * 0.98);
-  ctx.bezierCurveTo(W * 0.26, H * 0.72, W * 0.36, H * 0.66, hx - rx * 0.55, hy + ry * 1.05);
-  ctx.moveTo(W * 0.75, H * 0.98);
-  ctx.bezierCurveTo(W * 0.74, H * 0.72, W * 0.64, H * 0.66, hx + rx * 0.55, hy + ry * 1.05);
-  ctx.stroke();
-  ctx.setLineDash([]);
   if (progress != null) {
-    ctx.lineWidth = Math.max(4, W / 220); ctx.strokeStyle = "#10b981"; ctx.globalAlpha = 1;
-    ctx.beginPath(); ctx.ellipse(hx, hy, rx + 10, ry + 10, 0, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = Math.max(5, W / 180); ctx.strokeStyle = "#10b981"; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.ellipse(g.hx, g.hy, g.rx + 12, g.ry + 12, 0, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2); ctx.stroke();
   }
   if (pose) {
-    ctx.globalAlpha = 0.95; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, W / 500);
+    // the few points the measurement uses, small and quiet (not a full skeleton)
+    ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, W / 520);
     const P = i => [pose[i].x * W, pose[i].y * H];
-    const mid = (a, b) => [(pose[a].x + pose[b].x) / 2 * W, (pose[a].y + pose[b].y) / 2 * H];
-    [[P(11), P(12)], [P(7), P(8)], [mid(7, 8), mid(11, 12)]].forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); });
-    [0, 2, 5, 7, 8, 11, 12].forEach(i => { ctx.beginPath(); ctx.arc(...P(i), Math.max(4, W / 260), 0, Math.PI * 2); ctx.fill(); });
+    ctx.beginPath(); ctx.moveTo(...P(11)); ctx.lineTo(...P(12)); ctx.stroke();
+    [0, 2, 5, 7, 8, 11, 12].forEach(i => { ctx.beginPath(); ctx.arc(...P(i), Math.max(3.5, W / 300), 0, Math.PI * 2); ctx.fill(); });
   }
   ctx.restore();
 }
 
 export default CalibrationWizard;
+export const __calibTest = { draw, drawTag, DoneScreen, TXT };   // visual checks only
