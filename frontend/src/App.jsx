@@ -8,7 +8,7 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 }
-import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, startTransition } from "react";
+import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo, startTransition } from "react";
 import { API_BASE_URL } from "./config/api.js";
 import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent, ageFromDob } from "./lib/consent.js";
 import { decimate, sessionTrend, NON_POSTURAL_METRICS } from "./lib/clinicalMetrics.js";
@@ -2385,13 +2385,31 @@ export default function App(){
   const clinicalSinkRef=useRef(null); // set only while the capture panel is open
   const { calibration: savedCalib } = useCalibration(profile?.uid);
   const [calibData, setCalibData] = useState(null);
+  // The camera the session is using now (browser's per-site device id). A calibration
+  // belongs to one camera: focal length, tilt and the neutral angles all change with it.
+  const [camDeviceId, setCamDeviceId] = useState(null);
+  const effCalib = useMemo(() => {
+    const id = calibData?.camera?.device_id;
+    if (!calibData || !id || !camDeviceId || id === camDeviceId) return calibData;
+    // Another camera: keep the person's own iris size, drop what belonged to the old camera.
+    const { distCalibFactor, knownDistCm, ...rest } = calibData;
+    return { ...rest, camera: { ...calibData.camera, focal_source: "estimated", pitch_deg: undefined }, camera_mismatch: true };
+  }, [calibData, camDeviceId]);
   const [calibStale, setCalibStale] = useState(false); // true when calibration >30 days old
   const [calibNudge, setCalibNudge] = useState(false);  // in-session nudge after 3 min without calib
   const [calibDrift, setCalibDrift] = useState(null);   // { pts, sessions } when drift detected
 
+  // Calibrated on another camera: say so at the start, not after three minutes.
+  const mismatchToldRef = useRef(false);
+  useEffect(()=>{
+    if(camActive && effCalib?.camera_mismatch && !mismatchToldRef.current){
+      mismatchToldRef.current=true; setCalibNudge(true);
+      addToast(isAr?"الكاميرا دي غير اللي عملت عليها المعايرة — الأرقام تقديرية لحد ما تعاير تاني":"This isn't the camera you calibrated on: numbers are estimates until you calibrate again","warn");
+    }
+  },[camActive, effCalib]);
   // Show calibration nudge after 3 min of an uncalibrated session
   useEffect(()=>{
-    if(!camActive || calibData){ setCalibNudge(false); return; }
+    if(!camActive || (calibData && !effCalib?.camera_mismatch)){ if(!effCalib?.camera_mismatch) setCalibNudge(false); return; }
     const t = setTimeout(()=>setCalibNudge(true), 3*60*1000);
     return ()=>clearTimeout(t);
   },[camActive, calibData]);
@@ -3657,7 +3675,7 @@ export default function App(){
             }
           }
           // 3-model fusion (MediaPipe + RTMW-x, motion-compensated) before smoothing
-          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
+          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
           let fusedLms=rawLms;
           try{ fusedLms=enhancerRef.current.fuse(rawLms,vidRef.current,W,H,performance.now()); }catch(e){ fusedLms=rawLms; }
           const lms=lmSmootherRef.current.smooth(fusedLms);
@@ -3670,13 +3688,13 @@ export default function App(){
           // proven on people the engine scores head pitch as it did before.
           const headPose=HEAD3D?(enhancerRef.current?.headPitch?.(performance.now())??null):null;
           const engineExt=(HEAD3D||EXP_EDGE||EXP_FHPGUARD||EXP_TRUNKLEAN||EXP_MODCAP||EXP_TILTGUARD)?{...(HEAD3D?{head:headPose,moderateCap:true}:{}),...(EXP_EDGE?{edgeGuard:true}:{}),...(EXP_FHPGUARD?{fhpGuard:true}:{}),...(EXP_TRUNKLEAN?{trunkLean:true}:{}),...(EXP_MODCAP?{moderateCap:true}:{}),...(EXP_TILTGUARD?{tiltGuard:true}:{})}:null;
-          const rawResult=analyzeMP(lms,W,H,mode,calibData?.distCalibFactor,sessRef.current,calibData?.knownDistCm,calibData,engineExt); // Side mode removed app-wide
+          const rawResult=analyzeMP(lms,W,H,mode,effCalib?.distCalibFactor,sessRef.current,effCalib?.knownDistCm,effCalib,engineExt); // Side mode removed app-wide
           if(rawResult) rawResult.pipeline=pipelineRef.current; // which models produced this reading (one frame behind)
           // Live precision layer: runs beside the engine; it only replaces the distance
           // when this camera was calibrated with a measured distance (iris + real focal).
           try{
-            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(calibData,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
-            else enhancerRef.current.setCalibration(calibData);
+            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
+            else enhancerRef.current.setCalibration(effCalib);
             const prec=enhancerRef.current.process(vidRef.current,lms,W,H,performance.now(),lastAnalRef.current?.overall??null);
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
             if(rawResult) rawResult.precision=prec;
@@ -4353,7 +4371,7 @@ export default function App(){
     // the dep array — a rAF loop keeps the closure it was scheduled with, and
     // the effect below rebinds it on a new identity. Without them, changing
     // sensitivity mid-session would silently do nothing until the next session.
-  },[mode,tier,sessionId,sound,t,calibData,pushScore,checkCustomAlertRules,mpStatus,faceBlur,showSkeleton,showAngles,
+  },[mode,tier,sessionId,sound,t,calibData,effCalib,pushScore,checkCustomAlertRules,mpStatus,faceBlur,showSkeleton,showAngles,
      SENS.gate,SENS.dwellMs,SENS.base,SENS.mildBeeps,desktopNotifs]);
 
   // Keep the analysis loop bound to the latest state. runLoop is a useCallback
@@ -4443,6 +4461,7 @@ export default function App(){
       }
       const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:{ideal:facingMode}}});
       streamRef.current=s;
+      try{ setCamDeviceId(s.getVideoTracks()[0]?.getSettings?.().deviceId||null); }catch{}
       // Both of these bail-outs used to leave the just-granted MediaStream
       // running in streamRef with nothing attached to it — the OS camera light
       // stayed on with no way to turn it off short of a reload. The second one

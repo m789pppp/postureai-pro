@@ -317,6 +317,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       calib_quality: quality,
       spreads_deg: { neck: r1(R.neck.spread), tilt: r1(R.tilt.spread), shoulder: r1(R.shoulder.spread), spine: r1(R.spine.spread) },
       camera: { width: W, height: H, focal_px: Math.round(focal), focal_source: focalSource,
+        // which camera this was (per-site id from the browser): the live session uses the
+        // focal length and neutral only on the same camera
+        ...(s.deviceId ? { device_id: s.deviceId } : {}),
         ...(s.cardResult ? { card_views: s.cardResult.views, card_reproj_px: Math.round(s.cardResult.reprojPx * 100) / 100 } : {}),
         ...(Number.isFinite(s.cameraTilt?.pitchDeg) ? { pitch_deg: r1(s.cameraTilt.pitchDeg), pitch_source: s.cameraTilt.source || "card" } : {}) },
       ...(irisPx > 1 ? { iris_px_neutral: r1(irisPx), iris_frac_neutral: Math.round((irisPx / W) * 1e5) / 1e5 } : {}),
@@ -369,6 +372,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         const v = videoRef.current; v.srcObject = stream; await v.play();
         const set = stream.getVideoTracks()[0]?.getSettings?.() || {};
         st.current.camKey = `${set.deviceId || "default"}@${v.videoWidth}x${v.videoHeight}`;
+        st.current.deviceId = set.deviceId || null;
       } catch { setError(t.errCam); return; }
 
       const { mod, fileset: fr, source } = await loadVision();
