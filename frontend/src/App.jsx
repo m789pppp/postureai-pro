@@ -2930,6 +2930,18 @@ export default function App(){
   const startCameraRef = useRef(null);     // latest startCamera (assigned where it is declared)
   const autoConfirmRef = useRef(false);    // skip the "Start session" tap right after calibrating
   const confirmStartRef = useRef(null);
+  // Calibration asked for while a session is running (the in-session nudge, the sidebar):
+  // the calibration opens its own camera and models, and running both at once is what
+  // makes a laptop stutter. So it waits until the session has ended and its summary is closed.
+  const calibAfterSessionRef = useRef(false);
+  function openCalibration(){
+    if(camActive){
+      calibAfterSessionRef.current=true;
+      addToast(isAr?"هنعمل المعايرة أول ما الجلسة دي تخلص":"Calibration will open as soon as this session ends","info");
+      return;
+    }
+    setShowCalibWizard(true);
+  }
   // Calibration closed (done or skipped): if it was opened by "Start", start now. The
   // wizard has released its camera by then; the short delay lets the OS hand it over.
   const resumePendingStart = () => {
@@ -4392,7 +4404,7 @@ export default function App(){
     const hasLocalCalib=(()=>{try{return !!localStorage.getItem("posture_calibration");}catch{return false;}})();
     if(!calibData && !hasLocalCalib && !calibOfferedRef.current && !window.__demoMode){
       calibOfferedRef.current=true; pendingStartRef.current=true;
-      setShowCalibWizard(true); startingCameraRef.current=false; return;
+      openCalibration(); startingCameraRef.current=false; return;
     }
     try{ await openPreview(); } finally { startingCameraRef.current=false; }
   }
@@ -4708,6 +4720,13 @@ export default function App(){
   }
 
   const[sessionResult,setSessionResult]=useState(null);
+  // …and opens once the session is over and its summary has been closed.
+  useEffect(()=>{
+    if(calibAfterSessionRef.current && !camActive && !sessionResult && !previewPhase){
+      calibAfterSessionRef.current=false;
+      setShowCalibWizard(true);
+    }
+  },[camActive, sessionResult, previewPhase]);
   // requestFullscreen() promotes the camera wrapper into the browser's TOP
   // LAYER, which paints above every stacking context on the page. Nothing in
   // this app can out-rank it: the session-summary modal sits at z-index 2000,
@@ -4995,6 +5014,15 @@ export default function App(){
                zone_share:{ green:Math.round(v.shares.green*100)/100, yellow:Math.round(v.shares.yellow*100)/100, red:Math.round(v.shares.red*100)/100 },
                longest_hold_s:v.longestHoldSec, eye_score:v.eyeScore,
                last_measurements: la.v2?.measurements ? measurementValues(la.v2.measurements) : null } }; })() : {}),
+        // Which calibration this session was measured with, so history, reports and the
+        // validation analysis can tell card-calibrated sessions from estimated ones.
+        calibration: calibData ? {
+          calibrated_at: calibData.calibrated_at||null,
+          focal_source:  calibData.camera?.focal_source||null,
+          iris_source:   calibData.iris_source||null,
+          pitch_source:  calibData.camera?.pitch_source||null,
+          grade:         calibData.calib_quality?.grade||null,
+        } : null,
         ai_tip:       la.ai_tip||la.ai_insight||la.claude_analysis||"",
         improvement_tip: result.improvement_tip||"",
         pain_summary:    result.pain_summary||null,
@@ -6723,7 +6751,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
     {healthConsentModalEl}
     {/* The Live page has four separate "Calibrate" entry points (the
         "not calibrated" banner, the sidebar shortcut, the calibration
-        nudge, and re-calibrate) that all just call setShowCalibWizard(true)
+        nudge, and re-calibrate) that all just call openCalibration()
         — but the actual <CalibrationWizard> was only ever mounted inside
         the page==="home" branch's own return. Clicking any of them here
         set the state and nothing happened: no modal, no error, just a
@@ -7130,7 +7158,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 )}
               </div>
               {needsCalib && (
-                <button className="liveui-focusable" onClick={()=>setShowCalibWizard(true)}
+                <button className="liveui-focusable" onClick={()=>openCalibration()}
                   style={{fontSize:10,fontWeight:700,padding:"6px 11px",
                     background:`${col}1a`,border:`1px solid ${col}55`,
                     borderRadius:8,color:col,cursor:"pointer",flexShrink:0,whiteSpace:"nowrap"}}>
@@ -8365,7 +8393,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     cs={cs} isAr={isAr}
                     calibrated={!!calibData?.tolerances}
                     variant="compact"
-                    onCalibrate={()=>setShowCalibWizard(true)}
+                    onCalibrate={()=>openCalibration()}
                   />
                 </Suspense>
               )
@@ -8711,7 +8739,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               neutral posture; reachable straight from the live session. Kept
               visually distinct (green, not a toggle) since it's a one-time
               setup action, not an on/off switch like everything above it. */}
-          <button className="liveui-focusable" onClick={()=>setShowCalibWizard(true)} style={{
+          <button className="liveui-focusable" onClick={()=>openCalibration()} style={{
             background:calibData?"rgba(148,163,184,.06)":"rgba(79,174,142,.1)",
             border:`1px solid ${calibData?cs.border:"rgba(79,174,142,.4)"}`,borderRadius:12,
             padding:"9px 0",fontSize:12,fontWeight:700,color:calibData?cs.muted:(darkMode?"#34d399":"#15803d"),cursor:"pointer",
@@ -8841,7 +8869,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 : `You've improved ${calibDrift.pts}pts since calibrating (${calibDrift.sessions} sessions). Recalibrating now gives you tighter, more precise thresholds.`}
             </div>
             <div style={{display:"flex",gap:6}}>
-              <button className="liveui-focusable" onClick={()=>setShowCalibWizard(true)}
+              <button className="liveui-focusable" onClick={()=>openCalibration()}
                 style={{flex:1,fontSize:10,fontWeight:700,padding:"5px 0",
                   background:"rgba(99,102,241,.15)",border:"1px solid rgba(99,102,241,.4)",
                   borderRadius:8,color:darkMode?"#818cf8":"#4338ca",cursor:"pointer"}}>
@@ -8874,7 +8902,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               </div>
             </div>
             <div style={{display:"flex",flexDirection:"column",gap:4,flexShrink:0}}>
-              <button className="liveui-focusable" onClick={()=>{setCalibNudge(false);setShowCalibWizard(true);}}
+              <button className="liveui-focusable" onClick={()=>{setCalibNudge(false);openCalibration();}}
                 style={{fontSize:10,fontWeight:700,padding:"4px 8px",
                   background:"rgba(214,162,76,.15)",border:"1px solid rgba(214,162,76,.4)",
                   borderRadius:8,color:darkMode?"#D6A24C":"#b45309",cursor:"pointer",whiteSpace:"nowrap"}}>
@@ -8895,7 +8923,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {calibData&&!(camActive&&calibData?.tolerances)&&( /* Side mode removed app-wide */
           calibStale ? (
             <button className="liveui-focusable" type="button" style={{margin:"10px 14px 0",width:"calc(100% - 28px)",display:"block",fontFamily:"inherit",background:"rgba(214,162,76,.07)",border:"1px solid rgba(214,162,76,.3)",borderRadius:8,padding:"7px 10px",textAlign:"center",fontSize:11,color:darkMode?"#D6A24C":"#b45309",fontWeight:500,cursor:"pointer"}}
-              onClick={()=>setShowCalibWizard(true)}
+              onClick={()=>openCalibration()}
               title={isAr?"المعايرة أقدم من 30 يوم — يُنصح بإعادتها":"Calibration is over 30 days old — recalibrate for best accuracy"}>
               ⚠️ {isAr?"المعايرة قديمة — أعد المعايرة":"Calibration outdated — recalibrate"}
             </button>
