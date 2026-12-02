@@ -34,14 +34,24 @@ const P = {
   pec: { props: [["M", 64, 20, "L", 64, 186]],
     a: { hp: [100, 118], kL: [100, 150], kR: [106, 150], fL: [98, 184], fR: [108, 184], n: [98, 62], h: [100, 40], eL: [70, 64], eR: [70, 64], wL: [68, 38], wR: [68, 38] },
     b: { hp: [110, 118], kL: [118, 150], kR: [108, 150], fL: [122, 184], fR: [104, 184], n: [112, 62], h: [116, 40], eL: [70, 64], eR: [70, 64], wL: [68, 38], wR: [68, 38] } },
-  // front view: shoulder blades squeeze / butterfly wings (hands on shoulders, elbows back)
-  wings: {
-    a: { sL: [76, 74], sR: [124, 74], n: [100, 70], h: [100, 46], hp: [100, 128], eL: [52, 82], eR: [148, 82], wL: [74, 70], wR: [126, 70], kL: [90, 156], kR: [110, 156], fL: [88, 186], fR: [112, 186] },
-    b: { sL: [80, 74], sR: [120, 74], n: [100, 70], h: [100, 46], hp: [100, 128], eL: [62, 92], eR: [138, 92], wL: [78, 70], wR: [122, 70], kL: [90, 156], kR: [110, 156], fL: [88, 186], fR: [112, 186] } },
+  // shoulder blades squeeze / butterfly wings, side view: hands on the shoulders, the
+  // elbow travels from in front of the body to behind it and the chest opens
+  wings: { props: chair,
+    a: { ...SEAT, n: [100, 74], h: [104, 50], sL: [100, 78], sR: [100, 78], eL: [124, 86], eR: [124, 86], wL: [106, 76], wR: [106, 76] },
+    b: { ...SEAT, n: [98, 72], h: [102, 48], sL: [96, 78], sR: [96, 78], eL: [76, 86], eR: [76, 86], wL: [94, 74], wR: [94, 74] } },
   // front view: shoulders up and back down (rolls, shrugs)
   shrug: {
     a: { sL: [76, 76], sR: [124, 76], n: [100, 70], h: [100, 46], hp: [100, 128], eL: [72, 104], eR: [128, 104], wL: [72, 128], wR: [128, 128], kL: [90, 156], kR: [110, 156], fL: [88, 186], fR: [112, 186] },
     b: { sL: [76, 66], sR: [124, 66], n: [100, 68], h: [100, 46], hp: [100, 128], eL: [72, 94], eR: [128, 94], wL: [72, 118], wR: [128, 118], kL: [90, 156], kR: [110, 156], fL: [88, 186], fR: [112, 186] } },
+  // scapular squeeze, seated side view: arms relaxed, the shoulder goes back and down,
+  // the chest lifts a little, the low back does not move
+  squeeze: { props: chair,
+    a: { ...SEAT, n: [101, 74], h: [105, 50], sL: [101, 79], sR: [101, 79], eL: [106, 104], eR: [106, 104], wL: [118, 124], wR: [118, 124] },
+    b: { ...SEAT, n: [99, 72], h: [103, 48], sL: [95, 82], sR: [95, 82], eL: [96, 107], eR: [96, 107], wL: [110, 125], wR: [110, 125] } },
+  // shoulder circles, side view: the shoulder goes up, back, down, forward (see poseAt)
+  rolls: {
+    a: { hp: [100, 120], kL: [100, 152], kR: [104, 152], fL: [100, 186], fR: [106, 186], n: [100, 62], h: [102, 40], sL: [100, 68], sR: [100, 68], eL: [102, 98], eR: [102, 98], wL: [106, 124], wR: [106, 124] },
+    b: null },
   // tall tree: arms up, up on the toes
   tree: {
     a: { sL: [78, 76], sR: [122, 76], n: [100, 70], h: [100, 46], hp: [100, 128], eL: [72, 104], eR: [128, 104], wL: [72, 128], wR: [128, 128], kL: [92, 156], kR: [108, 156], fL: [90, 186], fR: [110, 186] },
@@ -62,7 +72,7 @@ const P = {
 
 const MAP = {
   neck_glide: "chin", kid_turtle: "chin", thoracic_ext: "thoracic", back_extension: "backext", pec_stretch: "pec",
-  scap_squeeze: "wings", kid_butterfly: "wings", shoulder_shrugs: "shrug", kid_rolls: "shrug",
+  scap_squeeze: "squeeze", kid_butterfly: "wings", shoulder_shrugs: "shrug", kid_rolls: "rolls",
   kid_tree: "tree", kid_march: "march", setup_sit: "sit", setup_tall: "tall",
 };
 const SPECIAL = new Set(["kid_hands", "finger_extensions", "eyes_202020", "kid_eyes", "setup_card"]);
@@ -83,7 +93,7 @@ function usePrefersReducedMotion() {
 }
 
 const segs = q => {
-  const out = [["n", "hp"], ["hp", "kL"], ["kL", "fL"], ["hp", "kR"], ["kR", "fR"]];
+  const out = [["n", "h"], ["n", "hp"], ["hp", "kL"], ["kL", "fL"], ["hp", "kR"], ["kR", "fR"]];
   if (q.sL) out.push(["n", "sL"], ["n", "sR"], ["sL", "eL"], ["eL", "wL"], ["sR", "eR"], ["eR", "wR"]);
   else out.push(["n", "eL"], ["eL", "wL"], ["n", "eR"], ["eR", "wR"]);
   return out;
@@ -94,11 +104,11 @@ const segs = q => {
 const ease = x => 0.5 - 0.5 * Math.cos(Math.PI * x);     // 0 → 1 → smooth
 function useCycle(rootRef, still, apply) {
   useEffect(() => {
-    if (still) { apply(rootRef.current, 0); return undefined; }
+    if (still) { apply(rootRef.current, 0, 0); return undefined; }
     let raf = 0; const t0 = performance.now();
     const tick = now => {
       const ph = ((now - t0) / 1000 / DUR) % 1;            // 0..1 over one A → B → A cycle
-      apply(rootRef.current, ease(ph < 0.5 ? ph * 2 : 2 - ph * 2));
+      apply(rootRef.current, ease(ph < 0.5 ? ph * 2 : 2 - ph * 2), ph);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -106,33 +116,52 @@ function useCycle(rootRef, still, apply) {
   }, [still, apply, rootRef]);
 }
 const lerp = (A, B, k, u) => [A[k][0] + (B[k][0] - A[k][0]) * u, A[k][1] + (B[k][1] - A[k][1]) * u];
+/** The pose at this moment: A↔B for most, a circle for shoulder rolls. */
+function poseAt(key, u, ph) {
+  const { a: A, b: B } = P[key];
+  if (key === "rolls") {
+    const th = ph * Math.PI * 2, dx = -6 * Math.sin(th), dy = -6 * Math.cos(th) + 6;   // up → back → down → forward
+    const q = { ...A };
+    for (const k of ["sL", "sR", "eL", "eR", "wL", "wR"]) q[k] = [A[k][0] + dx, A[k][1] + dy];
+    return q;
+  }
+  const q = {};
+  for (const k of Object.keys(A)) q[k] = lerp(A, B, k, u);
+  return q;
+}
 
 export default function ExerciseFigure({ id, size = 180, color = "#3b82f6", accent = "#10b981", bg = "rgba(59,130,246,.08)", label }) {
   const still = usePrefersReducedMotion();
   const key = MAP[id];
   const root = useRef(null);
   const applyRef = useRef(null);
-  applyRef.current = (svg, u) => {
+  applyRef.current = (svg, u, ph) => {
     if (!svg) return;
     if (key) {
-      const { a: A, b: B } = P[key];
+      const Q = poseAt(key, u, ph);
       svg.querySelectorAll("[data-seg]").forEach(el => {
         const [p, q] = el.dataset.seg.split("-");
-        const pa = lerp(A, B, p, u), pb = lerp(A, B, q, u);
+        const pa = Q[p], pb = Q[q];
         el.setAttribute("x1", pa[0]); el.setAttribute("y1", pa[1]); el.setAttribute("x2", pb[0]); el.setAttribute("y2", pb[1]);
       });
-      const h = lerp(A, B, "h", u), head = svg.querySelector("[data-head]");
+      const h = Q.h, head = svg.querySelector("[data-head]");
       if (head) { head.setAttribute("cx", h[0]); head.setAttribute("cy", h[1]); }
     } else {
       svg.querySelectorAll("[data-from]").forEach(el => {
         const [x0, y0] = el.dataset.from.split(",").map(Number), [x1, y1] = el.dataset.to.split(",").map(Number);
         el.setAttribute(el.dataset.ax || "x2", x0 + (x1 - x0) * u); el.setAttribute(el.dataset.ay || "y2", y0 + (y1 - y0) * u);
       });
-      const g = svg.querySelector("[data-rot]");
-      if (g) g.setAttribute("transform", `rotate(${-10 + 20 * u} 100 120)`);
+      // card on the face: nod (features up/down) then turn (features left/right), never a
+      // sideways tilt — that is not what the calibration asks for
+      const g = svg.querySelector("[data-feat]");
+      if (g) {
+        const th = ph * Math.PI * 2;
+        const nod = ph < 0.5 ? 10 * Math.sin(th * 2) : 0, turn = ph >= 0.5 ? 12 * Math.sin(th * 2) : 0;
+        g.setAttribute("transform", `translate(${turn} ${nod})`);
+      }
     }
   };
-  const apply = useRef((svg, u) => applyRef.current(svg, u)).current;
+  const apply = useRef((svg, u, ph) => applyRef.current(svg, u, ph)).current;
   useCycle(root, still, apply);
   const frame = children => (
     <svg ref={root} viewBox="0 0 200 200" width={size} height={size} role="img" aria-label={label || id} style={{ display: "block", background: bg, borderRadius: 18 }}>
@@ -177,14 +206,18 @@ export default function ExerciseFigure({ id, size = 180, color = "#3b82f6", acce
   if (id === "setup_card") {
     // a face with the card on the forehead, nodding and turning
     return frame(<>
-      <g data-rot="">
-        <ellipse cx="100" cy="112" rx="46" ry="58" fill={color} />
-        <rect x="74" y="64" width="52" height="34" rx="5" fill="white" />
-        <rect x="88" y="70" width="22" height="22" fill="#0f172a" /><rect x="93" y="75" width="12" height="12" fill="white" /><rect x="96" y="78" width="6" height="6" fill="#0f172a" />
+      <ellipse cx="100" cy="112" rx="46" ry="58" fill={color} />
+      <g data-feat="">
+        <rect x="74" y="62" width="52" height="34" rx="5" fill="white" />
+        <rect x="88" y="68" width="22" height="22" fill="#0f172a" /><rect x="93" y="73" width="12" height="12" fill="white" /><rect x="96" y="76" width="6" height="6" fill="#0f172a" />
         <circle cx="84" cy="116" r="5" fill="white" /><circle cx="116" cy="116" r="5" fill="white" />
+        <path d="M92 138 Q100 143 108 138" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" />
       </g>
-      <path d="M30 112 a70 70 0 0 1 20 -48" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" />
-      <path d="M170 112 a70 70 0 0 0 -20 -48" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" />
+      {/* arrows: up-down and left-right */}
+      <path d="M100 30 L100 44 M94 36 L100 30 L106 36" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M100 194 L100 180 M94 188 L100 194 L106 188" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M30 112 L44 112 M36 106 L30 112 L36 118" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M170 112 L156 112 M164 106 L170 112 L164 118" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
     </>);
   }
   return null;
