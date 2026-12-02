@@ -135,5 +135,5 @@ test("App.jsx handles a pending frame before it clears the overlay", async () =>
   const loop = src.slice(src.indexOf("const runLoop=useCallback"));
   const pending = loop.indexOf("_det?.pending"), clear = loop.indexOf("ov.width=W");
   assert.ok(pending > 0 && clear > 0 && pending < clear, "a pending frame must return before the skeleton is erased");
-  assert.ok(/createLiveEnhancer\(calibData,\{face:mpRef\.current\?\.faceDetector/.test(src), "the precision layer must get the worker's face detector");
+  assert.ok(/createLiveEnhancer\((?:calibData|effCalib),\{face:mpRef\.current\?\.faceDetector/.test(src), "the precision layer must get the worker's face detector");
 });
