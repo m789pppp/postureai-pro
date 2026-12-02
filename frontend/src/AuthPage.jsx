@@ -8,7 +8,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { API_BASE_URL } from "./config/api.js";
 import { LegalModal } from "./LegalCompliance.jsx";
 import { ContactModal } from "./ContactModal.jsx";
-import { TERMS_VERSION, MIN_AGE, meetsMinimumAge, ageFromDob } from "./lib/consent.js";
+import { TERMS_VERSION, MIN_AGE, meetsMinimumAge, ageFromDob, ageGroupFromDob, isMinorWithGuardianPath, guardianValid, makeGuardianGrant } from "./lib/consent.js";
 // Enterprise SSO was sold on four marketing surfaces but SSOLoginPanel was
 // never rendered anywhere in the app — only handleSSORedirect was imported,
 // so no user could ever START an SSO sign-in. Wired in here behind a link.
@@ -247,6 +247,8 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   // biometric-adjacent processing of a webcam feed. First-year students can
   // be 17, so for a university pilot this is a real case, not a formality.
   const [dob,         setDob]        = useState("");
+  // Guardian consent for a child or teenager (off until MINOR_SIGNUP_ENABLED, see consent.js).
+  const [guardian,    setGuardian]   = useState({ name: "", email: "", relation: "parent", agreed: false });
   const [legalOpen, setLegalOpen] = useState(null); // "tos" | "privacy" | null
   const [contactOpen, setContactOpen] = useState(false);
   // Unticked by default. A pre-ticked marketing box is not consent: under
@@ -293,7 +295,9 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   const fnameValid   = fname.trim().length >= 1;
   const lnameValid   = lname.trim().length >= 1;
   const termsValid   = agreeTerms;
-  const dobValid     = meetsMinimumAge(dob);
+  const minorPath    = isMinorWithGuardianPath(dob);
+  const guardianOk   = minorPath && guardianValid(guardian, email);
+  const dobValid     = meetsMinimumAge(dob) || guardianOk;
   // Individual specific
   const countryValid = !isCompany ? country.length > 0 : true;
   // Company specific
@@ -311,6 +315,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     dob:         touched.dob         && !dobValid      ? (
                    !dob ? (isAr?"أدخل تاريخ ميلادك":"Enter your date of birth")
                    : ageFromDob(dob)===null ? (isAr?"تاريخ غير صحيح":"That date isn't valid")
+                   : minorPath ? (isAr?"لازم ولي الأمر يكمّل بياناته ويوافق تحت":"A parent or guardian must complete their details and agree below")
                    : (isAr?`يجب أن يكون عمرك ${MIN_AGE} سنة أو أكثر`:`You must be ${MIN_AGE} or older`)
                  ) : "",
     country:     touched.country     && !countryValid  ? (isAr?"اختر الدولة":"Select your country") : "",
@@ -344,6 +349,8 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
       // as they age and can be audited.
       date_of_birth:          dob || "",
       age_attested_at:        new Date().toISOString(),
+      age_group:              ageGroupFromDob(dob) || "adult",
+      ...(minorPath && guardianOk ? { guardian_consent: makeGuardianGrant(guardian) } : {}),
     };
     if (isCompany) {
       return {
@@ -488,7 +495,8 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     } finally { setLoading(false); }
   },[view,email,pass,pass2,fname,lname,emailValid,passValid,pass2Valid,fnameValid,lnameValid,
      termsValid,dobValid,dob,companyValid,teamSizeValid,countryValid,isCompany,isAr,onAuth,remember,
-     companyName,teamSize,profession,country,companyRole,newsletter,acctType,inviteCode,inviteValid]);
+     companyName,teamSize,profession,country,companyRole,newsletter,acctType,inviteCode,inviteValid,
+     minorPath,guardianOk,guardian]);
 
   // ── Pre-fill invite code from URL ────────────────────────────────
   useEffect(() => {
@@ -1012,9 +1020,43 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                   {fieldErr.dob
                     ? <div id="dob-err" style={{fontSize:11,color:"#ef4444",marginTop:4,textAlign:isAr?"right":"left"}}>{fieldErr.dob}</div>
                     : <div id="dob-hint" style={{fontSize:11,color:t.muted,marginTop:4,textAlign:isAr?"right":"left"}}>
-                        {isAr?`Posmoz متاح لمن عمرهم ${MIN_AGE} سنة أو أكثر.`:`Posmoz is for people aged ${MIN_AGE} and over.`}
+                        {minorPath
+                          ? (isAr?"تحت 18 سنة: محتاجين موافقة ولي الأمر.":"Under 18: a parent or guardian's consent is needed.")
+                          : (isAr?`Posmoz متاح لمن عمرهم ${MIN_AGE} سنة أو أكثر.`:`Posmoz is for people aged ${MIN_AGE} and over.`)}
                       </div>}
                 </div>
+
+                {/* Guardian consent (child or teenager). Filled in by the parent or legal
+                    guardian, with their own email, and recorded with version and time. */}
+                {minorPath && (
+                  <div style={{marginBottom:12,padding:"12px 13px",borderRadius:10,
+                    border:`1.5px solid ${guardianOk?"rgba(26,86,219,.3)":t.border}`,background:"rgba(26,86,219,.03)"}}>
+                    <div style={{fontSize:12.5,fontWeight:700,color:t.text,marginBottom:8,textAlign:isAr?"right":"left"}}>
+                      {isAr?"موافقة ولي الأمر":"Parent or guardian consent"}
+                    </div>
+                    <FloatInput id="gName" label={isAr?"اسم ولي الأمر":"Guardian's full name"}
+                      value={guardian.name} onChange={v=>setGuardian(g=>({...g,name:v}))}
+                      autoComplete="off" required dark={dark} isRtl={isAr} t={t}/>
+                    <FloatInput id="gEmail" type="email" label={isAr?"إيميل ولي الأمر":"Guardian's email"}
+                      value={guardian.email} onChange={v=>setGuardian(g=>({...g,email:v}))}
+                      autoComplete="off" required dark={dark} isRtl={isAr} t={t}/>
+                    <div style={{display:"flex",gap:8,marginBottom:8}}>
+                      {[["parent",isAr?"الأب أو الأم":"Parent"],["legal_guardian",isAr?"ولي أمر قانوني":"Legal guardian"]].map(([k,l])=>(
+                        <button key={k} type="button" onClick={()=>setGuardian(g=>({...g,relation:k}))}
+                          aria-pressed={guardian.relation===k}
+                          style={{flex:1,padding:"8px 10px",borderRadius:8,fontSize:12,fontFamily:"inherit",cursor:"pointer",
+                            background:guardian.relation===k?"rgba(26,86,219,.1)":"transparent",color:t.text,
+                            border:`1.5px solid ${guardian.relation===k?"rgba(26,86,219,.45)":t.border}`}}>{l}</button>
+                      ))}
+                    </div>
+                    <label style={{display:"flex",alignItems:"flex-start",gap:9,cursor:"pointer",fontSize:11.5,color:t.textSub,lineHeight:1.6,textAlign:isAr?"right":"left"}}>
+                      <input type="checkbox" checked={guardian.agreed} onChange={e=>setGuardian(g=>({...g,agreed:e.target.checked}))} style={{marginTop:3}}/>
+                      <span>{isAr
+                        ? "أنا ولي أمر الطفل ده، وموافق إن صور الكاميرا تتعالج على الجهاز لتحسين قعدته، زي ما هو مكتوب في سياسة الخصوصية."
+                        : "I am this child's parent or legal guardian and I agree to their camera images being processed on the device for posture coaching, as described in the Privacy Policy."}</span>
+                    </label>
+                  </div>
+                )}
 
                 {/* Terms */}
                 <div style={{marginBottom:8}}>

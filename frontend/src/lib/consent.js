@@ -84,3 +84,60 @@ export function meetsMinimumAge(dob) {
   const age = ageFromDob(dob);
   return age !== null && age >= MIN_AGE;
 }
+
+/**
+ * Children and teenagers (guardian consent).
+ *
+ * Schools are a target market, so a child may be the person in front of the camera.
+ * Under Egypt's Personal Data Protection Law (151/2020) a child's data needs the
+ * consent of the legal guardian. The flow below records that consent at sign-up:
+ * the guardian's name, email and relationship, an explicit statement, a version and
+ * a timestamp.
+ *
+ * It stays OFF until the Terms and Privacy Policy have a section on children's data
+ * reviewed by a lawyer: turning it on is a legal decision, not a code change. Set
+ * VITE_MINOR_SIGNUP=1 in the deployment to enable it. While it is off, sign-up stays
+ * 18+ exactly as before.
+ */
+export const GUARDIAN_VERSION = "2026-12-02";
+export const MIN_CHILD_AGE = 6;
+export const MINOR_SIGNUP_ENABLED = (() => {
+  try { return import.meta.env?.VITE_MINOR_SIGNUP === "1"; } catch { return false; }
+})();
+
+/** "child" under 13, "teen" 13–17, "adult" 18+, null when the date is unusable. */
+export function ageGroupFromDob(dob) {
+  const age = ageFromDob(dob);
+  if (age === null) return null;
+  return age < 13 ? "child" : age < MIN_AGE ? "teen" : "adult";
+}
+
+/** A minor old enough to use the product with a guardian's consent. */
+export function isMinorWithGuardianPath(dob, enabled = MINOR_SIGNUP_ENABLED) {
+  const age = ageFromDob(dob);
+  return !!enabled && age !== null && age >= MIN_CHILD_AGE && age < MIN_AGE;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const GUARDIAN_RELATIONS = ["parent", "legal_guardian"];
+
+/** Guardian fields are complete, and the guardian is not the child's own email. */
+export function guardianValid(g, childEmail = "") {
+  return !!g
+    && String(g.name || "").trim().length >= 3
+    && EMAIL_RE.test(String(g.email || "").trim())
+    && String(g.email || "").trim().toLowerCase() !== String(childEmail || "").trim().toLowerCase()
+    && GUARDIAN_RELATIONS.includes(g.relation)
+    && g.agreed === true;
+}
+
+/** The guardian consent as stored on the profile and in user_consent. */
+export function makeGuardianGrant(g) {
+  return {
+    ...makeConsentGrant(GUARDIAN_VERSION),
+    guardian_name: String(g.name).trim(),
+    guardian_email: String(g.email).trim().toLowerCase(),
+    relation: g.relation,
+    statement: "I am the parent or legal guardian of this child and I agree to the processing of their camera images for posture coaching as described in the Privacy Policy.",
+  };
+}

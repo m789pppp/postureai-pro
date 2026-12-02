@@ -24,12 +24,18 @@ import { bboxFromPose } from "./features/analysis/rtmwCore.js";
 import { detectTagInVideo } from "./features/analysis/cardDetector.js";
 import { createCardSession, NEED_VIEWS } from "./features/analysis/cardSession.js";
 import { HEAD_PITCH_SIGN } from "./features/analysis/liveEnhancer.js";
+import { startTiltReader } from "./features/analysis/deviceTilt.js";
 
-// The person's own iris size from the card on the face, kept on this device for later
-// calibrations without the card (it belongs to the person, not the camera).
-const IRIS_KEY = "posmoz_iris_mm";
-const loadIrisMm = () => { try { const v = Number(localStorage.getItem(IRIS_KEY)); return v > 9 && v < 14 ? v : null; } catch { return null; } };
-const storeIrisMm = mm => { try { if (mm > 9 && mm < 14) localStorage.setItem(IRIS_KEY, String(mm)); } catch { /* ignore */ } };
+// The person's own iris size from the card on the face. It belongs to the PERSON, not the
+// device: on a shared laptop (school lab, office hot desk) a device-wide value would give
+// the next person the previous person's eyes. So it is keyed by account, travels with the
+// account's saved calibration (priorIrisMm), and is never stored for a signed-out user.
+const okIris = v => v > 9 && v < 14;
+const irisKey = uid => `posmoz_iris_mm:${uid}`;
+const loadIrisMm = uid => { if (!uid) return null; try { const v = Number(localStorage.getItem(irisKey(uid))); return okIris(v) ? v : null; } catch { return null; } };
+const storeIrisMm = (uid, mm) => { if (!uid || !okIris(mm)) return; try { localStorage.setItem(irisKey(uid), String(mm)); } catch { /* ignore */ } };
+// Clean up the device-wide key an earlier version wrote.
+try { localStorage.removeItem("posmoz_iris_mm"); } catch { /* ignore */ }
 import { openPrintableCard } from "./features/analysis/printCard.js";
 
 // runtime + models: self-hosted first, CDN second; CPU delegate where WebGL is software
@@ -146,7 +152,7 @@ const TXT = {
   },
 };
 
-export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
+export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorIrisMm = null }) {
   useBodyScrollLock();
   const t = TXT[lang] || TXT.en;
   const isAr = lang === "ar";
@@ -167,11 +173,14 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
   const st = useRef({});                                // mutable loop state
   // Card result → loop state (same path for the automatic finish and "skip the desk step").
   const applyCardRef = useRef(null);
+  // Phone/tablet: the motion sensor gives the camera pitch, so the desk step is not needed.
+  const tiltRef = useRef(null);
+  const startTilt = () => { if (!tiltRef.current) startTiltReader().then(r => { tiltRef.current = r; }).catch(() => {}); };
   applyCardRef.current = r => {
     const s = st.current;
     s.cardResult = r; s.focal = r.focalPx; s.focalSource = "card";
-    s.cameraTilt = Number.isFinite(r.pitchDeg) ? { pitchDeg: r.pitchDeg } : null;
-    if (r.irisMm) { s.irisMm = r.irisMm; s.irisSource = "card"; storeIrisMm(r.irisMm); }
+    s.cameraTilt = Number.isFinite(r.pitchDeg) ? { pitchDeg: r.pitchDeg, source: r.pitchSource || "card" } : null;
+    if (r.irisMm) { s.irisMm = r.irisMm; s.irisSource = "card"; storeIrisMm(uid, r.irisMm); }
     storeFocal(s.camKey, r.focalPx);
   };
 
@@ -189,6 +198,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
     try { poseRef.current?.close(); } catch { /* already closed */ }
     try { faceRef.current?.close(); } catch { /* already closed */ }
     poseRef.current = null; faceRef.current = null;
+    tiltRef.current?.stop(); tiltRef.current = null;
   }, []);
   useEffect(() => () => stopAll(), [stopAll]);
 
@@ -243,6 +253,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
     const focal = s.focal, focalSource = s.focalSource;
     const distanceMeasured = focalSource === "card";
     const irisMm = s.irisMm || null, irisSource = s.irisSource || "population";
+    // No card on the desk (or no card at all): the phone's sensor, when there is one.
+    if (!Number.isFinite(s.cameraTilt?.pitchDeg) && Number.isFinite(tiltRef.current?.pitch))
+      s.cameraTilt = { pitchDeg: tiltRef.current.pitch, source: "sensor" };
     const distNow = distanceFromIris(irisPx, focal, irisMm);
 
     const baseline = {
@@ -282,7 +295,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
       spreads_deg: { neck: r1(R.neck.spread), tilt: r1(R.tilt.spread), shoulder: r1(R.shoulder.spread), spine: r1(R.spine.spread) },
       camera: { width: W, height: H, focal_px: Math.round(focal), focal_source: focalSource,
         ...(s.cardResult ? { card_views: s.cardResult.views, card_reproj_px: Math.round(s.cardResult.reprojPx * 100) / 100 } : {}),
-        ...(Number.isFinite(s.cameraTilt?.pitchDeg) ? { pitch_deg: r1(s.cameraTilt.pitchDeg) } : {}) },
+        ...(Number.isFinite(s.cameraTilt?.pitchDeg) ? { pitch_deg: r1(s.cameraTilt.pitchDeg), pitch_source: s.cameraTilt.source || "card" } : {}) },
       ...(irisPx > 1 ? { iris_px_neutral: r1(irisPx), iris_frac_neutral: Math.round((irisPx / W) * 1e5) / 1e5 } : {}),
       // the person's own iris diameter (card held on the face); distanceFromIris() uses it
       ...(irisMm ? { iris_mm: irisMm } : {}), iris_source: irisSource,
@@ -355,7 +368,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
       s.focal = stored?.focalPx || focalFromHfov(s.W);
       s.focalSource = stored ? "stored" : "estimated";
       s.card = createCardSession(s.W, s.H, { mode: "face" });
-      s.irisMm = loadIrisMm(); s.irisSource = s.irisMm ? "stored" : "population";
+      s.irisMm = loadIrisMm(uid) ?? (uid && okIris(priorIrisMm) ? priorIrisMm : null);
+      s.irisSource = s.irisMm ? "stored" : "population";
       setModelsReady(true);
 
       const tick = () => {
@@ -393,12 +407,16 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
         const mode = stepRef.current;
         if (mode === "card") {
           // detection is ~10-30 ms on a laptop; every 2nd frame keeps the preview smooth
-          const tag = s.n % 2 === 0 ? detectTagInVideo(v, cardCanvas.current || (cardCanvas.current = document.createElement("canvas"))) : undefined;
+          const tag = s.n % 2 === 0 ? detectTagInVideo(v, cardCanvas.current || (cardCanvas.current = document.createElement("canvas")), 800, { last: s.lastTag }) : undefined;
           if (tag !== undefined) {
             const cs = s.card.feed(tag, s.faceRead?.n === s.n ? s.faceRead : null);
             s.lastTag = tag;
             setCardState(cs);
-            if (cs.phase === "done") { applyCardRef.current(cs.result); setStep("setup"); }
+            const sensorPitch = tiltRef.current?.pitch;
+            if (cs.phase === "flat" && Number.isFinite(sensorPitch)) {
+              const done = s.card.skipFlat();
+              applyCardRef.current({ ...done.result, pitchDeg: sensorPitch, pitchSource: "sensor" }); setStep("setup");
+            } else if (cs.phase === "done") { applyCardRef.current(cs.result); setStep("setup"); }
           }
           drawTag(canvasRef.current, s.lastTag, s.W, s.H, s.card.state.hint === "good" || s.card.state.hint === "holdFlat");
           return;
@@ -476,8 +494,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en" }) {
             </div>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button onClick={onSkip} style={{ ...btn("none", C.muted), flex: 1, border: `1px solid ${C.border}` }}>{t.skip}</button>
-              <button onClick={() => setStep("setup")} style={{ ...btn("none", C.text), flex: 1, border: `1px solid ${C.border}` }}>{t.card.noCard}</button>
-              <button onClick={() => { setCardState(null); setStep("card"); }} style={{ ...btn("#1a56db"), flex: 2 }}>{t.card.withCard}</button>
+              <button onClick={() => { startTilt(); setStep("setup"); }} style={{ ...btn("none", C.text), flex: 1, border: `1px solid ${C.border}` }}>{t.card.noCard}</button>
+              <button onClick={() => { startTilt(); setCardState(null); setStep("card"); }} style={{ ...btn("#1a56db"), flex: 2 }}>{t.card.withCard}</button>
             </div>
           </>
         )}

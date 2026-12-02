@@ -2607,6 +2607,8 @@ export default function App(){
         setDoc(doc(db,...consentDocPath(user.uid)),{
           uid: user.uid,
           camera: makeConsentGrant(CAMERA_VERSION),
+          // a minor's account: the guardian's consent from sign-up goes in the same record
+          ...(profile?.guardian_consent ? { guardian: profile.guardian_consent } : {}),
           updated_at: new Date().toISOString(),
         },{merge:true}),
         updateDoc(doc(db,"users",user.uid),{healthDisclaimerAcceptedAt:new Date().toISOString()}),
@@ -6426,7 +6428,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           }).catch(()=>{});
         }
       }}/></ErrorBoundary>}
-      {showCalibWizard&&<ErrorBoundary key="calibwizard"><CalibrationWizard uid={profile?.uid} cs={cs} lang={lang} onDone={d=>{
+      {showCalibWizard&&<ErrorBoundary key="calibwizard"><CalibrationWizard uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} cs={cs} lang={lang} onDone={d=>{
         // Attach the user's current avg score as baseline — drift detection
         // uses this to suggest recalibration when posture improves significantly.
         //

@@ -935,6 +935,31 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
     });
     y+=mEntries.slice(0,3).length>0?45:0;
 
+    // ── HEAD POSTURE EXPOSURE (score v2, ISO 11226 zones) ────────
+    // Time in each head-posture zone, the longest unbroken hold and the share of the
+    // session that could be measured. Shown only when the session carried score v2.
+    const v2s = session.v2;
+    if (v2s && v2s.zone_share && y + 36 < H - 12) {
+      sf(7,"bold"); tc(doc,...TEXT);
+      doc.text(isAr?"وضع الراس على مدار الجلسة (مناطق ISO 11226)":"HEAD POSTURE OVER THE SESSION (ISO 11226 ZONES)",ml,y+5);
+      y+=8;
+      dCard(ml,y,cw,26,5);
+      const zs=v2s.zone_share, zones=[["green",[34,197,94],isAr?"مريح":"Neutral"],["yellow",[245,158,11],isAr?"مقبول لفترة":"Acceptable for a while"],["red",[239,68,68],isAr?"مُجهِد":"Strained"]];
+      const tot=Math.max(1e-6,(zs.green||0)+(zs.yellow||0)+(zs.red||0));
+      let bx=ml+6; const bw=cw-12, by=y+5;
+      zones.forEach(([k,col])=>{ const w=bw*(zs[k]||0)/tot; if(w>0.2){ fc(doc,...col); doc.rect(bx,by,w,4,"F"); bx+=w; } });
+      sf(6,"normal");
+      zones.forEach(([k,col,lbl],i)=>{ tc(doc,...col); doc.text(`${lbl} ${Math.round(100*(zs[k]||0)/tot)}%`,ml+6+i*(bw/3),by+9); });
+      const mmss=sec=>{ const v=Math.max(0,Math.round(sec||0)); return `${Math.floor(v/60)}:${String(v%60).padStart(2,"0")}`; };
+      const facts=[
+        [isAr?"أطول مدة في وضع غير مريح":"Longest hold out of neutral", mmss(v2s.longest_hold_s)],
+        [isAr?"سكور الجلسة (v2)":"Session score (v2)", v2s.session_score!=null?String(Math.round(v2s.session_score)):(isAr?"بيانات غير كافية":"Not enough data")],
+        [isAr?"الجزء اللي اتقاس من الجلسة":"Share of session measured", `${Math.round((v2s.valid_share||0)*100)}%`],
+      ];
+      facts.forEach(([l,v],i)=>{ const fx=ml+6+i*(bw/3); sf(5.5,"normal"); tc(doc,...TEXT2); doc.text(l,fx,by+15); sf(8,"bold"); tc(doc,...TEXT); doc.text(v,fx,by+20); });
+      y+=30;
+    }
+
     // ── FOOTER ────────────────────────────────────────────────
     fc(doc,...BORDER);
     doc.setGState&&doc.setGState(new doc.GState({opacity:.4}));

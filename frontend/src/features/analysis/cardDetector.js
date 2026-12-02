@@ -104,9 +104,29 @@ export function refineCorners(img, c) {
  * Detect from a <video> through a scratch canvas, downscaled to at most maxW wide
  * for speed; corners are returned in full video pixels.
  */
-export function detectTagInVideo(video, canvas, maxW = 800) {
+export function detectTagInVideo(video, canvas, maxW = 800, { last = null } = {}) {
   const W = video.videoWidth, H = video.videoHeight;
   if (!W || !H) return null;
+  // Tracking: a card held on the forehead is only ~90 px wide at 45 cm, too few pixels
+  // once the frame is shrunk to 800 px. When the tag was seen last frame, look for it
+  // first in a full-resolution window around that spot (fast: a small crop).
+  if (last?.corners?.length === 4) {
+    const xs = last.corners.map(p => p.x), ys = last.corners.map(p => p.y);
+    const side = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const half = Math.max(60, side * 1.6);
+    const x0 = Math.max(0, Math.floor(cx - half)), y0 = Math.max(0, Math.floor(cy - half));
+    const x1 = Math.min(W, Math.ceil(cx + half)), y1 = Math.min(H, Math.ceil(cy + half));
+    if (x1 - x0 > 20 && y1 - y0 > 20) {
+      const full = canvas.__full || (canvas.__full = document.createElement("canvas"));
+      full.width = W; full.height = H;
+      const fctx = full.getContext("2d", { willReadFrequently: true });
+      fctx.drawImage(video, 0, 0, W, H);
+      const roi = fctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+      const t = detectTag(roi);
+      if (t) return { ...t, corners: t.corners.map(p => ({ x: p.x + x0, y: p.y + y0 })), tracked: true };
+    }
+  }
   const s = Math.min(1, maxW / W), w = Math.round(W * s), h = Math.round(H * s);
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
