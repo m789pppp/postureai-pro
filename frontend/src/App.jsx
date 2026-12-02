@@ -2925,6 +2925,19 @@ export default function App(){
     setAlertMsg(m => (m?.type==="warn"||m?.type==="bad") ? {text:"",type:"info"} : m);
   },[]);
   const startingCameraRef = useRef(false); // sync guard — see startCamera()
+  const calibOfferedRef = useRef(false);   // calibration offered before the first session this visit
+  const pendingStartRef = useRef(false);   // start the session when the calibration closes
+  const startCameraRef = useRef(null);     // latest startCamera (assigned where it is declared)
+  const autoConfirmRef = useRef(false);    // skip the "Start session" tap right after calibrating
+  const confirmStartRef = useRef(null);
+  // Calibration closed (done or skipped): if it was opened by "Start", start now. The
+  // wizard has released its camera by then; the short delay lets the OS hand it over.
+  const resumePendingStart = () => {
+    if(!pendingStartRef.current) return;
+    pendingStartRef.current=false;
+    autoConfirmRef.current=true;   // they already framed themselves: go straight to the 3-2-1
+    setTimeout(()=>startCameraRef.current?.(),400);
+  };
   const stoppingRef = useRef(false); // sync guard — see stopCamera()
   // Wall-clock pacing for the backend /analyze call, replacing a frame-counter
   // gate that could either freeze analysis permanently or flood the network —
@@ -4372,8 +4385,19 @@ export default function App(){
     // acknowledged this is a wellness tool, not a medical diagnosis. Uses a
     // ref (not state) so acceptHealthConsent() can re-invoke synchronously.
     if(!healthConsentRef.current){ setShowHealthConsent(true); startingCameraRef.current=false; return; }
+    // First session without a calibration: calibrate first (consent → calibration →
+    // session), the way Face ID enrols before it is used. Offered once per visit; if the
+    // person skips, the session starts uncalibrated and the banner keeps offering it.
+    // (A calibration saved on this device counts too: the account copy may still be loading.)
+    const hasLocalCalib=(()=>{try{return !!localStorage.getItem("posture_calibration");}catch{return false;}})();
+    if(!calibData && !hasLocalCalib && !calibOfferedRef.current && !window.__demoMode){
+      calibOfferedRef.current=true; pendingStartRef.current=true;
+      setShowCalibWizard(true); startingCameraRef.current=false; return;
+    }
     try{ await openPreview(); } finally { startingCameraRef.current=false; }
   }
+
+  startCameraRef.current = startCamera;
 
   // Opens the camera and shows a live, non-scoring preview so the user can
   // see themselves and adjust framing before anything is recorded. A
@@ -4455,6 +4479,9 @@ export default function App(){
       }
       setCameraStatus("ready");
       setPreviewPhase("preview"); // shows live feed + "Start"/"Cancel" — NOT scoring yet
+      // Straight from calibration: the person is already in frame and pressed "Start now"
+      // there, so run the (still cancellable) countdown instead of asking again.
+      if(autoConfirmRef.current){ autoConfirmRef.current=false; setTimeout(()=>confirmStartRef.current?.(),250); }
     }catch(e){
       const isDenied=e.name==="NotAllowedError"||e.name==="PermissionDeniedError";
       const noDevice=e.name==="NotFoundError"||e.name==="DevicesNotFoundError";
@@ -4490,6 +4517,7 @@ export default function App(){
   // User tapped "Start session" from the live preview — run a 3-2-1
   // countdown (gives a moment to get in frame / sit down), cancellable the
   // whole time, then hand off to beginScoring().
+  confirmStartRef.current = confirmStartSession;
   function confirmStartSession(){
     // Reentrancy guard: a fast double-click/double-tap on "Start session
     // now" used to run this twice before React re-rendered previewPhase
@@ -6446,7 +6474,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
         setCalibStale(false);
         setShowCalibWizard(false);
         addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
-      }} onSkip={()=>setShowCalibWizard(false)}/></ErrorBoundary>}
+        resumePendingStart();
+      }} onSkip={()=>{setShowCalibWizard(false);resumePendingStart();}}/></ErrorBoundary>}
       {showDashboard&&<ErrorBoundary key="dashboard"><Suspense fallback={null}><AnalyticsDashboard uid={profile?.uid} profile={profile} sessions={userSessions} cs={cs} lang={lang} onBack={()=>setShowDashboard(false)}/></Suspense></ErrorBoundary>}
       {showCoach&&<ErrorBoundary key="aicoach"><AICoach profile={profile} sessions={userSessions} calibration={calibData} cs={cs} lang={lang} effectiveTier={effectiveTier} onClose={()=>setShowCoach(false)}/></ErrorBoundary>}
       {showGamification&&<ErrorBoundary key="gamification"><Suspense fallback={null}><GamificationPanel profile={profile} sessions={userSessions} calibration={calibData} employees={allUsers} cs={cs} lang={lang} tier={effectiveTier} addToast={addToast} onAchievementsUpdate={(achievements)=>setProfile(p=>p?({...p,achievements}):p)} onClose={()=>setShowGamification(false)}/></Suspense></ErrorBoundary>}
@@ -6699,7 +6728,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         the page==="home" branch's own return. Clicking any of them here
         set the state and nothing happened: no modal, no error, just a
         dead button. Mounted here too so it actually opens on this page. */}
-    {showCalibWizard&&<ErrorBoundary key="calibwizard-live"><CalibrationWizard uid={profile?.uid} cs={cs} lang={lang} onDone={d=>{setCalibData(d);setShowCalibWizard(false);addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");}} onSkip={()=>setShowCalibWizard(false)}/></ErrorBoundary>}
+    {showCalibWizard&&<ErrorBoundary key="calibwizard-live"><CalibrationWizard uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} cs={cs} lang={lang} onDone={d=>{setCalibData(d);setCalibStale(false);setShowCalibWizard(false);addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");resumePendingStart();}} onSkip={()=>{setShowCalibWizard(false);resumePendingStart();}}/></ErrorBoundary>}
     {showClinical&&(isAdmin||profile?.study_access===true)&&<ErrorBoundary key="clinical-live"><Suspense fallback={null}><ClinicalCapture sinkRef={clinicalSinkRef} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowClinical(false)}/></Suspense></ErrorBoundary>}
     {showQATest&&<ErrorBoundary key="qatest-live"><QAAccuracyTest analysis={analysis} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowQATest(false)}/></ErrorBoundary>}
     {/* The 4 modals below are triggered from buttons on THIS page (Billing/
