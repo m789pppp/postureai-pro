@@ -25,6 +25,19 @@ import { Icon as NavIcon } from "./LiveUI.jsx";
 
 // Emoji stayed as the fallback for anything not yet mapped, so an unmapped
 // entry degrades to what it showed before instead of rendering nothing.
+// ── Pilot scope ───────────────────────────────────────────────────────────────
+// The product a pilot user sees: session, break, history, reports, settings, and the
+// team view for HR. Panels built for later (growth, churn, API market, white-label,
+// predictive AI, gamification…) stay in the code but out of the menus, so the app reads
+// as one product. VITE_FULL_FEATURES=1 shows everything again; platform admins keep
+// their own admin group either way.
+const PILOT_HIDDEN = new Set([
+  "t-progress", "t-symptoms", "t-insights", "t-predict", "t-coach", "t-roadmap",
+  "t-audit", "t-api", "t-wl", "t-security",
+]);
+const FULL_FEATURES = (() => { try { return import.meta.env?.VITE_FULL_FEATURES === "1"; } catch { return false; } })();
+const inPilot = item => FULL_FEATURES || !PILOT_HIDDEN.has(item.id);
+
 function ItemIcon({ item, size, color, style }) {
   if (item?.ico) return <NavIcon name={item.ico} size={size} color={color} style={style} />;
   return <span style={{ fontSize:size, ...style }}>{item?.icon}</span>;
@@ -711,7 +724,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
         </div>
       </div>
 
-      {tierAtLeast(tier,"basic") && <PainRiskCard sessions={userSessions} cs={cs} isAr={isAr} />}
+      {FULL_FEATURES && tierAtLeast(tier,"basic") && <PainRiskCard sessions={userSessions} cs={cs} isAr={isAr} />}
 
       {showTeaser && createPortal(
         <UpgradeTeaser isAr={isAr}
@@ -737,7 +750,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
           Coach's context when set; it just no longer has a standalone
           dashboard card prompting for it. */}
 
-      {pro && (
+      {FULL_FEATURES && pro && (
         <>
           <StressCheckIn isAr={isAr} cs={cs}/>
           <StressCorrelationCard isAr={isAr} cs={cs}/>
@@ -860,14 +873,14 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
           The Certificate card used to repeat here as a second full-width
           row right after the Calibrate+Certificate grid above — same card,
           rendered twice. */}
-      <BasicDashboard
+      {FULL_FEATURES && <BasicDashboard
         profile={profile}
         userSessions={userSessions}
         cs={cs}
         isAr={isAr}
         addToast={addToast}
         tier={tier}
-      />
+      />}
 
       {/* Session history */}
       {userSessions.length>0 ? (
@@ -3383,7 +3396,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
       { id:"home",     icon:"⊞", ico:"grid",  en:"Dashboard", ar:"الرئيسية" },
       { id:"sessions", icon:"📋", ico:"list", en:"Sessions",  ar:"جلساتي" },
       { id:"team",     icon:"👥", ico:"users", en:"Team",       ar:"الفريق" },
-      { id:"coach",    icon:"🤖", ico:"sparkle", en:"AI Coach",   ar:"مدرب AI" },
+      ...(FULL_FEATURES ? [{ id:"coach",    icon:"🤖", ico:"sparkle", en:"AI Coach",   ar:"مدرب AI" }] : []),
     ];
     return [
       { id:"home",     icon:"⊞", ico:"grid",  en:"Dashboard",  ar:"الرئيسية" },
@@ -3496,6 +3509,9 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
     }] : []),
   ];
 
+  const shownGroups = toolGroups
+    .map(g => g.id === "admin" ? g : { ...g, items: g.items.filter(inPilot) })
+    .filter(g => g.items.length);
   const [hov, setHov] = useState(null);
 
   return (<>
@@ -3592,7 +3608,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
         {/* Grouped tool sections — each with its own header, instead of one
             flat undifferentiated list mixing free/Pro/Elite and admin-only
             items together */}
-        {toolGroups.map(group=>(
+        {shownGroups.map(group=>(
           <div key={group.id}>
             <div style={{ borderTop:`1px solid ${cs.border}`, margin:"0 8px", padding:"8px 3px 4px" }}>
               <div style={{ fontSize:9, fontWeight:700, color:cs.muted,
@@ -3971,7 +3987,7 @@ export default function HomePage({
 
   // ── Tools (for sidebar + mobile nav) ─────────────────────────────
   const isPro_   = tierAtLeast(tier, "professional");
-  const tools = [
+  const toolsAll = [
     { id:"t-progress", icon:"🏆", ico:"trophy", en:"Progress",    ar:"التقدم",
       onClick:()=>setShowGamification?.(true) },
     ...(isAdmin ? [{ id:"t-growth", icon:"🚀", ico:"rocket", en:"Growth Hub", ar:"مركز النمو",
@@ -3981,7 +3997,7 @@ export default function HomePage({
     { id:"t-insights", icon:"📊", ico:"brain", en:"AI Insights", ar:"تحليلات ذكية",
       onClick:()=>setShowAIInsights?.(true) },
     { id:"t-calib",    icon:"🎯", ico:"target", en:"Calibrate",   ar:"معايرة",
-      onClick:()=>setShowCalibWizard?.(true) },
+      onClick:openCalib },
     { id:"t-break",    icon:"🧘", ico:"leaf", en:"Movement Break", ar:"استراحة حركة",
       onClick:()=>goToBreak?.() },
     { id:"t-reports",  icon:"📋", ico:"fileText", en:"AI Reports",  ar:"تقارير AI",
@@ -3997,7 +4013,8 @@ export default function HomePage({
       { id:"t-audit",  icon:"📝", ico:"scroll", en:"Audit Log",   ar:"سجل التدقيق",
         onClick:()=>setShowAuditSystem?.(true) },
     ] : []),
-  ];
+  ];  const tools = toolsAll.filter(t => inPilot(t) || (isAdmin && (t.id==="t-mrr"||t.id==="t-audit"||t.id==="t-growth")));
+
 
   const tabLabels = { en:{ home:"Dashboard",employees:"Employees",analytics:"Analytics",
     alerts:"Alerts",sessions:"Sessions",team:"Team",settings:"Settings" },
