@@ -211,7 +211,15 @@ export const reauthenticate = async (password) => {
 // Persistence — remember me
 export const setRememberMe = (remember) =>
   setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
-export const onAuthStateChanged = (cb) => _onAuthStateChanged(auth, cb);
+// Dev-only test seam: `window.__POSMOZ_FAKE_AUTH__ = { uid, email, name }` before the app
+// loads signs in a fake user so the live page can be checked in a headless browser with
+// a fake camera. import.meta.env.DEV is false in production builds, so this is removed there.
+const _fakeAuth = () => (import.meta.env?.DEV && typeof window !== "undefined" && window.__POSMOZ_FAKE_AUTH__) || null;
+export const onAuthStateChanged = (cb) => {
+  const f = _fakeAuth();
+  if (f) { console.log("[fake-auth] on"); setTimeout(() => cb({ uid: f.uid || "dev-user", email: f.email || "dev@posmoz.test", displayName: f.name || "Dev", emailVerified: true, getIdToken: async () => "dev" }), 0); return () => {}; }
+  return _onAuthStateChanged(auth, cb);
+};
 
 export const COMPANY_DOMAINS = AUTO_APPROVE_DOMAIN ? [AUTO_APPROVE_DOMAIN] : [];
 export const isCompanyDomain    = (email) => COMPANY_DOMAINS.some(d => email?.toLowerCase().endsWith("@" + d));
@@ -483,6 +491,8 @@ function _applyEliteElevation(data) {
 }
 
 export const getUserProfile = async (uid) => {
+  const f = _fakeAuth();
+  if (f) return { id: uid, uid, email: f.email || "dev@posmoz.test", name: f.name || "Dev", acct_type: "individual", tier: "elite", onboarding_done: ["done"], health_consent: true, ...(f.profile || {}) };
   const s = await getDoc(doc(db, "users", uid));
   if (!s.exists()) return null;
   return _applyEliteElevation({ id: s.id, ...s.data() });
