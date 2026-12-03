@@ -79,7 +79,7 @@ function storeFocal(camKey, focalPx) {
 const TXT = {
   en: {
     title: "Smart Calibration", sub: "Measures your neutral posture — about 10 seconds",
-    steps: ["Frame", "Card", "Neutral"],
+    steps: ["Frame", "Card", "Neutral"], quickTitle: "Quick check",
     introTitle: "Let's set you up", introSub: "About 30 seconds, once. After this every number is in real degrees and centimetres.",
     introSteps: [["🪑", "Sit the way you work", "Laptop where it usually is, light in front of you"], ["🪪", "Card on your forehead", "Slowly nod and turn your head"], ["🧍", "Sit tall for 3 seconds", "This becomes your own neutral"]],
     go: "Let's start", noCardNow: "I don't have the card now", printLink: "Print the card",
@@ -127,7 +127,7 @@ const TXT = {
   },
   ar: {
     title: "المعايرة الذكية", sub: "بتقيس وضعك الطبيعي — حوالي ١٠ ثواني",
-    steps: ["الإطار", "الكارت", "وضعك الطبيعي"],
+    steps: ["الإطار", "الكارت", "وضعك الطبيعي"], quickTitle: "فحص سريع",
     introTitle: "يلا نظبطك", introSub: "حوالي ٣٠ ثانية ومرة واحدة بس. بعدها كل رقم بيطلع بالدرجة والسم الحقيقيين.",
     introSteps: [["🪑", "اقعد زي ما بتشتغل", "اللابتوب في مكانه والنور قدامك"], ["🪪", "الكارت على جبهتك", "هز راسك بالراحة فوق وتحت ويمين وشمال"], ["🧍", "اقعد مفرود ٣ ثواني", "ده هيبقى وضعك الطبيعي"]],
     go: "يلا نبدأ", noCardNow: "مش معايا الكارت دلوقتي", printLink: "اطبع الكارت",
@@ -175,13 +175,21 @@ const TXT = {
   },
 };
 
-export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorIrisMm = null }) {
+export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorIrisMm = null, quick = null, carryPitch = null,
+  stream: extStream = null, embedded = false }) {
+  // embedded: drawn inside the live page's camera panel (same place, same look as the
+  // session), and with `stream` it uses the camera the session already opened instead
+  // of opening a second one, so calibration → countdown → session is one continuous view.
+  const extRef = useRef(extStream);
+  extRef.current = extStream;
   useBodyScrollLock();
   const t = TXT[lang] || TXT.en;
   const isAr = lang === "ar";
   const C = cs || { bg: "#0d1a2e", card: "#05101f", border: "rgba(148,163,184,.1)", text: "#f0f4f8", muted: "#7b8aa3", blue: "#1a56db" };
 
-  const [step, setStep] = useState("intro");           // intro | setup | capture | done
+  // quick = the 5-second re-check after a change of place: frame + sit tall, no intro and
+  // no card (the lens and the person's iris size did not change)
+  const [step, setStep] = useState(quick ? "setup" : "intro");           // intro | setup | card | capture | done
   const [modelsReady, setModelsReady] = useState(false);
   const [checks, setChecks] = useState(null);
   const [live, setLive] = useState({ distCm: NaN, distSource: "estimated" });
@@ -193,7 +201,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const videoRef = useRef(null), canvasRef = useRef(null), lumaCanvas = useRef(null), cardCanvas = useRef(null);
   const streamRef = useRef(null), poseRef = useRef(null), faceRef = useRef(null), rafRef = useRef(null);
   const stepRef = useRef(step); stepRef.current = step;
-  const st = useRef({});                                // mutable loop state
+  const st = useRef(quick ? { wantCard: false } : {});   // mutable loop state
   // Card result → loop state (same path for the automatic finish and "skip the desk step").
   const applyCardRef = useRef(null);
   // Phone/tablet: the motion sensor gives the camera pitch, so the desk step is not needed.
@@ -216,7 +224,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const stopAll = useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
-    streamRef.current?.getTracks().forEach(tr => tr.stop());
+    if (streamRef.current && streamRef.current !== extRef.current) streamRef.current.getTracks().forEach(tr => tr.stop());
     streamRef.current = null;
     try { poseRef.current?.close(); } catch { /* already closed */ }
     try { faceRef.current?.close(); } catch { /* already closed */ }
@@ -276,6 +284,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     const focal = s.focal, focalSource = s.focalSource;
     const distanceMeasured = focalSource === "card";
     const irisMm = s.irisMm || null, irisSource = s.irisSource || "population";
+    // Quick re-check with the camera where it was: keep the measured camera tilt.
+    if (!Number.isFinite(s.cameraTilt?.pitchDeg) && Number.isFinite(carryPitch?.pitch_deg))
+      s.cameraTilt = { pitchDeg: carryPitch.pitch_deg, source: carryPitch.pitch_source || "card" };
     // No card on the desk (or no card at all): the phone's sensor, when there is one.
     if (!Number.isFinite(s.cameraTilt?.pitchDeg) && Number.isFinite(tiltRef.current?.pitch))
       s.cameraTilt = { pitchDeg: tiltRef.current.pitch, source: "sensor" };
@@ -355,7 +366,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     setStep("done");
     if (uid) { try { await saveCalibration(uid, calib); } catch (e) { console.warn("Calibration save:", e); } }
     try { localStorage.setItem("posture_calibration", JSON.stringify(calib)); } catch { /* ignore */ }
-  }, [stopAll, t, uid]);
+  }, [stopAll, t, uid, carryPitch]);
   const finishRef = useRef(finish); finishRef.current = finish;   // loop always calls the latest
 
   // ── camera + models + loop (one load for setup and capture) ───────────────
@@ -365,9 +376,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     let destroyed = false;
     (async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        const ext = extRef.current && extRef.current.getVideoTracks().some(t => t.readyState === "live") ? extRef.current : null;
+        const stream = ext || await navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: "user" } }, audio: false });
-        if (destroyed) { stream.getTracks().forEach(tr => tr.stop()); return; }
+        if (destroyed) { if (!ext) stream.getTracks().forEach(tr => tr.stop()); return; }
         streamRef.current = stream;
         const v = videoRef.current; v.srcObject = stream; await v.play();
         const set = stream.getVideoTracks()[0]?.getSettings?.() || {};
@@ -502,6 +514,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const wantCard = st.current.wantCard !== false;
   const stepIdx = step === "card" ? 1 : step === "capture" ? 2 : step === "setup" ? (st.current.cardResult ? 2 : 0) : step === "done" ? 3 : -1;
   const stepLabels = wantCard ? t.steps : [t.steps[0], t.steps[2]];
+  const title = quick ? t.quickTitle : t.title;
   const shownIdx = wantCard ? stepIdx : (stepIdx >= 2 ? 1 : stepIdx === 3 ? 2 : stepIdx);
   const autoContinue = step === "done" && result && !(result.quality_warnings?.length) && result.calib_quality?.grade !== "low";
   const begin = withCard => { st.current.wantCard = withCard; startTilt(); setCardState(null); setStep("setup"); };
@@ -524,7 +537,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
 
   return (
     <div dir={isAr ? "rtl" : "ltr"} role="dialog" aria-modal="true" aria-label={t.title}
-      style={{ position: "fixed", inset: 0, zIndex: 9000, background: "#020617", color: "#f8fafc", display: "flex", flexDirection: "column", fontFamily: "inherit" }}>
+      style={{ position: embedded ? "absolute" : "fixed", inset: 0, zIndex: embedded ? 40 : 9000, background: "#020617", color: "#f8fafc", display: "flex", flexDirection: "column", fontFamily: "inherit", overflow: "hidden" }}>
       <style>{`
         @keyframes pzFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
         @keyframes pzPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
@@ -534,9 +547,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       `}</style>
 
       {/* top bar: brand · steps · close */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px", borderBottom: "1px solid rgba(148,163,184,.12)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: embedded ? 8 : 12, padding: embedded ? "8px 10px" : "14px 18px", borderBottom: "1px solid rgba(148,163,184,.12)" }}>
         <div style={{ width: 30, height: 30, borderRadius: 9, background: "linear-gradient(135deg,#1a56db,#10b981)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 }}>P</div>
-        <div style={{ fontSize: 14, fontWeight: 700 }}>{t.title}</div>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>{title}</div>
         <div style={{ flex: 1, display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }} aria-label="progress">
           {stepIdx >= 0 && stepLabels.map((l, i) => {
             const done = i < shownIdx, on = i === shownIdx;
@@ -553,17 +566,17 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           style={{ background: "rgba(148,163,184,.1)", border: "none", color: "#cbd5e1", width: 34, height: 34, borderRadius: 10, cursor: "pointer", fontSize: 16 }}>✕</button>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "12px 16px 16px", overflowY: "auto" }}>
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: embedded && running ? "flex-start" : "center", padding: embedded ? "8px 10px 10px" : "12px 16px 16px", overflowY: "auto" }}>
 
         {step === "intro" && (
           <div className="pz-fade" style={{ width: "min(560px, 100%)", textAlign: "center" }}>
-            <div style={{ fontSize: 26, fontWeight: 800, marginBottom: 6 }}>{t.introTitle}</div>
-            <div style={{ fontSize: 14, color: "#94a3b8", lineHeight: 1.7, marginBottom: 22 }}>{t.introSub}</div>
-            <div style={{ display: "grid", gap: 10, marginBottom: 24, textAlign: "start" }}>
+            <div style={{ fontSize: embedded ? 20 : 26, fontWeight: 800, marginBottom: 6 }}>{t.introTitle}</div>
+            <div style={{ fontSize: embedded ? 12.5 : 14, color: "#94a3b8", lineHeight: 1.7, marginBottom: embedded ? 12 : 22 }}>{t.introSub}</div>
+            <div style={{ display: "grid", gap: embedded ? 6 : 10, marginBottom: embedded ? 14 : 24, textAlign: "start" }}>
               {t.introSteps.map(([icon, a, b], i) => (
-                <div key={i} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: "13px 15px" }}>
+                <div key={i} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: embedded ? "7px 10px" : "13px 15px" }}>
                   <div style={{ flexShrink: 0 }} aria-hidden="true">
-                    {hasFigure(INTRO_FIG[i]) ? <ExerciseFigure id={INTRO_FIG[i]} size={64} color="#3b82f6" bg="rgba(26,86,219,.14)" /> : <span style={{ fontSize: 21 }}>{icon}</span>}
+                    {hasFigure(INTRO_FIG[i]) ? <ExerciseFigure id={INTRO_FIG[i]} size={embedded ? 48 : 64} color="#3b82f6" bg="rgba(26,86,219,.14)" /> : <span style={{ fontSize: 21 }}>{icon}</span>}
                   </div>
                   <div><div style={{ fontSize: 14, fontWeight: 700 }}>{a}</div><div style={{ fontSize: 12.5, color: "#94a3b8", marginTop: 2 }}>{b}</div></div>
                 </div>
@@ -580,7 +593,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         {running && (
           <>
             {/* the stage keeps the camera's 16:9 so the outline and the video line up */}
-            <div style={{ position: "relative", width: "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", borderRadius: 18, overflow: "hidden", background: "#000",
+            <div style={{ position: "relative", width: embedded ? "100%" : "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", borderRadius: embedded ? 12 : 18, overflow: "hidden", background: "#000",
               boxShadow: `0 0 0 2px ${good ? "rgba(16,185,129,.7)" : "rgba(148,163,184,.15)"}, 0 24px 60px rgba(0,0,0,.5)`, transition: "box-shadow .3s" }}>
               <video ref={videoRef} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
               <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transform: "scaleX(-1)" }} />
@@ -599,8 +612,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
             </div>
 
             {/* one instruction at a time, big */}
-            <div key={headline} className="pz-fade" style={{ textAlign: "center", marginTop: 14, width: "min(640px, 100%)" }}>
-              <div style={{ fontSize: 20, fontWeight: 800 }}>{headline}</div>
+            <div key={headline} className="pz-fade" style={{ textAlign: "center", marginTop: embedded ? 8 : 14, width: "min(640px, 100%)" }}>
+              <div style={{ fontSize: embedded ? 16 : 20, fontWeight: 800 }}>{headline}</div>
               <div aria-live="polite" style={{ fontSize: 14.5, marginTop: 6, minHeight: 22, color: good ? "#6ee7b7" : cardState?.stall && step === "card" ? "#fcd34d" : "#cbd5e1", transition: "color .25s" }}>{subline}</div>
             </div>
 
@@ -625,7 +638,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
               </div>
             )}
 
-            {checks && step !== "card" && (
+            {checks && step !== "card" && !embedded && (
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginTop: 12, width: "min(640px, 100%)" }}>
                 {checks.items.map(it => (
                   <div key={it.key} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 99, fontSize: 12,

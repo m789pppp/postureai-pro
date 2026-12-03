@@ -427,6 +427,8 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
         posture: postureSM.update(tMs, score).state,
         camera: drift && drift.ok ? { pitch: Math.round(drift.pitch * 10) / 10, roll: Math.round(drift.roll * 10) / 10,
           moved: Math.abs(drift.pitch) > 3 || Math.abs(drift.roll) > 2 } : null,
+        // how well the background still matches the calibration's (setupCheck.js)
+        scene: drift && Number.isFinite(drift.corr) && drift.corr > -1 ? { corr: Math.round(drift.corr * 100) / 100 } : null,
       };
     },
     /**
