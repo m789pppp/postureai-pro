@@ -2946,6 +2946,13 @@ export default function App(){
   const startingCameraRef = useRef(false); // sync guard — see startCamera()
   const calibOfferedRef = useRef(false);   // calibration offered before the first session this visit
   const calibFirstRef = useRef(false);     // the preview that is opening should calibrate first
+  // From anywhere (home, settings): go to the session page and calibrate in its camera
+  // panel, then straight into the session. One place for calibration in the whole app.
+  function calibrateInLive(){
+    if(camActive){ openCalibration(); return; }
+    calibFirstRef.current=true; calibOfferedRef.current=true;
+    setPage("live"); setTimeout(()=>startCameraRef.current?.(),200);
+  }
   const pendingStartRef = useRef(false);   // start the session when the calibration closes
   const startCameraRef = useRef(null);     // latest startCamera (assigned where it is declared)
   const autoConfirmRef = useRef(false);    // skip the "Start session" tap right after calibrating
@@ -6594,6 +6601,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           downloadPostureDNAReport() itself correctly checking effectiveTier
           and being willing to run for them. */}
       <HomePage
+        onCalibrateLive={calibrateInLive}
         user={user} profile={profile} cs={cs} lang={lang} isAr={isAr} dir={dir}
         userSessions={userSessions} setUserSessions={setUserSessions} sessionsLoading={sessionsLoading}
         allUsers={allUsers} setAllUsers={setAllUsers}

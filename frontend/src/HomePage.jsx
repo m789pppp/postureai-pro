@@ -523,6 +523,68 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
 // ══════════════════════════════════════════════════════════════════
 // INDIVIDUAL DASHBOARD
 // ══════════════════════════════════════════════════════════════════
+// ── Your path: the four things the product does, as one connected line ────────
+// Calibrate once → a session → a break built from it → the weekly report. Each step
+// says whether it is done and opens the next thing in the same place it lives, so the
+// dashboard reads as one product instead of a list of features.
+function JourneyCard({ isAr, cs, calibData, userSessions, onCalibrate, onStart, onBreak, onReport }) {
+  const today = new Date().toDateString();
+  const dateOf = s => { const d = s?.created_at?.toDate?.() ?? new Date(s?.created_at || 0); return d; };
+  const todays = userSessions.filter(s => dateOf(s).toDateString() === today);
+  const calibrated = !!calibData?.calibrated_at || !!calibData?.calib_version;
+  const byCard = calibData?.camera?.focal_source === "card";
+  const calDate = calibData?.calibrated_at ? new Date(calibData.calibrated_at) : null;
+  const fmt = d => d ? d.toLocaleDateString(isAr ? "ar-EG" : "en-GB", { day: "numeric", month: "short" }) : "";
+  const steps = [
+    { key: "cal", done: calibrated,
+      t: isAr ? "المعايرة" : "Calibration",
+      d: calibrated ? `${byCard ? (isAr ? "بالكارت" : "With the card") : (isAr ? "تقديرية" : "Estimated")} · ${fmt(calDate)}` : (isAr ? "٣٠ ثانية، مرة واحدة" : "30 seconds, once"),
+      cta: calibrated ? (isAr ? "أعِد" : "Redo") : (isAr ? "اعملها" : "Do it"), go: onCalibrate },
+    { key: "ses", done: todays.length > 0,
+      t: isAr ? "جلسة النهارده" : "Today's session",
+      d: todays.length ? (isAr ? `${todays.length} جلسة · آخر سكور ${Math.round(todays[0]?.avg_score || 0)}` : `${todays.length} session(s) · last ${Math.round(todays[0]?.avg_score || 0)}`) : (isAr ? "لسه" : "Not yet"),
+      cta: isAr ? "ابدأ" : "Start", go: onStart },
+    { key: "brk", done: false, needs: todays.length > 0,
+      t: isAr ? "بريك مخصص ليك" : "Your break",
+      d: todays.length ? (isAr ? "٣ دقايق للي ظهر في الجلسة" : "3 minutes for what the session showed") : (isAr ? "بعد أول جلسة" : "After your first session"),
+      cta: isAr ? "يلا" : "Go", go: onBreak },
+    { key: "rep", done: false, needs: userSessions.length > 0,
+      t: isAr ? "تقرير الأسبوع" : "Weekly report",
+      d: userSessions.length ? (isAr ? "PDF بالزوايا والوقت" : "PDF with angles and time") : (isAr ? "بعد أول جلسة" : "After your first session"),
+      cta: isAr ? "افتح" : "Open", go: onReport },
+  ];
+  // the next step is the first one not done (calibration first, then today's session)
+  const next = steps.findIndex(s => !s.done && (s.needs === undefined || s.needs));
+  return (
+    <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "16px 16px 12px" }}>
+      <div style={{ fontSize: 13, fontWeight: 800, color: cs.text, marginBottom: 12 }}>{isAr ? "طريقك" : "Your path"}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
+        {steps.map((s, i) => {
+          const isNext = i === next, locked = s.needs === false;
+          return (
+            <div key={s.key} style={{ position: "relative", borderRadius: 12, padding: "12px 12px 10px",
+              background: isNext ? "rgba(26,86,219,.08)" : "transparent",
+              border: `1.5px solid ${isNext ? "rgba(26,86,219,.45)" : s.done ? "rgba(16,185,129,.35)" : cs.border}`, opacity: locked ? .55 : 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <span style={{ width: 22, height: 22, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800,
+                  background: s.done ? "#10b981" : isNext ? "#1a56db" : "rgba(148,163,184,.18)", color: s.done || isNext ? "#fff" : cs.muted }}>
+                  {s.done ? "✓" : <bdi>{i + 1}</bdi>}
+                </span>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: cs.text }}>{s.t}</span>
+              </div>
+              <div style={{ fontSize: 11, color: cs.muted, lineHeight: 1.5, minHeight: 32 }}>{s.d}</div>
+              {!locked && (
+                <button onClick={s.go} style={{ marginTop: 6, fontSize: 11.5, fontWeight: 700, padding: "6px 12px", borderRadius: 8, cursor: "pointer",
+                  background: isNext ? "#1a56db" : "transparent", color: isNext ? "#fff" : cs.text, border: isNext ? "none" : `1px solid ${cs.border}` }}>{s.cta}</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserSessions, tier, cs, isAr, setPage, startCamera,
   onCoach, onBilling, onAnalytics, onCalib, onReports, onCompare, onTrend, addToast,
   setShowGamification, setShowGrowthHub, setShowSecurityCenter, setShowAIInsights,
@@ -532,7 +594,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
   setShowAIReports, setShowSessionComparison, setShowTrendChart,
   isAdmin, isHRAdmin = false, getAllUsers, setAllUsers, setShowWorkforceAnalytics,
   setShowMRR, setShowChangelog, setShowNotificationsHub, setShowEnterpriseRBAC, setShowCertModal,
-  onDevPortal, onInsurance }) {
+  onDevPortal, onInsurance, calibData = null, goToBreak }) {
 
   const last   = userSessions[0]?.avg_score||0;
   const avg    = profile?.avg_score || (userSessions.length ? Math.round(userSessions.reduce((a,s)=>a+(s.avg_score||0),0)/userSessions.length) : 0);
@@ -747,6 +809,10 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
           </div>
         );
       })()}
+
+      <JourneyCard isAr={isAr} cs={cs} calibData={calibData} userSessions={userSessions}
+        onCalibrate={onCalib} onStart={()=>{setPage("live");setTimeout(()=>startCamera?.(),200);}}
+        onBreak={()=>goToBreak?.()} onReport={onReports}/>
 
       {/* Week chart */}
       {userSessions.length>0&&(
@@ -3821,6 +3887,7 @@ export default function HomePage({
   userSessions, sessionsLoading, setUserSessions, allUsers, setAllUsers,
   tier, setTier, mode, setMode,
   setPage, startCamera, addToast, goToBreak, onRevokeCameraConsent,
+  calibData = null, onCalibrateLive = null,
   setShowCoach, setShowBilling, setShowCompanyOnboard,
   setShowDashboard, setShowWorkforceAnalytics, setShowAIReports,
   setShowCalibWizard, setShowGamification,
@@ -3889,7 +3956,9 @@ export default function HomePage({
   },[tab,openAnalytics]);
   const openWorkforce= useCallback(()=>{ getAllUsers().then(setAllUsers).catch(()=>{}); setShowWorkforceAnalytics?.(true); },[setShowWorkforceAnalytics]);
   const openReports  = useCallback(()=>{ getUserSessions(user.uid).then(setUserSessions).catch(()=>{}); setShowAIReports?.(true); },[setShowAIReports,user]);
-  const openCalib    = useCallback(()=>setShowCalibWizard?.(true),[setShowCalibWizard]);
+  // Calibration always happens in the session's camera panel (one place, one camera);
+  // the old full-screen wizard is only the fallback when that is not wired.
+  const openCalib    = useCallback(()=>{ if(onCalibrateLive) onCalibrateLive(); else setShowCalibWizard?.(true); },[onCalibrateLive,setShowCalibWizard]);
 
   const handleSignOut = useCallback(()=>{ logOut?.(); setUser?.(null); setProfile?.(null); },[logOut,setUser,setProfile]);
 
@@ -4067,6 +4136,7 @@ export default function HomePage({
         cs={cs} isAr={isAr} setPage={setPage} startCamera={startCamera}
         onCoach={openCoach} onBilling={openBilling} onAnalytics={openAnalytics}
         onCalib={openCalib} onReports={openReports} addToast={addToast}
+        calibData={calibData} goToBreak={goToBreak}
         onDownloadPDF={downloadPDF} onDownloadClinicalPDF={(s)=>downloadPDF(s,true)} onComparisonPDF={downloadComparisonPDF} onTeamPDF={downloadTeamPDF} onLongitudinalPDF={downloadLongitudinalPDF} onShareReport={shareReport}
         isAdmin={isAdmin} isHRAdmin={isHRAdmin}
         setShowGamification={setShowGamification}
