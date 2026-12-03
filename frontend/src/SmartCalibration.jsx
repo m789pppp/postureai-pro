@@ -11,6 +11,7 @@
  *   - only "good" frames are kept; robust (median/MAD) baseline instead of a plain mean
  *   - a 0–100 calibration quality score the user can see
  */
+import { createPortal } from "react-dom";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { saveCalibration } from "./firebase.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
@@ -535,7 +536,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     good = !!checks?.ready;
   }
 
-  return (
+  const ui = (
     <div dir={isAr ? "rtl" : "ltr"} role="dialog" aria-modal="true" aria-label={t.title}
       style={{ position: embedded ? "absolute" : "fixed", inset: 0, zIndex: embedded ? 40 : 9000, background: "#020617", color: "#f8fafc", display: "flex", flexDirection: "column", fontFamily: "inherit", overflow: "hidden" }}>
       <style>{`
@@ -660,6 +661,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       </div>
     </div>
   );
+  // Full screen: render at the document root, so no transformed or clipped ancestor
+  // (a page column, an animated panel) can shrink "position: fixed" to its own box.
+  return embedded || typeof document === "undefined" ? ui : createPortal(ui, document.body);
 }
 
 /** Success: confirm, show the three numbers that matter, then carry on by itself. */

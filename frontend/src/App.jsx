@@ -7157,6 +7157,281 @@ async function downloadPDF(sessionOverride, isClinical=false){
           </div>
         </SectionCard>
 
+          {/* Calibration lives on THIS page, in the wide panel next to the small camera:
+            same page, same camera, then the 3-2-1 and the session, without a
+            separate screen in between (the camera box itself is too small to guide in).
+            - first session: previewPhase "calibrate", using the stream the preview opened
+            - later (sidebar, nudge, "you changed place"): showCalibWizard; a running
+              session is paused first (camera released), so the wizard opens its own */}
+        {(previewPhase==="calibrate" || showCalibWizard) && (
+          <div style={isMobile?{}:{position:"relative",margin:"14px 16px 0",height:"min(78vh, 760px)",minHeight:460,borderRadius:14,overflow:"hidden"}}>
+          <ErrorBoundary key="calibwizard-live">
+            <CalibrationWizard embedded={!isMobile} uid={profile?.uid}
+              stream={previewPhase==="calibrate" ? streamRef.current : null}
+              priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null}
+              quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null}
+              cs={cs} lang={lang}
+              onDone={d=>{
+                setCalibData(d); setCalibStale(false); setShowCalibWizard(false);
+                addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
+                if(previewPhase==="calibrate"){ setPreviewPhase("preview"); setTimeout(()=>confirmStartRef.current?.(),250); }
+                else resumePendingStart();
+              }}
+              onSkip={()=>{
+                setShowCalibWizard(false);
+                if(previewPhase==="calibrate") setPreviewPhase("preview");
+                else resumePendingStart();
+              }}/>
+          </ErrorBoundary>
+          </div>
+        )}
+
+        {/* ── LIVE NOW — the session's live read-out, in the wide panel next to the
+            camera (the camera stays small on the right, by choice). These blocks
+            used to be stacked in the 380px camera column under the video, so the
+            column overflowed while this panel stayed mostly empty. Same blocks,
+            same data, same gating; only where they sit changed. Left: score, the
+            one status line and the coach tip. Right: the measurements. */}
+        {(camActive || previewPhase==="preview" || previewPhase==="countdown") && previewPhase!=="calibrate" && !showCalibWizard && (
+        <div style={{margin:"14px 16px 0",display:"grid",gap:12,alignItems:"start",
+          gridTemplateColumns: isMobile ? "1fr" : "minmax(0,1fr) minmax(0,1fr)"}}>
+          <div style={camActive?{background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12,overflow:"hidden",minWidth:0}:{minWidth:0}}>
+        {/* Prominent Posture Score — the on-video badge above is a compact
+            glanceable overlay for while you're looking at the camera; this
+            is the "score never small" primary read-out the design brief
+            calls for, shown once real analysis is flowing (same gating the
+            on-video badge already uses: `analysis && score>0`). */}
+        {analysis && score>0 && (
+          <div style={{padding:"16px 14px 4px",display:"flex",justifyContent:"center"}}>
+            <ScoreGauge cs={cs} score={score} grade={isAr?gradeScoreAr(score):gradeScore(score)}/>
+          </div>
+        )}
+
+        {/* AI Coach — short, actionable live guidance. Reuses the same
+            `aiInsight` data + Elite tier-gate already used by the left
+            panel's history-style AI card; this is the live-session-facing
+            copy of it, placed where the design brief wants AI feedback:
+            directly beside the camera, not buried below the fold. */}
+        {camActive && (
+          <div style={{padding:"4px 14px 12px"}}>
+            <AICoachCard cs={cs} isAr={isAr} text={aiInsight}
+              locked={!aiInsight && !tierAtLeast(effectiveTier,"elite")}
+              onUnlock={()=>{ addToast(isAr?"🧠 تحليل AI اللحظي متاح لباقة Elite فقط":"🧠 Live AI analysis is an Elite feature","warn"); setShowBilling(true); }}/>
+          </div>
+        )}
+
+        {/* Status strip — score status, personalisation note, and any active
+            alert used to each render as their own separately-bordered row
+            with slightly different padding/sizes even though they're all
+            "one line of status text under the camera". When a personalised
+            calibration applies AND posture is currently good, that's now
+            one row instead of two stacked ones; it only gets its own row
+            when there's no score-status row to attach to. */}
+        {scoreStatus&&alertMsg.type!=="warn"&&alertMsg.type!=="bad"&&(
+          <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`}}>
+            {/* Was hardcoded to always render green regardless of the actual
+                score — this row can render whenever there's no active
+                warn/bad alert, which isn't the same as the score always
+                being in the "good" tier. Now uses the same scoreTierColor()
+                (70/55) as ScoreGauge and the on-video overlay, so this text
+                readout agrees with the other two score displays instead of
+                being an independent, unconditionally-green 4th system. */}
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              <div style={{width:8,height:8,borderRadius:"50%",background:scoreTierColor(scoreStatus?.score??100),flexShrink:0,boxShadow:`0 0 6px ${scoreTierColor(scoreStatus?.score??100)}`}}/>
+              <span style={{fontSize:11,color:scoreTierColor(scoreStatus?.score??100),fontWeight:600}}>
+                {isAr?`النتيجة ${scoreStatus?.score}/100 — ${scoreStatus?.grade}`:`Score ${scoreStatus?.score}/100 — ${scoreStatus?.grade}`}
+                {camActive&&calibData?.tolerances&&(
+                  <span style={{color:darkMode?"#34d399":"#15803d",fontWeight:500}}> · {isAr?"مُخصّص":"Personalised"}</span>
+                )}
+              </span>
+            </div>
+            {/* paddingLeft was hardcoded — meant to indent this line under the
+                dot+text row above, which sits at the physical right edge in
+                RTL, so a physical-left indent no longer lines up under it. */}
+            <div style={{fontSize:10,color:cs.muted,marginTop:3,paddingLeft:isAr?0:16,paddingRight:isAr?16:0,lineHeight:1.4}}>
+              {gradeContext(scoreStatus?.score, isAr)}
+            </div>
+          </div>
+        )}
+
+        {!(scoreStatus&&alertMsg.type!=="warn"&&alertMsg.type!=="bad")&&camActive&&calibData?.tolerances&&(
+          <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`,display:"flex",alignItems:"center",gap:8,background:"rgba(79,174,142,.05)"}}>
+            <span style={{fontSize:11,color:darkMode?"#34d399":"#15803d",fontWeight:700}}>✓</span>
+            <span style={{fontSize:11,color:darkMode?"#34d399":"#15803d",fontWeight:600}}>
+              {isAr?"التحليل مُخصّص لوضعيتك الطبيعية":"Analysis personalised to your natural posture"}
+            </span>
+          </div>
+        )}
+
+        {/* Alert message — warn/bad/info only */}
+        {!!alertMsg.text&&(alertMsg.type==="warn"||alertMsg.type==="bad"||(alertMsg.type==="info"&&!scoreStatus))&&(
+        <div style={{padding:"10px 14px",borderBottom:`1px solid ${cs.border}`}}>
+          <div style={abox(alertMsg.type)}>{alertMsg.text}</div>
+        </div>
+        )}
+
+          </div>
+          <div style={camActive?{background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12,overflow:"hidden",minWidth:0}:{minWidth:0}}>
+        {/* Optimal distance hint — score/user shown in left panel & video overlay */}
+        {M_ && !camActive && (
+          <div style={{padding:"8px 14px",borderBottom:`1px solid ${cs.border}`,
+            display:"flex",alignItems:"center",gap:8}}>
+            <span style={{fontSize:13}}>📏</span>
+            <span style={{fontSize:11,color:cs.muted}}>
+              {isAr?`اجلس على مسافة ${M_.optDist[0]}–${M_.optDist[1]}cm من الكاميرا`:`Sit ${M_.optDist[0]}–${M_.optDist[1]}cm from camera`}
+            </span>
+          </div>
+        )}
+        {/* Strain / discomfort prediction — wired to the real pain_prediction
+            data (minutes_to_pain / primary_driver / confidence). Previously
+            this section read analysis.pain_bar, which nothing ever set, so it
+            never appeared and the computed prediction was thrown away. */}
+        {analysis?.pain_prediction?.minutes_to_pain != null && (()=>{
+          const pp=analysis.pain_prediction, m=pp.minutes_to_pain;
+          const col=m<=10?"#C6604F":m<=30?"#f97316":"#D6A24C";
+          const icon=m<=10?"🔴":m<=30?"🟠":"🟡";
+          const pct=Math.max(4,Math.min(100,100-(m/60)*100)); // nearer to strain = fuller
+          const conf=isAr?(pp.confidence==="high"?"عالية":pp.confidence==="medium"?"متوسطة":"منخفضة"):pp.confidence;
+          return (
+            <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`,
+              background:`${col}12`,borderInlineStart:`3px solid ${col}`}}>
+              <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3}}>
+                <span style={{fontSize:13}}>{icon}</span>
+                <div style={{fontSize:10,fontWeight:700,color:col}}>
+                  {isAr?(m<=10?"إجهاد الوضعية عالي":m<=30?"إجهاد الوضعية بيزيد":"إجهاد الوضعية قليل"):(m<=10?"Posture strain is high":m<=30?"Posture strain is building":"Posture strain is low")}
+                  {pp.primary_driver?` · ${pp.primary_driver}`:""}
+                </div>
+              </div>
+              <div style={{height:3,borderRadius:99,background:cs.inp}}>
+                <div style={{height:"100%",borderRadius:99,width:`${pct}%`,
+                  background:col,transition:"width .5s ease"}}/>
+              </div>
+              <div style={{fontSize:10,color:cs.muted,marginTop:3}}>
+                {isAr?`الثقة: ${conf} — تقدير توعوي، ليس تشخيصاً طبياً`
+                     :`Confidence: ${conf} — awareness estimate, not a medical diagnosis`}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ── What this framing can and cannot measure ──────────────────
+            The single most important thing this page was not saying.
+
+            Four of the twelve posture modules — spine lean, rounded
+            shoulders, forward slouch and trunk rotation — are all measured
+            RELATIVE TO THE HIPS. On a laptop the hips are not in shot: on the
+            synthetic rig the hip midpoint sits at y=1.46 of frame height at
+            60cm and 1.22 at 80cm, and only enters the frame at about 130cm.
+            The app asks the user to sit at 50-100cm. So on the hardware this
+            product is built for, those four modules report reliable:false for
+            the entire session, the engine correctly drops them from the
+            weighted mean, and the result — a genuine measurement of the upper
+            body — was displayed as a complete posture score.
+
+            The four it cannot see are precisely the ones that measure leaning
+            and slumping FORWARD, which is why a user slouching hard a foot
+            from the lens can be told 79/100: side-to-side was measured,
+            forward was not. Saying so is the difference between a partial
+            reading and a wrong one. */}
+        {camActive && analysis?.coverageDetail && analysis.coverageDetail.weightPct < 88 && (()=>{
+          const cov = analysis.coverageDetail;
+          const names = isAr
+            ? {spine_lean:"ميل الجذع",rounded_shoulders:"تدوير الكتفين",torso_flexion:"الانحناء للأمام",trunk_rotation:"لفّ الجذع",fhp_index:"تقدّم الرأس",neck_lean:"ميل الرقبة",elbow_angle:"زاوية الكوع",monitor_height:"ارتفاع الشاشة",head_yaw:"لفّ الرأس",head_tilt:"ميل الرأس",shoulder_level:"استواء الكتفين",shoulder_elevation:"رفع الكتفين"}
+            : {spine_lean:"spine lean",rounded_shoulders:"rounded shoulders",torso_flexion:"forward slouch",trunk_rotation:"trunk rotation",fhp_index:"forward head",neck_lean:"neck lean",elbow_angle:"elbow angle",monitor_height:"monitor height",head_yaw:"head turn",head_tilt:"head tilt",shoulder_level:"shoulder level",shoulder_elevation:"shoulder shrug"};
+          const missing = (cov.missing||[]).map(k=>names[k]||k);
+          const col = cov.weightPct < 65 ? "#C6604F" : "#D6A24C";
+          return (
+            <div style={{padding:"9px 14px",borderBottom:`1px solid ${cs.border}`,
+              background:`${col}12`,borderInlineStart:`3px solid ${col}`}}>
+              <div style={{fontSize:11,fontWeight:700,color:col}}>
+                {isAr
+                  ? `الدرجة محسوبة من ${cov.measured} من ${cov.total} مقاييس (${cov.weightPct}%)`
+                  : `Score measured from ${cov.measured} of ${cov.total} metrics (${cov.weightPct}%)`}
+              </div>
+              {missing.length>0 && (
+                <div style={{fontSize:10,color:cs.muted,marginTop:3,lineHeight:1.5}}>
+                  {isAr?"مش متقاسة دلوقتي: ":"Not being measured: "}{missing.join(isAr?"، ":", ")}
+                </div>
+              )}
+              {!cov.hipsInFrame && (
+                <div style={{fontSize:10,color:cs.muted,marginTop:3,lineHeight:1.5}}>
+                  {isAr
+                    ? "وسطك مش ظاهر في الكادر، وده اللي بيتقاس منه الانحناء للأمام. ابعد شوية عن الكاميرا أو نزّل اللابتوب لحد ما كتفك ووسطك يبانوا مع بعض."
+                    : "Your hips are out of frame, and forward lean is measured from them. Sit further back or lower the laptop until your shoulders and waist are both in shot."}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Live metrics */}
+        <div style={{padding:"12px 14px",borderBottom:`1px solid ${cs.border}`}}>
+          <div style={{fontSize:10,fontWeight:700,color:cs.muted,textTransform:"uppercase",letterSpacing:".05em",marginBottom:8}}>
+            {isAr?"القياسات المباشرة":"Live Metrics"}
+          </div>
+          {analysis?.metrics
+            ? (
+                // Was thirteen rows of "label … value … bar". A reading is not
+                // a finding: it never said whether the number was bad, why it
+                // would matter, or what to do differently — every screen either
+                // invented an answer or left the user to guess. FindingsPanel
+                // is that answer, written once, for every screen.
+                <Suspense fallback={<div style={{fontSize:11,color:cs.muted,padding:"8px 0"}}>
+                  {isAr?"جاري التحليل…":"Analysing…"}</div>}>
+                  <FindingsPanel
+                    metrics={analysis.metrics}
+                    cs={cs} isAr={isAr}
+                    calibrated={!!calibData?.tolerances}
+                    variant="compact"
+                    onCalibrate={()=>openCalibration()}
+                  />
+                </Suspense>
+              )
+            : <div style={{fontSize:11,color:cs.muted}}>{isAr?"جودة الصورة منخفضة":"Low quality frame"}</div>}
+        </div>
+
+        {/* Distance bar */}
+        {distCm&&M_&&(
+          <div style={{padding:"10px 14px",borderBottom:`1px solid ${cs.border}`}}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
+              <span style={{fontSize:10,color:cs.muted,fontWeight:600}}>{isAr?"المسافة":"Distance"}</span>
+              <span style={{fontSize:12,fontWeight:700,color:distColor(distCm, M_),fontVariantNumeric:"tabular-nums"}}>
+                {/* Same "≈" honesty note as the on-video chip above — an
+                    uncalibrated reading is a back-calculation off an assumed
+                    average adult, not a measurement of this user. */}
+                {analysis?.metrics?.screen_distance?.calibrated ? "" : "≈"}{Math.round(distCm)}cm
+              </span>
+            </div>
+            <div style={{position:"relative",height:8,background:"rgba(148,163,184,.08)",borderRadius:99,overflow:"hidden"}}>
+              {/* The "20cm ... 115cm" labels below auto-mirror under dir="rtl"
+                  (a flex row with justifyContent:"space-between"), so in
+                  Arabic "20cm" renders on the right and "115cm" on the left —
+                  but these two bars were positioned with a physical `left`
+                  percentage, which never flipped. That put the near/close-zone
+                  marker at the visual left (under the now-far "115cm" label)
+                  in RTL — backwards. insetInlineStart resolves against the
+                  same dir the labels already mirror by, so both stay in sync
+                  in both languages (matches the pattern already used for the
+                  Score History chart above). */}
+              <div style={{position:"absolute",insetInlineStart:"28%",top:0,bottom:0,width:"44%",background:"rgba(79,174,142,.15)",borderRadius:99}}/>
+              <div style={{
+                position:"absolute",top:1,bottom:1,
+                insetInlineStart:`${clamp((distCm-20)/(115-20)*100,2,96)}%`,
+                width:6,borderRadius:99,
+                background:distColor(distCm, M_),
+                transition:"inset-inline-start .4s ease",
+              }}/>
+            </div>
+            <div style={{display:"flex",justifyContent:"space-between",marginTop:4,fontSize:9,color:cs.muted}}>
+              <span>20cm</span><span style={{color:"#4FAE8E"}}>{M_.optDist[0]}–{M_.optDist[1]}cm ✓</span><span>115cm</span>
+            </div>
+          </div>
+        )}
+
+          </div>
+        </div>
+        )}
+
         {/* Onboarding / calibration guidance — single card, priority-ordered.
             Previously this was two separate stacked banners (calibration +
             "press start" empty state) that both rendered at once for a
@@ -7453,31 +7728,6 @@ async function downloadPDF(sessionOverride, isClinical=false){
             style={{width:"100%",height:"100%",objectFit:isFs?"contain":"cover",transform:"scaleX(-1)",display:"block"}}/>
           <canvas ref={ovRef} style={{position:"absolute",inset:0,width:"100%",height:"100%",transform:"scaleX(-1)",objectFit:isFs?"contain":"cover"}}/>
           <canvas ref={canvRef} style={{display:"none"}}/>
-          {/* Calibration lives INSIDE the camera panel: same place, same camera, then the
-              3-2-1 and the session, without a separate screen in between.
-              - first session: previewPhase "calibrate", using the stream the preview opened
-              - later (sidebar, nudge, "you changed place"): showCalibWizard; a running
-                session is paused first (camera released), so the wizard opens its own */}
-          {(previewPhase==="calibrate" || showCalibWizard) && (
-            <ErrorBoundary key="calibwizard-live">
-              <CalibrationWizard embedded uid={profile?.uid}
-                stream={previewPhase==="calibrate" ? streamRef.current : null}
-                priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null}
-                quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null}
-                cs={cs} lang={lang}
-                onDone={d=>{
-                  setCalibData(d); setCalibStale(false); setShowCalibWizard(false);
-                  addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
-                  if(previewPhase==="calibrate"){ setPreviewPhase("preview"); setTimeout(()=>confirmStartRef.current?.(),250); }
-                  else resumePendingStart();
-                }}
-                onSkip={()=>{
-                  setShowCalibWizard(false);
-                  if(previewPhase==="calibrate") setPreviewPhase("preview");
-                  else resumePendingStart();
-                }}/>
-            </ErrorBoundary>
-          )}
           {camActive && precision && <PrecisionHud data={precision} isAr={isAr} calibrated={!!calibData?.calib_version}/>}
           {EXP_DIAG && <Suspense fallback={null}><DiagPanel/></Suspense>}
 
@@ -8317,186 +8567,6 @@ async function downloadPDF(sessionOverride, isClinical=false){
           }
         </div>
 
-        {/* Prominent Posture Score — the on-video badge above is a compact
-            glanceable overlay for while you're looking at the camera; this
-            is the "score never small" primary read-out the design brief
-            calls for, shown once real analysis is flowing (same gating the
-            on-video badge already uses: `analysis && score>0`). */}
-        {analysis && score>0 && (
-          <div style={{padding:"16px 14px 4px",display:"flex",justifyContent:"center"}}>
-            <ScoreGauge cs={cs} score={score} grade={isAr?gradeScoreAr(score):gradeScore(score)}/>
-          </div>
-        )}
-
-        {/* AI Coach — short, actionable live guidance. Reuses the same
-            `aiInsight` data + Elite tier-gate already used by the left
-            panel's history-style AI card; this is the live-session-facing
-            copy of it, placed where the design brief wants AI feedback:
-            directly beside the camera, not buried below the fold. */}
-        {camActive && (
-          <div style={{padding:"4px 14px 12px"}}>
-            <AICoachCard cs={cs} isAr={isAr} text={aiInsight}
-              locked={!aiInsight && !tierAtLeast(effectiveTier,"elite")}
-              onUnlock={()=>{ addToast(isAr?"🧠 تحليل AI اللحظي متاح لباقة Elite فقط":"🧠 Live AI analysis is an Elite feature","warn"); setShowBilling(true); }}/>
-          </div>
-        )}
-
-        {/* Optimal distance hint — score/user shown in left panel & video overlay */}
-        {M_ && !camActive && (
-          <div style={{padding:"8px 14px",borderBottom:`1px solid ${cs.border}`,
-            display:"flex",alignItems:"center",gap:8}}>
-            <span style={{fontSize:13}}>📏</span>
-            <span style={{fontSize:11,color:cs.muted}}>
-              {isAr?`اجلس على مسافة ${M_.optDist[0]}–${M_.optDist[1]}cm من الكاميرا`:`Sit ${M_.optDist[0]}–${M_.optDist[1]}cm from camera`}
-            </span>
-          </div>
-        )}
-        {/* Strain / discomfort prediction — wired to the real pain_prediction
-            data (minutes_to_pain / primary_driver / confidence). Previously
-            this section read analysis.pain_bar, which nothing ever set, so it
-            never appeared and the computed prediction was thrown away. */}
-        {analysis?.pain_prediction?.minutes_to_pain != null && (()=>{
-          const pp=analysis.pain_prediction, m=pp.minutes_to_pain;
-          const col=m<=10?"#C6604F":m<=30?"#f97316":"#D6A24C";
-          const icon=m<=10?"🔴":m<=30?"🟠":"🟡";
-          const pct=Math.max(4,Math.min(100,100-(m/60)*100)); // nearer to strain = fuller
-          const conf=isAr?(pp.confidence==="high"?"عالية":pp.confidence==="medium"?"متوسطة":"منخفضة"):pp.confidence;
-          return (
-            <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`,
-              background:`${col}12`,borderInlineStart:`3px solid ${col}`}}>
-              <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3}}>
-                <span style={{fontSize:13}}>{icon}</span>
-                <div style={{fontSize:10,fontWeight:700,color:col}}>
-                  {isAr?(m<=10?"إجهاد الوضعية عالي":m<=30?"إجهاد الوضعية بيزيد":"إجهاد الوضعية قليل"):(m<=10?"Posture strain is high":m<=30?"Posture strain is building":"Posture strain is low")}
-                  {pp.primary_driver?` · ${pp.primary_driver}`:""}
-                </div>
-              </div>
-              <div style={{height:3,borderRadius:99,background:cs.inp}}>
-                <div style={{height:"100%",borderRadius:99,width:`${pct}%`,
-                  background:col,transition:"width .5s ease"}}/>
-              </div>
-              <div style={{fontSize:10,color:cs.muted,marginTop:3}}>
-                {isAr?`الثقة: ${conf} — تقدير توعوي، ليس تشخيصاً طبياً`
-                     :`Confidence: ${conf} — awareness estimate, not a medical diagnosis`}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* ── What this framing can and cannot measure ──────────────────
-            The single most important thing this page was not saying.
-
-            Four of the twelve posture modules — spine lean, rounded
-            shoulders, forward slouch and trunk rotation — are all measured
-            RELATIVE TO THE HIPS. On a laptop the hips are not in shot: on the
-            synthetic rig the hip midpoint sits at y=1.46 of frame height at
-            60cm and 1.22 at 80cm, and only enters the frame at about 130cm.
-            The app asks the user to sit at 50-100cm. So on the hardware this
-            product is built for, those four modules report reliable:false for
-            the entire session, the engine correctly drops them from the
-            weighted mean, and the result — a genuine measurement of the upper
-            body — was displayed as a complete posture score.
-
-            The four it cannot see are precisely the ones that measure leaning
-            and slumping FORWARD, which is why a user slouching hard a foot
-            from the lens can be told 79/100: side-to-side was measured,
-            forward was not. Saying so is the difference between a partial
-            reading and a wrong one. */}
-        {camActive && analysis?.coverageDetail && analysis.coverageDetail.weightPct < 88 && (()=>{
-          const cov = analysis.coverageDetail;
-          const names = isAr
-            ? {spine_lean:"ميل الجذع",rounded_shoulders:"تدوير الكتفين",torso_flexion:"الانحناء للأمام",trunk_rotation:"لفّ الجذع",fhp_index:"تقدّم الرأس",neck_lean:"ميل الرقبة",elbow_angle:"زاوية الكوع",monitor_height:"ارتفاع الشاشة",head_yaw:"لفّ الرأس",head_tilt:"ميل الرأس",shoulder_level:"استواء الكتفين",shoulder_elevation:"رفع الكتفين"}
-            : {spine_lean:"spine lean",rounded_shoulders:"rounded shoulders",torso_flexion:"forward slouch",trunk_rotation:"trunk rotation",fhp_index:"forward head",neck_lean:"neck lean",elbow_angle:"elbow angle",monitor_height:"monitor height",head_yaw:"head turn",head_tilt:"head tilt",shoulder_level:"shoulder level",shoulder_elevation:"shoulder shrug"};
-          const missing = (cov.missing||[]).map(k=>names[k]||k);
-          const col = cov.weightPct < 65 ? "#C6604F" : "#D6A24C";
-          return (
-            <div style={{padding:"9px 14px",borderBottom:`1px solid ${cs.border}`,
-              background:`${col}12`,borderInlineStart:`3px solid ${col}`}}>
-              <div style={{fontSize:11,fontWeight:700,color:col}}>
-                {isAr
-                  ? `الدرجة محسوبة من ${cov.measured} من ${cov.total} مقاييس (${cov.weightPct}%)`
-                  : `Score measured from ${cov.measured} of ${cov.total} metrics (${cov.weightPct}%)`}
-              </div>
-              {missing.length>0 && (
-                <div style={{fontSize:10,color:cs.muted,marginTop:3,lineHeight:1.5}}>
-                  {isAr?"مش متقاسة دلوقتي: ":"Not being measured: "}{missing.join(isAr?"، ":", ")}
-                </div>
-              )}
-              {!cov.hipsInFrame && (
-                <div style={{fontSize:10,color:cs.muted,marginTop:3,lineHeight:1.5}}>
-                  {isAr
-                    ? "وسطك مش ظاهر في الكادر، وده اللي بيتقاس منه الانحناء للأمام. ابعد شوية عن الكاميرا أو نزّل اللابتوب لحد ما كتفك ووسطك يبانوا مع بعض."
-                    : "Your hips are out of frame, and forward lean is measured from them. Sit further back or lower the laptop until your shoulders and waist are both in shot."}
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {/* Live metrics */}
-        <div style={{padding:"12px 14px",borderBottom:`1px solid ${cs.border}`}}>
-          <div style={{fontSize:10,fontWeight:700,color:cs.muted,textTransform:"uppercase",letterSpacing:".05em",marginBottom:8}}>
-            {isAr?"القياسات المباشرة":"Live Metrics"}
-          </div>
-          {analysis?.metrics
-            ? (
-                // Was thirteen rows of "label … value … bar". A reading is not
-                // a finding: it never said whether the number was bad, why it
-                // would matter, or what to do differently — every screen either
-                // invented an answer or left the user to guess. FindingsPanel
-                // is that answer, written once, for every screen.
-                <Suspense fallback={<div style={{fontSize:11,color:cs.muted,padding:"8px 0"}}>
-                  {isAr?"جاري التحليل…":"Analysing…"}</div>}>
-                  <FindingsPanel
-                    metrics={analysis.metrics}
-                    cs={cs} isAr={isAr}
-                    calibrated={!!calibData?.tolerances}
-                    variant="compact"
-                    onCalibrate={()=>openCalibration()}
-                  />
-                </Suspense>
-              )
-            : <div style={{fontSize:11,color:cs.muted}}>{isAr?"جودة الصورة منخفضة":"Low quality frame"}</div>}
-        </div>
-
-        {/* Distance bar */}
-        {distCm&&M_&&(
-          <div style={{padding:"10px 14px",borderBottom:`1px solid ${cs.border}`}}>
-            <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
-              <span style={{fontSize:10,color:cs.muted,fontWeight:600}}>{isAr?"المسافة":"Distance"}</span>
-              <span style={{fontSize:12,fontWeight:700,color:distColor(distCm, M_),fontVariantNumeric:"tabular-nums"}}>
-                {/* Same "≈" honesty note as the on-video chip above — an
-                    uncalibrated reading is a back-calculation off an assumed
-                    average adult, not a measurement of this user. */}
-                {analysis?.metrics?.screen_distance?.calibrated ? "" : "≈"}{Math.round(distCm)}cm
-              </span>
-            </div>
-            <div style={{position:"relative",height:8,background:"rgba(148,163,184,.08)",borderRadius:99,overflow:"hidden"}}>
-              {/* The "20cm ... 115cm" labels below auto-mirror under dir="rtl"
-                  (a flex row with justifyContent:"space-between"), so in
-                  Arabic "20cm" renders on the right and "115cm" on the left —
-                  but these two bars were positioned with a physical `left`
-                  percentage, which never flipped. That put the near/close-zone
-                  marker at the visual left (under the now-far "115cm" label)
-                  in RTL — backwards. insetInlineStart resolves against the
-                  same dir the labels already mirror by, so both stay in sync
-                  in both languages (matches the pattern already used for the
-                  Score History chart above). */}
-              <div style={{position:"absolute",insetInlineStart:"28%",top:0,bottom:0,width:"44%",background:"rgba(79,174,142,.15)",borderRadius:99}}/>
-              <div style={{
-                position:"absolute",top:1,bottom:1,
-                insetInlineStart:`${clamp((distCm-20)/(115-20)*100,2,96)}%`,
-                width:6,borderRadius:99,
-                background:distColor(distCm, M_),
-                transition:"inset-inline-start .4s ease",
-              }}/>
-            </div>
-            <div style={{display:"flex",justifyContent:"space-between",marginTop:4,fontSize:9,color:cs.muted}}>
-              <span>20cm</span><span style={{color:"#4FAE8E"}}>{M_.optDist[0]}–{M_.optDist[1]}cm ✓</span><span>115cm</span>
-            </div>
-          </div>
-        )}
-
         {/* Lighting warning */}
         {lowLight && (
           <div style={{padding:"8px 14px",background:"rgba(214,162,76,.12)",borderBottom:`1px solid ${cs.border}`,
@@ -8528,56 +8598,6 @@ async function downloadPDF(sessionOverride, isClinical=false){
             🪑 {isAr?"محدش قدام الكاميرا دلوقتي — القراءة اتوقفت لحد ما ترجع":
                      "No one detected in front of the camera — reading paused until you're back"}
           </div>
-        )}
-
-        {/* Status strip — score status, personalisation note, and any active
-            alert used to each render as their own separately-bordered row
-            with slightly different padding/sizes even though they're all
-            "one line of status text under the camera". When a personalised
-            calibration applies AND posture is currently good, that's now
-            one row instead of two stacked ones; it only gets its own row
-            when there's no score-status row to attach to. */}
-        {scoreStatus&&alertMsg.type!=="warn"&&alertMsg.type!=="bad"&&(
-          <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`}}>
-            {/* Was hardcoded to always render green regardless of the actual
-                score — this row can render whenever there's no active
-                warn/bad alert, which isn't the same as the score always
-                being in the "good" tier. Now uses the same scoreTierColor()
-                (70/55) as ScoreGauge and the on-video overlay, so this text
-                readout agrees with the other two score displays instead of
-                being an independent, unconditionally-green 4th system. */}
-            <div style={{display:"flex",alignItems:"center",gap:8}}>
-              <div style={{width:8,height:8,borderRadius:"50%",background:scoreTierColor(scoreStatus?.score??100),flexShrink:0,boxShadow:`0 0 6px ${scoreTierColor(scoreStatus?.score??100)}`}}/>
-              <span style={{fontSize:11,color:scoreTierColor(scoreStatus?.score??100),fontWeight:600}}>
-                {isAr?`النتيجة ${scoreStatus?.score}/100 — ${scoreStatus?.grade}`:`Score ${scoreStatus?.score}/100 — ${scoreStatus?.grade}`}
-                {camActive&&calibData?.tolerances&&(
-                  <span style={{color:darkMode?"#34d399":"#15803d",fontWeight:500}}> · {isAr?"مُخصّص":"Personalised"}</span>
-                )}
-              </span>
-            </div>
-            {/* paddingLeft was hardcoded — meant to indent this line under the
-                dot+text row above, which sits at the physical right edge in
-                RTL, so a physical-left indent no longer lines up under it. */}
-            <div style={{fontSize:10,color:cs.muted,marginTop:3,paddingLeft:isAr?0:16,paddingRight:isAr?16:0,lineHeight:1.4}}>
-              {gradeContext(scoreStatus?.score, isAr)}
-            </div>
-          </div>
-        )}
-
-        {!(scoreStatus&&alertMsg.type!=="warn"&&alertMsg.type!=="bad")&&camActive&&calibData?.tolerances&&(
-          <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`,display:"flex",alignItems:"center",gap:8,background:"rgba(79,174,142,.05)"}}>
-            <span style={{fontSize:11,color:darkMode?"#34d399":"#15803d",fontWeight:700}}>✓</span>
-            <span style={{fontSize:11,color:darkMode?"#34d399":"#15803d",fontWeight:600}}>
-              {isAr?"التحليل مُخصّص لوضعيتك الطبيعية":"Analysis personalised to your natural posture"}
-            </span>
-          </div>
-        )}
-
-        {/* Alert message — warn/bad/info only */}
-        {!!alertMsg.text&&(alertMsg.type==="warn"||alertMsg.type==="bad"||(alertMsg.type==="info"&&!scoreStatus))&&(
-        <div style={{padding:"10px 14px",borderBottom:`1px solid ${cs.border}`}}>
-          <div style={abox(alertMsg.type)}>{alertMsg.text}</div>
-        </div>
         )}
 
         {/* Secondary controls (primary Start/Stop moved up under the camera) */}
