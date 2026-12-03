@@ -7135,7 +7135,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         // Reverted per explicit user preference: camera small (320px) on
         // the right, stats panel wide — the original arrangement. This
         // panel (stats) goes in the WIDE 1fr track again.
-        order: isMobile ? 1 : (isAr ? 1 : 0),
+        order: isMobile ? 1 : 0,   // the grid mirrors itself in RTL: no language flip here (it made the camera the WIDE track in Arabic)
         // No border here: the camera sidebar next to it already draws the
         // divider on this exact seam, so both painted and the column edge came
         // out 2px where every other rule on the page is 1px. On mobile the two
@@ -7148,6 +7148,35 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* Session Summary — clearly secondary to the live camera view (per
             design brief): compact stat tiles instead of a full-bleed 4-up
             grid competing for visual weight. */}
+        {/* Before a session, four tiles of "--", "0:00", "0%", "0" read as broken. Show
+            the last session (and today's count) instead; the live tiles take over once
+            a session is running or has just produced numbers. */}
+        {(()=>{
+          const idle=!camActive && !previewPhase && !sessionTime && !avg;
+          if(!idle) return null;
+          const last=userSessions?.[0];
+          const dOf=x=>{ const d=x?.created_at?.toDate?.()??new Date(x?.created_at||0); return d; };
+          const today=new Date().toDateString();
+          const nToday=(userSessions||[]).filter(x=>dOf(x).toDateString()===today).length;
+          const sc=Math.round(last?.avg_score||0);
+          return (
+            <SectionCard title={isAr?"آخر جلسة":"Last session"} icon="barChart" cs={cs} style={{margin:"14px 16px 0"}}>
+              {last ? (
+                <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
+                  <StatTile cs={cs} label={isAr?"السكور":"Score"} value={sc||"--"} tone={sc?(sc>=70?"good":sc>=55?"warn":"bad"):"neutral"}/>
+                  <StatTile cs={cs} label={isAr?"المدة":"Length"} value={fmtTime(Math.round(last?.duration_s||0))} tone="neutral"/>
+                  <StatTile cs={cs} label={isAr?"جلسات النهارده":"Sessions today"} value={nToday} tone="neutral"/>
+                </div>
+              ) : (
+                <div style={{fontSize:13,color:cs.muted,lineHeight:1.7}}>
+                  {isAr?"دي أول جلسة ليك. دوس «ابدأ التحليل» تحت الكاميرا، وفي أقل من دقيقة هتشوف سكورك وزاوية راسك والمسافة من الشاشة."
+                       :"This is your first session. Press Start Analysis under the camera; within a minute you will see your score, your head angle and your distance from the screen."}
+                </div>
+              )}
+            </SectionCard>
+          );
+        })()}
+        {(camActive || previewPhase || sessionTime>0 || avg>0) && (
         <SectionCard title={isAr?"ملخص الجلسة":"Session Summary"} icon="barChart" cs={cs} style={{margin:"14px 16px 0"}}>
           <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
             <StatTile cs={cs} label={isAr?"متوسط النقاط":"Avg Score"} value={avg||"--"} tone={avg?(avg>=70?"good":avg>=55?"warn":"bad"):"neutral"}/>
@@ -7156,6 +7185,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <StatTile cs={cs} label={isAr?"التنبيهات":"Alerts"} value={alertCounts.total} tone={alertCounts.total>0?"warn":"neutral"}/>
           </div>
         </SectionCard>
+        )}
 
           {/* Calibration lives on THIS page, in the wide panel next to the small camera:
             same page, same camera, then the 3-2-1 and the session, without a
@@ -7387,7 +7417,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   />
                 </Suspense>
               )
-            : <div style={{fontSize:11,color:cs.muted}}>{isAr?"جودة الصورة منخفضة":"Low quality frame"}</div>}
+            : <div style={{fontSize:11,color:cs.muted}}>{isAr?"مستني قراءة واضحة… اقعد قدام الكاميرا":"Waiting for a clear reading… sit facing the camera"}</div>}
         </div>
 
         {/* Distance bar */}
@@ -7696,7 +7726,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         overflowY:"auto",
         // Reverted per explicit user preference: camera stays small (320px)
         // on the right, matching the stats panel's order revert above.
-        order: isMobile ? 0 : (isAr ? 0 : 1),
+        order: isMobile ? 0 : 1,   // see the stats panel: the RTL grid already puts this on the left in Arabic
         position: isMobile ? "static" : "sticky",
         top: 0,
       }}>
@@ -8510,7 +8540,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     ? "rgba(198,96,79,.15)"
                     : cameraStatus==="requesting"
                     ? "rgba(148,163,184,.1)"
-                    : `linear-gradient(135deg,${TN?.color||"#1a56db"},${TN?.colorDim||"#0891b2"})`,
+                    : "linear-gradient(135deg,#1a56db,#0891b2)",   // brand blue, the same primary as the rest of the app (was the tier colour: gold for Elite)
                   border: cameraStatus==="no-device"||cameraStatus==="denied" ? "1px solid rgba(198,96,79,.4)" : "none",
                   borderRadius:12, padding:"12px 0", minHeight:46,
                   fontSize:14, fontWeight:800,
@@ -8519,7 +8549,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   cursor: cameraStatus==="requesting" ? "not-allowed" : "pointer",
                   opacity: cameraStatus==="requesting" ? .5 : 1,
                   boxShadow: cameraStatus==="requesting"||cameraStatus==="no-device"||cameraStatus==="denied"
-                    ? "none" : `0 4px 14px ${TN?.color||"#1a56db"}33`,
+                    ? "none" : "0 4px 14px rgba(26,86,219,.25)",
                   letterSpacing:"-.01em",
                   display:"flex", alignItems:"center", justifyContent:"center", gap:8,
                 }}>
