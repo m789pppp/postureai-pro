@@ -2945,6 +2945,7 @@ export default function App(){
   },[]);
   const startingCameraRef = useRef(false); // sync guard — see startCamera()
   const calibOfferedRef = useRef(false);   // calibration offered before the first session this visit
+  const calibFirstRef = useRef(false);     // the preview that is opening should calibrate first
   const pendingStartRef = useRef(false);   // start the session when the calibration closes
   const startCameraRef = useRef(null);     // latest startCamera (assigned where it is declared)
   const autoConfirmRef = useRef(false);    // skip the "Start session" tap right after calibrating
@@ -4434,8 +4435,7 @@ export default function App(){
     // (A calibration saved on this device counts too: the account copy may still be loading.)
     const hasLocalCalib=(()=>{try{return !!localStorage.getItem("posture_calibration");}catch{return false;}})();
     if(!calibData && !hasLocalCalib && !calibOfferedRef.current && !window.__demoMode){
-      calibOfferedRef.current=true; pendingStartRef.current=true;
-      openCalibration(); startingCameraRef.current=false; return;
+      calibOfferedRef.current=true; calibFirstRef.current=true;   // openPreview() goes to "calibrate"
     }
     try{ await openPreview(); } finally { startingCameraRef.current=false; }
   }
@@ -4525,7 +4525,8 @@ export default function App(){
       setPreviewPhase("preview"); // shows live feed + "Start"/"Cancel" — NOT scoring yet
       // Straight from calibration: the person is already in frame and pressed "Start now"
       // there, so run the (still cancellable) countdown instead of asking again.
-      if(autoConfirmRef.current){ autoConfirmRef.current=false; setTimeout(()=>confirmStartRef.current?.(),250); }
+      if(calibFirstRef.current){ calibFirstRef.current=false; setPreviewPhase("calibrate"); }
+      else if(autoConfirmRef.current){ autoConfirmRef.current=false; setTimeout(()=>confirmStartRef.current?.(),250); }
     }catch(e){
       const isDenied=e.name==="NotAllowedError"||e.name==="PermissionDeniedError";
       const noDevice=e.name==="NotFoundError"||e.name==="DevicesNotFoundError";
@@ -6782,7 +6783,6 @@ async function downloadPDF(sessionOverride, isClinical=false){
         the page==="home" branch's own return. Clicking any of them here
         set the state and nothing happened: no modal, no error, just a
         dead button. Mounted here too so it actually opens on this page. */}
-    {showCalibWizard&&<ErrorBoundary key="calibwizard-live"><CalibrationWizard uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null} cs={cs} lang={lang} onDone={d=>{setCalibData(d);setCalibStale(false);setShowCalibWizard(false);addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");resumePendingStart();}} onSkip={()=>{setShowCalibWizard(false);resumePendingStart();}}/></ErrorBoundary>}
     {showClinical&&(isAdmin||profile?.study_access===true)&&<ErrorBoundary key="clinical-live"><Suspense fallback={null}><ClinicalCapture sinkRef={clinicalSinkRef} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowClinical(false)}/></Suspense></ErrorBoundary>}
     {showQATest&&<ErrorBoundary key="qatest-live"><QAAccuracyTest analysis={analysis} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowQATest(false)}/></ErrorBoundary>}
     {/* The 4 modals below are triggered from buttons on THIS page (Billing/
@@ -7420,7 +7420,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* Unified Live Header moved to full-width sticky bar above the grid */}
 
         {/* ── Quick Start Banner (for users who skipped onboarding) ─── */}
-        {profile?.onboarding_done?.[0]==="skipped" && !score && (
+        {profile?.onboarding_done?.[0]==="skipped" && !score && !camActive && !previewPhase && (
           <div style={{margin:"10px 14px",background:"rgba(26,86,219,.08)",border:"1px solid rgba(26,86,219,.2)",borderRadius:12,padding:"10px 14px",display:"flex",alignItems:"center",gap:10}}>
             <span style={{fontSize:18}}>👋</span>
             <div style={{flex:1}}>
@@ -7445,6 +7445,31 @@ async function downloadPDF(sessionOverride, isClinical=false){
             style={{width:"100%",height:"100%",objectFit:isFs?"contain":"cover",transform:"scaleX(-1)",display:"block"}}/>
           <canvas ref={ovRef} style={{position:"absolute",inset:0,width:"100%",height:"100%",transform:"scaleX(-1)",objectFit:isFs?"contain":"cover"}}/>
           <canvas ref={canvRef} style={{display:"none"}}/>
+          {/* Calibration lives INSIDE the camera panel: same place, same camera, then the
+              3-2-1 and the session, without a separate screen in between.
+              - first session: previewPhase "calibrate", using the stream the preview opened
+              - later (sidebar, nudge, "you changed place"): showCalibWizard; a running
+                session is paused first (camera released), so the wizard opens its own */}
+          {(previewPhase==="calibrate" || showCalibWizard) && (
+            <ErrorBoundary key="calibwizard-live">
+              <CalibrationWizard embedded uid={profile?.uid}
+                stream={previewPhase==="calibrate" ? streamRef.current : null}
+                priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null}
+                quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null}
+                cs={cs} lang={lang}
+                onDone={d=>{
+                  setCalibData(d); setCalibStale(false); setShowCalibWizard(false);
+                  addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
+                  if(previewPhase==="calibrate"){ setPreviewPhase("preview"); setTimeout(()=>confirmStartRef.current?.(),250); }
+                  else resumePendingStart();
+                }}
+                onSkip={()=>{
+                  setShowCalibWizard(false);
+                  if(previewPhase==="calibrate") setPreviewPhase("preview");
+                  else resumePendingStart();
+                }}/>
+            </ErrorBoundary>
+          )}
           {camActive && precision && <PrecisionHud data={precision} isAr={isAr} calibrated={!!calibData?.calib_version}/>}
           {EXP_DIAG && <Suspense fallback={null}><DiagPanel/></Suspense>}
 
@@ -8946,7 +8971,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
         {/* In-session calibration nudge — appears after 3 min without calibration.
             Dismissible so it doesn't block the interface. */}
-        {calibNudge && !calibData && camActive && (
+        {calibNudge && !calibData && camActive && !setupChanged && (
           <div style={{margin:"10px 14px 0",background:"rgba(214,162,76,.07)",
             border:"1px solid rgba(214,162,76,.3)",borderRadius:8,padding:"9px 12px",
             display:"flex",alignItems:"center",gap:8}}>
@@ -8995,7 +9020,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* Company setup nudge — only for accounts that signed up as a
             company/HR account and haven't finished linking to their org yet,
             not individual paying customers on Pro/Elite */}
-        {profile&&profile.acct_type==="company"&&profile.user_type!=="employee"&&!profile.company_id&&(
+        {profile&&profile.acct_type==="company"&&profile.user_type!=="employee"&&!profile.company_id&&!camActive&&!previewPhase&&(
           <div style={{margin:"10px 14px",background:"rgba(79,174,142,.05)",border:"1px solid rgba(79,174,142,.15)",borderRadius:8,padding:"8px 12px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
             <span style={{fontSize:11,color:cs.muted}}>🏢 {isAr?"إعداد مساحة الشركة":"Set up company workspace"}</span>
             <button className="liveui-focusable" onClick={()=>setShowCompanyOnboard(true)}
