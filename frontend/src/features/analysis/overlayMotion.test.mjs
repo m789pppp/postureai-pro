@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { easePoints } from "./overlayMotion.js";
+import { easePoints, overlayIsStale, OVERLAY_STALE_MS } from "./overlayMotion.js";
 
 const P = (x, y, visibility = 0.9) => ({ x, y, visibility });
 
@@ -26,4 +26,10 @@ test("a big jump (person moved, tracker re-found) is drawn at once, visibility f
 test("points missing from the target are dropped, bad points ignored", () => {
   const out = easePoints({ a: P(0.1, 0.1), b: P(0.2, 0.2) }, { a: P(0.1, 0.1), c: { x: NaN, y: 0 } }, 16);
   assert.deepEqual(Object.keys(out), ["a"]);
+});
+
+test("a skeleton from an analysis older than a second is stale and not drawn", () => {
+  assert.equal(overlayIsStale(1000, 1500), false);
+  assert.equal(overlayIsStale(1000, 1000 + OVERLAY_STALE_MS + 1), true);
+  assert.equal(overlayIsStale(undefined, 10), true);
 });

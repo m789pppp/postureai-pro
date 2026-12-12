@@ -7,7 +7,7 @@
  * from the pose engine. Each carries a confidence; a missing or unreliable source
  * gives a null value, never a placeholder number.
  */
-import { makeMeasurement, REFS } from "./measurementContract.js";
+import { makeMeasurement, REFS, faceAnglesToContract } from "./measurementContract.js";
 
 const r1 = v => (Number.isFinite(v) ? Math.round(v * 10) / 10 : v);
 
@@ -30,10 +30,10 @@ export function buildLiveMeasurements({ prec, engine, calib } = {}) {
     flex = flex + neutralPitch + cameraPitch; flexRef = REFS.GRAVITY;
   }
   const headOk = prec?.head != null;
-  const roll = headOk && Number.isFinite(prec.head.roll)
-    ? prec.head.roll - (calib?.head_pose_neutral?.roll ?? 0) : null;
-  const yaw = headOk && Number.isFinite(prec.head.yaw)
-    ? prec.head.yaw - (calib?.head_pose_neutral?.yaw ?? 0) : null;
+  // face-model angles in the contract's anatomical signs (yaw is flipped: see faceAnglesToContract)
+  const now = faceAnglesToContract(prec?.head), neu = faceAnglesToContract(calib?.head_pose_neutral) || {};
+  const roll = headOk && now.roll != null ? now.roll - (neu.roll ?? 0) : null;
+  const yaw = headOk && now.yaw != null ? now.yaw - (neu.yaw ?? 0) : null;
 
   const body = (mod, field) => (mod?.reliable && Number.isFinite(mod[field]) ? mod[field] : null);
   const bodyConf = mod => (mod?.reliable ? Math.max(0, Math.min(1, (mod.confidence ?? 70) / 100)) : 0);

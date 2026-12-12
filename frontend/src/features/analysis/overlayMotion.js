@@ -29,3 +29,13 @@ export function easePoints(shown, target, dtMs, tauMs = 70, snap = 0.15) {
   }
   return out;
 }
+
+/**
+ * A skeleton older than this is not drawn: when analyses stop arriving (tracking lost,
+ * the tab throttled, the model stalled) the overlay must not keep showing where the
+ * person WAS as if it were live. 1 s is over three times the slowest analysis interval
+ * (frameBudget.js caps it at 300 ms).
+ */
+export const OVERLAY_STALE_MS = 1000;
+export const overlayIsStale = (analysedAtMs, nowMs, maxMs = OVERLAY_STALE_MS) =>
+  !Number.isFinite(analysedAtMs) || nowMs - analysedAtMs > maxMs;

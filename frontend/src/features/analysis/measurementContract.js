@@ -110,3 +110,26 @@ export function toNeutralRef(value, neutral) {
   if (!Number.isFinite(value) || !Number.isFinite(neutral)) return null;
   return value - neutral;
 }
+
+/**
+ * Face Landmarker head angles (headPoseFromMatrix: degrees, in MediaPipe's face-geometry
+ * space) → the anatomical signs of this contract.
+ *
+ * That space is right-handed with x to the image's right, y up and z toward the viewer
+ * (the virtual camera sits at the origin looking down −z), and the canonical face looks
+ * along +z, toward the camera. The image is the raw, unmirrored camera frame, where the
+ * subject's own RIGHT is on the image's LEFT. Worked through with rotation matrices
+ * (measurementContract.test.mjs):
+ *   pitch  rotation about +x turns the face's forward axis toward −y (down): + = chin down,
+ *          already the contract's sign (HEAD_PITCH_SIGN = 1);
+ *   roll   rotation about +z moves the top of the head toward −x, the image's left, which
+ *          is the subject's right: + = toward the right shoulder, already the contract's sign;
+ *   yaw    rotation about +y turns the face toward +x, the image's right, which is the
+ *          subject's LEFT, so its sign is flipped here. Until 2026-12 the raw yaw was
+ *          published as head_yaw_deg, whose contract says + = toward the subject's right.
+ */
+export function faceAnglesToContract(head) {
+  if (!head) return null;
+  const f = v => (Number.isFinite(v) ? v : null);
+  return { flexion: f(head.pitch), roll: f(head.roll), yaw: f(head.yaw) == null ? null : -head.yaw };
+}

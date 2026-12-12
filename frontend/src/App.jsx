@@ -103,7 +103,7 @@ import EmbedWidget        from "./EmbedWidget.jsx";
 import { createLiveEnhancer } from "./features/analysis/liveEnhancer.js";
 import { createVisionClient, createMainThreadFace } from "./features/analysis/visionClient.js";
 import { createFrameBudget } from "./features/analysis/frameBudget.js";
-import { easePoints } from "./features/analysis/overlayMotion.js";
+import { easePoints, overlayIsStale } from "./features/analysis/overlayMotion.js";
 import { createRateController } from "./features/analysis/analysisRate.js";
 import { pipelineId } from "./features/analysis/pipelineInfo.js";
 import { experimentEnabled, activeExperiments } from "./features/analysis/experiments.js";
@@ -2869,6 +2869,8 @@ export default function App(){
   const paintOverlay = useCallback(now => {
     const o = overlayRef.current, ov = ovRef.current;
     if (!o || o.blur || !ov || ov.width !== o.W || ov.height !== o.H) return;
+    // no fresh analysis for a while: take the skeleton off instead of showing an old one as live
+    if (overlayIsStale(o.at, now)) { overlayRef.current = null; ov.getContext("2d").clearRect(0, 0, o.W, o.H); return; }
     const sh = shownRef.current;
     const lms = easePoints(sh.lms, o.res.lms, now - sh.t);
     shownRef.current = { lms, t: now };
@@ -3957,7 +3959,7 @@ export default function App(){
               shownRef.current={lms:_lms,t:_t};
               // with face blur on, the overlay is only redrawn on analysed frames (the blur
               // patch is drawn from the video there), exactly as before
-              overlayRef.current={res:finalResult,W,H,isAr,opts:_drawOpts,blur:!!faceBlur};
+              overlayRef.current={res:finalResult,W,H,isAr,opts:_drawOpts,blur:!!faceBlur,at:_t};
               drawFront(ctx,{...finalResult,lms:_lms},W,H,isAr,_drawOpts); // Side mode removed app-wide
             }
             const now=Date.now();

@@ -573,6 +573,16 @@ console.log("\nPRECISION — repeated readings of one pose under landmark noise"
   check("Head yaw stays accurate under z noise", Math.abs(y.mean - 25) <= 3, `mean ${fmt(y.mean)}° vs 25°`);
   check("Head yaw SD under noise <= 3°", y.sd <= 3, `sd ${fmt(y.sd)}°`);
   check("Head yaw never inverts sign under noise", y.min > 0, `min ${fmt(y.min)}°`);
+
+  // Direction words: the synthetic subject's anatomical left is at +x, as in the raw
+  // camera frame. A turn to their LEFT must be called "left" (it used to say "right").
+  const turnAlert = pose => {
+    const r = read(pose, { hold: 200 });
+    return (r?.alerts || []).map(a => String(a?.text ?? a?.message ?? a)).find(t => t.startsWith("Head turned")) || null;
+  };
+  const tl = turnAlert({ headYawDeg: 30 }), tr = turnAlert({ headYawDeg: -30 });
+  check("A head turned to the subject's left is called left", !!tl && / left /.test(tl), String(tl));
+  check("A head turned to the subject's right is called right", !!tr && / right /.test(tr), String(tr));
 }
 
 {
