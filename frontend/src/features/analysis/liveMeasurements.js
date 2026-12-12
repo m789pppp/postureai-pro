@@ -60,3 +60,9 @@ export function measurementValues(ms) {
   for (const [k, m] of Object.entries(ms || {})) out[k] = m.reliable ? m.value : null;
   return out;
 }
+
+/** The reference of each measurement whose reference changes how it is scored (head flexion). */
+export function measurementRefs(ms) {
+  const m = ms?.head_flexion_deg;
+  return m && m.reliable ? { head_flexion_deg: m.ref } : null;
+}

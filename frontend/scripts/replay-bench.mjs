@@ -26,6 +26,7 @@ import { analyzeMP, resetProportions, createLandmarkSmoother } from "../src/feat
 import { createNeutralLearner } from "../src/features/analysis/calibrationCore.js";
 import { BENCH_STEPS } from "../src/features/analysis/benchProtocol.js";
 import { QUALITY } from "../src/lib/tierQuality.js";
+import { DEFAULT_ON } from "../src/features/analysis/experiments.js";
 
 /** The engine reading that corresponds to each bench target, and how to get it. */
 const READING = {
@@ -157,7 +158,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!path || path.startsWith("--")) { console.error("usage: node scripts/replay-bench.mjs <session.json|folder> [--exp head3d] [--compare head3d] [--out file.md] [--json]"); process.exit(2); }
   const sessions = loadSessions(path);
   if (!sessions.length) { console.error("no bench sessions found"); process.exit(1); }
-  const exp = (arg("exp") || "").split(",").filter(Boolean), cmp = (arg("compare") || "").split(",").filter(Boolean);
+  // "as shipped" includes the switches that are on for everyone (experiments.js DEFAULT_ON);
+  // --exp none replays the engine without them
+  const rawExp = (arg("exp") || "").split(",").filter(Boolean);
+  const exp = rawExp.includes("none") ? rawExp.filter(e => e !== "none") : [...new Set([...DEFAULT_ON, ...rawExp])], cmp = (arg("compare") || "").split(",").filter(Boolean);
   const run = e => sessions.map(s => replaySession(s.data, { exp: e }));
   const runs = cmp.length ? [["engine as shipped", run(exp)], [`with ${cmp.join(",")}`, run([...exp, ...cmp])]] : [[exp.length ? `with ${exp.join(",")}` : "engine as shipped", run(exp)]];
   if (process.argv.includes("--json")) { console.log(JSON.stringify(Object.fromEntries(runs), null, 1)); process.exit(0); }

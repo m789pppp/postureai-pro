@@ -29,6 +29,44 @@ export function unpackFace(f) {
   return { faceLandmarks: [lm], facialTransformationMatrixes: [{ data: f.m }] };
 }
 
+export const FACE_OPTIONS = { runningMode: "VIDEO", numFaces: 1, outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false };
+
+/**
+ * Run one inference on a blank frame so a model's first-call costs (GPU shader compile,
+ * WASM graph warm-up: up to a couple of seconds on some laptops) are paid while the app
+ * loads, not in the first seconds of a live session, where they froze the camera view.
+ * Returns how long it took (ms), or null when it could not run (no DOM, task failed).
+ */
+export function warmUp(task) {
+  if (!task?.detectForVideo || typeof document === "undefined") return null;
+  try {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const x = c.getContext("2d");
+    x.fillStyle = "#808080"; x.fillRect(0, 0, 256, 256);
+    const t0 = performance.now();
+    task.detectForVideo(c, t0);
+    return performance.now() - t0;
+  } catch { return null; }
+}
+
+/**
+ * The face model on the main thread, loaded once for the whole app together with the
+ * pose model, instead of lazily inside every live session's first frames.
+ * @returns {Promise<object|null>} a warmed-up FaceLandmarker, or null when it cannot load
+ */
+export async function createMainThreadFace(delegates = preferredDelegates()) {
+  try {
+    const { mod, fileset, source } = await loadVision();
+    const { task } = await createTask(mod.FaceLandmarker, fileset, [...new Set([source.face, ...MP_SOURCES.map(m => m.face)])], FACE_OPTIONS, delegates);
+    warmUp(task);
+    return task;
+  } catch (e) {
+    console.warn("[vision] face model unavailable:", e?.message);
+    return null;
+  }
+}
+
 async function mainThreadPose(delegates) {
   const { mod, fileset, source } = await loadVision();
   const { task, delegate } = await createTask(mod.PoseLandmarker, fileset, [...new Set([source.pose, ...MP_SOURCES.map(m => m.pose)])], POSE_OPTIONS, delegates);
@@ -70,6 +108,7 @@ export async function createVisionClient({ worker: useWorker = true, delegates, 
   if (!w) {
     const m = await mainThread(delegates);
     m.task.info = { mode: "main", delegate: m.delegate };
+    warmUp(m.task);
     return { pose: m.task, face: null, mode: "main", delegate: m.delegate, source: m.source, close() { try { m.task.close(); } catch { /* ignore */ } } };
   }
 

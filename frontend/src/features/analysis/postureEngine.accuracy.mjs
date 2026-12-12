@@ -981,9 +981,11 @@ console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
   check("The first 10° of looking down cost nothing", rows[1].m?.score === 100 && rows[1].m?.severity === "normal", `score ${rows[1].m?.score}`);
   check("Score falls steadily from 10° to 40°", rows[2].m?.score < rows[1].m?.score && rows[3].m?.score < rows[2].m?.score && rows[4].m?.score < rows[3].m?.score,
     rows.map(x => x.m?.score).join(" > "));
-  check("Severity: normal below 20°, mild at 20°, moderate at 30°, severe at 40°",
-    rows[1].m?.severity === "normal" && rows[2].m?.severity === "mild" && rows[3].m?.severity === "moderate" && rows[4].m?.severity === "severe",
-    rows.map(x => x.m?.severity).join(","));
+  // RULA 10/20 and ISO 11226's 25° limit for neck flexion (see HEAD_PITCH_3D)
+  const sevRows = [12, 15, 20, 25].map(d => mon(readPitch(d))?.severity);
+  check("Severity: normal below 15°, mild at 15°, moderate at 20° (RULA 3), severe at 25° (ISO 11226 limit)",
+    sevRows.join(",") === "normal,mild,moderate,severe", sevRows.join(","));
+  check("A head held 30° down (past the ISO limit) is severe", rows[3].m?.severity === "severe", rows[3].m?.severity);
 
   const r30 = readPitch(30), r10 = readPitch(10);
   check("Looking down 30° raises the looking-down alert", has(r30, "mon_low") && !has(r30, "mon_hi"), JSON.stringify((r30?.alerts || []).slice(0, 3)).slice(0, 160));
@@ -1018,12 +1020,13 @@ console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
     _stopFakeClock();
     return r;
   };
-  const mod = isolated(35), mild = isolated(25), norm = isolated(15);
-  if (VERBOSE) console.log(`    head only: 15° → ${norm?.score}, 25° → ${mild?.score}, 35° → ${mod?.score}, 45° → ${isolated(45)?.score}`);
-  check("A head held 35° down (moderate) cannot read as Excellent", mod?.score <= 84 && mod?.score >= 70, `score ${mod?.score}`);
-  check("A mild or normal head pitch is not capped", mild?.score >= 85 && norm?.score >= 85, `25° → ${mild?.score}, 15° → ${norm?.score}`);
-  check("The moderate cap is opt-in: without it the score is what the weights give", isolated(35, 40, false)?.score >= 85, `score ${isolated(35, 40, false)?.score}`);
-  check("A brief moderate reading (under the dwell time) is not capped", isolated(35, 6)?.score >= 85, `score ${isolated(35, 6)?.score}`);
+  const mod = isolated(22), mild = isolated(17), norm = isolated(8), sev = isolated(30);
+  if (VERBOSE) console.log(`    head only: 8° → ${norm?.score}, 17° → ${mild?.score}, 22° → ${mod?.score}, 30° → ${sev?.score}`);
+  check("A head held 22° down (moderate) cannot read as Excellent", mod?.score <= 84 && mod?.score >= 70, `score ${mod?.score}`);
+  check("A head held 30° down (severe, past the ISO limit) is capped at 69", sev?.score <= 69, `score ${sev?.score}`);
+  check("A mild or normal head pitch is not capped", mild?.score >= 85 && norm?.score >= 85, `17° → ${mild?.score}, 8° → ${norm?.score}`);
+  check("The moderate cap is opt-in: without it the score is what the weights give", isolated(22, 40, false)?.score >= 85, `score ${isolated(22, 40, false)?.score}`);
+  check("A brief moderate reading (under the dwell time) is not capped", isolated(22, 6)?.score >= 85, `score ${isolated(22, 6)?.score}`);
 
   // Face lost at a steep angle: the reading is held while the landmarks still say "down".
   {

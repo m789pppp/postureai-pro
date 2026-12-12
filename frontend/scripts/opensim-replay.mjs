@@ -12,6 +12,7 @@
  * consistency of its findings, not clinical accuracy (CLAUDE.md). The camera
  * projection is the engine fixture's own (syntheticSubject.projectToLandmarks).
  */
+import { DEFAULT_ON } from "../src/features/analysis/experiments.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +30,8 @@ export const CAMERAS = [
   { id: "far",  distCm: 80, heightCm: 0 },
 ];
 export const SWITCH_SETS = {
-  shipped: [],
+  before: [],                                   // the engine before 2026-12-12
+  shipped: [...DEFAULT_ON],                     // what everyone runs (experiments.js)
   camp: ["edge", "fhpguard", "trunklean", "modcap", "head3d", "tiltguard", "slump"],
 };
 const BODY_TORSO = { mid: 1, small: 0.9, large: 1.08, longneck: 1, eyes_high: 1, eyes_low: 1 };
@@ -124,6 +126,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       ["slump: no slumped-posture finding on head tilt / turn / shrug", ["head_tilt_r_15", "head_turn_l_30", "shrug_both"].every(id => !row("camp", id).crossBy.slump_posture)],
       ["slump: the sofa recline is caught in most bodies and cameras", row("camp", "recline_slump").hit >= 0.8],
       ["camp switches: neutral cross-talk stays low", row("camp", "neutral").cross <= 0.05],
+      ["shipped: a head tilt does not read as a shrug", (row("shipped", "head_tilt_r_15").crossBy.shoulder_elevation || 0) === 0],
+      ["shipped: neutral cross-talk is no higher than before", row("shipped", "neutral").cross <= row("before", "neutral").cross],
     ];
     let fail = 0;
     console.log("");

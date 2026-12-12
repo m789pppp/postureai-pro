@@ -228,14 +228,19 @@ export function readingConfidence({ pose, faceFresh, calibScore, disagreement = 
  * @param {object} [o]
  * @param {object|false} [o.rtmw]  false = never load a refinement model. Otherwise overrides for
  *   the runner ({ model, providers, maxBenchMs }); `force: true` skips the device policy (bench only).
- * @param {boolean} [o.headCardGain=false]  correct head pitch by the card-on-face check (experiment "headcard")
+ * @param {boolean} [o.headCardGain=false]  also apply the card-on-face correction on another camera
+ *   (experiment "headcard"); on the calibrated camera it is applied whenever the check was clean
  * @param {boolean} [o.learnNeutral=false]  learn the head-pitch neutral in the first seconds when
  *   there is no calibrated one (experiment "head3d"); otherwise an uncalibrated neutral is 0.
  * @param {object|null} [o.face]   face detector that already runs elsewhere (visionClient's `face`):
  *   detectForVideo() returns the newest unread result or null.
  */
-export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, face: externalFace = null, learnNeutral = false, headCardGain = false } = {}) {
+export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, face: externalFace = null, faceTask = null, learnNeutral = false, headCardGain = false } = {}) {
   let calib = initialCalib;
+  // faceTask: the app's own main-thread FaceLandmarker (or a promise of it), loaded and warmed
+  // up once when the app starts. Used instead of loading a second copy inside the session.
+  // It is shared, so close() leaves it open.
+  let shared = false;
   // externalFace: the worker's face detector (visionClient) — nothing is loaded on the main thread then
   let face = externalFace, external = !!externalFace, loading = false, failed = false, n = 0, closed = false;
   let head = null, irisPx = NaN, distCm = NaN, lastFaceT = -1e9, faceLms = null, lastDetectT = -1e9;
@@ -248,7 +253,19 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
   const pitchNeutral = createNeutralLearner();
   const distGate = createDistanceGate();
   // learnNeutral is opt-in (experiment "head3d"). Off, an uncalibrated session reads against 0 as it always did.
-  const neutralPitch = () => { const n = calib?.head_pose_neutral?.pitch; return typeof n === "number" ? n : learnNeutral ? pitchNeutral.value : 0; };
+  // A neutral calibrated on another camera does not apply here (camera tilt differs), so
+  // it is learned again like an uncalibrated one.
+  const neutralPitch = () => {
+    const n = calib?.camera_mismatch ? undefined : calib?.head_pose_neutral?.pitch;
+    return typeof n === "number" ? n : (learnNeutral || calib?.camera_mismatch) ? pitchNeutral.value : 0;
+  };
+  // The card held on the face measured how MediaPipe's pitch reads against the real head
+  // angle (gain and sign, faceCard.js). When that check was clean (r ≥ 0.9) it is applied to
+  // every head-pitch reading: it is this person's own measured correction, not a guess.
+  const cardGain = () => {
+    const c = calib?.head_check?.pitch;
+    return (headCardGain || !calib?.camera_mismatch) && pitchCheckUsable(c) ? c.gain : 1;
+  };
   const postureSM = createPostureStateMachine();
   // camera-moved-since-calibration check (background signature, on-device only)
   const bg = {}; let refSig, drift = null, driftN = 0;
@@ -288,6 +305,13 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
 
   async function load() {
     loading = true;
+    if (faceTask) {
+      try {
+        const t = await faceTask;
+        if (t && !closed) { face = t; shared = true; loading = false; return; }
+      } catch { /* fall back to loading our own */ }
+      if (closed) { loading = false; return; }
+    }
     try {
       // same runtime the pose model already loaded (self-hosted first) — no second download
       const { mod, fileset, source } = await loadVision();
@@ -392,7 +416,7 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
       let pitchRel = faceFresh && head && neutral != null ? HEAD_PITCH_SIGN * (head.pitch - neutral) : null;
       // experiment "headcard": the card held on the face measured how MediaPipe's pitch reads
       // against the real head angle (gain, sign). Divide it out when that check was clean.
-      if (pitchRel != null && headCardGain && pitchCheckUsable(calib?.head_check?.pitch)) pitchRel /= calib.head_check.pitch.gain;
+      if (pitchRel != null) pitchRel /= cardGain();
       // bench-learned correction (calib.correction = correction.json) when one exists for this target
       const flexCorr = pitchRel == null ? null : applyCorrection(calib?.correction, "head_flexion_deg", { pitch_rel: pitchRel });
       const headFlexion = pitchRel == null ? null : Math.round((flexCorr ?? pitchRel) * 10) / 10;
@@ -438,11 +462,15 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
     headPitch(tMs) {
       if (!head || tMs - lastFaceT > 500) return null;
       const n = neutralPitch();                    // the same neutral the HUD and the exposure timer use
-      return { pitchDeg: HEAD_PITCH_SIGN * head.pitch, neutralDeg: n != null ? HEAD_PITCH_SIGN * n : null };
+      const raw = HEAD_PITCH_SIGN * head.pitch;
+      if (n == null) return { pitchDeg: raw, neutralDeg: null, gain: 1 };
+      const neutralDeg = HEAD_PITCH_SIGN * n, gain = cardGain();
+      // the engine subtracts the neutral itself, so the card's gain is applied around it
+      return { pitchDeg: neutralDeg + (raw - neutralDeg) / gain, neutralDeg, gain };
     },
     resetExposure() { exposure.reset(); },
     /** New session: forget the learned neutral (a calibrated one is unaffected) and the exposure totals. */
     resetSession() { pitchNeutral.reset(); exposure.reset(); },
-    close() { closed = true; if (!external) { try { face?.close(); } catch { /* ignore */ } } face = null; rtmw?.close(); rtmw = null; },
+    close() { closed = true; if (!external && !shared) { try { face?.close(); } catch { /* ignore */ } } face = null; rtmw?.close(); rtmw = null; },
   };
 }

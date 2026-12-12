@@ -26,7 +26,9 @@ import { PL } from "./postureEngine.js";
  *                 refinement model is no longer loaded on devices without WebGPU.
  *                 Where it does run, its offset is averaged over time before fusion.
  */
-export const MEASURE_VERSION = "clinical-1.2";   // 1.2: front view adds the score v2 measurements
+export const MEASURE_VERSION = "clinical-1.3";   // 1.2: front view adds the score v2 measurements
+// 1.3: head flexion is divided by the card-on-face gain whenever that check was clean
+//      (r ≥ 0.9), not only behind the "headcard" switch; a neutral from another camera is not used.
 
 const VIS_MIN = 0.55;
 /** Shoulder span / torso length above this means the subject is not in profile. */

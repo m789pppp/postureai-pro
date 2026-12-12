@@ -117,7 +117,7 @@ the face distance with a tape measure.
 
 What the product scores on is front-camera head flexion, forward head in cm and
 eye-to-camera distance. The study panel (front camera) now records these three as
-`head_flexion_deg`, `protraction_cm`, `view_distance_cm` (measure version clinical-1.2).
+`head_flexion_deg`, `protraction_cm`, `view_distance_cm` (measure version clinical-1.3).
 Their `method` carries the source and reference frame (`v2_face_matrix_gravity` when the
 desk step was done, `v2_face_matrix_neutral` when it was skipped); the analyser keeps
 different methods apart.

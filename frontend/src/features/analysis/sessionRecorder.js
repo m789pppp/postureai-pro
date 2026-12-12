@@ -21,10 +21,11 @@ export function createSessionRecorder({ hz = 5, maxFrames = 5 * 60 * 90 } = {}) 
   let lastT = -Infinity;
   const startedAt = new Date().toISOString();
   return {
-    push(tMs, values, v2) {
+    /** @param refs  { key: "gravity"|"neutral"|"camera" } for measurements whose reference decides how they are scored */
+    push(tMs, values, v2, refs = null) {
       if (tMs - lastT < 1000 / hz || frames.length >= maxFrames) return;
       lastT = tMs;
-      frames.push({ t: Math.round(tMs), m: values, zone: v2?.zone ?? null, live: v2?.liveScore ?? null });
+      frames.push({ t: Math.round(tMs), m: values, ...(refs ? { r: refs } : {}), zone: v2?.zone ?? null, live: v2?.liveScore ?? null });
     },
     get size() { return frames.length; },
     toJSON(meta = {}) {

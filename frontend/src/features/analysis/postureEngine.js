@@ -2344,13 +2344,18 @@ function analyzeElbow(lms, W, H) {
 
 // Head pitch from the face model, in true degrees from the user's neutral.
 // RULA scores the neck 1 below 10 deg of flexion, 2 from 10 to 20, 3 above 20,
-// and any extension 4. The reading here is relative to the user's own neutral,
-// which already contains their normal downward gaze at the screen (OSHA
-// recommends the screen centre 15-20 deg below eye level). So the first 10 deg
-// of looking further down cost nothing, the score then falls to 75 at 20 deg
-// and 30 at 40 deg, and severity (and the alert) starts at 20 deg. Looking UP
-// counts double, following RULA's treatment of extension.
-const HEAD_PITCH_3D = { free: 10, ok: 10, bad: 30, sev: { mild: 20, moderate: 30, severe: 40 }, upFactor: 2 };
+// and any extension 4 (McAtamney & Corlett 1993). ISO 11226 / EN 1005-4 rate
+// neck flexion (head relative to the trunk) above 25 deg as "not recommended"
+// for a static posture. The reading here is relative to the user's own neutral,
+// which already contains their normal downward gaze at the screen, and the trunk
+// of a seated laptop user stays close to upright, so it is close to neck flexion.
+// So: the first 10 deg cost nothing (measurement noise and normal reading), the
+// score falls to 75 at 20 deg and 30 at 25 deg; severity is mild from 15, moderate
+// from 20 (RULA 3) and severe from 25 (ISO limit). The alert starts at mild and,
+// like every alert, only after the posture is held (dwell). Until 2026-12 the
+// bands were 20/30/40, so a head held 30 deg down, past the ISO limit, read only
+// "moderate". Looking UP counts double, following RULA's treatment of extension.
+const HEAD_PITCH_3D = { free: 10, ok: 10, bad: 15, sev: { mild: 15, moderate: 20, severe: 25 }, upFactor: 2 };
 
 /**
  * @param {object|null} head  { pitchDeg, neutralDeg } from the face model:

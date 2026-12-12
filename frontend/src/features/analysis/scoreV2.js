@@ -10,7 +10,16 @@
  *              mechanical meaning: d = L·sin(flexion) + protraction, θ_eff = asin(d / L).
  *              L ≈ C7 → head centre of mass. Leaning the whole body toward the screen
  *              moves head and shoulders together, so it does not change θ_eff.
- *   zone       green ≤ 25°, yellow 25–85°, red > 85° or sustained extension.
+ *   zone       depends on what the head angle is measured against:
+ *              - gravity (the card read the camera's tilt on the desk): ISO 11226 HEAD
+ *                inclination: green ≤ 25°, yellow 25–85° (time-limited), red > 85°;
+ *              - the user's own neutral (no desk reading): this is close to NECK flexion,
+ *                because a seated laptop user's trunk stays near upright. ISO 11226 /
+ *                EN 1005-4 rate neck flexion above 25° "not recommended" (no time-limited
+ *                band), and RULA scores it 3 from 20°: green ≤ 15°, yellow 15–25°, red > 25°.
+ *              Until 2026-12 the head-inclination bands were used for both, so a neck held
+ *              60° down from neutral was only "yellow".
+ *              Extension (chin up) past the limit is red in both.
  *   weight w   yellow: intensity × (1 + hold / T_MAX), capped at 1; red: 1; green: 0;
  *              plus small RULA-style modifiers for side bend and uneven shoulders.
  *   score      100 × (1 − Σ w·dt / valid time). Session and a rolling live window.
@@ -19,13 +28,16 @@
  * lowers the posture score. The numbers marked CALIBRATE are design choices to be
  * tuned against physiotherapist RULA/ROSA ratings in the validation study.
  */
-export const SCORE_VERSION = "2.0.0";
+export const SCORE_VERSION = "2.1.0";
 
 export const PARAMS = Object.freeze({
-  GREEN_MAX_DEG: 25,          // ISO 11226 head inclination: acceptable
-  RED_MIN_DEG: 85,            // ISO 11226: not recommended
-  EXTENSION_RED_DEG: -15,     // sustained extension well past neutral
-  INTENSITY_FULL_DEG: 60,     // CALIBRATE: θ_eff where yellow intensity reaches 1
+  GREEN_MAX_DEG: 25,          // ISO 11226 head inclination (gravity reference): acceptable
+  RED_MIN_DEG: 85,            // ISO 11226 head inclination: not recommended
+  INTENSITY_FULL_DEG: 60,     // CALIBRATE: θ_eff where yellow intensity reaches 1 (head inclination)
+  NECK_YELLOW_DEG: 15,        // neck flexion from neutral: approaching the limit (RULA neck 2 → 3 at 20°)
+  NECK_RED_DEG: 25,           // ISO 11226 / EN 1005-4: neck flexion > 25° not recommended
+  EXTENSION_RED_DEG: -10,     // CALIBRATE: extension past neutral (RULA scores any extension worst;
+                              // 10° leaves room for face-model noise)
   T_MAX_S: 300,               // CALIBRATE: holding time that doubles a yellow weight
   MIN_HOLD_S: 4,              // ISO 11226: postures shorter than this are not static
   RECOVERY_S: 20,             // CALIBRATE: continuous green that resets the holding clock
@@ -56,11 +68,16 @@ export function classifyFrame(ms, { age = "adult", params = PARAMS } = {}) {
   const conf = ms?.head_flexion_deg?.confidence ?? 0;
   if (flex == null || conf < params.MIN_CONFIDENCE) return { valid: false };
   const theta = effectiveHeadAngle(flex, val(ms.protraction_cm), params.NECK_LEVER_CM[age] ?? params.NECK_LEVER_CM.adult);
+  // gravity reference → ISO head inclination bands; neutral (or camera) → neck flexion bands
+  const gravity = ms?.head_flexion_deg?.ref === "gravity";
+  const [lo, hi, full] = gravity
+    ? [params.GREEN_MAX_DEG, params.RED_MIN_DEG, params.INTENSITY_FULL_DEG]
+    : [params.NECK_YELLOW_DEG, params.NECK_RED_DEG, params.NECK_RED_DEG];
   let zone = "green", intensity = 0;
-  if (theta > params.RED_MIN_DEG || flex < params.EXTENSION_RED_DEG) { zone = "red"; intensity = 1; }
-  else if (theta > params.GREEN_MAX_DEG) {
+  if (theta > hi || flex < params.EXTENSION_RED_DEG) { zone = "red"; intensity = 1; }
+  else if (theta > lo) {
     zone = "yellow";
-    intensity = Math.max(0.05, Math.min(1, (theta - params.GREEN_MAX_DEG) / (params.INTENSITY_FULL_DEG - params.GREEN_MAX_DEG)));
+    intensity = Math.max(0.05, Math.min(1, (theta - lo) / (full - lo)));
   }
   let mods = 0; const modifiers = [];
   const roll = val(ms.head_roll_deg);
