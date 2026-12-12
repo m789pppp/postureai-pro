@@ -186,7 +186,8 @@ function msgArFor(causeKey, res) {
     case "round":   return `كتافك لقدام — افتح صدرك وقرّب لوحي كتفك`;
     case "tilt":    return `راسك مايلة ${v("head_tilt")}° — راجع ارتفاع الكرسي`;
     case "sh":      return `فرق في مستوى الكتفين ${v("shoulder_level")}° — اظبط مساند الذراع`;
-    case "yaw":     return `الرأس مائل ${Math.abs(v("head_yaw") || 0)}° — واجه الشاشة مباشرة`;
+    // head_yaw value is signed, + = turned toward the subject's own left (postureEngine estimateHeadYaw)
+    case "yaw":     return `راسك لافة ${Math.abs(v("head_yaw") || 0)}° ناحية ${(m.head_yaw?.value ?? 0) > 0 ? "الشمال" : "اليمين"} — واجه الشاشة`;
     case "dist":    return `المسافة ${v("screen_distance")}سم — اظبط بعدك عن الشاشة`;
     case "elbow":   return `زاوية الكوع ${v("elbow_angle")}° — اظبط ارتفاع الكيبورد`;
     case "mon":     return `ارتفاع الشاشة مش مظبوط — خلي أعلى الشاشة عند مستوى عينيك`;
