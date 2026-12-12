@@ -104,6 +104,7 @@ import { createLiveEnhancer } from "./features/analysis/liveEnhancer.js";
 import { createVisionClient, createMainThreadFace } from "./features/analysis/visionClient.js";
 import { createFrameBudget } from "./features/analysis/frameBudget.js";
 import { easePoints, overlayIsStale } from "./features/analysis/overlayMotion.js";
+import { deriveMonitoringState, monitoringLabel, monitoringTone } from "./features/analysis/monitoringState.js";
 import { createRateController } from "./features/analysis/analysisRate.js";
 import { pipelineId } from "./features/analysis/pipelineInfo.js";
 import { experimentEnabled, activeExperiments } from "./features/analysis/experiments.js";
@@ -8123,6 +8124,21 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   {label}
                 </div>
               );
+              // One state for the whole page (monitoringState.js): the pill used to say
+              // "Live" with a green dot while nobody was being measured, the model was
+              // still loading, or analysis had stalled.
+              const ms = deriveMonitoringState({
+                cameraStatus, modelStatus: mpStatus, active: camActive,
+                preview: previewPhase==="preview"||previewPhase==="countdown"||startingSession,
+                reopening: camActive && resumingCam, paused: camActive && isPaused,
+                calibrating: showCalibWizard, completed: !camActive && !!sessionResult,
+                backendDown, personAbsent, qualityReason: analysis?.qualityReason || null,
+                analysisAgeMs: overlayRef.current?.at != null ? performance.now() - overlayRef.current.at : null,
+                posture: precision?.posture ?? null,
+                calibrationNudge: calibNudge && !calibData,
+              });
+              const TONE_DOT = {ok:"#4FAE8E",info:"#60a5fa",warn:"#D6A24C",alert:"#E0794F",error:"#C6604F",muted:"#94a3b8"};
+              const msDot = TONE_DOT[monitoringTone(ms)];
               if(cameraStatus==="requesting") return pill("#D6A24C",isAr?"جاري الفتح...":"Opening...");
               if(cameraStatus==="denied")     return pill("#C6604F",isAr?"مرفوضة — اضغط سماح":"Denied — Allow camera");
               // #17: no-device pill removed — the Start Analysis button below already
@@ -8134,7 +8150,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               const clock = `${Math.floor(sessionTime/60)}:${String(sessionTime%60).padStart(2,"0")}`;
               if(camActive && resumingCam) return pill("#D6A24C", isAr?`جاري إعادة الفتح · ${clock}`:`Reopening · ${clock}`);
               if(camActive && isPaused)    return pill("#8B93A7", isAr?`متوقفة · الكاميرا مقفولة · ${clock}`:`Paused · camera off · ${clock}`);
-              if(cameraStatus==="ready"&&camActive) return pill("#4FAE8E",`${M_?.label||""} · Live · ${clock}`);
+              if(cameraStatus==="ready"&&camActive) return pill(msDot,`${monitoringLabel(ms,isAr)} · ${clock}`);
               // cameraStatus reaches "ready" as soon as getUserMedia resolves,
               // which happens during the framing/preview step — well before
               // camActive flips true on "Start session now". That whole
