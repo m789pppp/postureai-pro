@@ -28,7 +28,8 @@ const DEMO_TOKENS = {
   amber: "#f59e0b", red: "#ef4444",
 };
 
-function gradeColor(s) { return s >= 75 ? DEMO_TOKENS.green : s >= 50 ? DEMO_TOKENS.amber : DEMO_TOKENS.red; }
+// Same cut-offs as gradeLabel, so a "Good" session is never drawn in amber.
+function gradeColor(s) { return s >= 70 ? DEMO_TOKENS.green : s >= 50 ? DEMO_TOKENS.amber : DEMO_TOKENS.red; }
 function gradeLabel(s, ar) {
   return s >= 85 ? (ar ? "ممتاز" : "Excellent")
        : s >= 70 ? (ar ? "جيد" : "Good")
@@ -89,11 +90,11 @@ export function DemoWelcome({ isAr, onStart, onBack }) {
           </button>
         )}
 
-        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.14em",
-          textTransform: "uppercase", color: DEMO_TOKENS.blue, marginBottom: 10 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: isAr ? 0 : "0.14em",
+          textTransform: isAr ? "none" : "uppercase", color: DEMO_TOKENS.blue, marginBottom: 10 }}>
           {isAr ? "عرض تجريبي · بدون تسجيل" : "DEMO · NO SIGNUP REQUIRED"}
         </div>
-        <h1 style={{ fontSize: 28, fontWeight: 800, margin: "0 0 10px", letterSpacing: "-0.02em" }}>
+        <h1 style={{ fontSize: 28, fontWeight: 800, margin: "0 0 10px", letterSpacing: isAr ? 0 : "-0.02em" }}>
           {isAr ? "جرّب Posmoz الآن" : "Try Posmoz right now"}
         </h1>
         <p style={{ fontSize: 14, color: DEMO_TOKENS.muted, lineHeight: 1.7, margin: "0 0 28px" }}>
@@ -150,6 +151,7 @@ export function DemoWelcome({ isAr, onStart, onBack }) {
 export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
   const [profile, setProfile] = useState(null);
   const [sessions, setSessions] = useState([]);
+  const [armedDelete, setArmedDelete] = useState(null);
 
   useEffect(() => {
     setProfile(getDemoProfile());
@@ -158,7 +160,14 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
 
   function refresh() { setSessions(getDemoSessions()); }
 
+  // Two taps to delete: the first arms the button for 4 s, the second deletes.
   function handleDelete(id) {
+    if (armedDelete !== id) {
+      setArmedDelete(id);
+      setTimeout(() => setArmedDelete(a => (a === id ? null : a)), 4000);
+      return;
+    }
+    setArmedDelete(null);
     deleteDemoSession(id);
     refresh();
   }
@@ -181,7 +190,9 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
           marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
           <div>
             <div style={{ fontSize: 12, color: DEMO_TOKENS.muted, fontWeight: 600 }}>
-              {isAr ? "أهلاً" : "Hey"}, {profile?.name || "Guest"}
+              {profile?.isShowcase
+                ? (isAr ? "حساب العرض بالبيانات التجريبية" : "Sample data account")
+                : isAr ? <>أهلاً يا <bdi>{profile?.name && profile.name !== "Guest" ? profile.name : "ضيف"}</bdi></> : `Hey, ${profile?.name || "Guest"}`}
             </div>
             <h1 style={{ fontSize: 24, fontWeight: 800, margin: "4px 0 0" }}>
               {isAr ? "لوحة العرض التجريبي" : "Demo Dashboard"}
@@ -196,6 +207,16 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
           </button>
         </div>
 
+        {profile?.isShowcase && (
+          <div style={{ background: "rgba(245,158,11,.08)", border: "1px solid rgba(245,158,11,.25)",
+            borderRadius: 12, padding: "10px 14px", marginBottom: 16, fontSize: 12.5,
+            color: DEMO_TOKENS.text, lineHeight: 1.6 }}>
+            {isAr
+              ? "دي بيانات تجريبية متولدة عشان تشوف شكل الشاشات، ومش متقاسة من أي شخص."
+              : "This is generated sample data to show the screens. It was not measured from anyone."}
+          </div>
+        )}
+
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10, marginBottom: 24 }}>
           {[
             { label: isAr ? "الجلسات" : "Sessions", val: sessions.length, color: "#a855f7" },
@@ -209,6 +230,37 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
             </div>
           ))}
         </div>
+
+        {sessions.length >= 2 && (() => {
+          const recent = sessions.slice(0, 14).reverse();
+          return (
+            <div style={{ background: DEMO_TOKENS.card, border: `1px solid ${DEMO_TOKENS.border}`,
+              borderRadius: 16, padding: "16px 18px", marginBottom: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: DEMO_TOKENS.muted, marginBottom: 12 }}>
+                {isAr ? "السكور في آخر الجلسات" : "Score across recent sessions"}
+              </div>
+              <div role="img" aria-label={isAr ? "رسم بياني للسكور" : "Score chart"}
+                style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 90, direction: "ltr" }}>
+                {recent.map((s, i) => {
+                  const sc = s.avg_score || 0;
+                  return (
+                    <div key={s.id || i} title={String(sc)} style={{ flex: 1, display: "flex",
+                      flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
+                      <div style={{ fontSize: 9.5, color: DEMO_TOKENS.muted, marginBottom: 3 }}>{sc || ""}</div>
+                      <div style={{ width: "100%", maxWidth: 26, height: `${Math.max(4, sc) * 0.7}%`,
+                        background: gradeColor(sc), opacity: 0.85, borderRadius: "4px 4px 0 0" }} />
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10,
+                color: DEMO_TOKENS.muted, marginTop: 6 }}>
+                <span>{isAr ? "الأقدم" : "Oldest"}</span>
+                <span>{isAr ? "الأحدث" : "Newest"}</span>
+              </div>
+            </div>
+          );
+        })()}
 
         {sessions.length === 0 ? (
           <div style={{ background: DEMO_TOKENS.card, border: `1px solid ${DEMO_TOKENS.border}`, borderRadius: 16,
@@ -235,7 +287,9 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
               const sc = s.avg_score || 0;
               const col = gradeColor(sc);
               const dur = s.duration_s || s.duration_sec || 0;
-              const durStr = dur >= 60 ? `${Math.floor(dur / 60)}m ${dur % 60}s` : dur > 0 ? `${dur}s` : "";
+              const durStr = dur >= 60
+                ? (isAr ? `${Math.floor(dur / 60)} د ${dur % 60} ث` : `${Math.floor(dur / 60)}m ${dur % 60}s`)
+                : dur > 0 ? (isAr ? `${dur} ث` : `${dur}s`) : "";
               return (
                 <div key={s.id || i} style={{
                   background: DEMO_TOKENS.card, border: `1px solid ${DEMO_TOKENS.border}`, borderRadius: 12,
@@ -248,7 +302,7 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 600, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      {isAr ? `جلسة #${sessions.length - i}` : `Session #${sessions.length - i}`}
+                      {isAr ? <>جلسة <bdi>#{sessions.length - i}</bdi></> : `Session #${sessions.length - i}`}
                       {s.isShowcaseSample && (
                         <span style={{ fontSize: 9, color: DEMO_TOKENS.muted, background: "rgba(255,255,255,.06)",
                           padding: "1px 7px", borderRadius: 99 }}>
@@ -266,11 +320,13 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
                     background: `${col}18`, color: col }}>
                     {gradeLabel(sc, isAr)}
                   </span>
-                  <button onClick={() => handleDelete(s.id)} title={isAr ? "حذف" : "Delete"} style={{
-                    background: "rgba(239,68,68,.1)", border: "1px solid rgba(239,68,68,.2)",
-                    borderRadius: 7, padding: "5px 9px", color: "#f87171", fontSize: 12, cursor: "pointer",
+                  <button onClick={() => handleDelete(s.id)}
+                    aria-label={isAr ? "حذف الجلسة" : "Delete session"} style={{
+                    background: armedDelete === s.id ? "rgba(239,68,68,.25)" : "rgba(239,68,68,.1)",
+                    border: "1px solid rgba(239,68,68,.3)", borderRadius: 7, padding: "5px 10px",
+                    color: "#f87171", fontSize: 11.5, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
                   }}>
-                    🗑️
+                    {armedDelete === s.id ? (isAr ? "دوس تاني للحذف" : "Tap again to delete") : (isAr ? "حذف" : "Delete")}
                   </button>
                 </div>
               );
@@ -286,7 +342,7 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
               {isAr ? "عجبك العرض؟" : "Liked what you saw?"}
             </div>
             <div style={{ fontSize: 12.5, color: DEMO_TOKENS.muted }}>
-              {isAr ? "أنشئ حساب مجاني واحتفظ بسجلك الحقيقي إلى الأبد" : "Create a free account and keep your real history forever"}
+              {isAr ? "اعمل حساب مجاني وسجل جلساتك يفضل محفوظ في حسابك" : "Create a free account and keep your session history in your account"}
             </div>
           </div>
           <button onClick={onUpgrade} style={{
