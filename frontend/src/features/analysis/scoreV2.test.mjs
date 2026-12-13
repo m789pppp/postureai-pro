@@ -6,8 +6,9 @@ import { makeMeasurement } from "./measurementContract.js";
 import { buildLiveMeasurements } from "./liveMeasurements.js";
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ""} ${a} vs ${b}`);
-const M = (flex, { prot = null, roll = null, sh = null, dist = 60, conf = 0.9 } = {}) => ({
-  head_flexion_deg: makeMeasurement("head_flexion_deg", flex, { confidence: conf, reliable: true }),
+// ref "gravity" (head inclination, the card read the desk) unless a test says "neutral"
+const M = (flex, { prot = null, roll = null, sh = null, dist = 60, conf = 0.9, ref = "gravity" } = {}) => ({
+  head_flexion_deg: makeMeasurement("head_flexion_deg", flex, { confidence: conf, reliable: true, ref }),
   protraction_cm: makeMeasurement("protraction_cm", prot, { confidence: conf, reliable: prot != null }),
   head_roll_deg: makeMeasurement("head_roll_deg", roll, { confidence: conf, reliable: roll != null }),
   shoulder_tilt_deg: makeMeasurement("shoulder_tilt_deg", sh, { confidence: conf, reliable: sh != null }),
@@ -35,11 +36,25 @@ test("leaning the whole body closer does not lower the posture score", () => {
   assert.ok(r.eyeScore < 100, "distance shows up in the eye score instead");
 });
 
+test("neck flexion from neutral (ISO 11226 neck rule, RULA): 0–15 green, 15–25 yellow, over 25 red", () => {
+  const N = (f, o = {}) => M(f, { ...o, ref: "neutral" });
+  assert.equal(classifyFrame(N(10)).zone, "green");
+  assert.equal(classifyFrame(N(15)).zone, "green");
+  assert.equal(classifyFrame(N(20)).zone, "yellow");
+  assert.equal(classifyFrame(N(26)).zone, "red");
+  assert.equal(classifyFrame(N(60)).zone, "red", "was yellow before 2.1.0");
+  assert.equal(classifyFrame(N(-12)).zone, "red", "extension");
+  assert.equal(classifyFrame(N(18, { prot: 3 })).zone, "red", "flexion plus forward head crosses 25°");
+  // a neck held past the limit costs the full weight once held 4 s
+  assert.equal(run(createScoreV2(), N(30), 60).sessionScore <= 10, true);
+});
+
 test("ISO zones: 0–25 green, 25–85 yellow, extension red", () => {
   assert.equal(classifyFrame(M(10)).zone, "green");
   assert.equal(classifyFrame(M(24)).zone, "green");
   assert.equal(classifyFrame(M(30)).zone, "yellow");
   assert.equal(classifyFrame(M(-20)).zone, "red");
+  assert.equal(classifyFrame(M(-12)).zone, "red");
   assert.equal(classifyFrame(M(20, { prot: 5 })).zone, "yellow", "flexion plus forward head crosses 25°");
 });
 
@@ -121,12 +136,13 @@ test("live measurements: gravity reference when the card read the desk", () => {
 test("replay: a recording replays to the same zones it recorded", async () => {
   const { replay } = await import("../../../../validation/replayScore.mjs");
   const { createSessionRecorder } = await import("./sessionRecorder.js");
-  const { measurementValues } = await import("./liveMeasurements.js");
+  const { measurementValues, measurementRefs } = await import("./liveMeasurements.js");
   const rec = createSessionRecorder({ hz: 10 });
   const s = createScoreV2();
   for (let i = 0; i < 1200; i++) {
-    const ms = M(i < 600 ? 8 : 38, { prot: i < 600 ? 0 : 2 });
-    rec.push(i * 100, measurementValues(ms), s.update(i * 100, ms));
+    // a desk-read (gravity) half and a neutral-referenced half: the reference travels with the frame
+    const ms = M(i < 600 ? 8 : 38, { prot: i < 600 ? 0 : 2, ref: i < 900 ? "gravity" : "neutral" });
+    rec.push(i * 100, measurementValues(ms), s.update(i * 100, ms), measurementRefs(ms));
   }
   const out = replay(rec.toJSON({ scoreVersion: SCORE_VERSION }));
   assert.equal(out.zoneAgreement, 100);

@@ -14,7 +14,9 @@ export function replay(rec, opts = {}) {
     const ms = {};
     for (const [k, v] of Object.entries(f.m || {})) {
       if (!MEASUREMENTS[k]) continue;
-      ms[k] = makeMeasurement(k, v, { confidence: v == null ? 0 : 1, reliable: v != null });
+      // the head flexion reference decides its bands (scoreV2.classifyFrame); recordings made
+      // before it was stored count as "neutral", the reference used without a desk reading
+      ms[k] = makeMeasurement(k, v, { confidence: v == null ? 0 : 1, reliable: v != null, ref: f.r?.[k] ?? "neutral" });
     }
     last = s.update(f.t, ms);
     if (f.zone && last.zone) { compared++; if (f.zone === last.zone) agree++; }

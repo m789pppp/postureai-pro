@@ -6,6 +6,8 @@ import {
   imageToPx, faceGlToCamera, unmirrorX, toGravityRef, toNeutralRef,
 } from "./measurementContract.js";
 import { headPoseFromMatrix } from "./calibrationCore.js";
+import { faceAnglesToContract } from "./measurementContract.js";
+import { buildLiveMeasurements } from "./liveMeasurements.js";
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ""} ${a} vs ${b}`);
 
@@ -91,4 +93,43 @@ test("gravity reference: a camera tilted down makes an upright head look extende
 test("neutral reference subtracts the anchor", () => {
   near(toNeutralRef(18, 4), 14, 1e-12);
   assert.equal(toNeutralRef(18, undefined), null);
+});
+
+// ── Face-model angles → anatomical directions ────────────────────────────────
+// Face-geometry space: x image-right, y up, z toward the viewer; the face looks along +z.
+// The frame is unmirrored, so the subject's RIGHT is the image's LEFT (−x).
+const rot = (axis, deg) => {
+  const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+  return axis === "x" ? [[1, 0, 0], [0, c, -s], [0, s, c]]
+       : axis === "y" ? [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+       :                [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+};
+const apply = (R, v) => R.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+const colMajor = R => { const d = new Array(16).fill(0); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) d[j * 4 + i] = R[i][j]; d[14] = -50; d[15] = 1; return d; };
+const contractOf = R => faceAnglesToContract(headPoseFromMatrix(colMajor(R)));
+
+test("face model → contract: looking down is + flexion (forward axis tips toward −y)", () => {
+  const R = rot("x", 20);
+  assert.ok(apply(R, [0, 0, 1])[1] < 0, "the face's forward axis points down");
+  assert.ok(Math.abs(contractOf(R).flexion - 20) < 1e-6);
+});
+
+test("face model → contract: head tilted to the subject's right shoulder is + roll", () => {
+  const R = rot("z", 15);
+  assert.ok(apply(R, [0, 1, 0])[0] < 0, "top of the head moves to image-left = subject's right");
+  assert.ok(Math.abs(contractOf(R).roll - 15) < 1e-6);
+});
+
+test("face model → contract: face turned to the subject's right is + yaw (raw yaw is flipped)", () => {
+  const R = rot("y", -25);                                  // forward axis toward −x = image left = subject's right
+  assert.ok(apply(R, [0, 0, 1])[0] < 0);
+  assert.ok(Math.abs(headPoseFromMatrix(colMajor(R)).yaw + 25) < 1e-6, "raw yaw reads −25");
+  assert.ok(Math.abs(contractOf(R).yaw - 25) < 1e-6, "contract yaw reads +25");
+});
+
+test("live measurements publish yaw and roll in the contract's signs, against the neutral", () => {
+  const ms = buildLiveMeasurements({ prec: { head: { pitch: 0, yaw: -25, roll: 15 }, confidence: 90 },
+    engine: null, calib: { head_pose_neutral: { pitch: 0, yaw: -5, roll: 2 } } });
+  assert.equal(ms.head_yaw_deg.value, 20);                  // turned 20° further to the subject's right
+  assert.equal(ms.head_roll_deg.value, 13);
 });

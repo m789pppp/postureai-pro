@@ -210,3 +210,17 @@ A second, independent synthetic subject built in OpenSim 4.6 (`validation/opensi
 **Still weak on this fixture:** head down 15° (camp 33%, shipped 44% via the anatomy-biased proxy), chin poke (44%), rounded shoulders (0%). Head-tilt noise at the 3° mild threshold shows in 2 of 18 cases.
 
 `?exp=camp` now also turns on `tiltguard` and `slump`. New checks: `npm run test:opensim` (6 replay checks + 9 slump-model checks).
+
+## 2026-12-12: core detection fixes (branch `fix/core-detection`)
+
+Asked for by the tester: head readings still wrong, the card calibration not used by the readings, the page freezing from the start of a session, the skeleton looking dead, the neck rule.
+
+- **Freeze at session start.** The face model was created inside the first frames of every session, on the main thread, and its first inference compiled GPU shaders there too. It now loads once with the pose model and both run one warm-up inference while the app loads (`visionClient.js`, `liveEnhancer.js` `faceTask`).
+- **Page frozen during a session.** With inference on the main thread the loop still asked for 20 analyses/s; at 80–200 ms per analysis nothing was left to paint. `frameBudget.js` measures the real cost and spaces analyses so they block the page at most 40 % of the time (validation captures keep the fixed rate).
+- **Skeleton.** It was drawn only on analysed frames (3–5 a second on the tester's laptop) and drew lines to hips out of frame, because `_buildLmsRefs` dropped `visibility`. It is now redrawn every animation frame, gliding to the newest analysed position (`overlayMotion.js`), and hidden points are skipped. With face blur on it is drawn as before.
+- **Head pitch.** For everyone calibrated on this camera, looking down/up now comes from the face model's 3-D pose against the measured neutral (it was the landmark proxy unless `head3d` was on). The uncalibrated learned neutral stays behind `head3d`.
+- **Card in the readings.** The card-on-face check's gain (r ≥ 0.9) now corrects every head-pitch reading, the engine's included (it only reached the HUD behind `headcard`). A neutral calibrated on another camera is no longer used.
+- **Bands.** 3-D head pitch: mild 15°, moderate 20° (RULA neck 3), severe 25° (ISO 11226 / EN 1005-4 neck flexion limit); was 20/30/40. Score v2: neck flexion from neutral is green ≤ 15°, yellow 15–25°, red > 25°; the 25–85° yellow band now applies only to head inclination against gravity (card read the desk).
+- **On for everyone:** `sevlabel`, `edge`, `fhpguard`, `tiltguard` (`DEFAULT_ON`; `?exp=none` gives the old engine).
+- **Not changed:** forward head from iris + card focal stays out of the engine score (iris distance noise of a few % is ±2 cm at desk distance, against 3/7 cm thresholds); RTMW-x fusion unchanged (it loads only with WebGPU and a fast network, and has shown no measured gain over MediaPipe alone).
+- Not verified on a real camera or person in this round; checked with the synthetic subject, the OpenSim fixture, unit tests and the build.

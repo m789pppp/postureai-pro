@@ -101,7 +101,10 @@ import { APIChangelog }   from "./APIChangelog.jsx";
 import EmbedWidget        from "./EmbedWidget.jsx";
 // Live precision layer: RTMW-x + Face Landmarker fusion, iris distance, exposure, confidence.
 import { createLiveEnhancer } from "./features/analysis/liveEnhancer.js";
-import { createVisionClient } from "./features/analysis/visionClient.js";
+import { createVisionClient, createMainThreadFace } from "./features/analysis/visionClient.js";
+import { createFrameBudget } from "./features/analysis/frameBudget.js";
+import { easePoints, overlayIsStale } from "./features/analysis/overlayMotion.js";
+import { deriveMonitoringState, monitoringLabel, monitoringTone } from "./features/analysis/monitoringState.js";
 import { createRateController } from "./features/analysis/analysisRate.js";
 import { pipelineId } from "./features/analysis/pipelineInfo.js";
 import { experimentEnabled, activeExperiments } from "./features/analysis/experiments.js";
@@ -130,7 +133,7 @@ const EXP_SLUMP = experimentEnabled("slump");
 const EXP_TILTGUARD = experimentEnabled("tiltguard");
 if (EXP_DIAG) diagInstall();
 import PrecisionHud from "./features/analysis/PrecisionHud.jsx";
-import { buildLiveMeasurements, measurementValues } from "./features/analysis/liveMeasurements.js";
+import { buildLiveMeasurements, measurementValues, measurementRefs } from "./features/analysis/liveMeasurements.js";
 import { createScoreV2, SCORE_VERSION } from "./features/analysis/scoreV2.js";
 import { createSetupCheck, SETUP_WINDOW_S } from "./features/analysis/setupCheck.js";
 import { createSessionRecorder, researchModeOn } from "./features/analysis/sessionRecorder.js";
@@ -183,7 +186,8 @@ function msgArFor(causeKey, res) {
     case "round":   return `كتافك لقدام — افتح صدرك وقرّب لوحي كتفك`;
     case "tilt":    return `راسك مايلة ${v("head_tilt")}° — راجع ارتفاع الكرسي`;
     case "sh":      return `فرق في مستوى الكتفين ${v("shoulder_level")}° — اظبط مساند الذراع`;
-    case "yaw":     return `الرأس مائل ${Math.abs(v("head_yaw") || 0)}° — واجه الشاشة مباشرة`;
+    // head_yaw value is signed, + = turned toward the subject's own left (postureEngine estimateHeadYaw)
+    case "yaw":     return `راسك لافة ${Math.abs(v("head_yaw") || 0)}° ناحية ${(m.head_yaw?.value ?? 0) > 0 ? "الشمال" : "اليمين"} — واجه الشاشة`;
     case "dist":    return `المسافة ${v("screen_distance")}سم — اظبط بعدك عن الشاشة`;
     case "elbow":   return `زاوية الكوع ${v("elbow_angle")}° — اظبط ارتفاع الكيبورد`;
     case "mon":     return `ارتفاع الشاشة مش مظبوط — خلي أعلى الشاشة عند مستوى عينيك`;
@@ -382,7 +386,10 @@ function analyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,
 
 function _buildLmsRefs(lms,W,H){
   if(!lms||lms.length<25) return {};
-  const g=i=>lms[i], px=i=>({x:g(i).x,y:g(i).y});
+  // visibility is kept: drawFront skips a point the model cannot see. It was dropped here,
+  // so every point counted as visible and the skeleton drew lines to hips that were
+  // out of frame (a laptop user's hips almost always are).
+  const g=i=>lms[i], px=i=>({x:g(i).x,y:g(i).y,visibility:g(i).visibility});
   const lSh=px(11),rSh=px(12),lEar=px(7),rEar=px(8),lEye=px(2),rEye=px(5),lHip=px(23),rHip=px(24);
   return{lSh,rSh,lEar,rEar,lEye,rEye,
     midSh:{x:(lSh.x+rSh.x)/2,y:(lSh.y+rSh.y)/2},
@@ -2852,6 +2859,27 @@ export default function App(){
   const enhancerRef     = useRef(null);   // live precision layer (second model + exposure)
   const rateRef         = useRef(null);   // adaptive analysis rate (analysisRate.js)
   const analysisIntervalRef = useRef(50); // ms between analyses: 50 while moving, slower once still
+  // Main-thread time budget for analysis (frameBudget.js): spaces analyses so pose + face
+  // inference never take more than 40 % of the time, so the page keeps painting and answering.
+  const budgetRef = useRef(null);
+  const tickStartRef = useRef(0);
+  // Skeleton drawn on every animation frame, gliding to the newest analysed position
+  // (overlayMotion.js), so it moves smoothly at any analysis rate. overlayRef holds what
+  // the last analysis drew (null when it drew nothing), shownRef the points on screen now.
+  const overlayRef = useRef(null);
+  const shownRef = useRef({ lms: null, t: 0 });
+  const paintOverlay = useCallback(now => {
+    const o = overlayRef.current, ov = ovRef.current;
+    if (!o || o.blur || !ov || ov.width !== o.W || ov.height !== o.H) return;
+    // no fresh analysis for a while: take the skeleton off instead of showing an old one as live
+    if (overlayIsStale(o.at, now)) { overlayRef.current = null; ov.getContext("2d").clearRect(0, 0, o.W, o.H); return; }
+    const sh = shownRef.current;
+    const lms = easePoints(sh.lms, o.res.lms, now - sh.t);
+    shownRef.current = { lms, t: now };
+    const c = ov.getContext("2d");
+    c.clearRect(0, 0, o.W, o.H);
+    drawFront(c, { ...o.res, lms }, o.W, o.H, o.isAr, o.opts);
+  }, []);
   const pipelineRef     = useRef(null);   // id of the models that produced the current reading
   // Score v2 (ISO 11226 exposure, from liveMeasurements). Behind the "scorev2" experiment
   // (?exp=scorev2) until it is checked on real people: the head3d experiment showed that a
@@ -3516,6 +3544,9 @@ export default function App(){
         // `face` is the worker's face detector, handed to the precision
         // layer so it does not load a second runtime on the main thread.
         client.pose.faceDetector=client.face;
+        // Main thread: load and warm up the face model now, once, instead of inside the
+        // first frames of every live session (where it froze the camera view).
+        if(client.mode==="main") client.pose.faceTask=createMainThreadFace();
         mpRef.current=client.pose;window.__mpPose=client.pose;setMpStatus("ready");
         if(client.source!=="self-hosted"){
           console.warn("[mediapipe] loaded from the CDN — the self-hosted assets in public/mediapipe are missing. Run `npm run build` (or scripts/fetch-mediapipe.mjs) so filtered networks still work.");
@@ -3563,6 +3594,7 @@ export default function App(){
     // is imperceptible for posture (a slow-changing signal).
     const _nowTs = performance.now();
     if (_nowTs - lastAnalysisTsRef.current < 50) { // ~20fps ceiling
+      paintOverlay(_nowTs);
       rafRef.current = requestAnimationFrame(runLoop);
       return;
     }
@@ -3570,6 +3602,7 @@ export default function App(){
     // move, slower once they have been still for a couple of seconds —
     // see analysisRate.js and the update further down.
     if (_nowTs - lastAnalysisTsRef.current < analysisIntervalRef.current) {
+      paintOverlay(_nowTs);
       rafRef.current = requestAnimationFrame(runLoop);
       return;
     }
@@ -3582,9 +3615,11 @@ export default function App(){
     // every tick that has no new result. Ask again on the next animation
     // frame (un-throttled: the call costs nothing).
     let _det=null;
+    tickStartRef.current=performance.now();
     if(mpRef.current){
       try{ _det=mpRef.current.detectForVideo(vid,performance.now()); }catch{ _det=null; } // a throw is re-raised below, inside the loop's own try
       if(_det?.pending){
+        paintOverlay(_nowTs);
         lastAnalysisTsRef.current=0;
         rafRef.current=requestAnimationFrame(runLoop);
         return;
@@ -3593,6 +3628,7 @@ export default function App(){
 
     ov.width=W;ov.height=H;
     const ctx=ov.getContext("2d");ctx.clearRect(0,0,W,H);
+    overlayRef.current=null;   // set again below only if this analysis draws a skeleton
 
     // ── Lighting quality check ─────────────────────────────────────
     // MediaPipe's own landmark "visibility" is the model's internal
@@ -3630,6 +3666,10 @@ export default function App(){
         // EXPERIMENT "adaptive": measured on a photograph only. Off by default: a
         // fixed 20 analyses/s, as before.
         analysisIntervalRef.current = (!EXP_ADAPTIVE || clinicalSinkRef.current) ? 50 : rateRef.current.update(det.landmarks?.[0]||null,_nowTs);
+        // On the main thread, never ask for more analyses than this device can run while
+        // leaving the page time to paint (validation captures keep their fixed rate).
+        if(budgetRef.current && !clinicalSinkRef.current && mpRef.current?.info?.mode!=="worker")
+          analysisIntervalRef.current=Math.max(analysisIntervalRef.current,budgetRef.current.intervalMs);
         mpRef.current.setMinInterval?.(analysisIntervalRef.current);
         if(det.landmarks?.length>0){
           window.__frameHadLandmarksOnce=true;
@@ -3689,7 +3729,7 @@ export default function App(){
             }
           }
           // 3-model fusion (MediaPipe + RTMW-x, motion-compensated) before smoothing
-          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
+          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,faceTask:mpRef.current?.faceTask||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
           let fusedLms=rawLms;
           try{ fusedLms=enhancerRef.current.fuse(rawLms,vidRef.current,W,H,performance.now()); }catch(e){ fusedLms=rawLms; }
           const lms=lmSmootherRef.current.smooth(fusedLms);
@@ -3700,14 +3740,19 @@ export default function App(){
           // EXPERIMENT "head3d" — off unless switched on per device (experiments.js).
           // It went to everyone once and real sessions got worse, so until it is
           // proven on people the engine scores head pitch as it did before.
-          const headPose=HEAD3D?(enhancerRef.current?.headPitch?.(performance.now())??null):null;
-          const engineExt=(HEAD3D||EXP_EDGE||EXP_FHPGUARD||EXP_TRUNKLEAN||EXP_MODCAP||EXP_TILTGUARD)?{...(HEAD3D?{head:headPose,moderateCap:true}:{}),...(EXP_EDGE?{edgeGuard:true}:{}),...(EXP_FHPGUARD?{fhpGuard:true}:{}),...(EXP_TRUNKLEAN?{trunkLean:true}:{}),...(EXP_MODCAP?{moderateCap:true}:{}),...(EXP_TILTGUARD?{tiltGuard:true}:{})}:null;
+          // Since 2026-12-12 the 3-D head pitch is also used for everyone who calibrated on
+          // this camera: their neutral is measured, not learned from the first seconds (the
+          // part that went wrong when it went to everyone), and the landmark proxy misses
+          // looking up and reads a 30° nod as ~10° (camp R3; OpenSim fixture).
+          const head3dOn=HEAD3D||(Number.isFinite(effCalib?.head_pose_neutral?.pitch)&&!effCalib?.camera_mismatch);
+          const headPose=head3dOn?(enhancerRef.current?.headPitch?.(performance.now())??null):null;
+          const engineExt=(head3dOn||HEAD3D||EXP_EDGE||EXP_FHPGUARD||EXP_TRUNKLEAN||EXP_MODCAP||EXP_TILTGUARD)?{...(head3dOn&&!HEAD3D&&headPose?{head:headPose}:{}),...(HEAD3D?{head:headPose,moderateCap:true}:{}),...(EXP_EDGE?{edgeGuard:true}:{}),...(EXP_FHPGUARD?{fhpGuard:true}:{}),...(EXP_TRUNKLEAN?{trunkLean:true}:{}),...(EXP_MODCAP?{moderateCap:true}:{}),...(EXP_TILTGUARD?{tiltGuard:true}:{})}:null;
           const rawResult=analyzeMP(lms,W,H,mode,effCalib?.distCalibFactor,sessRef.current,effCalib?.knownDistCm,effCalib,engineExt); // Side mode removed app-wide
           if(rawResult) rawResult.pipeline=pipelineRef.current; // which models produced this reading (one frame behind)
           // Live precision layer: runs beside the engine; it only replaces the distance
           // when this camera was calibrated with a measured distance (iris + real focal).
           try{
-            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
+            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,faceTask:mpRef.current?.faceTask||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
             else enhancerRef.current.setCalibration(effCalib);
             const prec=enhancerRef.current.process(vidRef.current,lms,W,H,performance.now(),lastAnalRef.current?.overall??null);
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
@@ -3736,7 +3781,7 @@ export default function App(){
               // ISO 11226: a non-neutral head posture held 5+ minutes → suggest a movement break (once per hold).
               if(useScoreV2 && v2.holdSec>=300 && !holdBreakShownRef.current){ holdBreakShownRef.current=true; startTransition(()=>setHoldBreak(Math.round(v2.holdSec/60))); }
               if(v2.holdSec===0) holdBreakShownRef.current=false;
-              recorderRef.current?.push(performance.now(), measurementValues(ms), v2);
+              recorderRef.current?.push(performance.now(), measurementValues(ms), v2, measurementRefs(ms));
               // v2 drives the displayed score once it has a few seconds of valid frames;
               // until then (face model still loading) the old score is shown rather than nothing.
               if(useScoreV2 && v2.liveScore!=null && v2.validSec>=5){
@@ -3746,6 +3791,8 @@ export default function App(){
               }
             }
             if(++precTickRef.current%6===0) startTransition(()=>setPrecision({ ...prec, v2: rawResult?.v2 }));
+            if(!budgetRef.current) budgetRef.current=createFrameBudget();
+            budgetRef.current.push(performance.now()-tickStartRef.current);
           }catch(e){ /* precision layer must never break the main loop */ }
           // Study panel reads after the precision layer, so the score v2 measurements are in it.
           clinicalSinkRef.current?.(lms,W,H,rawResult);
@@ -3908,7 +3955,15 @@ export default function App(){
               }
             }
             const _drawOpts={skeleton:showSkeleton,angles:showAngles};
-            drawFront(ctx,finalResult,W,H,isAr,_drawOpts); // Side mode removed app-wide
+            {
+              const _t=performance.now(), _sh=shownRef.current;
+              const _lms=faceBlur?finalResult.lms:easePoints(_sh.lms,finalResult.lms,_t-_sh.t);
+              shownRef.current={lms:_lms,t:_t};
+              // with face blur on, the overlay is only redrawn on analysed frames (the blur
+              // patch is drawn from the video there), exactly as before
+              overlayRef.current={res:finalResult,W,H,isAr,opts:_drawOpts,blur:!!faceBlur,at:_t};
+              drawFront(ctx,{...finalResult,lms:_lms},W,H,isAr,_drawOpts); // Side mode removed app-wide
+            }
             const now=Date.now();
 
             // Session-level pattern tracking (creep, chronic asymmetry, experimental breathing)
@@ -4392,7 +4447,7 @@ export default function App(){
     // the dep array — a rAF loop keeps the closure it was scheduled with, and
     // the effect below rebinds it on a new identity. Without them, changing
     // sensitivity mid-session would silently do nothing until the next session.
-  },[mode,tier,sessionId,sound,t,calibData,effCalib,pushScore,checkCustomAlertRules,mpStatus,faceBlur,showSkeleton,showAngles,
+  },[mode,tier,sessionId,sound,t,calibData,effCalib,pushScore,checkCustomAlertRules,mpStatus,faceBlur,showSkeleton,showAngles,paintOverlay,
      SENS.gate,SENS.dwellMs,SENS.base,SENS.mildBeeps,desktopNotifs]);
 
   // Keep the analysis loop bound to the latest state. runLoop is a useCallback
@@ -8070,6 +8125,21 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   {label}
                 </div>
               );
+              // One state for the whole page (monitoringState.js): the pill used to say
+              // "Live" with a green dot while nobody was being measured, the model was
+              // still loading, or analysis had stalled.
+              const ms = deriveMonitoringState({
+                cameraStatus, modelStatus: mpStatus, active: camActive,
+                preview: previewPhase==="preview"||previewPhase==="countdown"||startingSession,
+                reopening: camActive && resumingCam, paused: camActive && isPaused,
+                calibrating: showCalibWizard, completed: !camActive && !!sessionResult,
+                backendDown, personAbsent, qualityReason: analysis?.qualityReason || null,
+                analysisAgeMs: overlayRef.current?.at != null ? performance.now() - overlayRef.current.at : null,
+                posture: precision?.posture ?? null,
+                calibrationNudge: calibNudge && !calibData,
+              });
+              const TONE_DOT = {ok:"#4FAE8E",info:"#60a5fa",warn:"#D6A24C",alert:"#E0794F",error:"#C6604F",muted:"#94a3b8"};
+              const msDot = TONE_DOT[monitoringTone(ms)];
               if(cameraStatus==="requesting") return pill("#D6A24C",isAr?"جاري الفتح...":"Opening...");
               if(cameraStatus==="denied")     return pill("#C6604F",isAr?"مرفوضة — اضغط سماح":"Denied — Allow camera");
               // #17: no-device pill removed — the Start Analysis button below already
@@ -8081,7 +8151,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               const clock = `${Math.floor(sessionTime/60)}:${String(sessionTime%60).padStart(2,"0")}`;
               if(camActive && resumingCam) return pill("#D6A24C", isAr?`جاري إعادة الفتح · ${clock}`:`Reopening · ${clock}`);
               if(camActive && isPaused)    return pill("#8B93A7", isAr?`متوقفة · الكاميرا مقفولة · ${clock}`:`Paused · camera off · ${clock}`);
-              if(cameraStatus==="ready"&&camActive) return pill("#4FAE8E",`${M_?.label||""} · Live · ${clock}`);
+              if(cameraStatus==="ready"&&camActive) return pill(msDot,`${monitoringLabel(ms,isAr)} · ${clock}`);
               // cameraStatus reaches "ready" as soon as getUserMedia resolves,
               // which happens during the framing/preview step — well before
               // camActive flips true on "Start session now". That whole

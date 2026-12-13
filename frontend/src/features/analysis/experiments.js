@@ -1,7 +1,7 @@
 /**
  * experiments.js — switches for changes that are not yet proven on real people.
  *
- * Anything behind a switch is OFF for every user unless they turn it on themselves, by
+ * Anything behind a switch is OFF for every user (except DEFAULT_ON below) unless they turn it on themselves, by
  * adding ?exp=name1,name2 to the address once (it is remembered on that device) or
  * ?exp=off to clear it. This exists because scoring changes that passed every synthetic
  * test still made real sessions worse, and they had gone straight to everyone.
@@ -37,13 +37,29 @@
  */
 const KEY = "posmoz_exp";
 
+/**
+ * Switches that are now ON for everyone (2026-12-12). Each one can only take a wrong
+ * reading away or make a label agree with the engine; none adds a new alert:
+ *   sevlabel  rows and headline follow the engine's severity (no "High" row with "Excellent")
+ *   edge      a shoulder pinned to the bottom border is unmeasured, not a false shrug
+ *   fhpguard  a forward head past 15 cm is unmeasured, not a Critical alert
+ *   tiltguard a head tilt no longer reads as a one-sided shrug
+ * A device can still turn one off with ?exp=no-<name>, or all of them with ?exp=none
+ * (the engine exactly as before). ?exp=off clears the device's own switches only.
+ */
+export const DEFAULT_ON = Object.freeze(["sevlabel", "edge", "fhpguard", "tiltguard"]);
+
 /** Pure: which experiments a query string and a stored value turn on. */
-export function parseExperiments(search, stored) {
+export function parseExperiments(search, stored, defaults = DEFAULT_ON) {
   const q = new URLSearchParams(search || "").get("exp");
   const raw = q != null ? q : (stored || "");
-  if (raw.trim().toLowerCase() === "off") return [];
-  const names = raw.split(",").map(s => s.trim().toLowerCase()).filter(s => /^[a-z0-9_-]{1,24}$/.test(s));
-  return [...new Set(names.flatMap(n => PRESETS[n] || [n]))];
+  const word = raw.trim().toLowerCase();
+  if (word === "none") return [];
+  const names = word === "off" ? [] : raw.split(",").map(s => s.trim().toLowerCase()).filter(s => /^[a-z0-9_-]{1,24}$/.test(s));
+  if (names.includes("none")) return [...new Set(names.filter(n => n !== "none").flatMap(n => PRESETS[n] || [n]))].filter(n => !n.startsWith("no-"));
+  const off = new Set(names.filter(n => n.startsWith("no-")).map(n => n.slice(3)));
+  const on = [...defaults, ...names.filter(n => !n.startsWith("no-")).flatMap(n => PRESETS[n] || [n])];
+  return [...new Set(on)].filter(n => !off.has(n));
 }
 
 /**
@@ -61,7 +77,9 @@ function active() {
   try { stored = localStorage.getItem(KEY) || ""; } catch { /* private mode */ }
   const search = typeof location !== "undefined" ? location.search : "";
   memo = parseExperiments(search, stored);
-  try { if (new URLSearchParams(search).get("exp") != null) localStorage.setItem(KEY, memo.join(",")); } catch { /* ignore */ }
+  // Store what the address asked for, not the result: the defaults are code, and a device
+  // must follow them when they change rather than keep the list it was given once.
+  try { const q = new URLSearchParams(search).get("exp"); if (q != null) localStorage.setItem(KEY, q); } catch { /* ignore */ }
   return memo;
 }
 

@@ -1013,7 +1013,14 @@ export function resetProportions() {
  * Uses nose offset relative to eye midpoint, cross-checked with
  * ear-to-nose distance ratio when ears are visible.
  *
- * @returns {number} degrees (+= turned right, -= turned left)
+ * @returns {number} degrees, + = the subject turned to THEIR LEFT, − = to their right.
+ *   The frame is the raw, unmirrored camera image, where the subject's left is at
+ *   higher x, so a turn to the left moves the nose toward +x. (This comment used to
+ *   say "+ = turned right", and the yaw alert followed it, telling a user who turned
+ *   left that they had turned right. The synthetic subject, whose anatomical left is
+ *   at +x exactly as in the camera image, reads +25° for a 25° turn to the left.)
+ *   head_yaw_deg in measurementsForExport() is published with the contract's sign
+ *   (+ = toward the subject's right).
  */
 function estimateHeadYaw(lms, W, H) {
   // Two call sites read this per frame (analyzeHeadYawModule and analyzeMP).
@@ -2344,13 +2351,18 @@ function analyzeElbow(lms, W, H) {
 
 // Head pitch from the face model, in true degrees from the user's neutral.
 // RULA scores the neck 1 below 10 deg of flexion, 2 from 10 to 20, 3 above 20,
-// and any extension 4. The reading here is relative to the user's own neutral,
-// which already contains their normal downward gaze at the screen (OSHA
-// recommends the screen centre 15-20 deg below eye level). So the first 10 deg
-// of looking further down cost nothing, the score then falls to 75 at 20 deg
-// and 30 at 40 deg, and severity (and the alert) starts at 20 deg. Looking UP
-// counts double, following RULA's treatment of extension.
-const HEAD_PITCH_3D = { free: 10, ok: 10, bad: 30, sev: { mild: 20, moderate: 30, severe: 40 }, upFactor: 2 };
+// and any extension 4 (McAtamney & Corlett 1993). ISO 11226 / EN 1005-4 rate
+// neck flexion (head relative to the trunk) above 25 deg as "not recommended"
+// for a static posture. The reading here is relative to the user's own neutral,
+// which already contains their normal downward gaze at the screen, and the trunk
+// of a seated laptop user stays close to upright, so it is close to neck flexion.
+// So: the first 10 deg cost nothing (measurement noise and normal reading), the
+// score falls to 75 at 20 deg and 30 at 25 deg; severity is mild from 15, moderate
+// from 20 (RULA 3) and severe from 25 (ISO limit). The alert starts at mild and,
+// like every alert, only after the posture is held (dwell). Until 2026-12 the
+// bands were 20/30/40, so a head held 30 deg down, past the ISO limit, read only
+// "moderate". Looking UP counts double, following RULA's treatment of extension.
+const HEAD_PITCH_3D = { free: 10, ok: 10, bad: 15, sev: { mild: 15, moderate: 20, severe: 25 }, upFactor: 2 };
 
 /**
  * @param {object|null} head  { pitchDeg, neutralDeg } from the face model:
@@ -2574,7 +2586,7 @@ function buildAlerts(modules, distCm, lo, hi, nowMs = Date.now()) {
         `⚠️ Leaning ${(spine.signedAngle ?? spine.angle) > 0 ? "right" : "left"} ${spine.angle}° — sit centered, weight even on both hips`, imp("spine", spine)),
     add("spine_mid", spine.reliable && Math.abs(spine.signedAngle ?? spine.angle) > 10 && Math.abs(spine.signedAngle ?? spine.angle) <= 18,
         `Leaning ${(spine.signedAngle ?? spine.angle) > 0 ? "right" : "left"} ${spine.angle}° — engage core, sit centered`, imp("spine", spine)),
-    add("yaw",       yaw.reliable && yaw.absAngle > 18,           `Head turned ${yaw.absAngle}° ${yaw.angle > 0 ? "right" : "left"} — face monitor`, imp("yaw", yaw)),
+    add("yaw",       yaw.reliable && yaw.absAngle > 18,           `Head turned ${yaw.absAngle}° ${yaw.angle > 0 ? "left" : "right"} — face monitor`, imp("yaw", yaw)),
     add("dist_cl",   distCm < lo - 10,                            `⚠️ Very close (${distCm}cm) — move back to ${lo}–${hi}cm`, imp("distance", distance)),
     add("dist_c",    distCm < lo && distCm >= lo - 10,            `Too close (${distCm}cm) — ideal ${lo}–${hi}cm`, imp("distance", distance)),
     add("dist_f",    distCm > hi + 15,                            `Too far (${distCm}cm) — ideal ${lo}–${hi}cm`, imp("distance", distance)),
@@ -2674,7 +2686,8 @@ function buildMeasurements({ neck, headTilt, shoulder, spine, yaw, trunkRot, elb
     head_tilt_deg:       m(headTilt, headTilt?.angleRaw, headTilt?.signedRaw, "deg", "2d_image_plane"),
     shoulder_tilt_deg:   m(shoulder, shoulder?.angleRaw, shoulder?.signedRaw, "deg", "2d_image_plane"),
     spine_lateral_deg:   m(spine,    spine?.angleRaw,    spine?.signedRaw,    "deg", "2d_image_plane"),
-    head_yaw_deg:        m(yaw,      yaw?.absAngle,      yaw?.angle,          "deg", yaw?.usedDepth ? "estimated_depth" : "nose_offset_estimate"),
+    // the engine's yaw is + = subject's left; the contract's head_yaw_deg is + = subject's right
+    head_yaw_deg:        m(yaw,      yaw?.absAngle,      Number.isFinite(yaw?.angle) ? -yaw.angle : yaw?.angle, "deg", yaw?.usedDepth ? "estimated_depth" : "nose_offset_estimate"),
     trunk_rotation_deg:  m(trunkRot, trunkRot?.angleRaw, trunkRot?.angleRaw,  "deg", "foreshortening_estimate"),
     elbow_included_deg:  m(elbow,    elbow?.angle,       elbow?.angle,        "deg", "estimated_depth"),
     forward_head_cm:     m(fhp,      fhp?.distCm,        fhp?.distCm,         "cm",  "estimated_depth"),
