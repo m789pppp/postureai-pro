@@ -9,7 +9,8 @@
     "test:rules": "npm --prefix tests/rules install --silent && npm --prefix tests/rules test",
     "preflight": "node scripts/preflight.mjs",
     "probe:routes": "node scripts/probe-routes.mjs",
-    "test:guard": "node api/_lib/routerGuard.test.mjs"
+    "test:guard": "node api/_lib/routerGuard.test.mjs",
+    "test:cairo": "node api/_lib/cairoClock.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "^12.2.0"

@@ -36,7 +36,7 @@ const FEATURES = [
     // not measured against anything. No validation study exists. Describes the
     // method instead, which is genuinely differentiating on its own.
     desc:"MediaPipe Pose tracks 33 body landmarks in the browser and derives 13 posture metrics — neck, shoulder, trunk and forward-head geometry — frame by frame. Runs entirely on-device; no video ever leaves the machine.",
-    specs:[["Body landmarks","33 (MediaPipe Pose)"],["Posture metrics","13 per frame"],["Analysis rate","~20 fps on-device"],["Camera required","Any webcam"]],
+    specs:[["Body landmarks","33 (MediaPipe Pose)"],["Posture metrics","13 per frame"],["Analysis","Live, on-device"],["Camera required","Any webcam"]],
     bullets:["Forward head posture detection (Hansraj 2014)","Shoulder asymmetry & neck tilt","OSHA-compliant elbow angle monitoring","Fatigue curve scoring (Richter 2011)"],
   },
   {
@@ -167,7 +167,7 @@ export default function ProductPage() {
       <div style={{ background:T.bg1, borderTop:"1px solid rgba(148,163,184,.06)", borderBottom:"1px solid rgba(148,163,184,.06)" }}>
         <div className="pp-wrap">
           <div className="pp-stats-bar">
-            {[["33","Body landmarks"],["13","Posture metrics"],["~20 fps","On-device analysis"],["0 bytes","Video stored"]].map(([val,label],i,arr)=>(
+            {[["33","Body landmarks"],["13","Posture metrics"],["Live","On-device analysis"],["0 bytes","Video stored"]].map(([val,label],i,arr)=>(
               <div key={label} style={{
                 padding:"28px 0", textAlign:"center",
                 borderRight: i<arr.length-1 ? "1px solid rgba(148,163,184,.06)" : "none",
