@@ -6222,7 +6222,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
     // enterprise / landing fall through to AuthPage with hash preserved
   }
 
-  if(!user)return(
+  // A demo visitor has no account and goes straight to the live page (demo dashboard).
+  if(!user && !(window.__demoMode && page==="live"))return(
     <ErrorBoundary>
       <AuthPage
         darkMode={darkMode} setDarkMode={setDarkMode}
