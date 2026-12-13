@@ -5975,13 +5975,11 @@ async function downloadPDF(sessionOverride, isClinical=false){
     <ErrorBoundary>
       <DemoDashboard isAr={isAr}
         onStartSession={()=>{
-          // The live page requires an authenticated user (see the guard further
-          // down: `page==="live" && (!user||!profile)` returns null). A demo
-          // visitor has neither, so sending them there rendered a blank page
-          // while startCamera() went on to open the camera against a <video>
-          // that was never mounted — white screen, camera light on, no controls.
-          // Route them to sign-up instead of a dead end.
-          if(!user||!profile){ setPage("auth"); return; }
+          // The demo promises "live posture tracking from your camera, no signup", but this
+          // used to send every visitor without an account to the sign-in page, because the
+          // live page's guard returned null for a missing user. The guard now lets a demo
+          // session through (see below), so the visitor gets the real live page; the result
+          // is saved to this device only (DemoMode.js), never to an account.
           window.__demoMode=true; setPage("live"); setTimeout(()=>startCamera(),200);
         }}
         onExit={()=>clearDemoOnExit(setPage)}
@@ -6320,7 +6318,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
   if(page==="leaderboard")return <ErrorBoundary><Leaderboard {...shared} users={allUsers} onBack={()=>setPage("home")} lang={lang}/></ErrorBoundary>;
 
   // Guard: live page requires user + profile — prevent crash on #live URL before auth resolves
-  if(page==="live" && (!user || !profile)){
+  // A demo session (window.__demoMode, set by the demo dashboard) runs without an account.
+  if(page==="live" && (!user || !profile) && !window.__demoMode){
     // Don't setPage here — onAuthStateChanged will navigate correctly once auth resolves
     return null;
   }
