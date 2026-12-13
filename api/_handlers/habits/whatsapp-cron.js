@@ -1,13 +1,15 @@
 /**
  * POST /api/habits/whatsapp-cron
  * Called by Vercel Cron every hour — sends WhatsApp reminders to users
- * whose reminder_time matches the current hour (Egypt time, UTC+3).
+ * whose reminder_time matches the current hour (Cairo local time; Egypt is
+ * UTC+2 in winter and UTC+3 in summer, see api/_lib/cairoClock.js).
  *
  * Add to vercel.json:
  * "crons": [{ "path": "/api/habits/whatsapp-cron", "schedule": "0 * * * *" }]
  */
 import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { cairoClock } from "../../_lib/cairoClock.js";
 
 function getAdmin() {
   if (!getApps().length) {
@@ -44,11 +46,12 @@ export default async function handler(req, res) {
 
   const db = getAdmin();
 
-  // Current hour/weekday in Cairo (UTC+3)
-  const cairoDate = new Date(Date.now() + 3 * 3600000);
-  const cairoHour = cairoDate.toISOString().slice(11, 16); // "09:00"
-  const cairoHourNum = cairoDate.getUTCHours();
-  const cairoWeekday = cairoDate.getUTCDay(); // 0=Sun..6=Sat, matches computeWeeklyForecast in PredictiveAI.jsx
+  // Current hour/weekday in Cairo. Was a fixed UTC+3, which sent every
+  // reminder an hour late during Egypt's winter time (UTC+2).
+  const now = cairoClock();
+  const cairoHour = now.hhmm;          // "09:00"
+  const cairoHourNum = now.hour;
+  const cairoWeekday = now.weekday;    // 0=Sun..6=Sat, matches computeWeeklyForecast in PredictiveAI.jsx
 
   const results = [];
 

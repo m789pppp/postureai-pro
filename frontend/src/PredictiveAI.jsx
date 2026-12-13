@@ -112,7 +112,7 @@ function computeWeeklyForecast(sessions) {
   // Date.getDay()/getHours(), i.e. the BROWSER's local timezone — correct
   // for "which day does this user's own schedule tend to go wrong". But
   // the delivery side (api/habits/whatsapp-cron.js) checks against a
-  // Cairo-fixed clock (UTC+3), not the user's own timezone. For a user
+  // Cairo clock (Africa/Cairo, UTC+2 in winter, UTC+3 in summer), not the user's own timezone. For a user
   // whose device is actually set to Cairo/similar (the large majority for
   // an Egypt/MENA product) these match. For a user traveling or with a
   // different device timezone, the reminder could fire a day off. Proper
