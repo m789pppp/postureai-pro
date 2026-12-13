@@ -9400,7 +9400,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
         </div>
 
         <div style={{padding:"10px 14px",fontSize:10,color:cs.muted,textAlign:"center"}}>
-          {isAr ? "☁ تم الحفظ · ⚡ مدعوم بالذكاء الاصطناعي" : "☁ Data saved · ⚡ AI powered"}
+          {window.__demoMode
+            ? (isAr ? "وضع تجريبي · النتائج محفوظة على الجهاز ده بس" : "Demo mode · results are saved on this device only")
+            : (isAr ? "☁ تم الحفظ · ⚡ مدعوم بالذكاء الاصطناعي" : "☁ Data saved · ⚡ AI powered")}
         </div>
       </div>
     </div>{/* end live page grid */}
