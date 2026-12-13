@@ -177,7 +177,7 @@ const TXT = {
 };
 
 export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorIrisMm = null, quick = null, carryPitch = null,
-  stream: extStream = null, embedded = false }) {
+  stream: extStream = null, embedded = false, onStepChange = null }) {
   // embedded: drawn inside the live page's camera panel (same place, same look as the
   // session), and with `stream` it uses the camera the session already opened instead
   // of opening a second one, so calibration → countdown → session is one continuous view.
@@ -198,6 +198,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const [cardState, setCardState] = useState(null);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  // tell the page where the calibration stands (calibrationState.js); null once closed
+  const stepCbRef = useRef(onStepChange); stepCbRef.current = onStepChange;
+  useEffect(() => { stepCbRef.current?.(step, !!error); }, [step, error]);
+  useEffect(() => () => stepCbRef.current?.(null, false), []);
 
   const videoRef = useRef(null), canvasRef = useRef(null), lumaCanvas = useRef(null), cardCanvas = useRef(null);
   const streamRef = useRef(null), poseRef = useRef(null), faceRef = useRef(null), rafRef = useRef(null);
@@ -236,6 +240,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
 
   // ── finish: robust baseline from the good frames ──────────────────────────
   const finish = useCallback(async () => {
+    stepCbRef.current?.("validating", false);
     const s = st.current;
     const frames = s.frames || [];
     if (frames.length < MIN_FRAMES) {
