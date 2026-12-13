@@ -28,7 +28,8 @@ const DEMO_TOKENS = {
   amber: "#f59e0b", red: "#ef4444",
 };
 
-function gradeColor(s) { return s >= 75 ? DEMO_TOKENS.green : s >= 50 ? DEMO_TOKENS.amber : DEMO_TOKENS.red; }
+// Same cut-offs as gradeLabel, so a "Good" session is never drawn in amber.
+function gradeColor(s) { return s >= 70 ? DEMO_TOKENS.green : s >= 50 ? DEMO_TOKENS.amber : DEMO_TOKENS.red; }
 function gradeLabel(s, ar) {
   return s >= 85 ? (ar ? "ممتاز" : "Excellent")
        : s >= 70 ? (ar ? "جيد" : "Good")
@@ -189,7 +190,9 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
           marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
           <div>
             <div style={{ fontSize: 12, color: DEMO_TOKENS.muted, fontWeight: 600 }}>
-              {isAr ? <>أهلاً يا <bdi>{profile?.name && profile.name !== "Guest" ? profile.name : "ضيف"}</bdi></> : `Hey, ${profile?.name || "Guest"}`}
+              {profile?.isShowcase
+                ? (isAr ? "حساب العرض بالبيانات التجريبية" : "Sample data account")
+                : isAr ? <>أهلاً يا <bdi>{profile?.name && profile.name !== "Guest" ? profile.name : "ضيف"}</bdi></> : `Hey, ${profile?.name || "Guest"}`}
             </div>
             <h1 style={{ fontSize: 24, fontWeight: 800, margin: "4px 0 0" }}>
               {isAr ? "لوحة العرض التجريبي" : "Demo Dashboard"}
