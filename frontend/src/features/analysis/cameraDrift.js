@@ -122,6 +122,11 @@ export function saveReferenceSignature(sig, meta = {}) {
   } catch { /* storage blocked */ }
 }
 
+/** Forget the reference (calibration reset). */
+export function clearReferenceSignature() {
+  try { localStorage.removeItem(STORE_KEY); } catch { /* storage unavailable */ }
+}
+
 export function loadReferenceSignature() {
   try {
     const o = JSON.parse(localStorage.getItem(STORE_KEY) || "null");

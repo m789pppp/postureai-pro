@@ -34,7 +34,14 @@ liveMeasurements.js / measurementContract.js ── one set of signed numbers in
   ▼
 scoreV2.js (behind `scorev2`) ── ISO 11226-style exposure zones
   ▼
+deviationTracker.js ── per metric, from frame timestamps: brief / temporary / sustained /
+  │                recovered / lost; unreliable frames and camera movement pause the clock
+  ▼
+regionScores.js ── head & neck, shoulders, trunk, pelvis (indicator); insufficient data
+  │                instead of a number; what this camera view can and cannot measure
+  ▼
 UI ── analysis state (throttled), overlay (drawFront + overlayMotion.js easing),
+      calibration chip (calibrationState.js), region panel,
       status pill (monitoringState.js), metric rows (reliable / learning / no view),
       alerts (dwell + severity cooldown + per-cause backoff + one channel per event),
       sessionRecorder.js (research mode)

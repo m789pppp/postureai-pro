@@ -105,6 +105,10 @@ import { createVisionClient, createMainThreadFace } from "./features/analysis/vi
 import { createFrameBudget } from "./features/analysis/frameBudget.js";
 import { easePoints, overlayIsStale } from "./features/analysis/overlayMotion.js";
 import { deriveMonitoringState, monitoringLabel, monitoringTone } from "./features/analysis/monitoringState.js";
+import { deriveCalibrationState, calibrationLabel, baselineIsPersonal } from "./features/analysis/calibrationState.js";
+import { createDeviationTracker } from "./features/analysis/deviationTracker.js";
+import { regionScores } from "./features/analysis/regionScores.js";
+import { clearReferenceSignature } from "./features/analysis/cameraDrift.js";
 import { createRateController } from "./features/analysis/analysisRate.js";
 import { pipelineId } from "./features/analysis/pipelineInfo.js";
 import { experimentEnabled, activeExperiments } from "./features/analysis/experiments.js";
@@ -1875,6 +1879,27 @@ function MFALoginChallenge({ user, profile, cs, lang, onVerified, onSignOut }) {
   );
 }
 
+// Names of the metrics the deviation tracker follows, for its messages and panel.
+const DEV_NAMES = {
+  monitor_height:["ميل الراس لفوق أو لتحت","Head up/down"], neck_lean:["ميل الراس على جنب","Head side lean"],
+  head_tilt:["ميل الراس","Head tilt"], head_yaw:["لف الراس","Head turn"], fhp_index:["الراس لقدام","Forward head"],
+  shoulder_level:["مستوى الكتفين","Shoulder level"], shoulder_elevation:["رفع الكتفين","Shoulder shrug"],
+  rounded_shoulders:["الكتفين لقدام","Rounded shoulders"], spine_lean:["ميل الجذع","Trunk side lean"],
+  torso_flexion:["انحناء لقدام","Forward slouch"], trunk_rotation:["لف الجذع","Trunk rotation"],
+};
+// Session totals from the deviation tracker, in whole seconds, only for metrics that
+// actually deviated. Stored with the session; numbers only.
+function devSummaryForSave(tracker){
+  if(!tracker) return {};
+  const out={};
+  for(const [k,v] of Object.entries(tracker.summary())){
+    if(v.deviatedMs<1000) continue;
+    out[k]={ deviated_s:Math.round(v.deviatedMs/1000), sustained_s:Math.round(v.sustainedMs/1000),
+      measured_s:Math.round(v.reliableMs/1000), episodes:v.episodes, sustained_episodes:v.sustainedEpisodes };
+  }
+  return out;
+}
+
 export default function App(){
   useLiveUICSS(); // one-time keyframe injection for the Live page's redesigned UI (LiveUI.jsx)
   const[user,setUser]=useState(null);
@@ -2404,6 +2429,10 @@ export default function App(){
     return { ...rest, camera: { ...calibData.camera, focal_source: "estimated", pitch_deg: undefined }, camera_mismatch: true };
   }, [calibData, camDeviceId]);
   const [calibStale, setCalibStale] = useState(false); // true when calibration >30 days old
+  // where the calibration wizard stands (calibrationState.js); step is null while it is closed
+  const [calibStep, setCalibStep] = useState({ step: null, error: false });
+  const onCalibStep = useCallback((step, error) => setCalibStep({ step, error }), []);
+  const [calibResetArmed, setCalibResetArmed] = useState(false);
   const [calibNudge, setCalibNudge] = useState(false);  // in-session nudge after 3 min without calib
   const [calibDrift, setCalibDrift] = useState(null);   // { pts, sessions } when drift detected
 
@@ -2890,6 +2919,12 @@ export default function App(){
   const recorderRef     = useRef(null);   // research mode: numbers only, never images
   const useScoreV2 = EXP_SCOREV2;
   const precTickRef     = useRef(0);
+  // posture deviations over time (deviationTracker.js): brief / temporary / sustained / recovered
+  const devTrackerRef   = useRef(null);
+  const devTickRef      = useRef(0);
+  const camMovedRef     = useRef(false);
+  const devMsgRef       = useRef({ recovered: 0, sustained: {} });
+  const [devActive, setDevActive] = useState([]);
   const [precision, setPrecision] = useState(null);
   useEffect(() => () => { enhancerRef.current?.close(); enhancerRef.current = null; }, []);
   const frameBufferRef  = useRef(null); // 60-frame aggregation buffer
@@ -2993,6 +3028,9 @@ export default function App(){
   // "Did you change place?" — read in the first seconds of each session (setupCheck.js)
   const setupCheckRef = useRef(null), setupStartRef = useRef(0);
   const [setupChanged, setSetupChanged] = useState(null);
+  const calibState = useMemo(() => deriveCalibrationState({
+    wizardStep: calibStep.step, wizardError: calibStep.error, calib: effCalib, setupChanged: !!setupChanged, nowMs: Date.now(),
+  }), [calibStep, effCalib, setupChanged]);
   const resumeRef = useRef(null);                       // latest resumeSession
   const [quickCalib, setQuickCalib] = useState(null);   // { reasons } when it is the 5-second re-check
   function openCalibration(quick=null){
@@ -3790,6 +3828,7 @@ export default function App(){
                 rawResult.scoreVersion=SCORE_VERSION;
               }
             }
+            camMovedRef.current = !!prec?.camera?.moved;
             if(++precTickRef.current%6===0) startTransition(()=>setPrecision({ ...prec, v2: rawResult?.v2 }));
             if(!budgetRef.current) budgetRef.current=createFrameBudget();
             budgetRef.current.push(performance.now()-tickStartRef.current);
@@ -3932,7 +3971,7 @@ export default function App(){
               // of a good angle spiked it several points and it fell straight
               // back. `overall_raw` is kept for anything that genuinely wants
               // the instantaneous value.
-              const uiResult = { ...finalResult, overall: displayScore, overall_raw: finalResult.overall };
+              const uiResult = { ...finalResult, overall: displayScore, overall_raw: finalResult.overall, W, H };
               startTransition(()=>{ setHistory([...histRef.current]);setAnalysis(uiResult); });
             }
             // Privacy: pixelate the face first so the skeleton draws on top of it.
@@ -3986,6 +4025,30 @@ export default function App(){
               }
             }
 
+            // ── Posture over time: brief / temporary / sustained / recovered (deviationTracker.js) ──
+            if(!devTrackerRef.current) devTrackerRef.current=createDeviationTracker();
+            {
+              const _devNow=performance.now();
+              const _dev=devTrackerRef.current.update(_devNow, finalResult.metrics, { cameraMoved: camMovedRef.current });
+              if(++devTickRef.current%5===0) startTransition(()=>setDevActive(_dev.active));
+              const _dm=devMsgRef.current;
+              for(const ev of _dev.events){
+                // Recovery after a deviation that lasted: one calm line, at most once a minute,
+                // and never on top of a correction that was just shown.
+                if(ev.type==="recovered" && ev.phase!=="brief" && _devNow-_dm.recovered>60000 && _devNow-lastAlRef.current>8000){
+                  _dm.recovered=_devNow;
+                  const _rt=isAr?"وضعيتك بترجع لوضعك الطبيعي، كمّل كده":"Your posture is returning toward your baseline";
+                  setAlertMsg({text:_rt,type:"good"});
+                  setTimeout(()=>setAlertMsg(m=>m.type==="good"&&m.text===_rt?{text:"",type:"info"}:m),6000);
+                }
+                // Held for a minute: say how long, once per cause every 5 minutes.
+                if(ev.type==="sustained" && _devNow-(_dm.sustained[ev.key]||0)>300000 && _devNow-lastAlRef.current>8000){
+                  _dm.sustained[ev.key]=_devNow;
+                  const nm=DEV_NAMES[ev.key]?.[isAr?0:1]||ev.key;
+                  setAlertMsg({text:isAr?`${nm}: بقالك أكتر من دقيقة على نفس الوضع. غيّر وضعك بهدوء`:`${nm}: held for over a minute. Ease back toward your baseline`,type:"warn"});
+                }
+              }
+            }
             const gateScore=smoothed1||finalResult.overall;
             // REMOVED: "worst 3 moments" JPEG capture.
             //
@@ -4678,6 +4741,7 @@ export default function App(){
       setCamSuspended(false); setResumingCam(false);
       noBodyStreakRef.current = null; personAbsentShownRef.current = false; setPersonAbsent(false);
       hipsHintShownRef.current = false;
+      devTrackerRef.current = createDeviationTracker(); devMsgRef.current = { recovered: 0, sustained: {} }; setDevActive([]);
       stoppingRef.current = false; // clears stopCamera()'s reentrancy guard for this new session
       // Per-session counters. These were NOT reset here, and stopCamera didn't
       // reset them either (the only reset lived in a switchMode() that had no
@@ -4963,6 +5027,7 @@ export default function App(){
     const result={
       avg_score:avg,
       duration_s:dur,
+      deviations: devSummaryForSave(devTrackerRef.current),
       good_pct:gPct,
       alerts_count:acRef.current?.total||0,
       frames:totalRef.current||0,
@@ -5094,6 +5159,8 @@ export default function App(){
         score_curve:decimate(hist, 30),
         score_curve_span_s:dur,
         alert_causes: alRef.current.map(a=>({cause:a.cause||"posture",hour:a.time?.split(":")?.[0]||"0",severity:a.severity||"mild"})), // #9
+        // seconds each deviation lasted this session (deviationTracker.js); only metrics that deviated
+        deviation_summary: devSummaryForSave(devTrackerRef.current),
         metrics:la.metrics||{},
         // Score v2 summary: exposure by ISO 11226 zone, holding times, and the
         // measurement values of the last frame. Numbers only.
@@ -6573,7 +6640,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           }).catch(()=>{});
         }
       }}/></ErrorBoundary>}
-      {showCalibWizard&&<ErrorBoundary key="calibwizard"><CalibrationWizard uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null} cs={cs} lang={lang} onDone={d=>{
+      {showCalibWizard&&<ErrorBoundary key="calibwizard"><CalibrationWizard onStepChange={onCalibStep} uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null} cs={cs} lang={lang} onDone={d=>{
         // Attach the user's current avg score as baseline — drift detection
         // uses this to suggest recalibration when posture improves significantly.
         //
@@ -7251,7 +7318,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {(previewPhase==="calibrate" || showCalibWizard) && (
           <div style={isMobile?{}:{position:"relative",margin:"14px 16px 0",height:"min(78vh, 760px)",minHeight:460,borderRadius:14,overflow:"hidden"}}>
           <ErrorBoundary key="calibwizard-live">
-            <CalibrationWizard embedded={!isMobile} uid={profile?.uid}
+            <CalibrationWizard embedded={!isMobile} uid={profile?.uid} onStepChange={onCalibStep}
               stream={previewPhase==="calibrate" ? streamRef.current : null}
               priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null}
               quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null}
@@ -7325,9 +7392,11 @@ async function downloadPDF(sessionOverride, isClinical=false){
               <div style={{width:8,height:8,borderRadius:"50%",background:scoreTierColor(scoreStatus?.score??100),flexShrink:0,boxShadow:`0 0 6px ${scoreTierColor(scoreStatus?.score??100)}`}}/>
               <span style={{fontSize:11,color:scoreTierColor(scoreStatus?.score??100),fontWeight:600}}>
                 {isAr?`النتيجة ${scoreStatus?.score}/100 — ${scoreStatus?.grade}`:`Score ${scoreStatus?.score}/100 — ${scoreStatus?.grade}`}
-                {camActive&&calibData?.tolerances&&(
-                  <span style={{color:darkMode?"#34d399":"#15803d",fontWeight:500}}> · {isAr?"مُخصّص":"Personalised"}</span>
-                )}
+                {/* "Personalised" only when the calibration still fits this camera and setup;
+                    otherwise the score is against default values and says so. */}
+                {camActive&&(baselineIsPersonal(calibState)
+                  ? <span style={{color:darkMode?"#34d399":"#15803d",fontWeight:500}}> · {isAr?"مُخصّص":"Personalised"}</span>
+                  : <span style={{color:cs.muted,fontWeight:500}}> · {isAr?"تقديري":"Estimate"}</span>)}
               </span>
             </div>
             {/* paddingLeft was hardcoded — meant to indent this line under the
@@ -7339,17 +7408,31 @@ async function downloadPDF(sessionOverride, isClinical=false){
           </div>
         )}
 
-        {!(scoreStatus&&alertMsg.type!=="warn"&&alertMsg.type!=="bad")&&camActive&&calibData?.tolerances&&(
-          <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`,display:"flex",alignItems:"center",gap:8,background:"rgba(79,174,142,.05)"}}>
-            <span style={{fontSize:11,color:darkMode?"#34d399":"#15803d",fontWeight:700}}>✓</span>
-            <span style={{fontSize:11,color:darkMode?"#34d399":"#15803d",fontWeight:600}}>
-              {isAr?"التحليل مُخصّص لوضعيتك الطبيعية":"Analysis personalised to your natural posture"}
+        {/* Calibration state (calibrationState.js). This line used to say "personalised to your
+            natural posture" whenever any calibration existed, including one made on another
+            camera, in another place or more than 30 days ago. It now says which of the seven
+            states applies, and asks for a recalibration when the baseline no longer fits. */}
+        {camActive&&(()=>{
+          const ok=baselineIsPersonal(calibState);
+          const col=ok?(darkMode?"#34d399":"#15803d"):(darkMode?"#fcd34d":"#b45309");
+          return (
+          <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`,display:"flex",alignItems:"center",gap:8,
+            background:ok?"rgba(79,174,142,.05)":"rgba(214,162,76,.06)"}}>
+            <span style={{fontSize:11,color:col,fontWeight:700}}>{ok?"✓":"!"}</span>
+            <span style={{fontSize:11,color:col,fontWeight:600,flex:1}}>
+              {ok ? (isAr?"القراية متقاسة على وضعك الطبيعي":"Readings measured against your own baseline") : calibrationLabel(calibState,isAr)}
             </span>
-          </div>
-        )}
+            {!ok && (
+              <button className="liveui-focusable" onClick={()=>openCalibration()}
+                style={{fontSize:10.5,fontWeight:700,color:col,background:"transparent",border:`1px solid ${col}55`,borderRadius:6,padding:"3px 8px",cursor:"pointer"}}>
+                {calibState.state==="NOT_CALIBRATED"?(isAr?"اعمل معايرة":"Calibrate"):(isAr?"أعد المعايرة":"Recalibrate")}
+              </button>
+            )}
+          </div>);
+        })()}
 
         {/* Alert message — warn/bad/info only */}
-        {!!alertMsg.text&&(alertMsg.type==="warn"||alertMsg.type==="bad"||(alertMsg.type==="info"&&!scoreStatus))&&(
+        {!!alertMsg.text&&(alertMsg.type==="warn"||alertMsg.type==="bad"||alertMsg.type==="good"||(alertMsg.type==="info"&&!scoreStatus))&&(
         <div style={{padding:"10px 14px",borderBottom:`1px solid ${cs.border}`}}>
           <div style={abox(alertMsg.type)}>{alertMsg.text}</div>
         </div>
@@ -8132,7 +8215,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 cameraStatus, modelStatus: mpStatus, active: camActive,
                 preview: previewPhase==="preview"||previewPhase==="countdown"||startingSession,
                 reopening: camActive && resumingCam, paused: camActive && isPaused,
-                calibrating: showCalibWizard, completed: !camActive && !!sessionResult,
+                calibrating: showCalibWizard || previewPhase==="calibrate", completed: !camActive && !!sessionResult,
                 backendDown, personAbsent, qualityReason: analysis?.qualityReason || null,
                 analysisAgeMs: overlayRef.current?.at != null ? performance.now() - overlayRef.current.at : null,
                 posture: precision?.posture ?? null,
@@ -8380,6 +8463,43 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 </span>
               </div>
             )}
+
+            {/* Body regions (regionScores.js): which part of the body is the problem, and which
+                parts this camera view cannot measure right now. A region with nothing reliable
+                says so instead of showing a number. The pelvis is an indicator only. */}
+            {camActive && analysis && (()=>{
+              const rs=regionScores(analysis, analysis.W||1, analysis.H||1);
+              const NAMES={head_neck:["الراس والرقبة","Head & neck"],shoulders:["الكتفين","Shoulders"],trunk:["الجذع","Trunk"],pelvis:["الحوض","Pelvis"]};
+              return (
+                <div style={{marginBottom:8,padding:"7px 8px",borderRadius:8,background:"rgba(255,255,255,.03)",border:"1px solid rgba(255,255,255,.06)"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",fontSize:9,color:"#94a3b8",marginBottom:4}}>
+                    <span>{isAr?"حسب المنطقة":"By region"}</span>
+                    {rs.confidence!=null && <span>{isAr?"ثقة التتبع":"Tracking confidence"} <bdi>{rs.confidence}%</bdi></span>}
+                  </div>
+                  {Object.entries(rs.regions).map(([k,r])=>{
+                    const nm=NAMES[k][isAr?0:1];
+                    const txt=r.status==="measured"
+                      ? (r.severity==="normal"?(isAr?"كويس":"OK"):`${DEV_NAMES[r.worst]?.[isAr?0:1]||r.worst}`)
+                      : r.status==="indicator"
+                        ? (Math.abs(r.signedDeg)<2?(isAr?"مستوي":"Level"):(isAr?`مايل ${Math.abs(r.signedDeg)}° (مؤشر بس)`:`Tilted ${Math.abs(r.signedDeg)}° (indicator only)`))
+                        : (isAr?"مش متاح من زاوية الكاميرا دي":"Not measurable from this view");
+                    const col=r.status!=="measured"?"#64748b":r.severity==="normal"||r.severity==="mild"?"#4FAE8E":r.severity==="moderate"?"#D6A24C":"#C6604F";
+                    return (
+                      <div key={k} style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:10,marginTop:2}}>
+                        <span style={{color:"#cbd5e1"}}>{nm}</span>
+                        <span style={{color:col,fontWeight:600}}>{txt}</span>
+                      </div>
+                    );
+                  })}
+                  {/* Deviations held over time (deviationTracker.js) */}
+                  {devActive.filter(d=>d.phase!=="brief").slice(0,2).map(d=>(
+                    <div key={d.key} style={{fontSize:9.5,color:d.phase==="sustained"?"#fbbf24":"#94a3b8",marginTop:4}}>
+                      {DEV_NAMES[d.key]?.[isAr?0:1]||d.key} · {isAr?(d.phase==="sustained"?"مستمر":"مؤقت"):(d.phase==="sustained"?"sustained":"temporary")} · <bdi>{Math.floor(d.durationMs/60000)}:{String(Math.floor(d.durationMs/1000)%60).padStart(2,"0")}</bdi>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             {[
               {
@@ -8927,6 +9047,19 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <Icon name="target" size={14} color={calibData?cs.muted:(darkMode?"#34d399":"#15803d")}/>
             {calibData?(isAr?"إعادة المعايرة":"Re-calibrate"):(isAr?"عايِر للدقة (مُوصى به)":"Calibrate for accuracy")}
           </button>
+          {/* Calibration reset: back to default values on this device. Two taps, so a
+              stray tap does not throw away a good baseline. */}
+          {calibData && (
+            <button className="liveui-focusable" onClick={()=>{
+              if(!calibResetArmed){ setCalibResetArmed(true); setTimeout(()=>setCalibResetArmed(false),4000); return; }
+              try{ localStorage.removeItem("posture_calibration"); }catch{ /* storage unavailable */ }
+              clearReferenceSignature();
+              setCalibData(null); setCalibStale(false); setSetupChanged(null); setCalibResetArmed(false);
+              addToast(isAr?"اتمسحت المعايرة، القراية بقت تقديرية لحد ما تعمل معايرة جديدة":"Calibration cleared. Readings are estimates until you calibrate again","info");
+            }} style={{background:"transparent",border:"none",fontSize:11,color:calibResetArmed?"#C6604F":cs.muted,cursor:"pointer",padding:"2px 0"}}>
+              {calibResetArmed?(isAr?"اضغط تاني لمسح المعايرة":"Tap again to clear calibration"):(isAr?"مسح المعايرة":"Clear calibration")}
+            </button>
+          )}
           {/* Break-reminder chime toggle + interval picker — used to be a
               full-width "Break-reminder chime: ON/OFF" text button sitting
               on its own row, plus 5 separate interval buttons further down
