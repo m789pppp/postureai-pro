@@ -455,7 +455,7 @@ export default function SideCheck() {
               <div style={{ position: "absolute", insetInline: 0, top: "50%", borderTop: `2px dashed ${tiltColor}` }} />
               <div style={{ position: "absolute", insetBlock: 0, left: "50%", borderInlineStart: `2px dashed ${tiltColor}` }} />
               <div style={{ position: "absolute", top: 8, insetInlineStart: 8, background: "rgba(0,0,0,0.65)", padding: "6px 10px", borderRadius: 8, fontSize: 14, color: tiltColor }}>
-                {tilt == null ? t.tiltNa : <>{t.tilt}: <bdi>{tilt.toFixed(1)}°</bdi></>}
+                {tilt == null ? t.tiltNa : <>{t.tilt}: <bdi dir="ltr">{tilt.toFixed(1)}°</bdi></>}
               </div>
             </div>
             <div style={{ ...S.row, marginBlockStart: 10 }}>
@@ -475,9 +475,9 @@ export default function SideCheck() {
             <div style={{ ...S.row, justifyContent: "space-between", marginBlockStart: 12 }}>
               <div>
                 <div style={S.small}>{t.cva}</div>
-                <div style={{ fontSize: 34, fontWeight: 800 }}><bdi>{manualCva == null ? "–" : `${manualCva.toFixed(1)}°`}</bdi></div>
-                {autoCva != null && <div style={S.small}>{t.modelGuess}: <bdi>{autoCva.toFixed(1)}°</bdi></div>}
-                {photo.rollDeg != null && <div style={S.small}>{t.tilt}: <bdi>{photo.rollDeg.toFixed(1)}°</bdi></div>}
+                <div style={{ fontSize: 34, fontWeight: 800 }}><bdi dir="ltr">{manualCva == null ? "–" : `${manualCva.toFixed(1)}°`}</bdi></div>
+                {autoCva != null && <div style={S.small}>{t.modelGuess}: <bdi dir="ltr">{autoCva.toFixed(1)}°</bdi></div>}
+                {photo.rollDeg != null && <div style={S.small}>{t.tilt}: <bdi dir="ltr">{photo.rollDeg.toFixed(1)}°</bdi></div>}
               </div>
               <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
                 <div style={S.row}>
@@ -511,7 +511,7 @@ export default function SideCheck() {
 
         <div style={S.card}>
           <div style={{ ...S.row, justifyContent: "space-between" }}>
-            <div style={{ fontWeight: 700 }}>{t.trials} (<bdi>{trials.length}</bdi>)</div>
+            <div style={{ fontWeight: 700 }}>{t.trials} (<bdi dir="ltr">{trials.length}</bdi>)</div>
             <div style={S.row}>
               <label style={{ ...S.row, ...S.small }}><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} /> {t.hide}</label>
               <button style={S.btn} onClick={exportCsv} disabled={!trials.length}>{t.export}</button>
@@ -522,9 +522,9 @@ export default function SideCheck() {
             {[...trials].reverse().map(tr => (
               <div key={tr.capturedAt + tr.rater} style={{ ...S.row, justifyContent: "space-between", borderBlockStart: "1px solid #1e293b", paddingBlockStart: 6 }}>
                 <div style={{ fontSize: 14 }}>
-                  <bdi>{tr.participantId}</bdi> · {tr.posture === "sitting" ? t.sitting : t.standing} · {t.trial} <bdi>{tr.trial}</bdi> · <bdi>{tr.rater}</bdi>
+                  <bdi>{tr.participantId}</bdi> · {tr.posture === "sitting" ? t.sitting : t.standing} · {t.trial} <bdi dir="ltr">{tr.trial}</bdi> · <bdi>{tr.rater}</bdi>
                   <div style={S.small}>
-                    {hide ? "••" : <>{t.manual}: <bdi>{tr.manual.cva ?? "–"}°</bdi>{tr.auto && <> · {t.auto}: <bdi>{tr.auto.cva ?? "–"}°</bdi></>}</>}
+                    {hide ? "••" : <>{t.manual}: <bdi dir="ltr">{tr.manual.cva ?? "–"}°</bdi>{tr.auto && <> · {t.auto}: <bdi dir="ltr">{tr.auto.cva ?? "–"}°</bdi></>}</>}
                   </div>
                 </div>
                 <div style={S.row}>
