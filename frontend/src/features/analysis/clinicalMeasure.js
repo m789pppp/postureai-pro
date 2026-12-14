@@ -140,14 +140,14 @@ export function summarizeTrial(frames, { settleMs = 2000, minFrames = 20 } = {})
 }
 
 /** Quote CSV text and neutralise spreadsheet formulas in free-text fields. */
-const csvText = v => {
+export const csvText = v => {
   let s = String(v ?? "");
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return `"${s.replace(/"/g, '""')}"`;
 };
-const csvNum = v => (v == null ? "" : String(v));
+export const csvNum = v => (v == null ? "" : String(v));
 
-const CSV_HEADER = ["participant_id","trial","view","posture","rater","captured_at","measure_version","metric","unit","method","median","mean","sd","n_frames","n_excluded","usable","pipeline","reference_value","notes"];
+export const CSV_HEADER = ["participant_id","trial","view","posture","rater","captured_at","measure_version","metric","unit","method","median","mean","sd","n_frames","n_excluded","usable","pipeline","reference_value","notes"];
 
 /**
  * Long format, one row per metric, with reference_value left for the assessor.

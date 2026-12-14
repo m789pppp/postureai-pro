@@ -38,8 +38,9 @@ export default defineConfig({
       // perf.html (pipeline benchmark) and bench.html (Posmoz Bench recorder for the
       // validation camp) are noindex tool pages. They have to be in the build so they
       // can be used on real phones and laptops from the deployed site; bench.html was
-      // left out and only worked under `npm run dev`.
-      input: { main: 'index.html', perf: 'perf.html', bench: 'bench.html' },
+      // left out and only worked under `npm run dev`. sidecheck.html measures CVA from a
+      // side photo with assessor-placed points (see VALIDATION_PROTOCOL.md).
+      input: { main: 'index.html', perf: 'perf.html', bench: 'bench.html', sidecheck: 'sidecheck.html' },
       output: {
         entryFileNames: 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
