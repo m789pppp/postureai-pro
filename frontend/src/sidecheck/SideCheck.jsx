@@ -49,6 +49,7 @@ const T = {
     needId: "Enter a participant ID and the assessor first.",
     camErr: "The camera could not start. Choose a photo instead.",
     localOnly: "Photos and results stay on this device. Nothing is uploaded.",
+    readErr: "This photo could not be read. Try another photo or a JPEG.",
   },
   ar: {
     title: "Side check", sub: "زاوية الرقبة CVA من صورة جانبية",
@@ -79,6 +80,7 @@ const T = {
     needId: "اكتب كود المشارك واسم القائم بالقياس الأول.",
     camErr: "الكاميرا ما اشتغلتش. اختار صورة بدالها.",
     localOnly: "الصور والنتائج بتفضل على الجهاز ده. مفيش حاجة بتترفع.",
+    readErr: "الصورة دي ما اتقرتش. جرّب صورة تانية أو JPEG.",
   },
 };
 
@@ -180,6 +182,8 @@ export default function SideCheck() {
       if (!guess) setNote(lm ? t.noPerson : t.modelErr);
       setAuto(guess); setPts(start); setSelected("tragus");
       setPhoto({ ...img, photoId, rollDeg });
+    } catch (e) {
+      setNote(`${t.readErr} (${e?.message || e})`);
     } finally { setBusy(false); }
   }, [t]);
 
