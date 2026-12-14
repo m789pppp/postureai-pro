@@ -1,0 +1,10 @@
+{
+  "_note": "Side check (CVA from a side photo). The PI sets loa_max BEFORE the first participant; null is reported as NOT_SET. See VALIDATION_PROTOCOL.md, section Side check.",
+  "icc_lower_min": 0.75,
+  "min_participants": 33,
+  "icc_note": "Validity is judged on the lower 95% bound of ICC(3,1). Bias is judged through loa_max.",
+  "primary_posture": "standing",
+  "loa_max": {
+    "cva_photo": null
+  }
+}

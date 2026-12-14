@@ -147,6 +147,10 @@ export default function ClinicalCapture({ sinkRef, camActive, isAr, cs, onClose 
         <button style={{ ...btn(false), flex: 1 }} disabled={!trials.length} onClick={exportCsv}>{L("Export CSV", "تصدير CSV")}</button>
         <button style={btn(false)} disabled={!trials.length} onClick={clearAll}>{L("Clear", "مسح")}</button>
       </div>
+      <a href="/sidecheck.html" target="_blank" rel="noopener"
+        style={{ ...btn(false), display: "block", textAlign: "center", textDecoration: "none", marginTop: 12 }}>
+        {L("Side check: CVA from a side photo", "Side check: زاوية CVA من صورة جانبية")}
+      </a>
     </div>
   );
 }

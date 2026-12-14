@@ -142,3 +142,68 @@ Per participant, about 15 minutes:
 10–15 participants is a pilot: it shows bias and gross errors and sizes the real
 study. Validity verdicts need the `min_participants` in criteria.json (33) and
 `loa_max` limits set by the PI before the first participant.
+
+## Side check: CVA from a side photo (December 2026)
+
+The front camera cannot measure the craniovertebral angle: forward head position lies
+along the depth axis, which the pose model only estimates. Physiotherapists measure CVA
+from a side photo with a point on the tragus and a point on the C7 spinous process, read
+in Kinovea or ImageJ. Published reliability of that method on the same photo is high
+(ICC 0.95 to 0.98, SEM about 1°, MDC95 2.4° to 2.8°), and a 2025 meta-analysis of 29
+studies gives a pooled test-retest ICC of 0.90 for photographic CVA. Those are figures for
+the method, not for Posmoz.
+
+`/sidecheck.html` reproduces that method. The pose model places a starting point on the
+ear and a guess at C7 (behind and above the shoulder, moved to the back of the neck with
+the person mask). The assessor checks both points and drags them, with a magnifier and
+one-pixel nudges. Each saved photo exports two rows, metric `cva_photo`, unit `deg`:
+`method=auto` (the model's points) and `method=manual` (after the assessor). Photos stay on
+the device, upright and without EXIF, and download with a name that matches the row
+(`P01_standing_t1_A.jpg`), so Kinovea reads the same pixels the points refer to. `notes`
+carries the photo id, phone tilt at capture (camera with level only), how many pixels
+each point was moved and the image size. Measure version `sidecheck-1.0`.
+
+### What the study answers
+
+1. **Assessor's Side check vs Kinovea, same photo** (`manual`). Tests the tool: the angle,
+   the magnifier and dragging on a phone. Expect close agreement; anything else is a bug.
+2. **Model's points vs Kinovea** (`auto`). Tests whether the automatic guess could be used
+   without an assessor. Report it; nothing in the product uses it unchecked.
+3. **Reliability of the Side check.** Intra-rater: the same assessor re-measures every
+   photo at least a week later with "Hide values" on and **Measure again** (same photo,
+   fresh model points, so the first placement is not shown). Inter-rater: a second
+   assessor measures the same photos. ICC(2,1), SEM and MDC95 come out per rater.
+4. **Test-retest of the whole procedure.** Two photos per session with the participant
+   stepping away and back in between. This includes the person's own posture variation
+   and is the figure a clinic needs to tell real change from noise.
+
+### Per participant, about 10 minutes
+
+1. Palpate and mark C7 (the most prominent spinous process at the base of the neck;
+   confirm with neck extension: C6 slides forward under the finger, C7 stays) and the tragus with small
+   round stickers. Hair behind the ear, collar down.
+2. Phone on a tripod at shoulder height, 2.5 m away, perpendicular to the sagittal plane.
+   Open **Camera with level** and capture only when the tilt reads 1° or less.
+3. Posture `standing`: the participant marches on the spot, stops, looks straight ahead,
+   and the photo is taken after 5 seconds. Two photos, stepping away in between.
+   `sitting` is optional and analysed separately (CVA is lower sitting than standing).
+4. In the page: participant code, assessor code, drag both points onto the stickers, Save.
+5. After the session: **Photo** downloads each photo for Kinovea. The Kinovea assessor,
+   blind to the app value, measures CVA with the angle tool (C7, tragus, horizontal through
+   C7) and types it into `reference_value` on both rows of that photo.
+6. `node validation/analyze.mjs sidecheck.csv --criteria validation/criteria.sidecheck.json --out results`.
+
+### Numbers set before the first participant
+
+- **n = 33.** `walterN(0.75, 0.90, k=2, alpha 0.05, power 0.80)` in `stats.mjs`: 33
+  participants to show ICC above 0.75 when the true value is 0.90.
+- **Limits of agreement.** The PI writes `loa_max.cva_photo` in
+  `criteria.sidecheck.json` before recruiting. A limit near the published MDC95 of
+  Kinovea (about 3°) is the natural choice for `manual`; the same file judges `auto`.
+- Report results only for the view, posture, population and version tested. A hijab that
+  covers the ear changes where the tragus marker sits; record it in the participants file
+  and run the analysis with `--by` to see whether it matters.
+
+Sources: CVA photogrammetry reliability (J Phys Ther Sci 2025; ImageJ study, PMC12777732);
+meta-analysis of 29 studies (Sci Rep 2025); computer-vision CVA app vs Kinovea, ICC 0.92,
+MDC 5.07° (Applied Sciences 2023, 13(6):3910); CVA lower sitting than standing (Heliyon 2023).
