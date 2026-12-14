@@ -540,7 +540,7 @@ export default function PricingPageStandalone() {
               background:"rgba(37,211,102,.06)", border:"1px solid rgba(37,211,102,.22)",
               textAlign:"center", lineHeight:1.8 }}>
               <div style={{ fontSize:13.5, fontWeight:700, color:T.text }}>
-                {tr("Online payment is coming soon — to start a paid plan now, send us the plan you want on WhatsApp", ar)}
+                {tr("Payment and activation are on WhatsApp — send us the plan you want to start a paid plan", ar)}
               </div>
               <a href={whatsappActivationLink({ isAr: ar })} target="_blank" rel="noopener noreferrer"
                  style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:9,
@@ -629,7 +629,7 @@ export default function PricingPageStandalone() {
         <div className="plp-faq-grid" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 64px" }}>
           {[
             ["Can I switch plans anytime?","Yes. Upgrades are instant and pro-rated. Downgrades take effect at end of billing period. No penalties."],
-            ["What payment methods?","Online payment is coming soon. For now we activate subscriptions manually over WhatsApp — send us the plan you want and it is active within 30 minutes."],
+            ["What payment methods?","We take payment and activate subscriptions over WhatsApp. Send us the plan you want and it is active within 30 minutes."],
             ["What happens after the trial?","You choose a paid plan or move to Free automatically. All your data and history is preserved either way."],
             ["Discounts for NGOs or universities?","Yes — 50% off for verified educational institutions and NGOs. Contact us with your organisation details."],
             ["Is the company plan per active user?","No — company plans are flat-rate: one fixed monthly price covers your whole team up to that plan's employee cap (30 for Starter, 100 for Growth), regardless of how many are actively using it."],
