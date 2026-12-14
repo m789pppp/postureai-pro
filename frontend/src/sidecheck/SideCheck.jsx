@@ -107,6 +107,24 @@ async function toWorkingImage(blob) {
   return { canvas, width: canvas.width, height: canvas.height, blob: out };
 }
 
+/**
+ * Model starting points. Some devices cannot hand a canvas to the model (no WebGL), so
+ * the pixels are passed as ImageData on a second try.
+ */
+function detectPoints(lm, img) {
+  let res;
+  try { res = lm.detect(img.canvas); }
+  catch { res = lm.detect(img.canvas.getContext("2d").getImageData(0, 0, img.width, img.height)); }
+  let mask = null;
+  const m = res.segmentationMasks?.[0];
+  if (m) {
+    try { mask = { data: new Float32Array(m.getAsFloat32Array()), width: m.width, height: m.height }; }
+    catch { mask = null; }                    // C7 keeps its geometric guess
+    m.close?.();
+  }
+  return initialPoints(res.landmarks?.[0], img.width, img.height, mask);
+}
+
 function download(name, blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = name; a.click();
@@ -167,19 +185,15 @@ export default function SideCheck() {
     setBusy(true); setNote("");
     try {
       const img = await toWorkingImage(blob);
-      let guess = null;
-      const lm = landmarker.current;
-      if (lm) {
-        const res = lm.detect(img.canvas);
-        const m = res.segmentationMasks?.[0];
-        let mask = null;
-        if (m) { mask = { data: new Float32Array(m.getAsFloat32Array()), width: m.width, height: m.height }; m.close(); }
-        guess = initialPoints(res.landmarks?.[0], img.width, img.height, mask);
+      let guess = null, modelFailed = !landmarker.current;
+      if (landmarker.current) {
+        try { guess = detectPoints(landmarker.current, img); }
+        catch { modelFailed = true; }          // e.g. no WebGL: the assessor places both points
       }
       const start = guess
         ? { tragus: guess.tragus, c7: guess.c7 }
         : { tragus: { x: img.width * 0.55, y: img.height * 0.3 }, c7: { x: img.width * 0.45, y: img.height * 0.42 } };
-      if (!guess) setNote(lm ? t.noPerson : t.modelErr);
+      if (!guess) setNote(modelFailed ? t.modelErr : t.noPerson);
       setAuto(guess); setPts(start); setSelected("tragus");
       setPhoto({ ...img, photoId, rollDeg });
     } catch (e) {
