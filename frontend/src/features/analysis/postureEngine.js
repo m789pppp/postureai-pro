@@ -664,6 +664,18 @@ let _earShBase  = _makeBaseline(40, 60);
 // _earShBase (which the calibration wizard still references).
 let _earShBaseL = _makeBaseline(40, 60);
 let _earShBaseR = _makeBaseline(40, 60);
+// Nose drop below the ear line, per shoulder width — the user's own neutral,
+// used to tell a bent head from a shrug. See HEAD_DOWN_SHRUG_GATE.
+let _noseEarBase = _makeBaseline(40, 60);
+// Looking down (a phone, a keyboard, notes) brings the ears toward the
+// shoulders in a front view, which the shrug metric reads as raised shoulders.
+// On the synthetic subject with the camera 15cm above the shoulders, bending
+// the neck 40° read as an 8.4% "shrug" (moderate) while a real 3cm shrug read
+// 6.6%. The nose-below-ear gap tells them apart: it grows ~0.005 per degree of
+// neck flexion at any camera height, and does not move at all in a shrug.
+// 0.075 ≈ 15° of flexion, where the false shrug was still under 1.5%, so the
+// gate removes nothing the metric could read correctly.
+const HEAD_DOWN_SHRUG_GATE = 0.075;
 // Head apparent size relative to shoulder width — the sagittal forward-head
 // signal. See analyzeFHP.
 let _headShBase = _makeBaseline(15, 30); // was (40,60) — 7s warmup; reduced to ~3s
@@ -976,6 +988,7 @@ export function resetProportions() {
   _earShBase  = _makeBaseline(20, 35);
   _earShBaseL = _makeBaseline(20, 35);
   _earShBaseR = _makeBaseline(20, 35);
+  _noseEarBase = _makeBaseline(20, 35);
   _headShBase = _makeBaseline(15, 30);
   _protractBase = _makeBaseline(12, 25);
   _headNeutral = { t0: null, samples: [], value: null };
@@ -1989,6 +2002,17 @@ function analyzeShoulderElevation(lms, W, H, prop, calib = null) {
   const rGap = _proj(prop.rSh, rEarPx);
   const elevRatio = (lGap + rGap) / 2;
 
+  // Head bent down? Nose below the ear midpoint, along the same normal. Only
+  // learned and checked when the nose is visible; see HEAD_DOWN_SHRUG_GATE.
+  let headDown = false;
+  if (vis(PL.NOSE)) {
+    const earMid = { x: (lEarPx.x + rEarPx.x) / 2, y: (lEarPx.y + rEarPx.y) / 2 };
+    const nosePx = { x: g(PL.NOSE).x * W, y: g(PL.NOSE).y * H };
+    const noseDrop = ((nosePx.x - earMid.x) * _nx + (nosePx.y - earMid.y) * _ny) / Math.max(prop.shWidthPx, 1);
+    const noseBase = _feedBaseline(_noseEarBase, noseDrop);
+    headDown = noseBase !== null && Number.isFinite(noseDrop) && noseDrop - noseBase > HEAD_DOWN_SHRUG_GATE;
+  }
+
   // NEUTRAL used to be the hardcoded constant 0.52, and no real body has that
   // ratio. Measured on the synthetic-subject harness across the plausible
   // adult range (neck 10-16cm, biacromial width 36-48cm), the true resting
@@ -2024,6 +2048,10 @@ function analyzeShoulderElevation(lms, W, H, prop, calib = null) {
   if (NEUTRAL_L === null || NEUTRAL_R === null) {
     return { elevPct: 0, score: 90, severity: "normal", confidence: 0, reliable: false, learning: true };
   }
+  // With the head bent down the ear drop is the neck, not the shoulders: say
+  // the shoulders cannot be judged rather than report a shrug.
+  if (headDown)
+    return { elevPct: 0, score: 90, severity: "normal", confidence: 0, reliable: false, headDown: true };
 
   // Per-side elevation: how far each shoulder has risen above its own neutral.
   // Take the maximum so one raised shoulder scores as badly as both raised —

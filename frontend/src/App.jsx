@@ -2873,6 +2873,9 @@ export default function App(){
 
   const vidRef=useRef();const ovRef=useRef();const canvRef=useRef();const camWrapRef=useRef();
   const[isFs,setIsFs]=useState(false);
+  // Score panel details (regions, metric rows, trend). Folded outside fullscreen,
+  // where the camera box is small and the full panel was taller than the video.
+  const[scorePanelOpen,setScorePanelOpen]=useState(false);
   useEffect(()=>{
     const onFs=()=>setIsFs(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange",onFs);
@@ -8349,6 +8352,10 @@ async function downloadPDF(sessionOverride, isClinical=false){
             background:"rgba(2,8,20,.55)", backdropFilter:"blur(8px)",
             border:"1px solid rgba(255,255,255,.08)", borderRadius:12,
             padding:"10px 14px", minWidth:160, zIndex:10,
+            // Never larger than the camera box: it used to grow past the
+            // bottom of the video and cover Pause and the settings below it.
+            maxHeight:"calc(100% - 20px)", maxWidth:"calc(100% - 20px)",
+            overflowY:"auto", boxSizing:"border-box",
           }}>
             {/* Ergonomic Score */}
             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8,
@@ -8421,6 +8428,16 @@ async function downloadPDF(sessionOverride, isClinical=false){
               </div>
             </div>
 
+            {!isFs && (
+              <button onClick={()=>setScorePanelOpen(o=>!o)} aria-expanded={scorePanelOpen}
+                style={{width:"100%",background:"rgba(255,255,255,.05)",border:"1px solid rgba(255,255,255,.08)",
+                  borderRadius:8,padding:"4px 8px",fontSize:10,fontWeight:600,color:"#cbd5e1",cursor:"pointer",
+                  marginBottom:scorePanelOpen?8:0}}>
+                {scorePanelOpen ? (isAr?"إخفاء التفاصيل":"Hide details") : (isAr?"التفاصيل":"Details")}
+              </button>
+            )}
+
+            {(isFs || scorePanelOpen) && (<>
             {/* Risk zones */}
             {/* Two of these four rows were reporting on metrics the camera
                 could not see.
@@ -8619,7 +8636,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                       (first 3 vs last 3 sessions ever), not today's score,
                       but with no label saying so it looked like the app was
                       calling this session both excellent and worse at once. */}
-                  <div style={{fontSize:8,color:"#94a3b8",textTransform:"uppercase",letterSpacing:".05em",marginBottom:3}}>
+                  <div style={{fontSize:8,color:"#94a3b8",textTransform:isAr?"none":"uppercase",letterSpacing:isAr?0:".05em",marginBottom:3}}>
                     {isAr?"الاتجاه العام (كل الجلسات)":"Overall trend (all sessions)"}
                   </div>
                   <div style={{display:"flex", alignItems:"center", gap:5}}>
@@ -8634,6 +8651,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 </div>
               );
             })()}
+            </>)}
 
           </div>
         )}
