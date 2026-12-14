@@ -502,7 +502,7 @@ export default function SideCheck() {
             <div style={{ ...S.row, marginBlockStart: 12 }}>
               <button style={S.primary} onClick={save}>{t.save}</button>
               {auto && <button style={S.btn} onClick={() => setPts({ tragus: auto.tragus, c7: auto.c7 })}>{t.reset}</button>}
-              <button style={S.btn} onClick={() => { setPhoto(null); setPts(null); setAuto(null); }}>{t.discard}</button>
+              <button style={S.btn} onClick={() => { setPhoto(null); setPts(null); setAuto(null); setNote(""); }}>{t.discard}</button>
             </div>
           </div>
         )}
