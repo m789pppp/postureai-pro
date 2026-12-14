@@ -382,8 +382,8 @@ export function PricingPage({ lang = "en", darkMode, currentPlan, onSelect, onSe
           textAlign: "center", fontSize: 12.5, color: cs.text, lineHeight: 1.8 }}>
           <div style={{ fontWeight: 700 }}>
             {isAr
-              ? "الدفع الإلكتروني قريباً — للتفعيل دلوقتي ابعتلنا الباقة اللي عايزها على واتساب"
-              : "Online payment is coming soon — to start now, send us the plan you want on WhatsApp"}
+              ? "الدفع والتفعيل على واتساب — ابعتلنا الباقة اللي عايزها ونفعّل حسابك"
+              : "Payment and activation are on WhatsApp — send us the plan you want and we activate your account"}
           </div>
           <a href={whatsappActivationLink({ isAr })} target="_blank" rel="noopener noreferrer"
                  style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:9,

@@ -252,8 +252,7 @@ export function BillingModal({ profile, currentPlan, cs, lang = "en", onClose, o
       errEnterpriseContact: "Enterprise pricing is custom — please contact sales.",
       errPaymentUnavailable: "Payment isn't available right now. Please try again shortly or contact support.",
       errPortal: "Couldn't open your billing portal. Please try again in a moment.",
-      soonCard: "Credit Card — Coming Soon", soonKashier: "Kashier — Coming Soon",
-      waNote: "Online payment is coming soon. To start now, send us the plan you want on WhatsApp",
+      waNote: "Payment and activation are on WhatsApp. Send us the plan you want and we activate your account",
     },
     ar: { title: "اختر خطتك", billing: "الفوترة", monthly: "شهري", yearly: "سنوي", save: "وفر 20%", current: "خطتك الحالية", upgrade: "ترقية", downgrade: "تخفيض", contact: "تواصل مع المبيعات", free: "مجاني للأبد", perMonth: "/شهر", perYear: "/سنة", stripeNote: "دفع آمن عبر Stripe — إلغاء في أي وقت", kashierNote: "دفع آمن عبر Kashier — بطاقات ومحافظ مصرية", or: "أو ادفع بـ",
       errGeneric: "حصلت مشكلة في بدء الدفع. حاول تاني بعد لحظات.",
@@ -261,8 +260,7 @@ export function BillingModal({ profile, currentPlan, cs, lang = "en", onClose, o
       errEnterpriseContact: "أسعار خطة Enterprise مخصصة — تواصل مع فريق المبيعات.",
       errPaymentUnavailable: "الدفع مش متاح دلوقتي. حاول تاني بعد شوية أو تواصل مع الدعم.",
       errPortal: "تعذر فتح صفحة الفوترة. حاول تاني بعد لحظات.",
-      soonCard: "بطاقة ائتمان — قريباً", soonKashier: "Kashier — قريباً",
-      waNote: "الدفع الإلكتروني قريباً. لو عايز تبدأ دلوقتي، ابعتلنا الباقة اللي عايزها على واتساب",
+      waNote: "الدفع والتفعيل على واتساب. ابعتلنا الباقة اللي عايزها ونفعّل حسابك",
     },
   };
   const t = T[lang] || T.en;
@@ -486,26 +484,20 @@ export function BillingModal({ profile, currentPlan, cs, lang = "en", onClose, o
                         the same plan, so a user could fire both checkouts
                         concurrently before either redirect completed. Both
                         now disable whenever ANY checkout is in flight. */}
-                    {/* Stripe button — shown as "coming soon" if not configured */}
+                    {/* Stripe button — only when a Stripe key is set */}
+                    {/* While no checkout is switched on, WhatsApp is the only way to
+                        pay, so the greyed-out "coming soon" buttons are not shown. */}
                     {STRIPE_KEY ? (
                       <button onClick={() => handleStripe(planId)} disabled={!!loading} style={{ width: "100%", background: loading === planId ? `${col}60` : col, border: "none", borderRadius: 9, padding: "10px 0", fontSize: 12, fontWeight: 600, color: "white", cursor: loading ? "wait" : "pointer" }}>
                         {loading === planId ? "..." : `${t.upgrade} — Stripe 💳`}
                       </button>
-                    ) : (
-                      <button disabled style={{ width: "100%", background: "rgba(148,163,184,.06)", border: `1px dashed ${DARK.border}`, borderRadius: 9, padding: "10px 0", fontSize: 11, color: DARK.muted, cursor: "not-allowed" }}>
-                        💳 {t.soonCard}
-                      </button>
-                    )}
+                    ) : null}
                     {/* Kashier — live only when explicitly enabled */}
                     {KASHIER_LIVE ? (
                       <button onClick={() => handleKashier(planId)} disabled={!!loading} style={{ width: "100%", background: loading === ("ks_" + planId) ? "rgba(16,185,129,.3)" : "rgba(16,185,129,.08)", border: "1px solid rgba(16,185,129,.3)", borderRadius: 9, padding: "9px 0", fontSize: 11, fontWeight: 600, color: "#10b981", cursor: "pointer" }}>
                         {loading === ("ks_" + planId) ? "..." : "Kashier \uD83C\uDDEA\uD83C\uDDEC (" + (isAr ? "\u0628\u0637\u0627\u0642\u0629/\u0645\u062D\u0641\u0638\u0629" : "Card/Wallet") + ")"}
                       </button>
-                    ) : (
-                      <button disabled style={{ width: "100%", background: "rgba(148,163,184,.06)", border: `1px dashed ${DARK.border}`, borderRadius: 9, padding: "10px 0", fontSize: 11, color: DARK.muted, cursor: "not-allowed" }}>
-                        {t.soonKashier}
-                      </button>
-                    )}
+                    ) : null}
 
                     {/* The route that actually works today. Carries the plan,
                         the billing period, the price and the account email

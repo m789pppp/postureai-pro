@@ -146,8 +146,8 @@ export const AR = {
   // ── Pricing FAQ answers ─────────────────────────────────────────────
   "Yes. Upgrades are instant and pro-rated. Downgrades take effect at end of billing period. No penalties.":
     "أيوه. الترقية فورية وبتتحسب بالتناسب. التخفيض بيسري في آخر دورة الفوترة. مفيش أي غرامات.",
-  "Online payment is coming soon. For now we activate subscriptions manually over WhatsApp — send us the plan you want and it is active within 30 minutes.":
-    "الدفع الإلكتروني لسه قريبًا. دلوقتي بنفعّل الاشتراكات يدويًا عن طريق واتساب — ابعتلنا الباقة اللي عايزها وبنفعّلها خلال 30 دقيقة.",
+  "We take payment and activate subscriptions over WhatsApp. Send us the plan you want and it is active within 30 minutes.":
+    "الدفع والتفعيل بيتم على واتساب. ابعتلنا الباقة اللي عايزها وبنفعّلها خلال 30 دقيقة.",
   "You choose a paid plan or move to Free automatically. All your data and history is preserved either way.":
     "يا إما تختار باقة مدفوعة، يا إما تتحوّل للمجانية تلقائيًا. بياناتك وسجلك محفوظين في الحالتين.",
   "Yes — 50% off for verified educational institutions and NGOs. Contact us with your organisation details.":
@@ -158,8 +158,8 @@ export const AR = {
     "أيوه. للفرق فوق 200 موظف عندنا خصومات على الحجم. احجز مكالمة وهنبنيلك باقة على مقاسك.",
 
   // ── Payment, kept in step with lib/salesWhatsapp.js ─────────────────
-  "Online payment is coming soon — to start a paid plan now, send us the plan you want on WhatsApp":
-    "الدفع الإلكتروني قريبًا — عشان تبدأ باقة مدفوعة دلوقتي، ابعتلنا الباقة اللي عايزها على واتساب",
+  "Payment and activation are on WhatsApp — send us the plan you want to start a paid plan":
+    "الدفع والتفعيل على واتساب — ابعتلنا الباقة اللي عايزها عشان تبدأ باقة مدفوعة",
   "Activate on WhatsApp": "فعّل عبر واتساب",
   "Activated within 30 minutes of your message.": "التفعيل خلال 30 دقيقة من إرسال الرسالة.",
 };
