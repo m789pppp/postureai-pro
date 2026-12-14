@@ -105,6 +105,7 @@ import { createVisionClient, createMainThreadFace } from "./features/analysis/vi
 import { createFrameBudget } from "./features/analysis/frameBudget.js";
 import { easePoints, overlayIsStale } from "./features/analysis/overlayMotion.js";
 import { deriveMonitoringState, monitoringLabel, monitoringTone } from "./features/analysis/monitoringState.js";
+import { meanLuma, nextLowLight } from "./features/analysis/lightGate.js";
 import { deriveCalibrationState, calibrationLabel, baselineIsPersonal } from "./features/analysis/calibrationState.js";
 import { createDeviationTracker } from "./features/analysis/deviationTracker.js";
 import { regionScores } from "./features/analysis/regionScores.js";
@@ -3683,12 +3684,10 @@ export default function App(){
         if(!lc.canvas){lc.canvas=document.createElement("canvas");lc.canvas.width=24;lc.canvas.height=18;}
         const lctx=lc.canvas.getContext("2d",{willReadFrequently:true});
         lctx.drawImage(vid,0,0,24,18);
-        const data=lctx.getImageData(0,0,24,18).data;
-        let sum=0;
-        for(let i=0;i<data.length;i+=4) sum+=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
-        const avgLum=sum/(data.length/4); // 0-255
-        // Hysteresis: turn warning on below 45, off above 65 — avoids flicker right at the edge
-        const nowLow = lc.wasLow ? avgLum<65 : avgLum<45;
+        // Too dark → scoring stops (see the gate after the engine result).
+        // Same 55/255 threshold the calibration's lighting check uses, with
+        // hysteresis (on below 55, off above 70) so it does not flicker.
+        const nowLow = nextLowLight(lc.wasLow, meanLuma(lctx.getImageData(0,0,24,18).data));
         if(nowLow!==lc.wasLow){ lc.wasLow=nowLow; setLowLight(nowLow); }
       }catch{}
     }
@@ -3810,8 +3809,9 @@ export default function App(){
                 rtmw:`${prec.rtmw?.state||"-"}${prec.rtmw?.reason?" ("+prec.rtmw.reason+")":""}`,
                 faceModel:prec.faceModel,score:rawResult?.overall??null,frame:`${W}x${H}`});
             }
-            // Single source of measurements → score v2.
-            if(rawResult){
+            // Single source of measurements → score v2. Not fed in a room too
+            // dark to measure, so noise never counts as held posture.
+            if(rawResult && !lightCheckRef.current.wasLow){
               const ms=buildLiveMeasurements({ prec, engine:rawResult, calib:calibData });
               if(!scoreV2Ref.current) scoreV2Ref.current=createScoreV2({ age: profile?.age_group==="child" ? "child" : "adult" });
               const v2=scoreV2Ref.current.update(performance.now(), ms);
@@ -3846,7 +3846,15 @@ export default function App(){
           // NOT `score` (the engine's raw field name) — must read `overall` here
           // or this entire 60-frame trimmed-mean pipeline silently never fires.
           let result = rawResult;
-          if(rawResult?.overall != null && frameBufferRef.current && !rawResult.scoreVersion){
+          // Too dark to measure: the webcam's gain turns the picture into noise
+          // and landmarks can sit in the wrong place with fair confidence. Treat
+          // it like any other failed frame-quality check: no score, no alerts,
+          // no posture problems, and the page says why.
+          const tooDark = !!lightCheckRef.current.wasLow;
+          if(result && tooDark){
+            result = {...result, overall:null, score:null, qualityReason:"low_light", qualityScore:0};
+          }
+          if(!tooDark && rawResult?.overall != null && frameBufferRef.current && !rawResult.scoreVersion){
             frameBufferRef.current.push({score: rawResult.overall});
             const buffered = frameBufferRef.current.trimmedMean("score");
             if(buffered != null){
@@ -8274,6 +8282,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     : analysis.qualityReason==="too_far" ? (isAr?"بعيد جداً":"Too far")
                     : analysis.qualityReason==="reclined" ? (isAr?"مش قاعد بشكل طبيعي":"Not sitting normally")
                     : analysis.qualityReason==="no_person" ? (isAr?"محدش موجود":"No one detected")
+                    : analysis.qualityReason==="low_light" ? (isAr?"الإضاءة ضعيفة":"Too dark")
                     : (isAr?"الجسم مقطوع":"Body cropped"))
                   : distCm!=null
                     // "≈" when this reading is NOT from the user's own
@@ -8791,7 +8800,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {lowLight && (
           <div style={{padding:"8px 14px",background:"rgba(214,162,76,.12)",borderBottom:`1px solid ${cs.border}`,
             display:"flex",alignItems:"center",gap:8,fontSize:12,color:darkMode?"#D6A24C":"#b45309",fontWeight:600}}>
-            💡 {isAr?"الإضاءة ضعيفة — حسّن الإضاءة لقراءات أدق":"Low lighting — improve lighting for more accurate readings"}
+            💡 {isAr?"الإضاءة ضعيفة، فالقياس واقف. نوّر المكان أو افتح نور قدامك والقياس هيرجع لوحده":"Too dark to measure, so scoring is paused. Turn on a light in front of you and it resumes by itself"}
           </div>
         )}
 

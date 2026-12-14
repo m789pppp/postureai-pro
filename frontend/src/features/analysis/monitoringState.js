@@ -99,6 +99,7 @@ const REASONS = {
   body_cropped: ["كتافك مش باينة", "Shoulders not in view"],
   reclined: ["راجع لورا أوي للقياس", "Leaning back too far to measure"],
   no_body: ["مش شايفينك", "You're out of view"],
+  low_light: ["الإضاءة ضعيفة، القياس واقف", "Too dark to measure"],
 };
 const TONES = {
   MONITORING: "ok", CALIBRATION_REQUIRED: "ok", POSTURE_ALERT: "alert",
