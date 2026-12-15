@@ -781,7 +781,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
             }}>
               {isCompany ? (
                 ar
-                  ? <><span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>وضعية أحسن لفريقك</span>{" "}بدون أجهزة إضافية</>
+                  ? <><span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>وضعية أفضل لفريقك</span>{" "}بدون أجهزة إضافية</>
                   : <>Better Posture <span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>Habits</span><br/>with AI Posture Coaching</>
               ) : (
                 // Was "...in 2 Weeks" / "...في أسبوعين فقط" — a specific medical
@@ -790,7 +790,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                 // health product promising a cure timeframe it can't back up is
                 // exactly the kind of claim this pass is here to remove.
                 ar
-                  ? <>قعدة أحسن على مكتبك<br/><span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>من النهاردة</span></>
+                  ? <>جلسة أفضل على مكتبك<br/><span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>بدءًا من اليوم</span></>
                   : <>Better Posture at Your Desk<br/><span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>Starting Today</span></>
               )}
             </h1>
@@ -808,7 +808,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                     ? "منصة لمتابعة وضعية الموظفين بالذكاء الاصطناعي من كاميرا اللابتوب، مبنية لفرق الشرق الأوسط."
                     : "Real-time AI posture coaching from the laptop camera, built for MENA teams.")
                 : (ar
-                    ? "كاميرا اللابتوب بتاعك كافية. الذكاء الاصطناعي بيتابع وضعيتك في الخلفية ويبعتلك تنبيه لو انحنيت — من غير أي أجهزة أو اشتراك مكلف."
+                    ? "كاميرا اللابتوب تكفي. الذكاء الاصطناعي يتابع وضعيتك في الخلفية ويرسل لك تنبيهًا إذا انحنيت، دون أي أجهزة أو اشتراك مكلف."
                     : "Your laptop camera is all you need. AI monitors your posture in the background and alerts you when you slouch — no hardware, no expensive subscriptions.")
               }
             </p>
@@ -844,7 +844,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                   Pricing stays one click away in the nav. A query string is added
                   so the browser loads the app instead of scrolling to an anchor. */}
               <a href="/?try=demo#demo" onClick={onCTA} className="lp-btn lp-btn-ghost" style={btn("ghost","lg")}>
-                {ar ? "جرّبه من غير حساب" : "Try it without an account"}
+                {ar ? "جرّبه دون حساب" : "Try it without an account"}
               </a>
             </div>
             {/* Trust micro-badges — address common objections immediately under CTA */}
@@ -988,7 +988,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                   background:"rgba(40,30,0,.85)",
                   borderRadius:10, padding:"6px 10px", border:"1px solid rgba(245,158,11,.35)" }}>
                   <div style={{ fontSize:10, color:"#fbbf24", fontWeight:600 }}>
-                    {ar ? "الرقبة لقدام 12°" : "Neck forward 12°"}
+                    {ar ? "الرقبة للأمام 12°" : "Neck forward 12°"}
                   </div>
                 </div>
               </div>
@@ -1153,10 +1153,10 @@ function Features({ lang }) {
             "13 measured metrics: forward head, neck and trunk lean, shoulder symmetry, screen distance and more",
             "Each reading carries its own reliability flag — an unmeasurable metric is reported as unmeasured, never guessed",
             "Live 0–100 score with green/amber/red alerts once a fault persists"],
-        ar:["MediaPipe Pose بتتبع 33 نقطة في الجسم داخل المتصفح، كل إطار",
+        ar:["يتتبع MediaPipe Pose 33 نقطة في الجسم داخل المتصفح، في كل إطار",
             "13 مقياس فعلي: الرأس الأمامي، ميل الرقبة والجذع، تماثل الكتفين، مسافة الشاشة وغيرها",
-            "كل قراءة معاها مؤشر موثوقية — والمقياس اللي مينفعش يتقاس بيتقال إنه مش متاح، مش بيتخمّن",
-            "درجة حية 0-100 مع تنبيهات ملونة لما الخطأ يستمر"],
+            "كل قراءة معها مؤشر موثوقية، والمقياس الذي لا يمكن قياسه يظهر كغير متاح ولا يُخمَّن",
+            "درجة حية 0-100 مع تنبيهات ملونة عندما يستمر الخطأ"],
       },
       // NOT a landmark count, and NOT an accuracy percentage.
       //
@@ -1176,7 +1176,7 @@ function Features({ lang }) {
       icon:"crystal", accentColor:"#8b5cf6",
       badge:{ en:"Basic +", ar:"أساسي +" }, badgeC:"#1a56db",
       title:{ en:"Posture Strain Alerts", ar:"تنبيهات إجهاد الوضعية" },
-      sub:{ en:"Shows posture strain patterns from your recent sessions", ar:"بيوضح أنماط إجهاد الوضعية من جلساتك الأخيرة" },
+      sub:{ en:"Shows posture strain patterns from your recent sessions", ar:"يوضح أنماط إجهاد الوضعية من جلساتك الأخيرة" },
       bullets:{
         en:["Analyses 14-day posture history to spot strain patterns",
             "Risk scores for neck, lower back, shoulders & wrists",
@@ -1409,7 +1409,7 @@ function Features({ lang }) {
         {/* descriptions were English-only; the product names stay in English
             deliberately (SAML/AES/RBAC/GDPR are used as-is in Arabic too) */}
         {(ar
-          ? [["SAML SSO","Enterprise، بإعداد مع فريقنا"],["تشفير AES-256","أثناء التخزين + TLS 1.2+ أثناء النقل"],["RBAC","أدوار HR · مدير · موظف"],["محو ذاتي","احذف حسابك وكل بياناتك فوراً"],["تصدير البيانات","نزّل كل اللي عندنا عنك بصيغة JSON"]]
+          ? [["SAML SSO","Enterprise، بإعداد مع فريقنا"],["تشفير AES-256","أثناء التخزين + TLS 1.2+ أثناء النقل"],["RBAC","أدوار HR · مدير · موظف"],["محو ذاتي","احذف حسابك وكل بياناتك فوراً"],["تصدير البيانات","نزّل كل البيانات التي نحتفظ بها عنك بصيغة JSON"]]
           : [["SAML SSO","Enterprise, set up with our team"],["AES-256 Encryption","at rest + TLS 1.2+ in transit"],["RBAC","HR · Manager · Employee roles"],["Self-serve erasure","delete your account and all data instantly"],["Data export","download everything we hold, as JSON"]]
         ).map(([t,s2])=>(
           <div key={t} style={{ display:"flex", alignItems:"center", gap:10, padding:"7px 0", borderBottom:"1px solid rgba(255,255,255,.05)" }}>
@@ -1609,21 +1609,21 @@ function SessionMock({ ar }) {
 function SessionJourney({ lang }) {
   const ar = lang === "ar";
   const steps = [
-    { fig:"setup_card", t: ar ? "الكارت على جبهتك" : "Card on your forehead",
-      d: ar ? "١٥ ثانية مرة واحدة: الكاميرا تعرف المسافة الحقيقية ومقاس عينك." : "15 seconds, once: the camera learns your real distance and your own eye size." },
-    { fig:"setup_tall", t: ar ? "اقعد واشتغل عادي" : "Sit and work as usual",
-      d: ar ? "القياس بيحصل على جهازك. الفيديو مبيطلعش منه." : "Measuring happens on your device. The video never leaves it." },
-    { mock:true, t: ar ? "تشوف راسك فين بالدرجة" : "See where your head is, in degrees",
-      d: ar ? "تنبيه هادي لما راسك تفضل مايلة لفترة، مش على كل حركة." : "A quiet nudge when your head stays down for a while, not on every movement." },
-    { fig:"scap_squeeze", t: ar ? "بريك على حسب اللي اتقاس" : "A break built from what was measured",
-      d: ar ? "٣ دقايق حركات للمشكلة اللي ظهرت في جلستك." : "Three minutes of movements for what your session showed." },
+    { fig:"setup_card", t: ar ? "البطاقة على جبهتك" : "Card on your forehead",
+      d: ar ? "١٥ ثانية مرة واحدة: تتعرّف الكاميرا على المسافة الحقيقية ومقاس عينك." : "15 seconds, once: the camera learns your real distance and your own eye size." },
+    { fig:"setup_tall", t: ar ? "اجلس واعمل كالمعتاد" : "Sit and work as usual",
+      d: ar ? "يتم القياس على جهازك، والفيديو لا يغادره." : "Measuring happens on your device. The video never leaves it." },
+    { mock:true, t: ar ? "ترى موضع رأسك بالدرجات" : "See where your head is, in degrees",
+      d: ar ? "تنبيه هادئ عندما يبقى رأسك مائلًا لفترة، وليس مع كل حركة." : "A quiet nudge when your head stays down for a while, not on every movement." },
+    { fig:"scap_squeeze", t: ar ? "استراحة مبنية على ما تم قياسه" : "A break built from what was measured",
+      d: ar ? "٣ دقائق من الحركات للمشكلة التي ظهرت في جلستك." : "Three minutes of movements for what your session showed." },
   ];
   return (
     <section className="lp-section" style={{ background:LPV7_TOKENS.bg }}>
       <div className="lp-wrap">
         <SectionHead eyebrow={ar ? "جلستك" : "Your session"}
-          title={ar ? "سهلة من أول دقيقة" : "Easy from the first minute"}
-          sub={ar ? "ده كل اللي هتعمله وهتشوفه" : "This is everything you will do and see"}/>
+          title={ar ? "سهلة من الدقيقة الأولى" : "Easy from the first minute"}
+          sub={ar ? "هذا كل ما ستفعله وتراه" : "This is everything you will do and see"}/>
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))", gap:16 }}>
           {steps.map((s, i) => (
             <div key={i} className="lp-lift" style={{ ...card(), padding:"22px 18px 20px", textAlign:"center", display:"flex", flexDirection:"column", alignItems:"center", gap:12 }}>
@@ -1678,9 +1678,9 @@ function CaseStudies({ lang }) {
             false. Rewritten to describe the actual state. */}
         <SectionHead eyebrow={ar ? "أين نحن الآن" : "Where we are"}
           eyebrowColor={LPV7_TOKENS.green} eyebrowBg="rgba(16,217,160,.08)" eyebrowBorder="rgba(16,217,160,.2)"
-          title={ar ? "بنجهّز أول تجربة ميدانية" : "We're preparing our first field pilot"}
+          title={ar ? "نُجهّز أول تجربة ميدانية" : "We're preparing our first field pilot"}
           sub={ar
-            ? "إحنا في مرحلة مبكرة وبنقولها بصراحة: Posmoz لسه ما بدأش تجربة ميدانية. بنجهّز حالياً لتجربة مع فريق في جامعة كوفنتري، وهتبدأ بعد موافقة لجنة أخلاقيات البحث. مفيش أرقام نتائج هنا لأننا لسه ما قِسناش حاجة — وأول ما نقيس، الأرقام الحقيقية هي اللي هتتنشر، مش تقديرات."
+            ? "نحن في مرحلة مبكرة ونقولها بصراحة: لم يبدأ Posmoz أي تجربة ميدانية بعد. نُجهّز حاليًا لتجربة مع فريق في جامعة كوفنتري، وستبدأ بعد موافقة لجنة أخلاقيات البحث. لا توجد أرقام نتائج هنا لأننا لم نقِس شيئًا بعد، وعندما نقيس سننشر الأرقام الحقيقية، لا التقديرات."
             : "We're early, and we'd rather say so. Posmoz has not run a field pilot yet. We're preparing one with a team at Coventry University, to begin once research-ethics approval is in place. There are no outcome numbers here because we haven't measured anything yet — when we do, the measured results will appear here, not estimates."}/>
 
         <div style={{ maxWidth:720, margin:"0 auto" }}>
@@ -1697,7 +1697,7 @@ function CaseStudies({ lang }) {
             </h3>
             <p style={{ ...TYPE.bodySm, color:LPV7_TOKENS.sub, margin:"0 0 20px", lineHeight:1.7 }}>
               {ar
-                ? "بنجهّز مع فريق هناك لتجربة ميدانية لتحليل الوضعية أثناء العمل المكتبي. لسه ما بدأتش — هتبدأ بعد موافقة لجنة الأخلاقيات. الهدف إننا نقيس فرق حقيقي قبل وبعد، مش نطلع برقم من أبحاث غيرنا."
+                ? "نُجهّز مع فريق هناك لتجربة ميدانية لتحليل الوضعية أثناء العمل المكتبي. لم تبدأ بعد، وستبدأ بعد موافقة لجنة الأخلاقيات. الهدف أن نقيس فرقًا حقيقيًا قبل وبعد، لا أن نقتبس رقمًا من أبحاث غيرنا."
                 : "We're preparing a field pilot of workplace posture analysis with a team there. It hasn't started — it begins once the ethics committee approves it. The goal is a measured before/after of our own, not a figure borrowed from someone else's research."}
             </p>
             <div style={{ borderTop:`1px solid ${LPV7_TOKENS.border}`, paddingTop:18,
@@ -1713,7 +1713,7 @@ function CaseStudies({ lang }) {
                 {ar ? "كن من أوائل الفرق المشاركة ←" : "Join as an early pilot team →"}
               </a>
               <span style={{ fontSize:12.5, color:LPV7_TOKENS.muted }}>
-                {ar ? "بنقبل عدد محدود من فرق التجربة" : "We're taking a limited number of pilot teams"}
+                {ar ? "نقبل عددًا محدودًا من فرق التجربة" : "We're taking a limited number of pilot teams"}
               </span>
             </div>
           </div>
@@ -2517,7 +2517,7 @@ function FinalCTA({ lang, onCTA }) {
               {/* Was "50+ teams" — same contradiction as the FinalCTA above.
                   The Arabic side already avoided the number; both now do. */}
               {ar
-                ? "متابعة الوضعية من كاميرا اللابتوب، والفيديو مبيطلعش من جهازك. تجربة مجانية 7 أيام، بدون بطاقة بنكية."
+                ? "متابعة الوضعية من كاميرا اللابتوب، والفيديو لا يغادر جهازك. تجربة مجانية 7 أيام، دون بطاقة بنكية."
                 : "Posture coaching from the laptop camera, with the video kept on your device. 7-day free trial, no credit card."}
             </p>
             <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
@@ -2552,7 +2552,7 @@ function SchoolsSection({ lang, onCTA }) {
           </div>
           <h2 style={{ fontSize:"clamp(24px,4vw,38px)", fontWeight:900, color:"#f0f6ff",
             margin:"0 0 14px", lineHeight:1.2 }}>
-            {ar ? "بنِ جيل يعرف يجلس صح" : "Build a generation that sits right"}
+            {ar ? "ابنِ جيلًا يعرف كيف يجلس بشكل صحيح" : "Build a generation that sits right"}
           </h2>
           <p style={{ fontSize:15, color:"#8896ac", maxWidth:560, margin:"0 auto", lineHeight:1.7 }}>
             {ar
