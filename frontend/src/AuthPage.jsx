@@ -27,16 +27,16 @@ function getErr(err, isAr) {
     ? String(err.code).replace(/^auth\//, "")
     : (msg.match(/\(auth\/([^)]+)\)/)?.[1] || "");
   const map = {
-    "wrong-password":        {en:"Incorrect email or password",ar:"البريد أو كلمة المرور غلط"},
-    "invalid-credential":    {en:"Incorrect email or password",ar:"البريد أو كلمة المرور غلط"},
-    "user-not-found":        {en:"Incorrect email or password",ar:"البريد أو كلمة المرور غلط"},
+    "wrong-password":        {en:"Incorrect email or password",ar:"البريد أو كلمة المرور غير صحيحة"},
+    "invalid-credential":    {en:"Incorrect email or password",ar:"البريد أو كلمة المرور غير صحيحة"},
+    "user-not-found":        {en:"Incorrect email or password",ar:"البريد أو كلمة المرور غير صحيحة"},
     "email-already-in-use":  {en:"An account with this email already exists",ar:"البريد مسجّل بالفعل"},
     "weak-password":         {en:"Password must be at least 6 characters",ar:"كلمة المرور 6 أحرف على الأقل"},
     "too-many-requests":     {en:"Too many attempts. Try again in a few minutes.",ar:"محاولات كثيرة. انتظر دقائق."},
     "network-request-failed":{en:"Connection error. Check your internet.",ar:"خطأ في الاتصال. تحقق من الإنترنت."},
     "invalid-email":         {en:"Please enter a valid email address",ar:"أدخل بريداً إلكترونياً صحيحاً"},
     "popup-closed-by-user":  {en:"Sign-in was cancelled",ar:"تم إلغاء تسجيل الدخول"},
-    "popup-blocked":         {en:"Popup blocked — allow popups for this site",ar:"المتصفح حجب النافذة — اسمح بالـ popups"},
+    "popup-blocked":         {en:"Popup blocked — allow popups for this site",ar:"المتصفح حجب النافذة المنبثقة، اسمح بالنوافذ المنبثقة لهذا الموقع"},
     "account-exists-with-different-credential": {en:"This email is linked to a different sign-in method",ar:"هذا البريد مرتبط بطريقة دخول مختلفة"},
   };
   console.error("[Auth]", { code: code||"(none)", message: msg });
@@ -320,7 +320,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     dob:         touched.dob         && !dobValid      ? (
                    !dob ? (isAr?"أدخل تاريخ ميلادك":"Enter your date of birth")
                    : ageFromDob(dob)===null ? (isAr?"تاريخ غير صحيح":"That date isn't valid")
-                   : minorPath ? (isAr?"لازم ولي الأمر يكمّل بياناته ويوافق تحت":"A parent or guardian must complete their details and agree below")
+                   : minorPath ? (isAr?"يجب أن يكمل ولي الأمر بياناته ويوافق أدناه":"A parent or guardian must complete their details and agree below")
                    : (isAr?`يجب أن يكون عمرك ${MIN_AGE} سنة أو أكثر`:`You must be ${MIN_AGE} or older`)
                  ) : "",
     companyName: touched.companyName && !companyValid  ? (isAr?"اسم الشركة مطلوب":"Company name required") : "",
@@ -446,7 +446,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
           // person is not doing anything wrong and retrying will not help.
           if (isCompany && companyRole === "hr_admin") {
             setErr(isAr
-              ? "إنشاء حساب شركة مش متاح دلوقتي — بنجهّزه. سجّل حساب فردي دلوقتي، أو كلّمنا ونظبطلك المؤسسة يدوياً."
+              ? "إنشاء حساب شركة غير متاح حاليًا لأننا نعمل عليه. سجّل حسابًا فرديًا الآن، أو تواصل معنا لنُعدّ مؤسستك يدويًا."
               : "Company account setup isn't available yet — we're building it. Sign up as an individual for now, or contact us and we'll set your organisation up manually.");
             setLoading(false);
             doShake();
@@ -618,7 +618,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
           <div style={{lineHeight:1.1}}>
             <div style={{fontSize:17,fontWeight:800,color:t.text,letterSpacing:"-.025em"}}>Posmoz</div>
             <div style={{fontSize:10.5,color:t.muted,marginTop:2,letterSpacing:".05em",textTransform:"uppercase"}}>
-              {isAr?"ذكاء الوضعية بالـ AI":"AI Posture Coaching"}
+              {isAr?"متابعة الوضعية بالذكاء الاصطناعي":"AI Posture Coaching"}
             </div>
           </div>
         </div>
@@ -735,13 +735,13 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                 on their own; this link is for someone who has only the code. */}
             {view==="signup" && !COMPANY_SIGNUP_OPEN && (
               <div style={{textAlign:"center",marginBottom:12,fontSize:12,color:t.textSub}}>
-                {isCompany && <span>{isAr?"بتنضم لفريق شركتك بكود دعوة. ":"Joining your company's team with an invite code. "}</span>}
+                {isCompany && <span>{isAr?"ستنضم إلى فريق شركتك بكود دعوة. ":"Joining your company's team with an invite code. "}</span>}
                 <button type="button" onClick={()=>setAcctType(isCompany?"individual":"company")}
                   style={{background:"none",border:"none",padding:"2px 4px",cursor:"pointer",
                     font:"inherit",fontSize:12,color:t.acc,textDecoration:"underline"}}>
                   {isCompany
                     ? (isAr?"تسجيل حساب شخصي":"Sign up for personal use")
-                    : (isAr?"عندي كود دعوة من شركتي":"I have an invite code from my company")}
+                    : (isAr?"لدي كود دعوة من شركتي":"I have an invite code from my company")}
                 </button>
               </div>
             )}
@@ -863,7 +863,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                       {[
                         {id:"hr_admin", icon:"👔",
                           en:"Setting up my company", ar:"أنشئ حساب الشركة",
-                          sub:isAr?"HR Admin — أنشئ workspace وأدعو الفريق":"HR Admin — create workspace & invite team",
+                          sub:isAr?"HR Admin — أنشئ مساحة العمل وادعُ الفريق":"HR Admin — create workspace & invite team",
                           // Self-serve org creation is blocked server-side by
                           // design (firestore.rules rejects a client-claimed
                           // is_hr — org membership must be assigned
@@ -876,7 +876,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                           comingSoon:true},
                         {id:"employee", icon:"🧑‍💻",
                           en:"Joining my team", ar:"أنضم لفريقي",
-                          sub:isAr?"عندي كود دعوة من HR":"I have an invite code from HR"},
+                          sub:isAr?"لدي كود دعوة من HR":"I have an invite code from HR"},
                       ].map(r=>(
                         <button key={r.id} type="button" onClick={()=>{setCompanyRole(r.id);}}
                           style={{
@@ -925,7 +925,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                       <span style={{fontSize:15,flexShrink:0}}>💡</span>
                       <p style={{fontSize:12,color:"#6ee7b7",lineHeight:1.6,margin:0}}>
                         {isAr
-                          ? "بعد التسجيل هتلاقي invite link في الـ HR dashboard تبعتهولي فريقك."
+                          ? "بعد التسجيل ستجد رابط الدعوة في لوحة HR لترسله إلى فريقك."
                           : "After signup you'll get an invite link in your HR dashboard to share with your team."}
                       </p>
                     </div>
@@ -946,7 +946,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                       <span style={{fontSize:15,flexShrink:0}}>📨</span>
                       <p style={{fontSize:12,color:"#93c5fd",lineHeight:1.6,margin:0}}>
                         {isAr
-                          ? "الكود موجود في الإيميل اللي بعتهولك الـ HR أو مسؤول الشركة."
+                          ? "ستجد الكود في البريد الذي أرسله إليك مسؤول HR أو مسؤول الشركة."
                           : "Find your invite code in the email sent by your HR admin or company manager."}
                       </p>
                     </div>
@@ -983,7 +983,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                     ? <div id="dob-err" style={{fontSize:11,color:"#ef4444",marginTop:4,textAlign:isAr?"right":"left"}}>{fieldErr.dob}</div>
                     : <div id="dob-hint" style={{fontSize:11,color:t.muted,marginTop:4,textAlign:isAr?"right":"left"}}>
                         {minorPath
-                          ? (isAr?"تحت 18 سنة: محتاجين موافقة ولي الأمر.":"Under 18: a parent or guardian's consent is needed.")
+                          ? (isAr?"أقل من 18 سنة: نحتاج إلى موافقة ولي الأمر.":"Under 18: a parent or guardian's consent is needed.")
                           : (isAr?`Posmoz متاح لمن عمرهم ${MIN_AGE} سنة أو أكثر.`:`Posmoz is for people aged ${MIN_AGE} and over.`)}
                       </div>}
                 </div>
@@ -999,7 +999,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                     <FloatInput id="gName" label={isAr?"اسم ولي الأمر":"Guardian's full name"}
                       value={guardian.name} onChange={v=>setGuardian(g=>({...g,name:v}))}
                       autoComplete="off" required dark={dark} isRtl={isAr} t={t}/>
-                    <FloatInput id="gEmail" type="email" label={isAr?"إيميل ولي الأمر":"Guardian's email"}
+                    <FloatInput id="gEmail" type="email" label={isAr?"البريد الإلكتروني لولي الأمر":"Guardian's email"}
                       value={guardian.email} onChange={v=>setGuardian(g=>({...g,email:v}))}
                       autoComplete="off" required dark={dark} isRtl={isAr} t={t}/>
                     <div style={{display:"flex",gap:8,marginBottom:8}}>
@@ -1014,7 +1014,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                     <label style={{display:"flex",alignItems:"flex-start",gap:9,cursor:"pointer",fontSize:11.5,color:t.textSub,lineHeight:1.6,textAlign:isAr?"right":"left"}}>
                       <input type="checkbox" checked={guardian.agreed} onChange={e=>setGuardian(g=>({...g,agreed:e.target.checked}))} style={{marginTop:3}}/>
                       <span>{isAr
-                        ? "أنا ولي أمر الطفل ده، وموافق إن صور الكاميرا تتعالج على الجهاز لتحسين قعدته، زي ما هو مكتوب في سياسة الخصوصية."
+                        ? "أنا ولي أمر هذا الطفل، وأوافق على معالجة صور الكاميرا على الجهاز لتحسين وضعية جلوسه، كما هو موضح في سياسة الخصوصية."
                         : "I am this child's parent or legal guardian and I agree to their camera images being processed on the device for posture coaching, as described in the Privacy Policy."}</span>
                     </label>
                   </div>

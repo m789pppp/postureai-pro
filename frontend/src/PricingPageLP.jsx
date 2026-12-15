@@ -643,7 +643,7 @@ export default function PricingPageStandalone() {
         <div style={{ marginTop:20 }}>
           <a href="/faq" style={{ fontSize:14, color:T.blue, textDecoration:"none", fontWeight:600,
             display:"inline-flex", alignItems:"center", gap:6 }}>
-            {ar ? "شوف كل الأسئلة ←" : "See all FAQ →"}
+            {ar ? "عرض كل الأسئلة ←" : "See all FAQ →"}
           </a>
         </div>
       </div>

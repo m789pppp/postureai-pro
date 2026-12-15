@@ -35,8 +35,8 @@ export const AR = {
   "Business": "شركات",
 
   "Try Posmoz with no commitment.": "جرّب Posmoz من غير أي التزام.",
-  "For individuals building better posture habits.": "للأفراد اللي بيبنوا عادات وضعية أحسن.",
-  "For individuals serious about posture health.": "للأفراد اللي واخدين صحة وضعيتهم بجدّية.",
+  "For individuals building better posture habits.": "للأفراد الذين يبنون عادات وضعية أفضل.",
+  "For individuals serious about posture health.": "للأفراد الجادّين في الاهتمام بصحة وضعيتهم.",
   "For power users and health professionals.": "للمستخدمين المحترفين وأخصائيي الصحة.",
   "Flat-rate, for teams up to 30 employees.": "سعر ثابت، لفرق حتى 30 موظف.",
   "Flat-rate, for teams up to 100 employees.": "سعر ثابت، لفرق حتى 100 موظف.",
@@ -76,7 +76,7 @@ export const AR = {
   "Posture DNA Report (quarterly)": "تقرير Posture DNA (كل 3 شهور)",
   "Priority WhatsApp Support": "دعم واتساب بأولوية",
   "Elite Early Access": "وصول مبكر لمزايا إيليت",
-  "Employees": "الموظفين",
+  "Employees": "الموظفون",
   "Up to 30": "حتى 30",
   "Up to 100": "حتى 100",
   "HR analytics dashboard": "لوحة تحليلات الموارد البشرية",
@@ -91,8 +91,8 @@ export const AR = {
   "Priority support": "دعم بأولوية",
   "Posmoz AI clinical narrative": "تحليل سردي إكلينيكي من Posmoz AI",
   "SAML SSO (Azure AD / Okta) — provisioned with our team":
-    "SAML SSO (Azure AD / Okta) — بيتظبط مع فريقنا",
-  "White-label branding": "علامة تجارية خاصة بيك",
+    "SAML SSO (Azure AD / Okta) — بإعداد من فريقنا",
+  "White-label branding": "علامة تجارية خاصة بك",
   "API + Webhooks access": "وصول API و Webhooks",
   "Dedicated success manager": "مدير حساب مخصّص",
   "Custom SLA guarantee": "اتفاقية مستوى خدمة مخصّصة",
@@ -101,8 +101,8 @@ export const AR = {
   "Get started free": "ابدأ مجانًا",
   "Start 7-day trial": "ابدأ تجربة 7 أيام",
   "Start free trial": "ابدأ التجربة المجانية",
-  "Contact sales": "كلّم المبيعات",
-  "Contact us for pricing": "كلّمنا للسعر",
+  "Contact sales": "تواصل مع المبيعات",
+  "Contact us for pricing": "تواصل معنا لمعرفة السعر",
 
   // ── Section headings and labels ─────────────────────────────────────
   "Pricing": "الأسعار",
@@ -111,56 +111,56 @@ export const AR = {
   "Compare all features": "قارن كل المزايا",
   "Feature": "الميزة",
   "Pricing FAQ": "أسئلة شائعة عن الأسعار",
-  "Start for free today": "ابدأ مجانًا النهاردة",
+  "Start for free today": "ابدأ مجانًا اليوم",
   // Was "Join teams across Egypt and MENA ...": no team uses Posmoz yet.
   "Posture coaching from the laptop camera, with the video kept on your device.":
-    "متابعة الوضعية من كاميرا اللابتوب، والفيديو مبيطلعش من جهازك.",
+    "متابعة الوضعية من كاميرا اللابتوب، والفيديو لا يغادر جهازك.",
   "Core": "الأساسيات",
   "Basic Habits": "العادات الأساسية",
   "Pro Intelligence": "تحليلات احترافي",
   "Elite Exclusive": "حصري لإيليت",
   "Custom": "حسب الطلب",
   "Save": "وفّر",
-  "No credit card needed": "من غير بطاقة ائتمان",
+  "No credit card needed": "دون بطاقة ائتمان",
   "Monthly": "شهري",
   "Yearly": "سنوي",
   "Individual": "فردي",
   "For Teams": "للفرق",
   "Most Popular": "الأكثر طلبًا",
-  "Start free. Scale when you're ready.": "ابدأ مجانًا، وكبّر لما تجهز.",
-  "No hidden fees, no lock-in.": "مفيش رسوم خفية ولا ارتباط.",
+  "Start free. Scale when you're ready.": "ابدأ مجانًا، وطوّر باقتك عندما تكون مستعدًا.",
+  "No hidden fees, no lock-in.": "لا رسوم خفية ولا التزام طويل.",
   "Prices shown in Egyptian Pounds.": "الأسعار بالجنيه المصري.",
   "7-day free trial": "تجربة مجانية 7 أيام",
-  "No credit card": "من غير بطاقة ائتمان",
+  "No credit card": "دون بطاقة ائتمان",
   "Cancel anytime": "إلغاء في أي وقت",
   "Free plan forever": "خطة مجانية للأبد",
-  "See all FAQ": "شوف كل الأسئلة",
+  "See all FAQ": "عرض كل الأسئلة",
 
   // ── Pricing FAQ ─────────────────────────────────────────────────────
-  "Can I switch plans anytime?": "أقدر أغيّر الباقة في أي وقت؟",
-  "What payment methods?": "طرق الدفع إيه؟",
-  "What happens after the trial?": "إيه اللي بيحصل بعد التجربة؟",
-  "Discounts for NGOs or universities?": "فيه خصم للجمعيات أو الجامعات؟",
-  "Is the company plan per active user?": "باقة الشركات بتتحسب على المستخدم النشط؟",
-  "Can I get a custom quote?": "أقدر أطلب عرض سعر مخصّص؟",
+  "Can I switch plans anytime?": "هل يمكنني تغيير الباقة في أي وقت؟",
+  "What payment methods?": "ما طرق الدفع المتاحة؟",
+  "What happens after the trial?": "ماذا يحدث بعد التجربة؟",
+  "Discounts for NGOs or universities?": "هل توجد خصومات للجمعيات أو الجامعات؟",
+  "Is the company plan per active user?": "هل تُحسب باقة الشركات لكل مستخدم نشط؟",
+  "Can I get a custom quote?": "هل يمكنني طلب عرض سعر مخصّص؟",
 
   // ── Pricing FAQ answers ─────────────────────────────────────────────
   "Yes. Upgrades are instant and pro-rated. Downgrades take effect at end of billing period. No penalties.":
-    "أيوه. الترقية فورية وبتتحسب بالتناسب. التخفيض بيسري في آخر دورة الفوترة. مفيش أي غرامات.",
+    "نعم. الترقية فورية وتُحسب بالتناسب، والتخفيض يسري في نهاية دورة الفوترة. لا توجد أي غرامات.",
   "We take payment and activate subscriptions over WhatsApp. Send us the plan you want and it is active within 30 minutes.":
-    "الدفع والتفعيل بيتم على واتساب. ابعتلنا الباقة اللي عايزها وبنفعّلها خلال 30 دقيقة.",
+    "يتم الدفع والتفعيل عبر واتساب. أرسل لنا الباقة التي تريدها وسنفعّلها خلال 30 دقيقة.",
   "You choose a paid plan or move to Free automatically. All your data and history is preserved either way.":
-    "يا إما تختار باقة مدفوعة، يا إما تتحوّل للمجانية تلقائيًا. بياناتك وسجلك محفوظين في الحالتين.",
+    "إما أن تختار باقة مدفوعة، أو تنتقل إلى الباقة المجانية تلقائيًا. بياناتك وسجلك محفوظان في الحالتين.",
   "Yes — 50% off for verified educational institutions and NGOs. Contact us with your organisation details.":
-    "أيوه — خصم 50% للمؤسسات التعليمية والجمعيات الموثّقة. كلّمنا ببيانات مؤسستك.",
+    "نعم، خصم 50% للمؤسسات التعليمية والجمعيات الموثّقة. تواصل معنا ببيانات مؤسستك.",
   "No — company plans are flat-rate: one fixed monthly price covers your whole team up to that plan's employee cap (30 for Starter, 100 for Growth), regardless of how many are actively using it.":
-    "لأ — باقات الشركات سعر ثابت: سعر شهري واحد بيغطي الفريق كله لحد الحد الأقصى للباقة (30 لستارتر، 100 لجروث)، مهما كان عدد اللي بيستخدموها فعليًا.",
+    "لا، باقات الشركات بسعر ثابت: سعر شهري واحد يغطي الفريق كله حتى الحد الأقصى للباقة (30 لستارتر، 100 لجروث)، مهما كان عدد من يستخدمونها فعليًا.",
   "Yes. For teams over 200 employees we offer volume discounts. Book a call and we'll build a package for you.":
-    "أيوه. للفرق فوق 200 موظف عندنا خصومات على الحجم. احجز مكالمة وهنبنيلك باقة على مقاسك.",
+    "نعم. للفرق التي تتجاوز 200 موظف لدينا خصومات على الحجم. احجز مكالمة وسنصمّم لك باقة تناسبك.",
 
   // ── Payment, kept in step with lib/salesWhatsapp.js ─────────────────
   "Payment and activation are on WhatsApp — send us the plan you want to start a paid plan":
-    "الدفع والتفعيل على واتساب — ابعتلنا الباقة اللي عايزها عشان تبدأ باقة مدفوعة",
+    "الدفع والتفعيل عبر واتساب. أرسل لنا الباقة التي تريدها لتبدأ باقة مدفوعة",
   "Activate on WhatsApp": "فعّل عبر واتساب",
   "Activated within 30 minutes of your message.": "التفعيل خلال 30 دقيقة من إرسال الرسالة.",
 };
