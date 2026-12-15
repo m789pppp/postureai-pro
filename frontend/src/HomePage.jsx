@@ -684,9 +684,9 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
               ? (isAr?"جاري تحميل بياناتك…":"Loading your data…")
               : userSessions.length===0
               ? (isAr?"ابدأ جلستك الأولى لتتبع وضعيتك":"Start your first session to track your posture")
-              : last>=80 ? `💪 ${isAr?"وضعيتك ممتازة — استمر!":"Great posture — keep it up!"}`
-              : last>=60 ? `📈 ${isAr?"وضعيتك جيدة، في تحسن":"Decent posture, improving!"}`
-              : `⚠️ ${isAr?"وضعيتك تحتاج انتباه":"Posture needs attention"}`}
+              : last>=80 ? (isAr?"وضعيتك ممتازة، كمّل كده":"Great posture, keep it up")
+              : last>=60 ? (isAr?"وضعيتك كويسة وبتتحسن":"Decent posture, and improving")
+              : (isAr?"وضعيتك محتاجة انتباه":"Your posture needs attention")}
           </div>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
             <button onClick={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}
@@ -707,6 +707,16 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
                 </span>
               </button>
             )}
+            {/* Side check: CVA from a side photo, with the points checked by hand. It is
+                its own page (/sidecheck.html) so it loads without the live engine. */}
+            <a href="/sidecheck.html"
+              style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)", textDecoration:"none",
+                border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
+                cursor:"pointer" }}>
+              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
+                <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
+              </span>
+            </a>
           </div>
         </div>
       </div>
@@ -1168,10 +1178,10 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
               {profile?.company||(isAr?"موظف":"Employee")}
             </div>
             <div style={{ fontSize:12.5, color: last>=80?"#10b981":last>=60?"#f59e0b":"#8896ac", marginBottom:14, marginTop:4 }}>
-              {last>=80?`💪 ${isAr?"وضعيتك ممتازة اليوم":"Excellent posture today"}`
-              :last>=60?`📈 ${isAr?"وضعيتك تتحسن":"Your posture is improving"}`
-              :last>0?`⚠️ ${isAr?"وضعيتك تحتاج اهتمام":"Your posture needs attention"}`
-              :`👋 ${isAr?"ابدأ جلستك الأولى اليوم":"Start your first session today"}`}
+              {last>=80?(isAr?"وضعيتك ممتازة النهاردة":"Excellent posture today")
+              :last>=60?(isAr?"وضعيتك بتتحسن":"Your posture is improving")
+              :last>0?(isAr?"وضعيتك محتاجة اهتمام":"Your posture needs attention")
+              :(isAr?"ابدأ أول جلسة النهاردة":"Start your first session today")}
             </div>
 
             {/* Quick actions */}
@@ -1187,8 +1197,18 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
                 style={{ padding:"9px 16px", background:"rgba(99,102,241,.12)",
                   border:"1px solid rgba(99,102,241,.3)", borderRadius:8,
                   color:"#818cf8", fontSize:12.5, fontWeight:600, cursor:"pointer" }}>
-                🤖 {isAr?"اسأل المدرب":"Ask Coach"}
+                {isAr?"اسأل المدرب":"Ask Coach"}
               </button>
+              {/* Side check: CVA from a side photo, with the points checked by hand. It is
+                its own page (/sidecheck.html) so it loads without the live engine. */}
+            <a href="/sidecheck.html"
+              style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)", textDecoration:"none",
+                border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
+                cursor:"pointer" }}>
+              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
+                <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
+              </span>
+            </a>
             </div>
           </div>
 
@@ -1208,7 +1228,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(90px,1fr))", gap:10 }}>
         {[
           { label:isAr?"متوسطك":"Avg Score",  value:avg||"—",                                     color:"#3b82f6"  },
-          { label:isAr?"السلسلة":"Streak",     value:streak?`${streak}🔥`:"—",                   color:"#10b981"  },
+          { label:isAr?"السلسلة":"Streak",     value:streak||"—",                   color:"#10b981"  },
           { label:isAr?"الجلسات":"Sessions",  value:profile?.sessions_count||userSessions.length||"—", color:"#a855f7" },
           { label:isAr?"آخر جلسة":"Last",     value:last||"—",                                    color:last?gradeColor(last):"#8896ac" },
         ].map(c=>(

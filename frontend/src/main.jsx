@@ -221,7 +221,13 @@ const standaloneLoader = STANDALONE_ROUTES[path];
 const isReturningVisitor = (() => {
   try { return localStorage.getItem("posmoz_was_logged") === "1"; } catch { return false; }
 })();
-const isRootLanding = path === "/" && !isReturningVisitor;
+// A hash that names an app page ("/#demo", "/#auth") needs the App: the
+// standalone landing cannot show it, and "/#demo" used to be answered with the
+// landing page, which left the demo with no way in. Hashes that are sections of
+// the landing page itself still get the light standalone build.
+const LANDING_HASHES = new Set(["", "landing", "features", "casestudies", "how", "faq", "pricing"]);
+const rootHash = (window.location.hash || "").replace(/^#\/?/, "");
+const isRootLanding = path === "/" && !isReturningVisitor && LANDING_HASHES.has(rootHash);
 
 // If a top-level entry chunk resolves but its default export is missing
 // (stale CDN chunk after a new deploy — same class of bug as the

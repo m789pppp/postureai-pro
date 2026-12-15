@@ -745,8 +745,8 @@ function Hero({ lang, onCTA, mode, setMode }) {
               borderRadius:100, padding:4, marginBottom:24,
             }}>
               {[
-                { id:"individual", en:"👤 Individual", ar:"👤 فردي" },
-                { id:"company",    en:"🏢 Company & Teams", ar:"🏢 شركات وفرق" },
+                { id:"individual", en:"Individual", ar:"فردي" },
+                { id:"company",    en:"Company & Teams", ar:"شركات وفرق" },
               ].map(m => (
                 <button key={m.id} onClick={()=>setMode(m.id)} style={{
                   padding:"8px 18px", borderRadius:99, border:"none",
@@ -818,7 +818,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
             <div style={{ display:"flex", gap:14, flexWrap:"wrap", marginBottom:16 }}>
               {isCompany ? (
                 <button type="button" className="lp-btn lp-btn-primary" onClick={(e)=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup")}} style={btn("primary","lg")}>
-                  {ar ? "🚀 تجربة مجانية 7 أيام — لفريقي" : "🚀 Free 7-Day Trial — For My Team"}
+                  {ar ? "تجربة مجانية 7 أيام لفريقي" : "Free 7-day trial for my team"}
                 </button>
               ) : (
                 // plan was "personal_pro", which is not a key in TIERS or
@@ -827,7 +827,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                 // map) — so the plan intent was dropped and signup pre-selected
                 // nothing. "professional" is the real id for the Pro tier.
                 <button type="button" className="lp-btn lp-btn-primary" onClick={(e)=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup&plan=professional")}} style={btn("primary","lg")}>
-                  {ar ? "🚀 تجربة مجانية 7 أيام" : "🚀 Start 7-Day Free Trial"}
+                  {ar ? "ابدأ تجربة مجانية 7 أيام" : "Start 7-day free trial"}
                 </button>
               )}
               {/* Was an in-page "#pricing" scroll to this same page's embedded
@@ -835,8 +835,13 @@ function Hero({ lang, onCTA, mode, setMode }) {
                   page (PricingPageLP.jsx, at /pricing) — a button labelled
                   "View Pricing" should go there, not jump partway down the
                   page it's already on. */}
-              <a href="/pricing" onClick={onCTA} className="lp-btn lp-btn-ghost" style={btn("ghost","lg")}>
-                {ar ? "عرض الأسعار" : "View Pricing"}
+              {/* The working demo (real camera, results kept on this device) had no
+                  way in from the site: the hero's "Start Demo" only plays an
+                  animation, and "/#demo" was served the standalone landing page.
+                  Pricing stays one click away in the nav. A query string is added
+                  so the browser loads the app instead of scrolling to an anchor. */}
+              <a href="/?try=demo#demo" onClick={onCTA} className="lp-btn lp-btn-ghost" style={btn("ghost","lg")}>
+                {ar ? "جرّبه من غير حساب" : "Try it without an account"}
               </a>
             </div>
             {/* Trust micro-badges — address common objections immediately under CTA */}
@@ -850,41 +855,6 @@ function Hero({ lang, onCTA, mode, setMode }) {
             </div>
           </HeroReveal>
 
-          {/* Mobile-only mini stats */}
-          <HeroReveal delay={500}>
-            <div className="lp-hero-mobile-stats" style={{
-              display:"none", gap:0,
-              background:"rgba(255,255,255,.03)", border:`1px solid ${LPV7_TOKENS.border}`,
-              borderRadius:16, overflow:"hidden", marginTop:20,
-            }}>
-              {(ar
-                // "4.9 stars" and "2 wks to improve" were removed earlier:
-                // there is no review platform behind the rating and no
-                // measured cohort behind the improvement time.
-                //
-                // "50+ beta users" has now gone the same way. Nothing
-                // supports it — the software has not yet been run by a
-                // measured group of users — and an invented user count on
-                // the page a university pilot is about to be judged on is
-                // the worst possible place for one. Replaced with a fact
-                // about the engine that is true and checkable in the code.
-                ? [["13","مقياس وضعية","🎯"],["عربي/EN","ثنائي اللغة","🌐"],["0","فيديو محفوظ","🛡"]]
-                : [["13","posture metrics","🎯"],["AR/EN","fully bilingual","🌐"],["0","video stored","🛡"]]
-              ).map(([val,label,icon],i)=>(
-                <div key={label} style={{
-                  flex:1, textAlign:"center", padding:"14px 8px",
-                  // logical property: as borderRight this drew on the strip's
-                  // outer edge in RTL and dropped the divider between the last
-                  // two cells
-                  borderInlineEnd: i<3 ? `1px solid ${LPV7_TOKENS.border}` : "none",
-                }}>
-                  <div style={{ fontSize:12, marginBottom:3 }}>{icon}</div>
-                  <div style={{ fontSize:16, fontWeight:800, color:LPV7_TOKENS.text, fontFamily:FONT_MONO, lineHeight:1 }}>{val}</div>
-                  <div style={{ fontSize:11, color:LPV7_TOKENS.muted, marginTop:3 }}>{label}</div>
-                </div>
-              ))}
-            </div>
-          </HeroReveal>
         </div>
 
         {/* Right — Camera demo */}
@@ -917,7 +887,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                     display:"flex", flexDirection:"column",
                     alignItems:"center", justifyContent:"center", gap:14,
                   }}>
-                    <div style={{ fontSize:32, lineHeight:1 }}>📷</div>
+                    <div style={{ lineHeight:1 }}><Icon name="camera" size={30} color={LPV7_TOKENS.sub}/></div>
                     <div style={{ fontSize:13.5, fontWeight:700, color:"#f0f6ff", textAlign:"center", lineHeight:1.4 }}>
                       {ar ? "شاهد كيف يعمل Posmoz" : "See Posmoz in action"}
                     </div>
@@ -1015,7 +985,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                   background:"rgba(40,30,0,.85)",
                   borderRadius:10, padding:"6px 10px", border:"1px solid rgba(245,158,11,.35)" }}>
                   <div style={{ fontSize:10, color:"#fbbf24", fontWeight:600 }}>
-                    ⚠️ {ar ? "رقبة للأمام 12°" : "Neck forward 12°"}
+                    {ar ? "الرقبة لقدام 12°" : "Neck forward 12°"}
                   </div>
                 </div>
               </div>
@@ -1039,7 +1009,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                 background:"rgba(79,124,249,.08)", borderRadius:12,
                 border:"1px solid rgba(79,124,249,.15)",
                 display:"flex", gap:10, alignItems:"flex-start" }}>
-                <span style={{ fontSize:16 }}>🤖</span>
+                <Icon name="sparkle" size={16} color={LPV7_TOKENS.sub}/>
                 <p style={{ margin:0, fontSize:12.5, color:LPV7_TOKENS.sub, lineHeight:1.5 }}>
                   {ar
                     ? "رقبتك للأمام قليلاً. ارفع الشاشة 2 سم وحاول تمرين سحب الرقبة 10 مرات."
@@ -1068,7 +1038,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
               <span style={{ width:8, height:8, borderRadius:"50%", background:LPV7_TOKENS.green, flexShrink:0,
                 boxShadow:`0 0 8px ${LPV7_TOKENS.green}` }}/>
               <span style={{ fontSize:11.5, color:LPV7_TOKENS.sub, lineHeight:1.4 }}>
-                {ar ? "جلسة 45 دق — تحسن 18 نقطة 🎯" : "45 min session — +18 score 🎯"}
+                {ar ? "جلسة 45 دقيقة: تحسن 18 نقطة" : "45 min session: +18 score"}
               </span>
             </motion.div>
           </div>
@@ -1107,17 +1077,17 @@ function SocialProof({ lang }) {
             {/* Same removal as the stat strip above: "50+ active beta users"
                 was not measured and is not true. */}
             {(ar ? [
-              ["13","مقياس وضعية","🎯"],["عربي/EN","واجهة ثنائية اللغة","🌐"],
-              ["على جهازك","تتم المعالجة","⚙"],["0","لا نحفظ فيديو","🛡"],
+              ["13","مقياس وضعية","target"],["عربي/EN","واجهة ثنائية اللغة","globe"],
+              ["على جهازك","تتم المعالجة","laptop"],["0","لا نحفظ فيديو","shield"],
             ] : [
-              ["13","posture metrics","🎯"],["AR/EN","fully bilingual","🌐"],
-              ["On-device","processing","⚙"],["0","video data stored","🛡"],
+              ["13","posture metrics","target"],["AR/EN","fully bilingual","globe"],
+              ["On-device","processing","laptop"],["0","video data stored","shield"],
             ]).map(([num, label, icon]) => (
               <div key={label} style={{
                 background:"rgba(255,255,255,.03)", border:`1px solid ${LPV7_TOKENS.border}`,
                 borderRadius:14, padding:"16px 12px", textAlign:"center",
               }}>
-                <div style={{ fontSize:13, marginBottom:5 }}>{icon}</div>
+                <div style={{ marginBottom:6, display:"flex", justifyContent:"center" }}><Icon name={icon} size={16} color={LPV7_TOKENS.muted}/></div>
                 <div style={{ fontSize:20, fontWeight:800, color:LPV7_TOKENS.text, fontFamily:FONT_MONO, lineHeight:1 }}>{num}</div>
                 <div style={{ fontSize:11, color:LPV7_TOKENS.muted, marginTop:4 }}>{label}</div>
               </div>
@@ -1164,72 +1134,6 @@ function SocialProof({ lang }) {
   );
 }
 
-// ── Stats ─────────────────────────────────────────────────────────
-function Stats({ lang }) {
-  const ar = lang === "ar";
-  // Every tile here now names its own source in the third field, and the two
-  // that had none were removed:
-  //  - "98% Beta user satisfaction" — no survey was ever run.
-  //  - "15min Team onboarding time / Tested with beta users" — not measured.
-  // The two that remain are legitimate BECAUSE they are labelled as what they
-  // are: an ergonomics-literature average and a cost model, neither of them a
-  // Posmoz result. They are kept for exactly that reason — the sourcing line
-  // is not decoration, it is what makes the figure honest, and it renders
-  // directly beneath the number.
-  // Icons were raw platform emoji (🏥💰⚙) — the one section on the page
-  // that was missed when the rest of the emoji icons (Features,
-  // HowItWorks, Schools) were converted to the shared SVG set.
-  const stats = ar
-    ? [["13","مقياس للوضعية","من كاميرا اللابتوب","heartPulse"],
-       ["0","أجهزة إضافية","كاميرا اللابتوب كفاية","wallet"],
-       ["على جهازك","المعالجة بالكامل","الفيديو مايغادرش الجهاز أبداً","settings"]]
-    : [["13","posture metrics","From the laptop camera","heartPulse"],
-       ["0","extra hardware","Your laptop camera is enough","wallet"],
-       ["On-device","processing","Video never leaves the device","settings"]];
-  return (
-    <section id="stats" className="lp-section">
-      <div className="lp-wrap">
-        <div className="lp-stats-grid">
-        {stats.map(([val, label, source, icon], i) => {
-          const col = [LPV7_TOKENS.green,LPV7_TOKENS.blue,LPV7_TOKENS.indigo,LPV7_TOKENS.sky][i];
-          return (
-          <Reveal key={label} delay={i * 80} y={20}>
-            <div className="lp-lift" style={{
-              ...card(), textAlign:"center",
-              padding:"clamp(20px,3vw,36px) clamp(16px,2vw,24px)",
-              borderTop:`2px solid ${col}`,
-              position:"relative", overflow:"hidden",
-            }}>
-              <div style={{
-                position:"absolute", top:0, left:0, right:0, height:60,
-                background:`radial-gradient(ellipse at 50% 0%,${col}18,transparent 70%)`,
-                pointerEvents:"none",
-              }}/>
-              {/* Icon */}
-              <div style={{
-                width:44, height:44, borderRadius:12, margin:"0 auto 16px",
-                background:`${col}14`, border:`1px solid ${col}28`,
-                display:"flex", alignItems:"center", justifyContent:"center",
-                position:"relative",
-              }}><Icon name={icon} size={20} color={col} strokeWidth={1.8}/></div>
-              <div style={{
-                fontSize:"clamp(30px,3vw,48px)", fontWeight:700, letterSpacing:"-.02em",
-                color:col, lineHeight:1, marginBottom:10,
-                fontFamily:FONT_MONO, position:"relative",
-              }}>{val}</div>
-              <div style={{ fontSize:"clamp(13px,1.2vw,14px)", color:LPV7_TOKENS.sub, lineHeight:1.5, position:"relative", fontWeight:500 }}>{label}</div>
-              {source&&<div style={{ fontSize:10.5, color:col, opacity:.65, marginTop:6, lineHeight:1.4, position:"relative", fontFamily:FONT_MONO }}>{source}</div>}
-            </div>
-          </Reveal>
-          );
-        })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ── Features ──────────────────────────────────────────────────────
 function Features({ lang }) {
   const ar = lang === "ar";
   const [active, setActive] = useState(0);
@@ -2037,7 +1941,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
             <div style={{ marginTop:16, fontSize:13, color:LPV7_TOKENS.muted }}>
               {isEgypt
                 ? (ar ? "🇪🇬 الأسعار معروضة بالجنيه المصري" : "🇪🇬 Prices shown in EGP")
-                : (ar ? "🌍 الأسعار معروضة بالدولار الأمريكي" : "🌍 Prices shown in USD")}
+                : (ar ? "الأسعار معروضة بالدولار الأمريكي" : "Prices shown in USD")}
               {" · "}
               <button onClick={() => setCurrencyOverride(isEgypt ? "USD" : "EGP")} style={{
                 background:"none", border:"none", color:LPV7_TOKENS.indigo, cursor:"pointer",
@@ -2363,7 +2267,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
             // invisible, and this dash is the only signal that a plan does NOT
             // include a feature (~24 rows × 3-4 columns read as blank cells).
             // LPV7_TOKENS.muted (#8896ac) clears 4.5:1 on the same background.
-            if(val==="—")  return <span style={{color:LPV7_TOKENS.muted,fontSize:14}} aria-label="Not included">—</span>;
+            if(val==="—")  return <span style={{color:LPV7_TOKENS.muted,fontSize:14}} aria-label={ar ? "غير متاح" : "Not included"}>—</span>;
             return <span style={{color:colColor||"#94a3b8",fontSize:12.5,fontWeight:600}}>{val}</span>;
           };
 
@@ -2620,14 +2524,14 @@ function FinalCTA({ lang, onCTA }) {
               {/* Was "50+ teams" — same contradiction as the FinalCTA above.
                   The Arabic side already avoided the number; both now do. */}
               {ar
-                ? "انضم إلى الشركات التي تستخدم Posmoz. تجربة مجانية 7 أيام، بدون بطاقة بنكية."
-                : "Reduce workplace pain with AI posture coaching. 7-day free trial, no credit card."}
+                ? "متابعة الوضعية من كاميرا اللابتوب، والفيديو مبيطلعش من جهازك. تجربة مجانية 7 أيام، بدون بطاقة بنكية."
+                : "Posture coaching from the laptop camera, with the video kept on your device. 7-day free trial, no credit card."}
             </p>
             <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
               <button type="button" className="lp-btn lp-btn-primary"
                 onClick={(e)=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup")}}
                 style={btn("primary","lg")}>
-                {ar ? "🚀 ابدأ تجربتك المجانية" : "🚀 Start Free Trial"}
+                {ar ? "ابدأ تجربتك المجانية" : "Start free trial"}
               </button>
               <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer"
                 className="lp-btn lp-btn-ghost" style={btn("ghost","lg")}>
@@ -2651,7 +2555,7 @@ function SchoolsSection({ lang, onCTA }) {
           <div style={{ display:"inline-flex", alignItems:"center", gap:8,
             background:"rgba(99,102,241,.12)", borderRadius:99, padding:"6px 16px",
             fontSize:12, fontWeight:700, color:"#a5b4fc", marginBottom:16 }}>
-            🎓 {ar ? "Posmoz للتعليم" : "Posmoz for Education"}
+            {ar ? "Posmoz للتعليم" : "Posmoz for Education"}
           </div>
           <h2 style={{ fontSize:"clamp(24px,4vw,38px)", fontWeight:900, color:"#f0f6ff",
             margin:"0 0 14px", lineHeight:1.2 }}>
@@ -2659,8 +2563,8 @@ function SchoolsSection({ lang, onCTA }) {
           </h2>
           <p style={{ fontSize:15, color:"#8896ac", maxWidth:560, margin:"0 auto", lineHeight:1.7 }}>
             {ar
-              ? "سعر خاص للجامعات والمدارس — 49 جنيه للطالب شهرياً. جامعة بـ5,000 طالب = 245,000 جنيه شهرياً."
-              : "Special pricing for universities & schools — 49 EGP/student/month. 5,000 students = 245,000 EGP monthly recurring."}
+              ? "سعر خاص للجامعات والمدارس: 49 جنيه للطالب في الشهر."
+              : "Special pricing for universities and schools: 49 EGP per student per month."}
           </p>
         </div>
 
@@ -2713,7 +2617,7 @@ function SchoolsSection({ lang, onCTA }) {
             background:"linear-gradient(135deg,#6366f1,#4f46e5)",
             border:"none", borderRadius:12, color:"#fff", cursor:"pointer",
             boxShadow:"0 8px 30px rgba(99,102,241,.35)" }}>
-            🎓 {ar ? "احجز عرض لمؤسستك التعليمية" : "Book a Demo for Your Institution"}
+            {ar ? "احجز عرض لمؤسستك التعليمية" : "Book a demo for your institution"}
           </button>
           <div style={{ fontSize:11, color:"#8896ac", marginTop:12 }}>
             {ar ? "رد خلال 24 ساعة · لا بطاقة بنكية" : "Response within 24h · No credit card"}
@@ -2986,7 +2890,6 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
       <Nav lang={lang} setLang={setLang} onCTA={handleCTA} mode={mode} setMode={setMode}/>
       <Hero lang={lang} onCTA={handleCTA} mode={mode} setMode={setMode}/>
       <SocialProof lang={lang}/>
-      <Stats lang={lang}/>
       <Features lang={lang}/>
       <HowItWorks lang={lang}/>
       <SessionJourney lang={lang}/>

@@ -50,6 +50,7 @@ const T = {
     camErr: "The camera could not start. Choose a photo instead.",
     localOnly: "Photos and results stay on this device. Nothing is uploaded.",
     readErr: "This photo could not be read. Try another photo or a JPEG.",
+    back: "Back to Posmoz",
   },
   ar: {
     title: "Side check", sub: "زاوية الرقبة CVA من صورة جانبية",
@@ -81,6 +82,7 @@ const T = {
     camErr: "الكاميرا ما اشتغلتش. اختار صورة بدالها.",
     localOnly: "الصور والنتائج بتفضل على الجهاز ده. مفيش حاجة بتترفع.",
     readErr: "الصورة دي ما اتقرتش. جرّب صورة تانية أو JPEG.",
+    back: "ارجع لـ Posmoz",
   },
 };
 
@@ -396,7 +398,7 @@ export default function SideCheck() {
   const tiltColor = tilt == null ? "#94a3b8" : tilt <= TILT_OK ? "#22c55e" : tilt <= TILT_WARN ? "#f59e0b" : "#ef4444";
 
   const S = {
-    page: { minHeight: "100vh", background: "#0b1220", color: "#e2e8f0", fontFamily: isAr ? "'Cairo', system-ui, sans-serif" : "system-ui, sans-serif", paddingBlock: 16, paddingInline: 12 },
+    page: { minHeight: "100vh", background: "#0b1220", color: "#e2e8f0", fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,-apple-system,sans-serif", paddingBlock: 16, paddingInline: 12 },
     wrap: { maxWidth: 760, marginInline: "auto", display: "grid", gap: 12 },
     card: { background: "#111a2e", border: "1px solid #1e293b", borderRadius: 14, padding: 14 },
     label: { fontSize: 13, color: "#94a3b8", display: "block", marginBlockEnd: 4 },
@@ -413,10 +415,16 @@ export default function SideCheck() {
       <div style={S.wrap}>
         <div style={{ ...S.row, justifyContent: "space-between" }}>
           <div>
-            <div style={{ fontSize: 22, fontWeight: 800 }}>Posmoz · {t.title}</div>
-            <div style={S.small}>{t.sub}</div>
+            <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: 10, color: "inherit", textDecoration: "none" }}>
+              <img src="/posmoz-mark-128.png" alt="" width={34} height={34} style={{ borderRadius: 9 }} />
+              <span style={{ fontSize: 20, fontWeight: 800 }}>Posmoz · {t.title}</span>
+            </a>
+            <div style={{ ...S.small, marginBlockStart: 4 }}>{t.sub}</div>
           </div>
-          <button style={S.btn} onClick={() => { const n = isAr ? "en" : "ar"; setLang(n); }}>{isAr ? "English" : "العربية"}</button>
+          <div style={S.row}>
+            <a href="/" style={{ ...S.btn, textDecoration: "none" }}>{t.back}</a>
+            <button style={S.btn} onClick={() => { const n = isAr ? "en" : "ar"; setLang(n); localStorage.setItem("lang", n); }}>{isAr ? "English" : "العربية"}</button>
+          </div>
         </div>
 
         {!photo && !camera && (
