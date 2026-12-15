@@ -7339,8 +7339,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 </div>
               ) : (
                 <div style={{fontSize:13,color:cs.muted,lineHeight:1.7}}>
-                  {isAr?"دي أول جلسة ليك. دوس «ابدأ التحليل» تحت الكاميرا، وفي أقل من دقيقة هتشوف سكورك وزاوية راسك والمسافة من الشاشة."
-                       :"This is your first session. Press Start Analysis under the camera; within a minute you will see your score, your head angle and your distance from the screen."}
+                  {isAr?"دي أول جلسة ليك. دوس «ابدأ جلسة» تحت الكاميرا، وفي أقل من دقيقة هتشوف سكورك وزاوية راسك والمسافة من الشاشة."
+                       :"This is your first session. Press Start session under the camera; within a minute you will see your score, your head angle and your distance from the screen."}
                 </div>
               )}
             </SectionCard>
@@ -7678,7 +7678,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 <div style={{fontSize:12,fontWeight:700,color:col,marginBottom:3}}>
                   {needsCalib
                     ? (isAr?"الوضعية غير معايرة — النتائج تقريبية":"Not calibrated — results are approximate")
-                    : (isAr?"اضغط ابدأ التحليل للبدء":"Press Start Analysis to begin")}
+                    : (isAr?"اضغط ابدأ جلسة للبدء":"Press Start session to begin")}
                 </div>
                 <div style={{fontSize:11,color:cs.muted,lineHeight:1.55}}>
                   {needsCalib
@@ -8220,7 +8220,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     ? (isAr?"الوصول للكاميرا مرفوض — اسمح بالوصول من إعدادات المتصفح":"Camera access denied — allow it in your browser settings")
                     : cameraStatus==="no-device"
                       ? (isAr?"مفيش كاميرا متاحة على الجهاز ده":"No camera found on this device")
-                      : (isAr?"اضغط \"ابدأ التحليل\" أدناه للبدء":"Tap \"Start Analysis\" below to begin")
+                      : (isAr?"اضغط \"ابدأ جلسة\" تحت للبدء":"Tap \"Start session\" below to begin")
                 }
                 cs={cs}/>
               <div style={{fontSize:16,color:"rgba(255,255,255,.5)",animation:"bounceDown 1.4s infinite"}}>
@@ -8825,7 +8825,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   ? (<><Icon name="refresh" size={14} color="currentColor"/>{isAr?"حاول تاني — لو سمحت للكاميرا":"Retry — if you've allowed the camera"}</>)
                   : cameraStatus==="no-device"
                   ? (<><Icon name="refresh" size={14} color="currentColor"/>{isAr?"حاول تاني — لو وصّلت كاميرا":"Retry — if you've connected one"}</>)
-                  : (<><Icon name="play" size={15} color="currentColor"/>{isAr?"ابدأ التحليل":"Start Analysis"}</>)}
+                  : (<><Icon name="play" size={15} color="currentColor"/>{isAr?"ابدأ جلسة":"Start session"}</>)}
               </button>
             : <div style={{display:"flex",gap:8}}>
                 <button className="liveui-focusable" onClick={isPaused?resumeSession:pauseSession}
