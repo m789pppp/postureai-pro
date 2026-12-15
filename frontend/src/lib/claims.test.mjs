@@ -133,6 +133,22 @@ console.log("\nthe numbers that ARE claimed match the code");
   check("no page claims a frame rate above the engine's ceiling", fpsClaims.length === 0, fpsClaims.join(" | "));
 }
 
+console.log("\nsecurity claims the build backs");
+// Each of these sat on the landing, pricing or product page without code or
+// infrastructure behind it. Vercel and Firebase accept TLS 1.2 as well as 1.3,
+// so "TLS 1.3 in transit" overstates it. Audit events go to process memory and
+// an optional Redis list (absent in production), so nothing an admin could
+// export survives a request. The data-residency setting is a stored label; the
+// Firestore location is fixed per project. "GDPR-ready" reads as a compliance
+// status, with no DPA, DPO or working privacy address behind it.
+noClaim("TLS 1.3", "Vercel and Firebase also accept TLS 1.2 — say TLS 1.2+");
+noClaim("GDPR-ready", "a compliance status nobody has assessed");
+noClaim("Data residency controls", "the residency setting moves no data");
+noClaim("Comprehensive audit trails", "audit events are not persisted in production");
+noClaim("audit-log export", "audit events are not persisted in production");
+check("two-step sign-in is enforced at login, so MFA may be claimed",
+  /\/api\/auth\/mfa\/login-verify/.test(APP));
+
 console.log("\nno medical claim");
 {
   // A wellness tool, not a medical device. "Diagnose" is the word that changes

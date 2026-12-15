@@ -61,15 +61,15 @@ const FEATURES = [
     badge:"For IT Teams",
     desc:"Plug into your existing stack. REST API and webhooks, a Slack integration, and Microsoft Teams, Zapier, Make and Google Sheets in beta. HR-system rollouts are handled per-customer over SCIM rather than a product-specific connector.",
     specs:[["API","REST + Webhooks"],["SSO","Google/Microsoft · SAML on Enterprise"],["HR Systems","SCIM provisioning"],["Messaging","Slack · Teams (beta)"]],
-    bullets:["Auto-provision users from HR system","Real-time Slack/Teams risk alerts","Jira ticket creation for ergonomic issues","Full audit log via webhooks"],
+    bullets:["Auto-provision users from HR system","Real-time Slack/Teams risk alerts","Jira ticket creation for ergonomic issues"],
   },
   {
     icon:"shield", color:"#f59e0b",
     title:"Enterprise Security",
     badge:"Compliance",
-    desc:"On-device AI means video never leaves the employee's machine. AES-256 encryption, SAML SSO on Enterprise, 4-tier RBAC, and full audit trails.",
-    specs:[["Encryption","AES-256 + TLS 1.3"],["Auth","MFA + RBAC · SAML on Enterprise"],["Video storage","None — on-device"],["Compliance","GDPR principles — no ISO/SOC certification"]],
-    bullets:["Zero video transmitted or stored","Role-based access (4 tiers)","Comprehensive audit trails","Data residency controls"],
+    desc:"On-device AI means video never leaves the employee's machine. AES-256 encryption at rest, SAML SSO on Enterprise, role-based access and two-step sign-in.",
+    specs:[["Encryption","AES-256 + TLS 1.2+"],["Auth","MFA + RBAC · SAML on Enterprise"],["Video storage","None — on-device"],["Compliance","GDPR principles — no ISO/SOC certification"]],
+    bullets:["Zero video transmitted or stored","Role-based access (HR, manager, employee)","Two-step sign-in (MFA)","Delete or export your data yourself"],
   },
 ];
 

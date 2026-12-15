@@ -80,7 +80,7 @@ const PERSONAS = [
   },
   { role:"IT / Security", icon:"shield", color:"#818cf8",
     needs:["Zero video storage","SSO integration","GDPR compliance","Simple deployment"],
-    gets:"On-device AI (no video leaves the machine), Google/Microsoft sign-in on every plan with SAML SSO on Enterprise, AES-256 encryption, full audit logs.",
+    gets:"On-device AI (no video leaves the machine), Google/Microsoft sign-in on every plan with SAML SSO on Enterprise, AES-256 encryption at rest, and two-step sign-in.",
   },
 ];
 
