@@ -61,8 +61,8 @@ export const PLANS = {
       yearly:  import.meta.env.VITE_STRIPE_PRICE_BASIC_YEARLY  || "",
     },
     color:"#3b82f6",
-    features:   ["Unlimited sessions", "Daily Check-in", "Weekly Challenge", "Posture Strain Card", "Streak Freeze", "Posture Habit Score", "WhatsApp Reminders", "AI Coach (10 msgs/mo)"],
-    featuresAr: ["جلسات غير محدودة", "تسجيل يومي", "تحدي أسبوعي", "بطاقة إجهاد الوضعية", "تجميد الـ Streak", "درجة عادة الوضعية", "تذكيرات واتساب", "مدرب AI (10 رسائل/شهر)"],
+    features:   ["Unlimited sessions", "Daily Check-in", "Weekly Challenge", "Posture Strain Card", "Streak Freeze", "Posture Habit Score", "AI Coach (10 msgs/mo)"],
+    featuresAr: ["جلسات غير محدودة", "تسجيل يومي", "تحدي أسبوعي", "بطاقة إجهاد الوضعية", "تجميد الـ Streak", "درجة عادة الوضعية", "مدرب AI (10 رسائل/شهر)"],
     limit: -1,
   },
   professional: {
@@ -87,8 +87,8 @@ export const PLANS = {
       yearly:  import.meta.env.VITE_STRIPE_PRICE_ELITE_YEARLY  || "",
     },
     color:"#f59e0b",
-    features:   ["Everything in Pro", "AI Coach (Unlimited)", "Predictive AI (detailed)", "Voice Coach (Arabic)", "Monthly Physiotherapist", "Posture DNA Report (quarterly)", "Priority WhatsApp Support", "Elite Early Access"],
-    featuresAr: ["كل Pro", "مدرب AI غير محدود", "ذكاء اصطناعي تنبؤي تفصيلي", "مدرب صوتي عربي", "أخصائي علاج طبيعي شهري", "تقرير Posture DNA (ربع سنوي)", "دعم واتساب أولوية", "وصول مبكر Elite"],
+    features:   ["Everything in Pro", "AI Coach (Unlimited)", "Predictive AI (detailed)", "Voice Coach (Arabic)", "Posture DNA Report (quarterly)", "Priority WhatsApp Support", "Elite Early Access"],
+    featuresAr: ["كل Pro", "مدرب AI غير محدود", "ذكاء اصطناعي تنبؤي تفصيلي", "مدرب صوتي عربي", "تقرير Posture DNA (ربع سنوي)", "دعم واتساب أولوية", "وصول مبكر Elite"],
     limit: -1,
   },
 };
