@@ -47,7 +47,13 @@ export default function SessionComparison({ sessions = [], cs, lang, onClose, ef
   // Take last 3 sessions newest→oldest — must run before any conditional
   // return below (Rules of Hooks: every hook call must happen on every
   // render, unconditionally, in the same order).
-  const s3 = useMemo(() => sessions.slice(0, 3), [sessions]);
+  // Sessions are only comparable on the same desk setup (front camera = prevention,
+  // and the picture changes with the setup). When the newest session has a
+  // setup_type, compare it only with sessions saved on that same setup.
+  const setup = sessions[0]?.setup_type || null;
+  const s3 = useMemo(
+    () => (setup ? sessions.filter(s => s.setup_type === setup) : sessions).slice(0, 3),
+    [sessions, setup]);
 
   // Was gated only at the sidebar nav level (locked:!pro), which was
   // removed in favor of an "open the feature, upsell inside" pattern —
@@ -94,6 +100,11 @@ export default function SessionComparison({ sessions = [], cs, lang, onClose, ef
           <div>
             <div style={{ fontSize: 17, fontWeight: 800, color: cs.text }}>{isAr ? "مقارنة الجلسات" : "Session Comparison"}</div>
             <div style={{ fontSize: 12, color: cs.muted, marginTop: 2 }}>{isAr ? `آخر ${s3.length} جلسات` : `Last ${s3.length} sessions`}</div>
+            <div style={{ fontSize: 12, color: cs.muted, marginTop: 4, lineHeight: 1.5 }}>
+              {setup
+                ? (isAr ? "جلسات على نفس التجهيز بس، عشان المقارنة تبقى صح." : "Only sessions on the same desk setup, so the comparison holds.")
+                : (isAr ? "المقارنة تصح بس لو الجلسات في نفس المكان ونفس التجهيز." : "This comparison only holds if the sessions were in the same place and setup.")}
+            </div>
           </div>
           <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: "50%", background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", color: "#94a3b8", fontSize: 16, cursor: "pointer" }} aria-label="Close">✕</button>
         </div>
