@@ -122,16 +122,14 @@ function Ring({ score = 0, size = 100, cs, showValue = true }) {
 }
 
 // ─── Stat card ─────────────────────────────────────────────────────
-function StatCard({ label, value, sub, color="#3b82f6", cs }) {
+function StatCard({ label, value, sub, color, cs }) {
   return (
     <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:10,
       padding:"14px 16px" }}>
-      <div style={{ fontSize:10, color:cs.muted, textTransform:"uppercase",
-        letterSpacing:".07em", fontWeight:600, marginBottom:3 }}>{label}</div>
-      <div style={{ fontSize:24, fontWeight:800, color, lineHeight:1,
-        fontFamily:"system-ui,-apple-system",
-        textShadow: value!=null&&value!=="—" ? `0 0 16px ${color}55` : "none" }}>{value??"—"}</div>
-      {sub&&<div style={{ fontSize:11, color:cs.muted, marginTop:3 }}>{sub}</div>}
+      <div style={{ fontSize:12, color:cs.muted, fontWeight:600, marginBottom:6 }}>{label}</div>
+      <div style={{ fontSize:24, fontWeight:700, color:color||cs.text, lineHeight:1,
+        fontVariantNumeric:"tabular-nums" }}>{value??"—"}</div>
+      {sub&&<div style={{ fontSize:12, color:cs.muted, marginTop:4 }}>{sub}</div>}
     </div>
   );
 }
@@ -190,7 +188,6 @@ function PainRiskCard({ sessions, cs, isAr }) {
   const { riskPct, region } = risk;
   const level = riskPct >= 55 ? "high" : riskPct >= 25 ? "moderate" : "low";
   const col   = level === "high" ? "#ef4444" : level === "moderate" ? "#f59e0b" : "#10b981";
-  const icon  = level === "high" ? "🔴" : level === "moderate" ? "🟠" : "🟢";
 
   const msgEn = level === "low"
     ? `Low posture strain right now — your posture over the last 48h has stayed mostly healthy. Keep it up.`
@@ -209,15 +206,15 @@ function PainRiskCard({ sessions, cs, isAr }) {
       borderRight: isAr ? `4px solid ${col}` : "none",
       borderRadius: 12, padding: "14px 18px", display: "flex", alignItems: "flex-start", gap: 12,
     }}>
-      <span style={{ fontSize: 22, lineHeight: 1 }}>{icon}</span>
+      <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: "50%", background: col, flexShrink: 0, marginTop: 6 }} />
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: col, textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 4 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: cs.text, marginBottom: 4 }}>
           {isAr ? "إجهاد الوضعية" : "Posture Strain"}
         </div>
-        <div style={{ fontSize: 13, color: cs.text, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 14, color: cs.text, lineHeight: 1.6 }}>
           {isAr ? msgAr : msgEn}
         </div>
-        <div style={{ fontSize: 10, color: cs.muted, marginTop: 5 }}>
+        <div style={{ fontSize: 12, color: cs.muted, marginTop: 6 }}>
           {isAr ? "تقدير توعوي مبني على جلساتك الأخيرة — ليس تشخيصاً طبياً"
                 : "Awareness estimate based on your recent sessions — not a medical diagnosis"}
         </div>
@@ -246,7 +243,7 @@ function WeekChart({ sessions, cs }) {
           <div key={i} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:4 }}>
             <div style={{ width:"100%", height:h, borderRadius:4, background:c,
               transition:"height .6s cubic-bezier(.4,0,.2,1)" }}/>
-            <span style={{ fontSize:9, color:cs.muted, fontWeight:500 }}>{d.label}</span>
+            <span style={{ fontSize:11, color:cs.muted, fontWeight:500 }}>{d.label}</span>
           </div>
         );
       })}
@@ -290,8 +287,7 @@ function EmptyBlock({ icon, ico, tone="#3b82f6", title, desc, action, onAction, 
 
 // ─── Section heading ───────────────────────────────────────────────
 function SectionHead({ title, cs }) {
-  return <div style={{ fontSize:11, fontWeight:700, color:cs.muted, textTransform:"uppercase",
-    letterSpacing:".08em", marginBottom:12, marginTop:4 }}>{title}</div>;
+  return <div style={{ fontSize:15, fontWeight:700, color:cs.text, marginBottom:12 }}>{title}</div>;
 }
 
 // ─── Tool button (for the grid) ────────────────────────────────────
@@ -348,6 +344,15 @@ function TierBadge({ tier, isAr }) {
 }
 
 // ─── Analytics Inline Section ─────────────────────────────────────
+// One look for every secondary action on the dashboard: neutral surface, the
+// text colour, 36px tall (WCAG 2.5.8 asks 24px at least; 36 is easier to hit).
+function secondaryBtn(cs) {
+  return { minHeight:36, padding:"8px 14px", background:cs.inp, color:cs.text,
+    border:`1px solid ${cs.border}`, borderRadius:8, fontSize:13, fontWeight:600,
+    cursor:"pointer", fontFamily:"inherit", textDecoration:"none",
+    display:"inline-flex", alignItems:"center", justifyContent:"center", gap:7 };
+}
+
 function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFull, onCompare, onTrend }) {
   const hasData = userSessions.length > 0;
 
@@ -388,10 +393,6 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
   // Best/worst scores. `.filter(Boolean)` used to be applied here too, which
   // dropped any session that scored exactly 0 — so "Worst Score" could never
   // actually be 0, and `trend` then compared the wrong two sessions.
-  const scores = win14.map(s=>s.avg_score||0);
-  const best  = scores.length ? Math.max(...scores) : 0;
-  const worst = scores.length ? Math.min(...scores) : 0;
-  const trend = scores.length>=2 ? scores[0]-scores[1] : 0; // positive = improving
 
   const maxBar = Math.max(...days14.map(d=>d.score||0),1);
 
@@ -400,35 +401,26 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
       {/* Header */}
       <div style={{ padding:"16px 18px 0", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
         <div>
-          <div style={{ fontSize:13, fontWeight:700, color:cs.text }}>
-            {isAr?"تحليلات الوضعية":"Posture Analytics"}
+          <div style={{ fontSize:15, fontWeight:700, color:cs.text }}>
+            {isAr?"تقدّمك":"Your progress"}
           </div>
-          <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+          <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
             {isAr?"آخر 14 يوم":"Last 14 days"}
           </div>
         </div>
-        <div style={{ display:"flex", gap:6 }}>
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
           {onCompare&&(
-            <button onClick={onCompare}
-              style={{ fontSize:11, fontWeight:600, padding:"5px 10px",
-                background:"rgba(168,85,247,.1)", color:"#c084fc",
-                border:"1px solid rgba(168,85,247,.25)", borderRadius:7, cursor:"pointer" }}>
-              📊 {isAr?"مقارنة":"Compare"}
+            <button type="button" onClick={onCompare} style={secondaryBtn(cs)}>
+              {isAr?"مقارنة":"Compare"}
             </button>
           )}
           {onTrend&&(
-            <button onClick={onTrend}
-              style={{ fontSize:11, fontWeight:600, padding:"5px 10px",
-                background:"rgba(8,145,178,.1)", color:"#67e8f9",
-                border:"1px solid rgba(8,145,178,.25)", borderRadius:7, cursor:"pointer" }}>
-              📈 {isAr?"اتجاه":"Trend"}
+            <button type="button" onClick={onTrend} style={secondaryBtn(cs)}>
+              {isAr?"مسار التحسن":"Trend"}
             </button>
           )}
-          <button onClick={onOpenFull}
-            style={{ fontSize:11, fontWeight:600, padding:"5px 10px",
-              background:"rgba(59,130,246,.1)", color:"#60a5fa",
-              border:"1px solid rgba(59,130,246,.25)", borderRadius:7, cursor:"pointer" }}>
-            {isAr?"تفاصيل كاملة":"Full Report"}
+          <button type="button" onClick={onOpenFull} style={secondaryBtn(cs)}>
+            {isAr?"التفاصيل":"Details"}
           </button>
         </div>
       </div>
@@ -439,37 +431,10 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
         </div>
       ) : (
         <>
-          {/* Quick KPIs */}
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:0,
-            borderTop:`1px solid ${cs.border}`, marginTop:14 }}>
-            {[
-              { label:isAr?"أفضل نتيجة":"Best Score", val:best||"—", col:"#10b981" },
-              { label:isAr?"أسوأ نتيجة":"Worst Score", val:worst||"—", col:"#ef4444" },
-              { label:isAr?"الاتجاه":"Trend", val:trend>0?`+${trend}`:trend===0?"—":trend, col:trend>0?"#10b981":trend<0?"#ef4444":"#64748b" },
-              { label:isAr?"الجلسات":"Sessions", val:win14.length||"—", col:"#a855f7" },
-            ].map((k,i)=>(
-              // Was a hardcoded borderRight — in this 4-col grid under dir="rtl"
-              // the DOM order stays 0..3 but the grid track's PHYSICAL right
-              // edge is the visual outer edge, not the shared inner edge with
-              // the next item, so the dividers landed on the wrong side of
-              // each cell. Flips to borderLeft for Arabic like the rest of
-              // this file's isAr convention.
-              <div key={i} style={{ padding:"12px 14px",
-                borderRight:(!isAr&&i<3)?`1px solid ${cs.border}`:"none",
-                borderLeft:(isAr&&i<3)?`1px solid ${cs.border}`:"none",
-                borderTop:`1px solid ${cs.border}` }}>
-                <div style={{ fontSize:9, color:cs.muted, textTransform:"uppercase",
-                  letterSpacing:".07em", fontWeight:600, marginBottom:4 }}>{k.label}</div>
-                <div style={{ fontSize:20, fontWeight:800, color:k.col, lineHeight:1 }}>{k.val}</div>
-              </div>
-            ))}
-          </div>
-
           {/* 14-day bar chart */}
-          <div style={{ padding:"16px 18px" }}>
-            <div style={{ fontSize:10, color:cs.muted, fontWeight:600, marginBottom:10,
-              textTransform:"uppercase", letterSpacing:".07em" }}>
-              {isAr?"متوسط النتيجة يومياً":"Daily Average Score"}
+          <div style={{ padding:"16px 18px", borderTop:`1px solid ${cs.border}`, marginTop:14 }}>
+            <div style={{ fontSize:12, color:cs.muted, fontWeight:600, marginBottom:10 }}>
+              {isAr?"متوسط النتيجة يومياً":"Daily average score"}
             </div>
             <div style={{ display:"flex", gap:4, alignItems:"flex-end", height:64 }}>
               {days14.map((d,i)=>{
@@ -482,7 +447,7 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
                       style={{ width:"100%", height:h, borderRadius:3, background:col,
                         transition:"height .5s cubic-bezier(.4,0,.2,1)", cursor:d.score?"pointer":"default" }}/>
                     {(i===0||i===6||i===13||d.count>0)&&(
-                      <span style={{ fontSize:8, color:cs.muted, fontWeight:500 }}>{d.label}</span>
+                      <span style={{ fontSize:11, color:cs.muted, fontWeight:500 }}>{d.label}</span>
                     )}
                   </div>
                 );
@@ -492,16 +457,15 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
 
           {/* Score distribution */}
           <div style={{ padding:"0 18px 16px" }}>
-            <div style={{ fontSize:10, color:cs.muted, fontWeight:600, marginBottom:10,
-              textTransform:"uppercase", letterSpacing:".07em" }}>
-              {isAr?"توزيع النتائج":"Score Distribution"}
+            <div style={{ fontSize:12, color:cs.muted, fontWeight:600, marginBottom:10 }}>
+              {isAr?"توزيع النتائج":"Score distribution"}
             </div>
             <div style={{ display:"flex", gap:0, borderRadius:8, overflow:"hidden", height:8, marginBottom:8 }}>
               {dist.ex>0&&<div style={{ flex:dist.ex, background:"#10b981" }}/>}
               {dist.gd>0&&<div style={{ flex:dist.gd, background:"#f59e0b" }}/>}
               {dist.pr>0&&<div style={{ flex:dist.pr, background:"#ef4444" }}/>}
             </div>
-            <div style={{ display:"flex", gap:16 }}>
+            <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
               {[
                 { label:isAr?"ممتاز (80+)":"Excellent (80+)", val:dist.ex, col:"#10b981" },
                 { label:isAr?"جيد (60-79)":"Good (60-79)", val:dist.gd, col:"#f59e0b" },
@@ -509,8 +473,8 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
               ].map((d,i)=>(
                 <div key={i} style={{ display:"flex", alignItems:"center", gap:5 }}>
                   <div style={{ width:8, height:8, borderRadius:2, background:d.col, flexShrink:0 }}/>
-                  <span style={{ fontSize:10, color:cs.muted }}>{d.label}</span>
-                  <span style={{ fontSize:10, fontWeight:700, color:d.col }}>{d.val}</span>
+                  <span style={{ fontSize:12, color:cs.muted }}>{d.label}</span>
+                  <span style={{ fontSize:12, fontWeight:700, color:cs.text }}><bdi>{d.val}</bdi></span>
                 </div>
               ))}
             </div>
@@ -558,7 +522,7 @@ function JourneyCard({ isAr, cs, calibData, userSessions, onCalibrate, onStart, 
   const next = steps.findIndex(s => !s.done && (s.needs === undefined || s.needs));
   return (
     <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "16px 16px 12px" }}>
-      <div style={{ fontSize: 13, fontWeight: 800, color: cs.text, marginBottom: 12 }}>{isAr ? "طريقك" : "Your path"}</div>
+      <div style={{ fontSize: 15, fontWeight: 700, color: cs.text, marginBottom: 12 }}>{isAr ? "خطواتك" : "Your steps"}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
         {steps.map((s, i) => {
           const isNext = i === next, locked = s.needs === false;
@@ -571,11 +535,11 @@ function JourneyCard({ isAr, cs, calibData, userSessions, onCalibrate, onStart, 
                   background: s.done ? "#10b981" : isNext ? "#1a56db" : "rgba(148,163,184,.18)", color: s.done || isNext ? "#fff" : cs.muted }}>
                   {s.done ? "✓" : <bdi>{i + 1}</bdi>}
                 </span>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: cs.text }}>{s.t}</span>
+                <span style={{ fontSize: 13.5, fontWeight: 700, color: cs.text }}>{s.t}</span>
               </div>
-              <div style={{ fontSize: 11, color: cs.muted, lineHeight: 1.5, minHeight: 32 }}>{s.d}</div>
+              <div style={{ fontSize: 12.5, color: cs.muted, lineHeight: 1.5, minHeight: 36 }}>{s.d}</div>
               {!locked && (
-                <button onClick={s.go} style={{ marginTop: 6, fontSize: 11.5, fontWeight: 700, padding: "6px 12px", borderRadius: 8, cursor: "pointer",
+                <button type="button" onClick={s.go} style={{ marginTop: 8, minHeight: 34, fontSize: 13, fontWeight: 700, padding: "6px 14px", borderRadius: 8, cursor: "pointer", fontFamily: "inherit",
                   background: isNext ? "#1a56db" : "transparent", color: isNext ? "#fff" : cs.text, border: isNext ? "none" : `1px solid ${cs.border}` }}>{s.cta}</button>
               )}
             </div>
@@ -595,7 +559,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
   setShowAIReports, setShowSessionComparison, setShowTrendChart,
   isAdmin, isHRAdmin = false, getAllUsers, setAllUsers, setShowWorkforceAnalytics,
   setShowMRR, setShowChangelog, setShowNotificationsHub, setShowEnterpriseRBAC, setShowCertModal,
-  onDevPortal, onInsurance, calibData = null, goToBreak }) {
+  onDevPortal, onInsurance, calibData = null, goToBreak, onAllSessions }) {
   const [showSetupGuide, setShowSetupGuide] = useState(false);
 
   const last   = userSessions[0]?.avg_score||0;
@@ -640,7 +604,6 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
-
       {isFreeTier && userSessions.length===1 && (
         <FirstSessionBadge isAr={isAr} cs={cs}/>
       )}
@@ -661,7 +624,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
             <div style={{ fontSize:26, fontWeight:800, color:(last||avg)?gradeColor(last||avg):cs.muted, lineHeight:1 }}>
               {(last||avg) || "—"}
             </div>
-            {(last||avg) > 0 && <div style={{ fontSize:9, color:cs.muted, fontWeight:600 }}>/100</div>}
+            {(last||avg) > 0 && <div style={{ fontSize:12, color:cs.muted, fontWeight:600, marginTop:2 }}>/100</div>}
           </div>
         </div>
         <div style={{ flex:1, minWidth:180 }}>
@@ -677,11 +640,13 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
               <div style={{ display:"flex", gap:6, alignItems:"center", marginTop:3 }}>
                 <TierBadge tier={tier} isAr={isAr}/>
                 {/* "d" suffix was hardcoded English even in Arabic mode. */}
-                {streak>0&&<span style={{ fontSize:10, color:"#f59e0b", fontWeight:600 }}>🔥 {streak}{isAr?" يوم":"d"}</span>}
+                {streak>0&&<span style={{ fontSize:12, color:cs.muted, fontWeight:600, display:"inline-flex", alignItems:"center", gap:4 }}>
+                  <NavIcon name="flame" size={13} color="#f59e0b"/>{isAr?<>سلسلة <bdi>{streak}</bdi> يوم</>:<>{streak}-day streak</>}
+                </span>}
               </div>
             </div>
           </div>
-          <div style={{ fontSize:13, color:cs.muted, marginBottom:14, lineHeight:1.5 }}>
+          <div style={{ fontSize:14, color:cs.muted, marginBottom:16, lineHeight:1.6 }}>
             {sessionsLoading && userSessions.length===0
               ? (isAr?"جاري تحميل بياناتك…":"Loading your data…")
               : userSessions.length===0
@@ -691,58 +656,29 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
               : (isAr?"وضعيتك محتاجة انتباه":"Your posture needs attention")}
           </div>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-            <button onClick={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}
-              style={{ padding:"10px 22px", background:"linear-gradient(135deg,#1a56db,#0891b2)",
-                color:"#fff", border:"none", borderRadius:8, fontSize:13, fontWeight:700,
-                cursor:"pointer", boxShadow:"0 4px 14px rgba(26,86,219,.4)" }}>
-              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
-                <NavIcon name="play" size={13} color="#fff"/>{isAr?"ابدأ جلسة":"Start Session"}
-              </span>
+            <button type="button" onClick={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}
+              style={{ ...secondaryBtn(cs), background:"#1a56db", color:"#fff", border:"1px solid #1a56db",
+                padding:"8px 20px", fontWeight:700 }}>
+              <NavIcon name="play" size={13} color="#fff"/>{isAr?"ابدأ جلسة":"Start session"}
             </button>
             {userSessions.length===0 && !sessionsLoading && (
-              <button onClick={()=>setShowDemoSession(true)}
-                style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)",
-                  border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
-                  cursor:"pointer" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
-                  <NavIcon name="eye" size={14} color={cs.text}/>{isAr?"شاهد جلسة تجريبية":"Watch a Demo Session"}
-                </span>
+              <button type="button" onClick={()=>setShowDemoSession(true)} style={secondaryBtn(cs)}>
+                <NavIcon name="eye" size={14} color={cs.text}/>{isAr?"شاهد جلسة تجريبية":"Watch a demo session"}
               </button>
             )}
             {/* How to place the laptop and sit (SetupGuide.jsx), also reachable outside a session. */}
-            <button type="button" onClick={()=>setShowSetupGuide(true)}
-              style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)",
-                border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
-                cursor:"pointer", fontFamily:"inherit" }}>
-              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
-                <NavIcon name="laptop" size={14} color={cs.text}/>{isAr?"إزاي تجهّز مكانك":"Set up your desk"}
-              </span>
+            <button type="button" onClick={()=>setShowSetupGuide(true)} style={secondaryBtn(cs)}>
+              <NavIcon name="laptop" size={14} color={cs.text}/>{isAr?"إزاي تجهّز مكانك":"Set up your desk"}
             </button>
             {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
             {/* Side check: CVA from a side photo, with the points checked by hand. It is
                 its own page (/sidecheck.html) so it loads without the live engine. */}
-            <a href="/sidecheck.html"
-              style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)", textDecoration:"none",
-                border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
-                cursor:"pointer" }}>
-              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
-                <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
-              </span>
+            <a href="/sidecheck.html" style={secondaryBtn(cs)}>
+              <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
             </a>
           </div>
         </div>
       </div>
-
-      {tierAtLeast(tier,"basic") && <PainRiskCard sessions={userSessions} cs={cs} isAr={isAr} />}
-
-      {showTeaser && createPortal(
-        <UpgradeTeaser isAr={isAr}
-          onUpgrade={onBilling}
-          onDismiss={()=>{
-            setTeaserDismissed(true);
-            if (user?.uid) updateUserProfile(user.uid,{upgrade_teaser_seen:true}).catch(()=>{});
-          }}/>
-      , document.body)}
 
       {/* Show whichever count is HIGHER. The server counts start-of-session
           records (including sessions abandoned before they saved); the client
@@ -753,24 +689,11 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
         <SessionUsageBar used={Math.max(realMonthUsage ?? 0, month)} limit={FREE_MONTHLY_SESSION_LIMIT} isAr={isAr} cs={cs} onUpgrade={onBilling}/>
       )}
 
-      {/* PainAreaSelfReport ("Where does it hurt?") removed from the
-          dashboard — redundant next to Symptom Log, which asks the same
-          thing with more detail. profile.pain_area still feeds the AI
-          Coach's context when set; it just no longer has a standalone
-          dashboard card prompting for it. */}
+      {tierAtLeast(tier,"basic") && <PainRiskCard sessions={userSessions} cs={cs} isAr={isAr} />}
 
-      {pro && (
-        <>
-          <StressCheckIn isAr={isAr} cs={cs}/>
-          <StressCorrelationCard isAr={isAr} cs={cs}/>
-        </>
-      )}
-
-      {showDemoSession && createPortal(
-        <DemoSessionModal isAr={isAr} cs={cs}
-          onClose={()=>setShowDemoSession(false)}
-          onStartReal={()=>{ setShowDemoSession(false); setPage("live"); setTimeout(()=>startCamera?.(),200); }}/>
-      , document.body)}
+      <JourneyCard isAr={isAr} cs={cs} calibData={calibData} userSessions={userSessions}
+        onCalibrate={onCalib} onStart={()=>{setPage("live");setTimeout(()=>startCamera?.(),200);}}
+        onBreak={()=>goToBreak?.()} onReport={onReports}/>
 
       {/* Stats
           Four tiles reading "LAST SESSION —", "AVERAGE —", "THIS MONTH —
@@ -814,59 +737,23 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
           </div>
         );
         return (
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(100px,1fr))", gap:10 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))", gap:12 }}>
             {/* gradeColor(0) falls into the "s>=60? ... : red" branch, so a
                 brand-new user with zero sessions (last===0, already shown as
                 "—" above) got a red/danger-colored stat card on their very
                 first visit — nothing is actually bad yet. */}
-            <StatCard label={isAr?"آخر جلسة":"Last Session"} value={last||"—"} color={last?gradeColor(last):cs.muted} cs={cs}/>
-            <StatCard label={isAr?"المتوسط":"Average"} value={avg||"—"} color="#3b82f6" cs={cs}/>
+            <StatCard label={isAr?"آخر جلسة":"Last session"} value={last||"—"} color={last?gradeColor(last):cs.muted} cs={cs}/>
+            <StatCard label={isAr?"المتوسط":"Average"} value={avg||"—"} cs={cs}/>
             {/* The unit ("sessions") used to render under an em-dash, so an
                 empty tile still asserted a unit it had no value for. */}
-            <StatCard label={isAr?"هذا الشهر":"This Month"} value={month||"0"} sub={isAr?"جلسة":"sessions"} color="#f59e0b" cs={cs}/>
+            <StatCard label={isAr?"هذا الشهر":"This month"} value={month||"0"} sub={isAr?"جلسة":"sessions"} cs={cs}/>
             {/* Was `??` here vs `||` at every other sessions_count fallback in this
                 file (lines 374/1014/1384) — harmless in practice but inconsistent;
                 aligned to the same convention used everywhere else. */}
-            <StatCard label={isAr?"الإجمالي":"Total"} value={total} sub={isAr?"جلسة":"sessions"} color="#a855f7" cs={cs}/>
+            <StatCard label={isAr?"الإجمالي":"Total"} value={total} sub={isAr?"جلسة":"sessions"} cs={cs}/>
           </div>
         );
       })()}
-
-      <JourneyCard isAr={isAr} cs={cs} calibData={calibData} userSessions={userSessions}
-        onCalibrate={onCalib} onStart={()=>{setPage("live");setTimeout(()=>startCamera?.(),200);}}
-        onBreak={()=>goToBreak?.()} onReport={onReports}/>
-
-      {/* Week chart */}
-      {userSessions.length>0&&(
-        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"16px 18px" }}>
-          <SectionHead title={isAr?"آخر 7 أيام":"Last 7 days"} cs={cs}/>
-          <WeekChart sessions={userSessions} cs={cs}/>
-        </div>
-      )}
-
-      {/* Certificate card moved to Settings > Subscription, next to Posture
-          API/Insurance — a LinkedIn badge purchase isn't something a user
-          looks for on their day-to-day posture dashboard. */}
-      <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12,
-        padding:"16px 18px", display:"flex", alignItems:"center", gap:16 }}>
-        <div style={{ width:46, height:46, borderRadius:10, flexShrink:0,
-          background:"rgba(16,185,129,.12)", display:"flex", alignItems:"center",
-          justifyContent:"center" }}><NavIcon name="target" size={22} color="#10b981"/></div>
-        <div style={{ flex:1 }}>
-          <div style={{ fontSize:14, fontWeight:700, color:cs.text }}>
-            {isAr?"معايرة الكاميرا":"Camera Calibration"}
-          </div>
-          <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
-            {isAr?"اضبط موضع الكاميرا للحصول على دقة أعلى":"Align your camera for accurate posture tracking"}
-          </div>
-        </div>
-        <button onClick={()=>setShowCalibWizard(true)}
-          style={{ padding:"8px 16px", background:"rgba(16,185,129,.15)",
-            border:"1px solid rgba(16,185,129,.3)", borderRadius:8,
-            color:"#10b981", fontSize:12, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
-          {isAr?"ابدأ المعايرة":"Calibrate"}
-        </button>
-      </div>
 
       {/* Analytics section — inline rich view */}
       <AnalyticsInline
@@ -875,6 +762,54 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
         onCompare={userSessions.length>=2?()=>{getUserSessions(user.uid).then(setUserSessions).catch(()=>{});setShowSessionComparison(true);}:null}
         onTrend={userSessions.length>=3?()=>{getUserSessions(user.uid).then(setUserSessions).catch(()=>{});setShowTrendChart(true);}:null}
       />
+
+      {/* Session history */}
+      {userSessions.length>0 ? (
+        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"16px 18px" }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, marginBottom:12 }}>
+            <div style={{ fontSize:15, fontWeight:700, color:cs.text }}>{isAr?"آخر الجلسات":"Recent sessions"}</div>
+            {onAllSessions && userSessions.length>3 && (
+              <button type="button" onClick={onAllSessions} style={secondaryBtn(cs)}>
+                {isAr?"كل الجلسات":"All sessions"}
+              </button>
+            )}
+          </div>
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {userSessions.slice(0,3).map((s,i)=>{
+              const d=s.created_at?.toDate?.()??new Date(s.created_at||0);
+              const sc=s.avg_score||0;
+              const col=gradeColor(sc);
+              const dur=s.duration_sec?`${Math.round(s.duration_sec/60)}m`:"";
+              return (
+                <div key={i} style={{ display:"flex", alignItems:"center", gap:12,
+                  padding:"10px 12px", background:cs.inp,
+                  borderRadius:8, border:`1px solid ${cs.border}` }}>
+                  <div style={{ width:38, height:38, borderRadius:8, flexShrink:0,
+                    background:`${col}18`, display:"flex", alignItems:"center",
+                    justifyContent:"center", fontSize:16, fontWeight:800, color:col }}>{sc||"—"}</div>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
+                      {isAr?`جلسة #${s.session_number||(userSessions.length-i)}`:`Session #${s.session_number||(userSessions.length-i)}`}
+                    </div>
+                    <div style={{ fontSize:12, color:cs.muted }}>
+                      {d.toLocaleDateString(isAr?"ar-EG":"en-US",{weekday:"short",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+                      {dur&&<span> · {dur}</span>}
+                    </div>
+                  </div>
+                  <span style={{ fontSize:12, fontWeight:600, padding:"3px 10px", borderRadius:99,
+                    background:`${col}15`, color:col }}>{grade(sc)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <EmptyBlock ico="target" cs={cs}
+          title={isAr?"لا توجد جلسات":"No sessions yet"}
+          desc={isAr?"اضغط ابدأ جلسة وتأكد من السماح للكاميرا":"Click Start Session and allow camera access"}
+          action={isAr?"ابدأ الآن":"Start Now"}
+          onAction={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}/>
+      )}
 
       {/* Basic Plan extras — streak freeze, habit score, WhatsApp reminder
           (daily check-in / weekly challenge / pain prediction render
@@ -891,46 +826,33 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
         tier={tier}
       />
 
-      {/* Session history */}
-      {userSessions.length>0 ? (
-        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"16px 18px" }}>
-          <SectionHead title={isAr?"آخر الجلسات":"Recent Sessions"} cs={cs}/>
-          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-            {userSessions.slice(0,6).map((s,i)=>{
-              const d=s.created_at?.toDate?.()??new Date(s.created_at||0);
-              const sc=s.avg_score||0;
-              const col=gradeColor(sc);
-              const dur=s.duration_sec?`${Math.round(s.duration_sec/60)}m`:"";
-              return (
-                <div key={i} style={{ display:"flex", alignItems:"center", gap:12,
-                  padding:"10px 12px", background:cs.inp,
-                  borderRadius:8, border:`1px solid ${cs.border}` }}>
-                  <div style={{ width:38, height:38, borderRadius:8, flexShrink:0,
-                    background:`${col}18`, display:"flex", alignItems:"center",
-                    justifyContent:"center", fontSize:16, fontWeight:800, color:col }}>{sc||"—"}</div>
-                  <div style={{ flex:1 }}>
-                    <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
-                      {isAr?`جلسة #${s.session_number||(userSessions.length-i)}`:`Session #${s.session_number||(userSessions.length-i)}`}
-                    </div>
-                    <div style={{ fontSize:11, color:cs.muted }}>
-                      {d.toLocaleDateString(isAr?"ar-EG":"en-US",{weekday:"short",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
-                      {dur&&<span> · {dur}</span>}
-                    </div>
-                  </div>
-                  <span style={{ fontSize:11, fontWeight:600, padding:"3px 9px", borderRadius:99,
-                    background:`${col}15`, color:col }}>{grade(sc)}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <EmptyBlock ico="target" cs={cs}
-          title={isAr?"لا توجد جلسات":"No sessions yet"}
-          desc={isAr?"اضغط ابدأ جلسة وتأكد من السماح للكاميرا":"Click Start Session and allow camera access"}
-          action={isAr?"ابدأ الآن":"Start Now"}
-          onAction={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}/>
+      {pro && (
+        <>
+          <StressCheckIn isAr={isAr} cs={cs}/>
+          <StressCorrelationCard isAr={isAr} cs={cs}/>
+        </>
       )}
+
+      {/* PainAreaSelfReport ("Where does it hurt?") removed from the
+          dashboard — redundant next to Symptom Log, which asks the same
+          thing with more detail. profile.pain_area still feeds the AI
+          Coach's context when set; it just no longer has a standalone
+          dashboard card prompting for it. */}
+
+      {showTeaser && createPortal(
+        <UpgradeTeaser isAr={isAr}
+          onUpgrade={onBilling}
+          onDismiss={()=>{
+            setTeaserDismissed(true);
+            if (user?.uid) updateUserProfile(user.uid,{upgrade_teaser_seen:true}).catch(()=>{});
+          }}/>
+      , document.body)}
+
+      {showDemoSession && createPortal(
+        <DemoSessionModal isAr={isAr} cs={cs}
+          onClose={()=>setShowDemoSession(false)}
+          onStartReal={()=>{ setShowDemoSession(false); setPage("live"); setTimeout(()=>startCamera?.(),200); }}/>
+      , document.body)}
 
       {/* Developer API + Insurance Partnership entry cards used to live
           here. Moved to Settings > Subscription — a dev-integration doc
@@ -1213,24 +1135,14 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
                 {isAr?"اسأل المدرب":"Ask Coach"}
               </button>
               {/* How to place the laptop and sit (SetupGuide.jsx), also reachable outside a session. */}
-            <button type="button" onClick={()=>setShowSetupGuide(true)}
-              style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)",
-                border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
-                cursor:"pointer", fontFamily:"inherit" }}>
-              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
-                <NavIcon name="laptop" size={14} color={cs.text}/>{isAr?"إزاي تجهّز مكانك":"Set up your desk"}
-              </span>
+            <button type="button" onClick={()=>setShowSetupGuide(true)} style={secondaryBtn(cs)}>
+              <NavIcon name="laptop" size={14} color={cs.text}/>{isAr?"إزاي تجهّز مكانك":"Set up your desk"}
             </button>
             {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
             {/* Side check: CVA from a side photo, with the points checked by hand. It is
                 its own page (/sidecheck.html) so it loads without the live engine. */}
-            <a href="/sidecheck.html"
-              style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)", textDecoration:"none",
-                border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
-                cursor:"pointer" }}>
-              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
-                <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
-              </span>
+            <a href="/sidecheck.html" style={secondaryBtn(cs)}>
+              <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
             </a>
             </div>
           </div>
@@ -3416,6 +3328,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
   // single place to see "what's not live yet and why" instead of
   // stumbling into disabled features one at a time.
   const [showRoadmap, setShowRoadmap] = useState(false);
+  const [showSetupGuide, setShowSetupGuide] = useState(false);
   const nav = (()=>{
     if(userRole==="hr_admin"||userRole==="platform_admin") return [
       { id:"home",      icon:"⊞", ico:"grid",  en:"Overview",   ar:"النظرة العامة" },
@@ -3483,6 +3396,18 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
     }] : []),
   ] : [
     {
+      // Front camera = prevention; the side photo is the measurement. Both
+      // sit here so neither is buried. "What's coming" moved to the footer.
+      id: "measure",
+      header: { en:"Setup & measurement", ar:"التجهيز والقياس" },
+      items: [
+        { id:"t-setup", ico:"laptop", en:"Set up your desk", ar:"إزاي تجهّز مكانك",
+          onClick:()=>setShowSetupGuide(true) },
+        { id:"t-side", ico:"angle", en:"Side photo check", ar:"قياس من صورة جانبية",
+          onClick:()=>{ window.location.href="/sidecheck.html"; } },
+      ],
+    },
+    {
       id: "track",
       header: { en:"Track & Improve", ar:"المتابعة والتحسين" },
       items: [
@@ -3492,9 +3417,9 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
     },
     {
       id: "analytics",
-      header: { en:"Analytics & AI", ar:"التحليلات والذكاء الاصطناعي" },
+      header: { en:"Insights", ar:"التحليلات" },
       items: [
-        { id:"t-coach",    icon:"🤖", ico:"sparkle", en:"AI Coach",      ar:"AI Coach",
+        { id:"t-coach",    icon:"🤖", ico:"sparkle", en:"AI Coach",      ar:"مدرب الوضعية",
           onClick:()=>{ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowCoach?.(true); }},
         { id:"t-reports",  icon:"📋", ico:"fileText", en:"AI Reports",    ar:"تقارير AI",
           locked:!pro, lockLabel:"PRO",
@@ -3509,17 +3434,6 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
         { id:"t-predict",  icon:"🔮", ico:"crystal", en:"Predictive AI", ar:"AI تنبؤي",
           locked:!elite, lockLabel:"ELITE",
           onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowPredictiveAI?.(true); } else setShowBilling?.(true); }},
-      ],
-    },
-    {
-      id: "care",
-      header: { en:"Care", ar:"الرعاية" },
-      items: [
-        // Find a Physiotherapist removed from the nav — booking is Coming
-        // Soon and already listed on the Roadmap below; a sidebar link that
-        // leads to a "not live yet" page reads as broken navigation.
-        { id:"t-roadmap", icon:"🗺️", en:"What's Coming", ar:"قريباً على Posmoz",
-          onClick:()=>setShowRoadmap(true) },
       ],
     },
     ...(isAdmin ? [{
@@ -3547,7 +3461,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
         below) — only this outer shell was left behind when the rest of the
         file's light-mode/RTL passes landed, so the persistent nav rail
         stayed pinned black-and-left-edge even in light mode / Arabic. */}
-    <aside style={{ width:236, flexShrink:0, height:"100dvh", position:"fixed", top:0,
+    <aside style={{ width:248, flexShrink:0, height:"100dvh", position:"fixed", top:0,
       left:isAr?"auto":0, right:isAr?0:"auto",
       background:cs.card, borderRight:isAr?"none":`1px solid ${cs.border}`,
       borderLeft:isAr?`1px solid ${cs.border}`:"none", zIndex:50,
@@ -3560,8 +3474,8 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
             borderRadius:7, display:"flex", alignItems:"center", justifyContent:"center",
             fontSize:16, flexShrink:0 }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
           <div>
-            <div style={{ fontSize:13, fontWeight:800, color:cs.text, letterSpacing:"-.01em" }}>Posmoz</div>
-            <div style={{ fontSize:9, fontWeight:600, textTransform:"uppercase", letterSpacing:".06em",
+            <div style={{ fontSize:15, fontWeight:700, color:cs.text }}>Posmoz</div>
+            <div style={{ fontSize:11, fontWeight:600,
               color: userRole==="platform_admin"?"#f87171":
                      userRole==="hr_admin"?"#34d399":
                      userRole==="employee"?"#60a5fa":"#3b82f6" }}>
@@ -3595,7 +3509,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
             <button key={item.id} onClick={()=>item.action?item.action():setTab(item.id)}
               onMouseEnter={()=>setHov(item.id)} onMouseLeave={()=>setHov(null)}
               style={{ display:"flex", alignItems:"center", gap:9, width:"100%",
-                padding:"8px 11px", border:"none", borderRadius:7, cursor:"pointer",
+                minHeight:40, padding:"8px 12px", border:"none", borderRadius:8, cursor:"pointer", fontFamily:"inherit",
                 // Was a hardcoded borderLeft accent bar — but the whole
                 // sidebar itself flips to the right edge of the screen in
                 // Arabic (see `right:isAr?0:"auto"` on the <aside> above), so
@@ -3605,15 +3519,14 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                 borderRight:(isAr&&tab===item.id)?"2px solid #3b82f6":"2px solid transparent",
                 background:tab===item.id?"rgba(59,130,246,.1)":hov===item.id?cs.inp:"transparent",
                 color:tab===item.id?"#3b82f6":cs.muted,
-                fontSize:12.5, fontWeight:tab===item.id?700:400, textAlign:isAr?"right":"left", transition:"all .1s" }}>
-              <span style={{ width:18, display:"inline-flex", alignItems:"center", justifyContent:"center", flexShrink:0,
-                filter: tab===item.id ? "drop-shadow(0 0 6px rgba(59,130,246,.7))" : "none" }}>
+                fontSize:14, fontWeight:tab===item.id?700:500, textAlign:isAr?"right":"left", transition:"background .1s" }}>
+              <span style={{ width:18, display:"inline-flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
                 <ItemIcon item={item} size={16} color={tab===item.id?"#3b82f6":cs.muted} />
               </span>
-              <span style={{ flex:1, textShadow: tab===item.id ? "0 0 12px rgba(59,130,246,.45)" : "none" }}>
+              <span style={{ flex:1 }}>
                 {isAr?item.ar:item.en}
               </span>
-              {(item.badge||0)>0&&<span style={{ background:"#ef4444", color:"#fff", fontSize:9,
+              {(item.badge||0)>0&&<span style={{ background:"#ef4444", color:"#fff", fontSize:11,
                 fontWeight:700, borderRadius:99, padding:"1px 5px", minWidth:16, textAlign:"center" }}>{item.badge}</span>}
             </button>
           ))}
@@ -3623,12 +3536,11 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
             never buried behind auxiliary links like Admin or Marketplace */}
         <div style={{ padding:"4px 8px 8px" }}>
           <button onClick={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}
-            style={{ width:"100%", padding:"9px", border:"none", borderRadius:8,
-              background:"linear-gradient(135deg,#1a56db,#0891b2)", color:"#fff",
-              fontSize:12.5, fontWeight:700, cursor:"pointer",
-              display:"flex", alignItems:"center", justifyContent:"center", gap:8,
-              boxShadow:"0 4px 12px rgba(26,86,219,.35)" }}>
-            <NavIcon name="play" size={13} color="#fff" /> {isAr?"ابدأ جلسة":"Start Session"}
+            style={{ width:"100%", minHeight:40, padding:"9px", border:"none", borderRadius:8,
+              background:"#1a56db", color:"#fff", fontFamily:"inherit",
+              fontSize:14, fontWeight:700, cursor:"pointer",
+              display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+            <NavIcon name="play" size={13} color="#fff" /> {isAr?"ابدأ جلسة":"Start session"}
           </button>
         </div>
 
@@ -3638,8 +3550,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
         {toolGroups.map(group=>(
           <div key={group.id}>
             <div style={{ borderTop:`1px solid ${cs.border}`, margin:"0 8px", padding:"8px 3px 4px" }}>
-              <div style={{ fontSize:9, fontWeight:700, color:cs.muted,
-                textTransform:"uppercase", letterSpacing:".1em", paddingLeft:8 }}>
+              <div style={{ fontSize:12, fontWeight:600, color:cs.muted, paddingInlineStart:8 }}>
                 {isAr?group.header.ar:group.header.en}
               </div>
             </div>
@@ -3648,25 +3559,22 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                 <button key={tool.id} onClick={tool.onClick}
                   onMouseEnter={()=>setHov(tool.id)} onMouseLeave={()=>setHov(null)}
                   style={{ display:"flex", alignItems:"center", gap:9, width:"100%",
-                    padding:"7px 11px", border:"none", borderRadius:7, cursor:"pointer",
-                    background:hov===tool.id&&!tool.locked?cs.inp:"transparent",
+                    minHeight:38, padding:"7px 12px", border:"none", borderRadius:8, cursor:"pointer", fontFamily:"inherit",
+                    background:hov===tool.id?cs.inp:"transparent",
                     color:tool.locked?cs.muted:cs.text,
-                    fontSize:12, fontWeight:500, textAlign:isAr?"right":"left", transition:"all .1s" }}>
+                    fontSize:13.5, fontWeight:500, textAlign:isAr?"right":"left", transition:"background .1s" }}>
                   <span style={{ width:18, display:"inline-flex", alignItems:"center", justifyContent:"center",
-                    flexShrink:0, opacity:tool.locked?.45:1,
-                    filter: hov===tool.id&&!tool.locked ? "drop-shadow(0 0 5px rgba(59,130,246,.6))" : "none" }}>
+                    flexShrink:0, opacity:tool.locked?.55:1 }}>
                     <ItemIcon item={tool} size={15} color={tool.locked?cs.muted:cs.text} />
                   </span>
-                  <span style={{ flex:1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
-                    textShadow: hov===tool.id&&!tool.locked ? "0 0 10px rgba(59,130,246,.35)" : "none" }}>
+                  <span style={{ flex:1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
                     {isAr&&tool.ar ? tool.ar : tool.en}
                   </span>
                   {tool.locked&&(
-                    <span style={{ fontSize:8,
-                      background:tool.lockLabel==="ELITE"?"rgba(168,85,247,.18)":"rgba(245,158,11,.18)",
-                      color:tool.lockLabel==="ELITE"?"#c084fc":"#f59e0b",
-                      padding:"1px 5px", borderRadius:3, fontWeight:700, flexShrink:0 }}>
-                      {tool.lockLabel}
+                    <span style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:3,
+                      color:cs.muted, border:`1px solid ${cs.border}`,
+                      padding:"1px 6px", borderRadius:99, fontWeight:600, flexShrink:0 }}>
+                      <NavIcon name="lock" size={10} color={cs.muted}/>{tool.lockLabel==="ELITE"?"Elite":"Pro"}
                     </span>
                   )}
                 </button>
@@ -3678,18 +3586,26 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
 
       {/* Footer — Settings entry point */}
       <div style={{ padding:"8px 8px 12px", borderTop:`1px solid ${cs.border}`, flexShrink:0 }}>
+        {!isHR && (
+          <button type="button" onClick={()=>setShowRoadmap(true)}
+            style={{ width:"100%", minHeight:32, marginBottom:6, background:"transparent", border:"none",
+              color:cs.muted, fontSize:12.5, cursor:"pointer", fontFamily:"inherit",
+              textAlign:isAr?"right":"left", padding:"4px 12px" }}>
+            {isAr?"قريباً على Posmoz":"What's coming"}
+          </button>
+        )}
         {/* Lang + Dark mode row */}
-        <div style={{ display:"flex", gap:5, marginBottom:8 }}>
+        <div style={{ display:"flex", gap:6, marginBottom:8 }}>
           <button onClick={()=>setLang(lang==="ar"?"en":"ar")}
-            style={{ flex:1, padding:"5px", background:cs.inp,
-              border:`1px solid ${cs.border}`, borderRadius:6, color:cs.muted, fontSize:11, cursor:"pointer",
+            style={{ flex:1, minHeight:34, padding:"5px", background:cs.inp, fontFamily:"inherit",
+              border:`1px solid ${cs.border}`, borderRadius:8, color:cs.muted, fontSize:12.5, cursor:"pointer",
               display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}
             aria-label={lang==="ar"?"Switch to English":"التبديل إلى العربية"}>
             <NavIcon name="globe" size={12} color={cs.muted} />{lang==="ar"?"EN":"عربي"}
           </button>
           <button onClick={()=>setDarkMode(!darkMode)}
-            style={{ padding:"5px 9px", background:cs.inp,
-              border:`1px solid ${cs.border}`, borderRadius:6, color:cs.muted, fontSize:11, cursor:"pointer",
+            style={{ minHeight:34, padding:"5px 10px", background:cs.inp,
+              border:`1px solid ${cs.border}`, borderRadius:8, color:cs.muted, fontSize:12.5, cursor:"pointer",
               display:"flex", alignItems:"center" }}
             aria-label={darkMode?(isAr?"الوضع الفاتح":"Light mode"):(isAr?"الوضع الداكن":"Dark mode")}>
             <NavIcon name={darkMode?"sun":"moon"} size={13} color={cs.muted} />
@@ -3705,11 +3621,11 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
           onMouseLeave={e=>e.currentTarget.style.background=cs.inp}>
           <Avatar name={profile?.name||profile?.email} photo={profile?.photoURL} size={28} cs={cs}/>
           <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ fontSize:11, fontWeight:600, color:cs.text,
+            <div style={{ fontSize:13, fontWeight:600, color:cs.text,
               overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
               {profile?.name||user?.displayName||profile?.email?.split("@")[0]||"—"}
             </div>
-            <div style={{ fontSize:9.5, color:cs.muted,
+            <div style={{ fontSize:12, color:cs.muted,
               overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
               <span style={{ display:"inline-flex", alignItems:"center", gap:4 }}>
                 <NavIcon name="settings" size={12} color={cs.muted} />
@@ -3724,6 +3640,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
     {showRoadmap && createPortal(
       <RoadmapModal isAr={isAr} cs={cs} onClose={()=>setShowRoadmap(false)} />,
     document.body)}
+    {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
     </>
   );
 }
@@ -4179,7 +4096,7 @@ export default function HomePage({
         cs={cs} isAr={isAr} setPage={setPage} startCamera={startCamera}
         onCoach={openCoach} onBilling={openBilling} onAnalytics={openAnalytics}
         onCalib={openCalib} onReports={openReports} addToast={addToast}
-        calibData={calibData} goToBreak={goToBreak}
+        calibData={calibData} goToBreak={goToBreak} onAllSessions={()=>setTab("sessions")}
         onDownloadPDF={downloadPDF} onDownloadClinicalPDF={(s)=>downloadPDF(s,true)} onComparisonPDF={downloadComparisonPDF} onTeamPDF={downloadTeamPDF} onLongitudinalPDF={downloadLongitudinalPDF} onShareReport={shareReport}
         isAdmin={isAdmin} isHRAdmin={isHRAdmin}
         setShowGamification={setShowGamification}
@@ -4236,12 +4153,12 @@ export default function HomePage({
           setShowNotificationsHub={setShowNotificationsHub}
         />}
 
-      <main style={{ flex:1, minWidth:0, marginLeft:mobile?0:(isAr?0:236), marginRight:mobile?0:(isAr?236:0), display:"flex", flexDirection:"column" }}>
+      <main style={{ flex:1, minWidth:0, marginLeft:mobile?0:(isAr?0:248), marginRight:mobile?0:(isAr?248:0), display:"flex", flexDirection:"column" }}>
         <div style={{ flex:1, overflowY:"auto", paddingBottom:mobile?80:0 }}>
         {/* Topbar */}
         <header style={{ position:"sticky", top:0, zIndex:100,
           background:cs.card, borderBottom:`1px solid ${cs.border}`,
-          padding:"0 20px", height:50,
+          padding:"0 24px", height:56,
           display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
           {mobile&&(
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -4251,18 +4168,11 @@ export default function HomePage({
               <span style={{ fontSize:13, fontWeight:800, color:cs.text }}>Posmoz</span>
             </div>
           )}
-          <div style={{ fontSize:14, fontWeight:700, color:cs.text }}>
+          <div style={{ fontSize:16, fontWeight:700, color:cs.text }}>
             {isAr?tabLabels.ar[tab]:tabLabels.en[tab]||"Dashboard"}
           </div>
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
-            <button onClick={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}
-              style={{ padding:"6px 12px", background:"rgba(26,86,219,.15)",
-                border:"1px solid rgba(59,130,246,.3)", borderRadius:7,
-                color:"#60a5fa", fontSize:12, fontWeight:600, cursor:"pointer" }}>
-              <span style={{ display:"inline-flex", alignItems:"center", gap:6, justifyContent:"center" }}>
-                <NavIcon name="play" size={11} color="currentColor"/>{isAr?"جلسة":"Session"}
-              </span>
-            </button>
+{/* Start session lives in the sidebar, the page and the mobile tab bar; a fourth copy here was noise. */}
             {NavAvatarDropdown ? (
               <NavAvatarDropdown
                 user={user} profile={profile} cs={cs} lang={lang} isAr={isAr}
@@ -4285,7 +4195,7 @@ export default function HomePage({
           </div>
         </header>
 
-        <div style={{ padding:"14px 16px", maxWidth:1060, margin:"0 auto" }}>
+        <div style={{ padding:mobile?"16px 14px":"24px 28px", maxWidth:1080, margin:"0 auto" }}>
           {settingsContent || content}
         </div>
         </div>
