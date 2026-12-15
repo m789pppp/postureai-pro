@@ -25,7 +25,7 @@
     "test:posture": "npm run test:engine && npm run test:accuracy && npm run test:contract && npm run test:card && npm run test:score",
     "test:voice": "node src/lib/voiceCoach.test.mjs",
     "test:qa": "node src/lib/qaAccuracy.test.mjs",
-    "test:claims": "node src/lib/claims.test.mjs",
+    "test:claims": "node src/lib/claims.test.mjs && node src/swVersion.test.mjs",
     "test:findings": "node src/lib/findings.test.mjs && node src/lib/sessionFindings.test.mjs",
     "test:opensim": "node scripts/opensim-replay.mjs --check && node src/features/analysis/slumpModel.test.mjs",
     "test:tiers": "node src/lib/tierQuality.test.mjs",
