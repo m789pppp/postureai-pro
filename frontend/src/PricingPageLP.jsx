@@ -15,7 +15,7 @@ const T = {
 };
 const FD = "'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif";
 const FM = "'IBM Plex Mono','Segoe UI',monospace";
-const SUPPORT = import.meta.env.VITE_SUPPORT_EMAIL || "support@posmoz.com";
+const SUPPORT = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
 
 function Reveal({ children, delay=0, y=20 }) {
   const ref = useRef(null);
@@ -130,7 +130,9 @@ const CO_PLANS = [
       { t:"SSO / SAML 2.0", v:false },
       { t:"HR system connectors", v:false },
     ],
-    cta:"Start free trial", href:"/auth?mode=signup&plan=b2b_starter",
+    // Company signup is closed (AuthPage.jsx COMPANY_SIGNUP_OPEN), so team
+    // plans start with a demo request instead of a personal signup.
+    cta:"Book a demo", href:`mailto:${SUPPORT}?subject=Posmoz Demo (Starter)`,
   },
   {
     name:"Growth", color:"#818cf8", popular:true,
@@ -146,7 +148,7 @@ const CO_PLANS = [
       { t:"Executive HR reports", v:true },
       { t:"Priority support", v:true },
     ],
-    cta:"Start free trial", href:"/auth?mode=signup&plan=b2b_growth",
+    cta:"Book a demo", href:`mailto:${SUPPORT}?subject=Posmoz Demo (Growth)`,
   },
   {
     name:"Enterprise", color:"#22d3ee", popular:false,
@@ -320,7 +322,7 @@ function PlanCard({ plan, isEgypt, billing, ar = false }) {
           dropped before the user got anywhere near checkout. Only append
           &billing= to links that actually take a plan id (not the free
           Get-started/Contact-sales links, which have nothing to bill). */}
-      <a href={plan.price && rawPrice>0 ? `${plan.href}&billing=${billing}` : plan.href} style={{
+      <a href={plan.price && rawPrice>0 && plan.href.startsWith("/auth") ? `${plan.href}&billing=${billing}` : plan.href} style={{
         display:"flex", alignItems:"center", justifyContent:"center", gap:6,
         padding:"13px 20px", borderRadius:12, fontSize:14.5, fontWeight:700,
         background: plan.popular ? "linear-gradient(135deg,#1a56db,#0891b2)" : `${plan.color}10`,
@@ -666,7 +668,7 @@ export default function PricingPageStandalone() {
               {tr("Start for free today", ar)}
             </h2>
             <p style={{ fontSize:17.5, color:T.sub, margin:"0 auto 40px", maxWidth:480, lineHeight:1.75 }}>
-              {tr("Join teams across Egypt and MENA building better posture habits with AI coaching.", ar)}
+              {tr("Posture coaching from the laptop camera, with the video kept on your device.", ar)}
             </p>
             <div style={{ display:"flex", gap:14, justifyContent:"center", flexWrap:"wrap" }}>
               <a href="/auth?mode=signup" style={{

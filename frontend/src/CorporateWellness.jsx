@@ -8,7 +8,7 @@
  */
 import React, { useState, useEffect } from "react";
 import { generateQuarterlyWellnessReport } from "./lib/pdfReports.js";
-import { getCompany } from "./firebase.js";
+import { getCompany, SUPPORT_EMAIL } from "./firebase.js";
 import { updateUserProfile } from "./firebase.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 
@@ -243,7 +243,9 @@ export function SchoolsModal({ cs, isAr, onClose, addToast }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          to: "sales@posmoz.com",
+          // Was sales@posmoz.com, a domain with no DNS records, so every
+          // school request bounced. Same inbox as every other contact link.
+          to: SUPPORT_EMAIL,
           subject: `[Posmoz for Schools] ${form.institution}`,
           html: `<h2>New School Enrollment Request</h2>
 <p><b>Name:</b> ${form.name}</p>
