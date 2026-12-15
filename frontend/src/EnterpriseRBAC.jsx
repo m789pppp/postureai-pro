@@ -1180,7 +1180,7 @@ function SecurityPolicies({orgId,adminUid,isAr}) {
 
       {/* Compliance badges */}
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:16}}>
-        {[["AES-256",RBAC_TOKENS.purple],["TLS 1.3",RBAC_TOKENS.teal]].map(([l,c])=>(
+        {[["AES-256",RBAC_TOKENS.purple],["TLS 1.2+",RBAC_TOKENS.teal]].map(([l,c])=>(
           <Badge key={l} color={c}>✓ {l}</Badge>
         ))}
       </div>

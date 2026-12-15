@@ -1127,8 +1127,8 @@ function SocialProof({ lang }) {
                 compete with the stat cards for the same attention. */}
             <div style={{ fontSize:12, color:LPV7_TOKENS.muted, fontFamily:FONT_MONO }}>
               {ar
-                ? "AES-256 · جاهز لـGDPR · بدون تثبيت — كله من المتصفح"
-                : "AES-256 · GDPR-ready · No install — runs entirely in the browser"}
+                ? "التحليل على جهازك · بدون تثبيت — كله من المتصفح"
+                : "On-device analysis · No install — runs entirely in the browser"}
             </div>
           </div>
         </div>
@@ -1258,16 +1258,16 @@ function Features({ lang }) {
       icon:"shield", accentColor:"#f59e0b",
       badge:{ en:"Enterprise", ar:"إنتربرايز" }, badgeC:"#f59e0b",
       title:{ en:"Enterprise Security", ar:"أمان المستوى المؤسسي" },
-      sub:{ en:"SSO · RBAC · AES-256 · Audit logs · GDPR", ar:"SSO · RBAC · AES-256 · سجلات تدقيق · GDPR" },
+      sub:{ en:"SSO · RBAC · MFA · AES-256", ar:"SSO · RBAC · MFA · AES-256" },
       bullets:{
         en:["SAML 2.0 / Azure AD / Okta single sign-on (provisioned with our team)",
             "Role-based access — HR, Manager & Employee tiers",
-            "AES-256 at rest + TLS 1.3 in transit, zero data sold",
-            "Full audit-log export + GDPR right-to-erasure API"],
+            "AES-256 at rest (Google Cloud) + TLS 1.2+ in transit, zero data sold",
+            "Two-step sign-in (MFA), and delete your account and data yourself"],
         ar:["تسجيل دخول موحد SAML 2.0 / Azure AD / Okta (بإعداد من فريقنا)",
             "تحكم وصول بالأدوار — HR، مدير، موظف",
-            "AES-256 للبيانات المخزنة + TLS 1.3 أثناء النقل، لا بيانات تُباع",
-            "تصدير سجل تدقيق كامل + API حق الحذف GDPR"],
+            "AES-256 للبيانات المخزنة (Google Cloud) + TLS 1.2+ أثناء النقل، لا بيانات تُباع",
+            "تسجيل دخول بخطوتين (MFA)، واحذف حسابك وبياناتك بنفسك"],
       },
       // was "99.9% uptime SLA". An SLA is a CONTRACTUAL commitment with
       // remedies attached — advertising one without a signed agreement or any
@@ -1409,8 +1409,8 @@ function Features({ lang }) {
         {/* descriptions were English-only; the product names stay in English
             deliberately (SAML/AES/RBAC/GDPR are used as-is in Arabic too) */}
         {(ar
-          ? [["SAML SSO","Enterprise، بإعداد مع فريقنا"],["تشفير AES-256","أثناء التخزين + TLS 1.3 أثناء النقل"],["RBAC","أدوار HR · مدير · موظف"],["محو ذاتي","احذف حسابك وكل بياناتك فوراً"],["تصدير البيانات","نزّل كل اللي عندنا عنك بصيغة JSON"]]
-          : [["SAML SSO","Enterprise, set up with our team"],["AES-256 Encryption","at rest + TLS 1.3 in transit"],["RBAC","HR · Manager · Employee roles"],["Self-serve erasure","delete your account and all data instantly"],["Data export","download everything we hold, as JSON"]]
+          ? [["SAML SSO","Enterprise، بإعداد مع فريقنا"],["تشفير AES-256","أثناء التخزين + TLS 1.2+ أثناء النقل"],["RBAC","أدوار HR · مدير · موظف"],["محو ذاتي","احذف حسابك وكل بياناتك فوراً"],["تصدير البيانات","نزّل كل اللي عندنا عنك بصيغة JSON"]]
+          : [["SAML SSO","Enterprise, set up with our team"],["AES-256 Encryption","at rest + TLS 1.2+ in transit"],["RBAC","HR · Manager · Employee roles"],["Self-serve erasure","delete your account and all data instantly"],["Data export","download everything we hold, as JSON"]]
         ).map(([t,s2])=>(
           <div key={t} style={{ display:"flex", alignItems:"center", gap:10, padding:"7px 0", borderBottom:"1px solid rgba(255,255,255,.05)" }}>
             <span style={{ color:accent, fontWeight:700, fontSize:14, flexShrink:0 }}>✓</span>
@@ -2746,10 +2746,13 @@ function Footer({ lang }) {
                   no statement of applicability. The hedged "ISO 27001 aligned"
                   elsewhere is not much better, since "aligned" is
                   self-declared and unverifiable. Removed rather than softened.
-                  The two that remain are defensible: Firestore encrypts at
-                  rest with AES-256, and GDPR describes principles the product
-                  actually implements (deletion, export, minimisation). */}
-              {["AES-256","GDPR","On-device AI"].map(b=>(
+                  What remains is backed by the build: Firestore encrypts at
+                  rest with AES-256, two-step sign-in is enforced at login
+                  (App.jsx, /api/auth/mfa/login-verify), and frames never
+                  leave the device (ALLOW_FRAME_UPLOAD, claims.test.mjs).
+                  "GDPR" was dropped: it read as a compliance status, and
+                  there is no DPA, DPO or working privacy address behind it. */}
+              {["AES-256","MFA","On-device AI"].map(b=>(
                 <span key={b} style={{
                   fontSize:11, color:"#8896ac", padding:"3px 8px",
                   border:"1px solid rgba(255,255,255,.07)", borderRadius:99,

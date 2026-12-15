@@ -304,8 +304,8 @@ export function SharedFooter({ lang }) {
                   build instead. */}
               <div style={{ fontSize:11.5, color:"#8896ac", fontFamily:FM }}>
                 {ar
-                  ? "On-device AI · AES-256 · جاهز لـGDPR"
-                  : "On-device AI · AES-256 · GDPR-ready"}
+                  ? "On-device AI · AES-256 · MFA"
+                  : "On-device AI · AES-256 · MFA"}
               </div>
             </div>
 

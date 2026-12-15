@@ -30,7 +30,7 @@ const CATEGORIES = [
     faqs:[
       ["Does Posmoz record or store video?","No. This is a core design principle. All video processing happens on the employee's device using on-device AI (MediaPipe). Only numerical posture scores are transmitted — no video, no images, ever."],
       ["Is employee data private from managers?","Yes. Individual scores are visible to the employee and HR admins. Managers see aggregated team data only, not individual sessions. Employees can also pause tracking at any time."],
-      ["What data is stored?","Posmoz stores posture scores, session timestamps, AI coaching conversations, and HR reports. All data is encrypted with AES-256 at rest and TLS 1.3 in transit."],
+      ["What data is stored?","Posmoz stores posture scores, session timestamps, AI coaching conversations, and HR reports. All data is encrypted with AES-256 at rest (Google Cloud) and TLS 1.2 or newer in transit."],
       // "We are ISO 27001 aligned" removed — there is no audit or certificate
       // behind it, and "aligned" is self-declared and unverifiable. Saying
       // plainly that we are not certified is both true and, for an enterprise
