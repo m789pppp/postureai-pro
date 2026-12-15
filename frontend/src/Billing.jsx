@@ -463,7 +463,7 @@ export function BillingModal({ profile, currentPlan, cs, lang = "en", onClose, o
                     {isAr ? "الاستمرار مجاناً" : "Continue free"}
                   </button>
                 ) : isEntCustom ? (
-                  <a href={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL || "support@posmoz.com"}?subject=Enterprise%20Inquiry`} style={{ display: "block", width: "100%", background: col, border: "none", borderRadius: 9, padding: "10px 0", fontSize: 12, fontWeight: 600, color: "white", cursor: "pointer", textDecoration: "none", textAlign: "center" }}>
+                  <a href={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com"}?subject=Enterprise%20Inquiry`} style={{ display: "block", width: "100%", background: col, border: "none", borderRadius: 9, padding: "10px 0", fontSize: 12, fontWeight: 600, color: "white", cursor: "pointer", textDecoration: "none", textAlign: "center" }}>
                     {t.contact}
                   </a>
                 ) : isCurr ? (

@@ -817,9 +817,12 @@ function Hero({ lang, onCTA, mode, setMode }) {
           <HeroReveal delay={430}>
             <div style={{ display:"flex", gap:14, flexWrap:"wrap", marginBottom:16 }}>
               {isCompany ? (
-                <button type="button" className="lp-btn lp-btn-primary" onClick={(e)=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup")}} style={btn("primary","lg")}>
-                  {ar ? "تجربة مجانية 7 أيام لفريقي" : "Free 7-day trial for my team"}
-                </button>
+                // Company signup is closed (AuthPage.jsx COMPANY_SIGNUP_OPEN),
+                // so this led to a personal account. A demo request is the
+                // way a team gets set up until organisations can be created.
+                <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer" className="lp-btn lp-btn-primary" style={btn("primary","lg")}>
+                  {ar ? "احجز عرضاً لفريقك" : "Book a demo for my team"}
+                </a>
               ) : (
                 // No ?plan= here. Every new account already starts a 7-day
                 // trial (firebase.js createUserProfile), and a plan in the
@@ -2091,13 +2094,23 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                   </a>
                 ) : (
                   <>
-                    {/* Primary CTA — free trial / signup */}
+                    {/* Primary CTA — free trial / signup. Company plans go to
+                        a demo request while company signup is closed. */}
+                    {isCompany ? (
+                      <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer"
+                        className={p.popular ? "lp-btn lp-btn-primary" : "lp-btn lp-btn-ghost"}
+                        style={{ ...(p.popular ? btn("primary","lg") : btn("ghost","lg")),
+                          display:"flex", width:"100%" }}>
+                        {ar ? "احجز عرضاً" : "Book a demo"}
+                      </a>
+                    ) : (
                     <a href={`/auth?mode=signup&plan=${p.id}&billing=${billing}`} onClick={onCTA}
                       className={p.popular ? "lp-btn lp-btn-primary" : "lp-btn lp-btn-ghost"}
                       style={{ ...(p.popular ? btn("primary","lg") : btn("ghost","lg")),
                         display:"flex", width:"100%" }}>
                       {ar ? "ابدأ الآن" : "Get started"}
                     </a>
+                    )}
                     {/* WhatsApp manual-activation — shown only when online checkout is off and plan has a price */}
                     {!ONLINE_PAYMENT_LIVE && p.priceEGP && (p.priceEGP.monthly > 0 || p.priceEGP.yearly > 0) && (
                       <a

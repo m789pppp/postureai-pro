@@ -5,6 +5,10 @@
 import { useState, useEffect } from "react";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 
+// legal@ and privacy@posmoz.com had no DNS behind them, so these links
+// bounced. Same inbox as every other contact link until a domain is set up.
+const CONTACT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
+
 const COOKIE_KEY = "posmoz_cookie_consent_v1";
 
 // ── Consent read helper (used by main.jsx to gate analytics init) ──
@@ -193,7 +197,7 @@ export function LegalModal({ doc, cs, onClose }) {
             </div>
           ))}
           <div style={{ marginTop: 32, padding: 16, background: "rgba(99,102,241,0.08)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: 10, fontSize: 12, color: cs?.textDim || "#94a3b8", lineHeight: 1.6 }}>
-            Questions? Contact <a href="mailto:legal@posmoz.com" style={{ color: "#6366f1" }}>legal@posmoz.com</a>
+            Questions? Contact <a href={`mailto:${CONTACT_EMAIL}?subject=Legal`} style={{ color: "#6366f1" }}>{CONTACT_EMAIL}</a>
           </div>
         </div>
       </div>
@@ -210,7 +214,7 @@ export function LegalFooter({ cs }) {
         {[["tos","Terms of Service"],["privacy","Privacy Policy"],["refund","Refund Policy"],["dpa","DPA"]].map(([k,l]) => (
           <button key={k} onClick={() => setOpen(k)} style={{ background: "none", border: "none", color: cs?.textDim || "#94a3b8", fontSize: 11, cursor: "pointer", textDecoration: "underline", padding: 0 }}>{l}</button>
         ))}
-        <a href="mailto:privacy@posmoz.com" style={{ color: cs?.textDim || "#94a3b8", fontSize: 11, textDecoration: "underline" }}>Privacy Requests</a>
+        <a href={`mailto:${CONTACT_EMAIL}?subject=Privacy%20request`} style={{ color: cs?.textDim || "#94a3b8", fontSize: 11, textDecoration: "underline" }}>Privacy Requests</a>
       </div>
       {open && <LegalModal doc={open} cs={cs} onClose={() => setOpen(null)} />}
     </>

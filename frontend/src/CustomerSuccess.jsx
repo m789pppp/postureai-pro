@@ -457,7 +457,7 @@ export function CustomerSuccess({ profile, cs, lang, token, onClose }) {
                 <div style={{ fontSize:14, fontWeight:700, color:CS_TOKENS.text }}>
                   Support Tickets ({tickets.length})
                 </div>
-                <a href={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL||"support@posmoz.com"}?subject=Support Request`}
+                <a href={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL||"m789pppp@gmail.com"}?subject=Support Request`}
                   style={{ padding:"8px 18px", borderRadius:9, background:CS_TOKENS.primary, color:"#fff",
                     textDecoration:"none", fontWeight:600, fontSize:13 }}>
                   + Open Ticket
@@ -470,7 +470,7 @@ export function CustomerSuccess({ profile, cs, lang, token, onClose }) {
                   <div style={{ fontSize:48, marginBottom:12 }}>🎉</div>
                   <div style={{ fontSize:16, fontWeight:700, color:CS_TOKENS.green }}>No open tickets!</div>
                   <div style={{ fontSize:13, color:CS_TOKENS.muted, marginTop:6 }}>
-                    Email <a href={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL||"support@posmoz.com"}`}
+                    Email <a href={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL||"m789pppp@gmail.com"}`}
                       style={{ color:CS_TOKENS.primary }}>support@posmoz.com</a> to open one.
                   </div>
                 </div>
