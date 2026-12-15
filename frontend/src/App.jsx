@@ -16,6 +16,8 @@ import { createSessionAggregator } from "./lib/sessionFindings.js";
 import { createSlumpTracker, slumpMetric } from "./features/analysis/slumpModel.js";
 import { createSinkTracker } from "./features/analysis/sinkCue.js";
 import SetupGuide from "./SetupGuide.jsx";
+import LivePreflight, { readSetupType, SETUP_TYPE_KEY } from "./LivePreflight.jsx";
+import { DIST_TARGET } from "./features/analysis/framingCheck.js";
 import {
   auth, db, signInGoogle, getGoogleRedirectResult, signInEmail, signUpEmail, logOut, resetPassword,
   onAuthStateChanged, createUserProfile, getUserProfile,
@@ -2112,6 +2114,11 @@ export default function App(){
   });
   const setMode=(m)=>{ _setMode(m); try{localStorage.setItem("last_mode",m);}catch{} };
   const[lowLight,setLowLight]=useState(false);
+  // Which desk setup the person is at (LivePreflight.jsx). Saved with each session so
+  // sessions are only compared within the same setup.
+  const[setupType,setSetupTypeState]=useState(()=>readSetupType());
+  const setupTypeRef=useRef(setupType);   // read by stopCamera(), which handlers may hold from an older render
+  const setSetupType=useCallback(v=>{ setSetupTypeState(v); setupTypeRef.current=v; try{ localStorage.setItem(SETUP_TYPE_KEY,v); }catch{} },[]);
   const[multiPersonWarning,setMultiPersonWarning]=useState(false); // see subjectRejectStreakRef in runLoop
   // See noBodyStreakRef in runLoop — no landmarks detected at all for a
   // sustained stretch (away from the desk, or slumped/turned far enough
@@ -5185,6 +5192,8 @@ export default function App(){
       // One object, used for both the write and the retry queue.
       const _sessionPayload = {
         session_id:sessionId, mode, tier:effectiveTier, avg_score:avg,
+        // Front camera = prevention estimate; the side photo (Side check) is the measurement.
+        camera_view:"front", setup_type:setupTypeRef.current||null,
         good_pct:gPct, duration_s:dur, duration_sec:dur,
         alerts_count:acRef.current?.total||0,
         score_history:hist.slice(-60),
@@ -7485,7 +7494,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             display:"flex",alignItems:"center",gap:8}}>
             <span style={{fontSize:13}}>📏</span>
             <span style={{fontSize:11,color:cs.muted}}>
-              {isAr?`اجلس على مسافة ${M_.optDist[0]}–${M_.optDist[1]}cm من الكاميرا`:`Sit ${M_.optDist[0]}–${M_.optDist[1]}cm from camera`}
+              {isAr?`اقعد على بُعد ${DIST_TARGET[0]}–${DIST_TARGET[1]} سم من الشاشة`:`Sit ${DIST_TARGET[0]}–${DIST_TARGET[1]} cm from the screen`}
             </span>
           </div>
         )}
@@ -7573,8 +7582,12 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
         {/* Live metrics */}
         <div style={{padding:"12px 14px",borderBottom:`1px solid ${cs.border}`}}>
-          <div style={{fontSize:10,fontWeight:700,color:cs.muted,textTransform:"uppercase",letterSpacing:".05em",marginBottom:8}}>
-            {isAr?"القياسات المباشرة":"Live Metrics"}
+          <div style={{fontSize:13,fontWeight:700,color:cs.text,marginBottom:2}}>
+            {isAr?"قراءات الكاميرا الأمامية":"Front-camera readings"}
+          </div>
+          <div style={{fontSize:12,color:cs.muted,lineHeight:1.5,marginBottom:8}}>
+            {isAr?"للوقاية: تقديرية وممكن يكون فيها أخطاء. للقياس الدقيق استخدم ":"For prevention: estimates that can be off. For an accurate measurement use "}
+            <a href="/sidecheck.html" style={{color:"#60a5fa",fontWeight:600}}>Side check</a>
           </div>
           {analysis?.metrics
             ? (
@@ -7648,7 +7661,12 @@ async function downloadPDF(sessionOverride, isClinical=false){
             priority when it applies (it's the higher-value action), the
             plain welcome only shows for an already-calibrated user who
             simply hasn't run a session yet. */}
-        {!camActive && (!calibData ? true : sessionTime===0 && avg===0) && (()=>{
+        {/* Before a front-camera session: what it is, which desk, and live framing checks. */}
+        {previewPhase==="preview" && M_ && (
+          <LivePreflight analysis={analysis} lowLight={lowLight} isAr={isAr} cs={cs}
+            setupType={setupType} onSetupType={setSetupType} onGuide={()=>setShowSetupGuide(true)}/>
+        )}
+        {!camActive && previewPhase!=="preview" && (!calibData ? true : sessionTime===0 && avg===0) && (()=>{
           const needsCalib = !calibData;
           const col = needsCalib ? "#D6A24C" : (TN?.color || "#1a56db");
           return (

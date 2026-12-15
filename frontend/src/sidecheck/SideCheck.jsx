@@ -22,6 +22,7 @@ const TILT_OK = 1, TILT_WARN = 2;
 const T = {
   en: {
     title: "Side check", sub: "Craniovertebral angle (CVA) from a side photo",
+    basis: "The accurate way to measure in Posmoz. It is being compared with Kinovea; the result of that comparison will be shown here when it is done. The front-camera session is for prevention only.",
     participant: "Participant ID", rater: "Assessor", posture: "Posture", standing: "Standing", sitting: "Sitting",
     keep: "Keep the photo on this device (needed to re-measure or open it in Kinovea)",
     howTitle: "Taking the photo",
@@ -54,6 +55,7 @@ const T = {
   },
   ar: {
     title: "Side check", sub: "زاوية الرقبة CVA من صورة جانبية",
+    basis: "دي طريقة القياس الدقيقة في Posmoz. بتتقارن بـ Kinovea، ونتيجة المقارنة هتظهر هنا لما تخلص. جلسة الكاميرا الأمامية للوقاية بس.",
     participant: "كود المشارك", rater: "اسم القائم بالقياس", posture: "الوضعية", standing: "واقف", sitting: "قاعد",
     keep: "احفظ الصورة على الجهاز ده (محتاجها عشان تعيد القياس أو تفتحها في Kinovea)",
     howTitle: "إزاي تاخد الصورة",
@@ -420,6 +422,7 @@ export default function SideCheck() {
               <span style={{ fontSize: 20, fontWeight: 800 }}>Posmoz · {t.title}</span>
             </a>
             <div style={{ ...S.small, marginBlockStart: 4 }}>{t.sub}</div>
+            <div style={{ ...S.small, marginBlockStart: 6, maxWidth: 560, lineHeight: 1.6 }}>{t.basis}</div>
           </div>
           <div style={S.row}>
             <a href="/" style={{ ...S.btn, textDecoration: "none" }}>{t.back}</a>
