@@ -236,7 +236,9 @@ ELITE_DOMAINS: list[str] = [
 ELITE_EMAILS: list[str] = [
     "judyayman36@gmail.com",
     "m789pppp@gmail.com",
-    "support@posmoz.com",   # internal support account — needs elite access to test/verify elite-only features
+    # support@posmoz.com was here. posmoz.com has no DNS records, so the
+    # address cannot belong to us today; whoever registers the domain could
+    # create it and get Elite for free. Re-add only once the domain is ours.
     # add individual emails here as needed
 ]
 
