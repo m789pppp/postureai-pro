@@ -22,6 +22,7 @@ import { BasicDashboard, WhatsAppReminder } from "./BasicFeatures.jsx";
 // glyphs with full-colour OS stickers that render differently on Windows,
 // macOS and Android. Icon() is the same stroke-only set the Live page uses.
 import { Icon as NavIcon } from "./LiveUI.jsx";
+import SetupGuide from "./SetupGuide.jsx";
 
 // Emoji stayed as the fallback for anything not yet mapped, so an unmapped
 // entry degrades to what it showed before instead of rendering nothing.
@@ -595,6 +596,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
   isAdmin, isHRAdmin = false, getAllUsers, setAllUsers, setShowWorkforceAnalytics,
   setShowMRR, setShowChangelog, setShowNotificationsHub, setShowEnterpriseRBAC, setShowCertModal,
   onDevPortal, onInsurance, calibData = null, goToBreak }) {
+  const [showSetupGuide, setShowSetupGuide] = useState(false);
 
   const last   = userSessions[0]?.avg_score||0;
   const avg    = profile?.avg_score || (userSessions.length ? Math.round(userSessions.reduce((a,s)=>a+(s.avg_score||0),0)/userSessions.length) : 0);
@@ -707,6 +709,16 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
                 </span>
               </button>
             )}
+            {/* How to place the laptop and sit (SetupGuide.jsx), also reachable outside a session. */}
+            <button type="button" onClick={()=>setShowSetupGuide(true)}
+              style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)",
+                border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
+                cursor:"pointer", fontFamily:"inherit" }}>
+              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
+                <NavIcon name="laptop" size={14} color={cs.text}/>{isAr?"إزاي تجهّز مكانك":"Set up your desk"}
+              </span>
+            </button>
+            {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
             {/* Side check: CVA from a side photo, with the points checked by hand. It is
                 its own page (/sidecheck.html) so it loads without the live engine. */}
             <a href="/sidecheck.html"
@@ -945,6 +957,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
 
   // All hooks at top level — no conditional hook calls
   const [deptFilter, setDeptFilter] = useState("all");
+  const [showSetupGuide, setShowSetupGuide] = useState(false);
 
   const rank = useMemo(()=>{
     if(!allUsers?.length) return null;
@@ -1199,7 +1212,17 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
                   color:"#818cf8", fontSize:12.5, fontWeight:600, cursor:"pointer" }}>
                 {isAr?"اسأل المدرب":"Ask Coach"}
               </button>
-              {/* Side check: CVA from a side photo, with the points checked by hand. It is
+              {/* How to place the laptop and sit (SetupGuide.jsx), also reachable outside a session. */}
+            <button type="button" onClick={()=>setShowSetupGuide(true)}
+              style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)",
+                border:`1px solid ${cs.border}`, color:cs.text, borderRadius:8, fontSize:13, fontWeight:600,
+                cursor:"pointer", fontFamily:"inherit" }}>
+              <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
+                <NavIcon name="laptop" size={14} color={cs.text}/>{isAr?"إزاي تجهّز مكانك":"Set up your desk"}
+              </span>
+            </button>
+            {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
+            {/* Side check: CVA from a side photo, with the points checked by hand. It is
                 its own page (/sidecheck.html) so it loads without the live engine. */}
             <a href="/sidecheck.html"
               style={{ padding:"10px 18px", background:"rgba(148,163,184,.08)", textDecoration:"none",
