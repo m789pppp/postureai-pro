@@ -700,8 +700,8 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
               <div style={{display:"flex",background:t.faint,border:`1px solid ${t.border}`,
                 borderRadius:10,padding:3,marginBottom:12,gap:3}}>
                 {[
-                  {id:"individual",en:"👤 Personal Use",ar:"👤 استخدام شخصي",color:"rgba(59,130,246,.4)",colorBg:"rgba(59,130,246,.14)",textColor:"#60a5fa"},
-                  {id:"company",en:"🏢 Company / Team",ar:"🏢 شركة / فريق",color:"rgba(16,185,129,.4)",colorBg:"rgba(16,185,129,.14)",textColor:"#34d399"},
+                  {id:"individual",en:"Personal use",ar:"استخدام شخصي",color:"rgba(59,130,246,.4)",colorBg:"rgba(59,130,246,.14)",textColor:"#60a5fa"},
+                  {id:"company",en:"Company / team",ar:"شركة / فريق",color:"rgba(16,185,129,.4)",colorBg:"rgba(16,185,129,.14)",textColor:"#34d399"},
                 ].map(m=>(
                   <button key={m.id} type="button" onClick={()=>setAcctType(m.id)}
                     style={{
@@ -1047,7 +1047,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                     {newsletter&&<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><polyline points="2 6 5 9 10 3" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                   </div>
                   <span style={{fontSize:12.5,color:t.textSub,lineHeight:1.4}}>
-                    {isAr?"أريد تلقي نصائح وتحديثات Posmoz 📬":"Send me Posmoz tips and updates 📬"}
+                    {isAr?"أريد تلقي نصائح وتحديثات Posmoz":"Send me Posmoz tips and updates"}
                   </span>
                 </label>
               </>)}
