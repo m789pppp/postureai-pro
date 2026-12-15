@@ -52,11 +52,12 @@ class TestIndividualEmails:
         assert _should_elevate_to_elite("judyayman36@gmail.com")
         assert _should_elevate_to_elite("m789pppp@gmail.com")
 
-    def test_internal_support_account(self):
-        assert _should_elevate_to_elite("support@posmoz.com")
+    def test_unowned_domain_address_is_not_whitelisted(self):
+        # posmoz.com has no DNS records; an address there must not get Elite.
+        assert not _should_elevate_to_elite("support@posmoz.com")
 
     def test_case_insensitive(self):
-        assert _should_elevate_to_elite("Support@Posmoz.COM")
+        assert _should_elevate_to_elite("M789PPPP@Gmail.COM")
         assert _should_elevate_to_elite("Researcher@Coventry.AC.UK")
 
 
@@ -83,6 +84,6 @@ class TestFrontendParity:
 
     def test_emails_match_frontends_copy(self):
         frontend_emails = {
-            "judyayman36@gmail.com", "support@posmoz.com", "m789pppp@gmail.com",
+            "judyayman36@gmail.com", "m789pppp@gmail.com",
         }
         assert set(e.lower() for e in ELITE_EMAILS) == frontend_emails
