@@ -737,7 +737,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
           </div>
         );
         return (
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))", gap:12 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))", gap:12 }}>
             {/* gradeColor(0) falls into the "s>=60? ... : red" branch, so a
                 brand-new user with zero sessions (last===0, already shown as
                 "—" above) got a red/danger-colored stat card on their very
