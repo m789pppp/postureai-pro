@@ -18,7 +18,7 @@ window.addEventListener("vite:preloadError", (e) => {
   e.preventDefault();
   const key = "posmoz_chunk_reload_at";
   const last = Number(sessionStorage.getItem(key) || 0);
-  if (Date.now() - last > 10000) {
+  if (Date.now() - last > 60000) {
     sessionStorage.setItem(key, String(Date.now()));
     window.location.reload();
   }
@@ -78,13 +78,24 @@ window.addEventListener("error", (event) => {
 try { initSentry(); } catch {}
 
 // ── PWA: Service Worker ───────────────────────────────────────────
-// Force clear old SW + caches when CSP or SW version changes
+// Clear old SW + caches once per SW version, not on every load.
+// It used to unregister every service worker and delete every cache on
+// EVERY page load. Unregistering does not release the page it controls, so
+// navigator.serviceWorker.controller was still set below (hadController =
+// true); the fresh registration then claimed the page, fired
+// controllerchange, and the page reloaded itself, which repeated on the next
+// load. On phones this showed up as the site refreshing over and over and
+// never opening. It also threw away the ~28MB MediaPipe cache each time.
+const SW_CLEAR_KEY = "posmoz_sw_cleared";
+const SW_CLEAR_VERSION = "posmoz-v10";   // keep in step with CACHE_VER in public/sw.js
 const assetsClearedPromise = (async function clearOldAssets() {
   try {
+    if (localStorage.getItem(SW_CLEAR_KEY) === SW_CLEAR_VERSION) return;
     const regs = await navigator.serviceWorker.getRegistrations();
     await Promise.all(regs.map(r => r.unregister()));
     const keys = await caches.keys();
     await Promise.all(keys.map(k => caches.delete(k)));
+    localStorage.setItem(SW_CLEAR_KEY, SW_CLEAR_VERSION);
   } catch {}
 })();
 
@@ -132,8 +143,17 @@ if ("serviceWorker" in navigator) {
     // clearOldAssets() unregistering on every load meant essentially
     // every page load force-reloaded itself once, right in the middle
     // of whatever was rendering.
+    // At most one automatic reload a minute, so a service worker that keeps
+    // changing can never put the page in a reload loop.
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (hadController) window.location.reload();
+      if (hadController) {
+        const key = "posmoz_sw_reload_at";
+        const last = Number(sessionStorage.getItem(key) || 0);
+        if (Date.now() - last > 60000) {
+          sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+        }
+      }
       hadController = true;
     });
   });
