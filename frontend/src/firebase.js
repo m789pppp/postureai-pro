@@ -410,7 +410,9 @@ export async function checkAndDowngradeTrial(uid) {
       // hard-downgrade it to standard.
       const stored   = String(data.tier||"standard").toLowerCase();
       const keepTier = !["standard","basic",""].includes(stored);
-      const isEliteEmail = _shouldElevateToElite(data.email);
+      // Written back to Firestore, so only the verified sign-in address counts.
+      const _me = auth.currentUser;
+      const isEliteEmail = !!_me && _me.uid === uid && _me.emailVerified && _shouldElevateToElite(_me.email || "");
       const newTier = isEliteEmail ? "elite" : (keepTier ? data.tier : "standard");
       // For elite-whitelisted accounts: set subscription_status active so expiry check never fires
       const extra = isEliteEmail ? { subscription_status:"active", subscription_expiry:null } : {};
@@ -472,7 +474,11 @@ function _applyEliteElevation(data) {
   const me = auth.currentUser;
   const ownDoc = !!me && (data.uid === me.uid || data.id === me.uid);
   const verifiedOwnEmail = ownDoc && me.emailVerified ? (me.email || "") : "";
-  if (_shouldElevateToElite(data.email || "") || _shouldElevateToElite(verifiedOwnEmail)) {
+  // For the signed-in user's own document only the verified address counts:
+  // the stored email is whatever was typed at signup, so an unverified
+  // name@coventry.ac.uk must not unlock Elite. Other people's documents
+  // (HR lists, admin views) are display only and keep the stored email.
+  if (ownDoc ? _shouldElevateToElite(verifiedOwnEmail) : _shouldElevateToElite(data.email || "")) {
     data.tier = "elite";
     data.is_trial = false;
     data.subscription_status = "active";

@@ -253,7 +253,20 @@ def _should_elevate_to_elite(email: str) -> bool:
     return any(domain == d.lower() or domain.endswith("." + d.lower()) for d in ELITE_DOMAINS)
 
 
-def _get_user_role(uid: str) -> dict:
+def _verified_email(user: dict | None) -> str:
+    """The token's email, only when Firebase says the address is verified.
+
+    Email/password sign-ups are not verified until the person clicks the
+    link Firebase sends, so an unverified address proves nothing: anyone
+    could register as name@coventry.ac.uk without owning that inbox. Elite
+    elevation by domain or address must only trust a verified one.
+    """
+    if not user or not user.get("email_verified"):
+        return ""
+    return (user.get("email") or "").strip()
+
+
+def _get_user_role(uid: str, verified_email: str = "") -> dict:
     with _profile_lock:
         cached = _profile_cache.get(uid)
         if cached and cached["_exp"] > time.time():
@@ -363,7 +376,11 @@ def _get_user_role(uid: str) -> dict:
                 # Elevate to elite if the user's email qualifies.
                 # Uses TIER_ORDER so we only ever go UP, never downgrade
                 # a user who already has elite from Firestore.
-                _email = role_data["email"]
+                # Only the verified sign-in address counts. This used the
+                # profile's stored email, which the client writes at signup
+                # and which nothing had verified, so an unverified
+                # name@coventry.ac.uk was raised to Elite (and persisted).
+                _email = verified_email
                 if _should_elevate_to_elite(_email):
                     current_level = TIER_ORDER.get(role_data["tier"], 0)
                     if current_level < TIER_ORDER.get("elite", 2):
@@ -453,7 +470,7 @@ def require_auth(f):
             return jsonify({"error": "Invalid or expired token"}), 401
         g.uid  = user["uid"]
         g.user = user
-        g.role = _get_user_role(user["uid"])
+        g.role = _get_user_role(user["uid"], _verified_email(user))
         # Expose tier on g for convenience
         g.tier = g.role.get("tier", "standard")
         return f(*args, **kwargs)
@@ -538,7 +555,7 @@ def optional_auth(f):
             if user and user.get("uid"):
                 g.uid  = user["uid"]
                 g.user = user
-                g.role = _get_user_role(user["uid"])
+                g.role = _get_user_role(user["uid"], _verified_email(user))
                 g.tier = g.role.get("tier", "standard")
             else:
                 g.uid  = None
