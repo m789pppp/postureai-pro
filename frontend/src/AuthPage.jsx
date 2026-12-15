@@ -220,6 +220,16 @@ function FloatInput({ id, label, type="text", value, onChange, autoComplete,
 // ══════════════════════════════════════════════════════════════════════
 // MAIN COMPONENT
 // ══════════════════════════════════════════════════════════════════════
+// Self-serve company signup is closed until the server endpoint that creates
+// an organisation exists. Today every HR-admin signup is rejected by
+// firestore.rules (a client may not claim is_hr) and the new account is
+// deleted again, so offering the option only produced an error. Employees
+// joining with an invite code still sign up, from the invite link or the
+// "I have an invite code" link under the social buttons. Set to true once
+// organisations can be created server-side.
+const COMPANY_SIGNUP_OPEN = false;
+const DEFAULT_COMPANY_ROLE = COMPANY_SIGNUP_OPEN ? "hr_admin" : "employee";
+
 export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth, initialView, planLabel }) {
   const isAr = lang === "ar";
   const dark = darkMode;
@@ -238,7 +248,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   // Company fields
   const [companyName, setCompanyName]= useState("");
   const [teamSize,    setTeamSize]   = useState("");
-  const [companyRole, setCompanyRole]= useState("hr_admin"); // "hr_admin"|"employee"
+  const [companyRole, setCompanyRole]= useState(DEFAULT_COMPANY_ROLE); // "hr_admin"|"employee"
   const [inviteCode,  setInviteCode] = useState(""); // for employee joining via invite
   // UI
   const [agreeTerms,  setAgreeTerms] = useState(false);
@@ -280,7 +290,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   useEffect(()=>{
     setErr(""); setTouched({});
     setCompanyName(""); setTeamSize("");
-    setCompanyRole("hr_admin");
+    setCompanyRole(DEFAULT_COMPANY_ROLE);
   },[acctType]);
 
   const doShake = ()=>{ setShake(true); setTimeout(()=>setShake(false),600); };
@@ -298,7 +308,9 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   // Company specific
   const companyValid   = isCompany && companyRole === "hr_admin" ? companyName.trim().length >= 2 : true;
   const inviteValid    = isCompany && companyRole === "employee" ? inviteCode.trim().length >= 4 : true;
-  const teamSizeValid  = isCompany ? teamSize.length > 0 : true;
+  // Team size is asked of the HR admin only; an employee joining with an
+  // invite code never sees the field, so requiring it blocked their signup.
+  const teamSizeValid  = isCompany && companyRole === "hr_admin" ? teamSize.length > 0 : true;
 
   const fieldErr = {
     email:       touched.email       && !emailValid    ? (isAr?"أدخل بريداً صحيحاً":"Enter a valid email") : "",
@@ -696,7 +708,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
             </div>
 
             {/* ── ACCOUNT TYPE TOGGLE (signup only) ── */}
-            {view==="signup" && (
+            {view==="signup" && COMPANY_SIGNUP_OPEN && (
               <div style={{display:"flex",background:t.faint,border:`1px solid ${t.border}`,
                 borderRadius:10,padding:3,marginBottom:12,gap:3}}>
                 {[
@@ -715,6 +727,22 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                     {isAr?m.ar:m.en}
                   </button>
                 ))}
+              </div>
+            )}
+
+            {/* While company signup is closed, the only company path is an
+                employee joining with an invite code. Invite links switch to it
+                on their own; this link is for someone who has only the code. */}
+            {view==="signup" && !COMPANY_SIGNUP_OPEN && (
+              <div style={{textAlign:"center",marginBottom:12,fontSize:12,color:t.textSub}}>
+                {isCompany && <span>{isAr?"بتنضم لفريق شركتك بكود دعوة. ":"Joining your company's team with an invite code. "}</span>}
+                <button type="button" onClick={()=>setAcctType(isCompany?"individual":"company")}
+                  style={{background:"none",border:"none",padding:"2px 4px",cursor:"pointer",
+                    font:"inherit",fontSize:12,color:t.acc,textDecoration:"underline"}}>
+                  {isCompany
+                    ? (isAr?"تسجيل حساب شخصي":"Sign up for personal use")
+                    : (isAr?"عندي كود دعوة من شركتي":"I have an invite code from my company")}
+                </button>
               </div>
             )}
 
@@ -826,7 +854,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                 {isCompany && (<>
 
                   {/* Role selector — HR or Employee */}
-                  <div style={{marginBottom:12}}>
+                  {COMPANY_SIGNUP_OPEN && <div style={{marginBottom:12}}>
                     <div style={{fontSize:11.5,fontWeight:600,color:t.textSub,
                       letterSpacing:".06em",textTransform:"uppercase",marginBottom:8}}>
                       {isAr?"أنا...":"I am..."}
@@ -874,7 +902,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </div>}
 
                   {/* HR Admin fields */}
                   {companyRole==="hr_admin" && (<>
