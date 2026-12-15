@@ -102,7 +102,7 @@ function scorePosture(metrics) {
     recommendations.push("Excellent posture! Maintain this position and take a 5-min break every 45 min.");
 
   return { score, grade, risk, alerts, insights, recommendations,
-    iso_standard: "ISO 9241-110", analyzed_at: new Date().toISOString() };
+    analyzed_at: new Date().toISOString() };
 }
 
 export default async function handler(req, res) {

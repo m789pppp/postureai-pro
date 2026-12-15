@@ -146,6 +146,12 @@ noClaim("GDPR-ready", "a compliance status nobody has assessed");
 noClaim("Data residency controls", "the residency setting moves no data");
 noClaim("Comprehensive audit trails", "audit events are not persisted in production");
 noClaim("audit-log export", "audit events are not persisted in production");
+// The paid certificate claimed "Certified per ISO 9241-110" and a "Chief
+// Ergonomics Officer". ISO 9241-110 covers software interaction design, not
+// workplace posture, and Posmoz accredits nobody.
+noClaim("ISO 9241-110", "a software-dialogue standard Posmoz is not assessed against");
+noClaim("Chief Ergonomics Officer", "no such person or role");
+noClaim("CERTIFIED ERGONOMIST", "Posmoz certifies nobody");
 check("two-step sign-in is enforced at login, so MFA may be claimed",
   /\/api\/auth\/mfa\/login-verify/.test(APP));
 
