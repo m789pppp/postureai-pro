@@ -4207,7 +4207,7 @@ async function _dnaAINarrative(A, bench, isAr) {
       `Write a 120-180 word expert narrative for the "AI Expert Analysis" section of this person's Posture DNA report. Reference the specific numbers above — do not write generic advice that could apply to anyone. Explain what this pattern most likely means for THIS person specifically, then give exactly 2 concrete next steps tailored to their #1 concern above. Do not add medical-disclaimer language — that already appears elsewhere on the report. Confident, warm, expert clinical tone, no bullet points, no markdown.`,
     ].join("\n\n");
 
-    const systemPrompt = "You are a senior physiotherapist writing the expert-analysis section of a premium posture report for a paying Elite-tier user. Be precise and specific to the numbers given.";
+    const systemPrompt = "You are Posmoz Coach, an AI posture coach (not a physiotherapist or clinician, and never say you are), writing the analysis section of a premium posture report for a paying Elite-tier user. Be precise and specific to the numbers given.";
 
     const text = await backendAnalysisOnly(prompt, systemPrompt, 500);
     return (text || "").trim();
