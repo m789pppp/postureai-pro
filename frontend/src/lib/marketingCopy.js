@@ -112,8 +112,9 @@ export const AR = {
   "Feature": "الميزة",
   "Pricing FAQ": "أسئلة شائعة عن الأسعار",
   "Start for free today": "ابدأ مجانًا النهاردة",
-  "Join teams across Egypt and MENA building better posture habits with AI coaching.":
-    "انضم لفرق في مصر والمنطقة بتبني عادات وضعية أحسن بالتدريب بالذكاء الاصطناعي.",
+  // Was "Join teams across Egypt and MENA ...": no team uses Posmoz yet.
+  "Posture coaching from the laptop camera, with the video kept on your device.":
+    "متابعة الوضعية من كاميرا اللابتوب، والفيديو مبيطلعش من جهازك.",
   "Core": "الأساسيات",
   "Basic Habits": "العادات الأساسية",
   "Pro Intelligence": "تحليلات احترافي",

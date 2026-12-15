@@ -668,7 +668,7 @@ export default function PricingPageStandalone() {
               {tr("Start for free today", ar)}
             </h2>
             <p style={{ fontSize:17.5, color:T.sub, margin:"0 auto 40px", maxWidth:480, lineHeight:1.75 }}>
-              {tr("Join teams across Egypt and MENA building better posture habits with AI coaching.", ar)}
+              {tr("Posture coaching from the laptop camera, with the video kept on your device.", ar)}
             </p>
             <div style={{ display:"flex", gap:14, justifyContent:"center", flexWrap:"wrap" }}>
               <a href="/auth?mode=signup" style={{
