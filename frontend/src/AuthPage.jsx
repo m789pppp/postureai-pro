@@ -229,12 +229,12 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   const [acctType,    setAcctType]   = useState("individual"); // "individual" | "company"
   const [email,       setEmail]      = useState("");
   const [pass,        setPass]       = useState("");
-  const [pass2,       setPass2]      = useState("");
+  // One full-name field. The signup form used to ask for first name, last
+  // name, a repeated password, country and profession on top of email and
+  // password: ten fields before anyone saw the product. Country was stored and
+  // never read anywhere; profession defaults to "other" and can be set in
+  // Settings; a repeated password is covered by the show-password button.
   const [fname,       setFname]      = useState("");
-  const [lname,       setLname]      = useState("");
-  // Individual fields
-  const [country,     setCountry]    = useState("");
-  const [profession,  setProfession] = useState("");
   // Company fields
   const [companyName, setCompanyName]= useState("");
   const [teamSize,    setTeamSize]   = useState("");
@@ -260,7 +260,6 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   // to be opted into.
   const [newsletter,  setNewsletter] = useState(false);
   const [showP,       setShowP]      = useState(false);
-  const [showP2,      setShowP2]     = useState(false);
   const [remember,    setRemember]   = useState(true);
   const [loading,     setLoading]    = useState(false);
   const [social,      setSocial]     = useState("");
@@ -280,7 +279,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   // Reset on account type change
   useEffect(()=>{
     setErr(""); setTouched({});
-    setCompanyName(""); setTeamSize(""); setProfession(""); setCountry("");
+    setCompanyName(""); setTeamSize("");
     setCompanyRole("hr_admin");
   },[acctType]);
 
@@ -291,15 +290,11 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   // ── Validation ─────────────────────────────────────────────────────
   const emailValid   = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
   const passValid    = pass.length >= 6;
-  const pass2Valid   = pass === pass2 && pass2.length > 0;
   const fnameValid   = fname.trim().length >= 1;
-  const lnameValid   = lname.trim().length >= 1;
   const termsValid   = agreeTerms;
   const minorPath    = isMinorWithGuardianPath(dob);
   const guardianOk   = minorPath && guardianValid(guardian, email);
   const dobValid     = meetsMinimumAge(dob) || guardianOk;
-  // Individual specific
-  const countryValid = !isCompany ? country.length > 0 : true;
   // Company specific
   const companyValid   = isCompany && companyRole === "hr_admin" ? companyName.trim().length >= 2 : true;
   const inviteValid    = isCompany && companyRole === "employee" ? inviteCode.trim().length >= 4 : true;
@@ -308,9 +303,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   const fieldErr = {
     email:       touched.email       && !emailValid    ? (isAr?"أدخل بريداً صحيحاً":"Enter a valid email") : "",
     pass:        touched.pass        && !passValid     ? (isAr?"6 أحرف على الأقل":"At least 6 characters") : "",
-    pass2:       touched.pass2       && !pass2Valid    ? (isAr?"كلمتا المرور غير متطابقتين":"Passwords don't match") : "",
-    fname:       touched.fname       && !fnameValid    ? (isAr?"الاسم الأول مطلوب":"First name required") : "",
-    lname:       touched.lname       && !lnameValid    ? (isAr?"اسم العائلة مطلوب":"Last name required") : "",
+    fname:       touched.fname       && !fnameValid    ? (isAr?"اكتب اسمك":"Enter your name") : "",
     terms:       touched.terms       && !termsValid    ? (isAr?"يجب الموافقة على الشروط":"You must agree to the terms") : "",
     dob:         touched.dob         && !dobValid      ? (
                    !dob ? (isAr?"أدخل تاريخ ميلادك":"Enter your date of birth")
@@ -318,7 +311,6 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                    : minorPath ? (isAr?"لازم ولي الأمر يكمّل بياناته ويوافق تحت":"A parent or guardian must complete their details and agree below")
                    : (isAr?`يجب أن يكون عمرك ${MIN_AGE} سنة أو أكثر`:`You must be ${MIN_AGE} or older`)
                  ) : "",
-    country:     touched.country     && !countryValid  ? (isAr?"اختر الدولة":"Select your country") : "",
     companyName: touched.companyName && !companyValid  ? (isAr?"اسم الشركة مطلوب":"Company name required") : "",
     inviteCode:  touched.inviteCode  && !inviteValid   ? (isAr?"كود الدعوة مطلوب":"Invite code required") : "",
     teamSize:    touched.teamSize    && !teamSizeValid ? (isAr?"اختر حجم الفريق":"Select team size") : "",
@@ -327,12 +319,12 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   // ── Build Firestore profile ─────────────────────────────────────────
   // Single source of truth — used by both email and social signup
   const buildProfile = (user, displayName) => {
-    const name = displayName || `${fname.trim()} ${lname.trim()}`.trim();
+    const name = (displayName || fname).trim().replace(/\s+/g, " ");
     const base = {
       email:          user.email || email.trim(),
       name,
-      first_name:     fname.trim() || name.split(" ")[0] || "",
-      last_name:      lname.trim() || name.split(" ").slice(1).join(" ") || "",
+      first_name:     name.split(" ")[0] || "",
+      last_name:      name.split(" ").slice(1).join(" ") || "",
       newsletter,
       setup_complete: false,
       // The terms checkbox used to be validated and then thrown away — it
@@ -367,8 +359,6 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
         ...(companyRole === "employee" && inviteCode.trim() ? {
           invite_validated: true
         } : {}),
-        country:      "",
-        profession:   "",
       };
     } else {
       return {
@@ -380,8 +370,6 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
         is_hr:        false,
         company:      "",
         team_size:    "",
-        country,
-        profession:   profession.trim(),
       };
     }
   };
@@ -413,11 +401,11 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
       setTouched({email:true,pass:true});
       if (!emailValid||!passValid) { doShake(); return; }
     } else {
-      const allTouched = {email:true,pass:true,pass2:true,fname:true,lname:true,terms:true,dob:true,
-        ...(isCompany?{companyName:true,teamSize:true}:{country:true})};
+      const allTouched = {email:true,pass:true,fname:true,terms:true,dob:true,
+        ...(isCompany?{companyName:true,teamSize:true}:{})};
       setTouched(allTouched);
-      const valid = emailValid&&passValid&&pass2Valid&&fnameValid&&lnameValid&&termsValid&&dobValid
-        &&companyValid&&inviteValid&&teamSizeValid&&countryValid;
+      const valid = emailValid&&passValid&&fnameValid&&termsValid&&dobValid
+        &&companyValid&&inviteValid&&teamSizeValid;
       if (!valid) { doShake(); return; }
     }
     if (!rateOk()) { setErr(isAr?"انتظر دقيقة":"Too many attempts"); return; }
@@ -491,11 +479,11 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
       }
     } catch(e) {
       setErr(getErr(e,isAr)); doShake();
-      setPass(""); setPass2(""); setShowP(false); setShowP2(false);
+      setPass(""); setShowP(false);
     } finally { setLoading(false); }
-  },[view,email,pass,pass2,fname,lname,emailValid,passValid,pass2Valid,fnameValid,lnameValid,
-     termsValid,dobValid,dob,companyValid,teamSizeValid,countryValid,isCompany,isAr,onAuth,remember,
-     companyName,teamSize,profession,country,companyRole,newsletter,acctType,inviteCode,inviteValid,
+  },[view,email,pass,fname,emailValid,passValid,fnameValid,
+     termsValid,dobValid,dob,companyValid,teamSizeValid,isCompany,isAr,onAuth,remember,
+     companyName,teamSize,companyRole,newsletter,acctType,inviteCode,inviteValid,
      minorPath,guardianOk,guardian]);
 
   // ── Pre-fill invite code from URL ────────────────────────────────
@@ -545,31 +533,6 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     shadow:"0 20px 60px rgba(26,86,219,.12),0 4px 20px rgba(0,0,0,.07),0 0 0 1px rgba(0,0,0,.05)",
     tabAct:"linear-gradient(135deg,#1a56db,#0891b2)",tabActS:"0 3px 14px rgba(26,86,219,.3)",
   };
-
-  // ── COUNTRIES ───────────────────────────────────────────────────────
-  const COUNTRIES = [
-    ["EG","🇪🇬 مصر / Egypt"],["SA","🇸🇦 السعودية / Saudi Arabia"],
-    ["AE","🇦🇪 الإمارات / UAE"],["KW","🇰🇼 الكويت / Kuwait"],
-    ["QA","🇶🇦 قطر / Qatar"],["BH","🇧🇭 البحرين / Bahrain"],
-    ["OM","🇴🇲 عُمان / Oman"],["JO","🇯🇴 الأردن / Jordan"],
-    ["LB","🇱🇧 لبنان / Lebanon"],["IQ","🇮🇶 العراق / Iraq"],
-    ["MA","🇲🇦 المغرب / Morocco"],["DZ","🇩🇿 الجزائر / Algeria"],
-    ["TN","🇹🇳 تونس / Tunisia"],["US","🇺🇸 United States"],
-    ["GB","🇬🇧 United Kingdom"],["DE","🇩🇪 Germany"],
-    ["FR","🇫🇷 France"],["other","🌍 Other"],
-  ];
-
-  const PROFESSIONS = [
-    ["software_eng",isAr?"مهندس برمجيات":"Software Engineer"],
-    ["doctor",isAr?"طبيب":"Doctor / Healthcare"],
-    ["hr",isAr?"موارد بشرية":"HR Professional"],
-    ["manager",isAr?"مدير":"Manager / Team Lead"],
-    ["student",isAr?"طالب":"Student"],
-    ["designer",isAr?"مصمم":"Designer"],
-    ["accountant",isAr?"محاسب":"Accountant / Finance"],
-    ["teacher",isAr?"معلم":"Teacher / Educator"],
-    ["other",isAr?"أخرى":"Other"],
-  ];
 
   const TEAM_SIZES = [
     ["1-10","1–10"],["11-50","11–50"],["51-200","51–200"],
@@ -737,8 +700,8 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
               <div style={{display:"flex",background:t.faint,border:`1px solid ${t.border}`,
                 borderRadius:10,padding:3,marginBottom:12,gap:3}}>
                 {[
-                  {id:"individual",en:"👤 Personal Use",ar:"👤 استخدام شخصي",color:"rgba(59,130,246,.4)",colorBg:"rgba(59,130,246,.14)",textColor:"#60a5fa"},
-                  {id:"company",en:"🏢 Company / Team",ar:"🏢 شركة / فريق",color:"rgba(16,185,129,.4)",colorBg:"rgba(16,185,129,.14)",textColor:"#34d399"},
+                  {id:"individual",en:"Personal use",ar:"استخدام شخصي",color:"rgba(59,130,246,.4)",colorBg:"rgba(59,130,246,.14)",textColor:"#60a5fa"},
+                  {id:"company",en:"Company / team",ar:"شركة / فريق",color:"rgba(16,185,129,.4)",colorBg:"rgba(16,185,129,.14)",textColor:"#34d399"},
                 ].map(m=>(
                   <button key={m.id} type="button" onClick={()=>setAcctType(m.id)}
                     style={{
@@ -833,16 +796,10 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
 
               {/* Name row — signup only */}
               {view==="signup" && (
-                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}} className="auth-name-row">
-                  <FloatInput id="fname" label={isAr?"الاسم الأول":"First name"}
-                    value={fname} onChange={v=>{setFname(v);touch("fname");}}
-                    autoComplete="given-name" required dark={dark} isRtl={isAr} t={t}
-                    error={fieldErr.fname} valid={fnameValid&&touched.fname}/>
-                  <FloatInput id="lname" label={isAr?"اسم العائلة":"Last name"}
-                    value={lname} onChange={v=>{setLname(v);touch("lname");}}
-                    autoComplete="family-name" required dark={dark} isRtl={isAr} t={t}
-                    error={fieldErr.lname} valid={lnameValid&&touched.lname}/>
-                </div>
+                <FloatInput id="fname" label={isAr?"الاسم":"Full name"}
+                  value={fname} onChange={v=>{setFname(v);touch("fname");}}
+                  autoComplete="name" required dark={dark} isRtl={isAr} t={t}
+                  error={fieldErr.fname} valid={fnameValid&&touched.fname}/>
               )}
 
               {/* Email */}
@@ -864,29 +821,6 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
               {/* Signup-only fields */}
               {view==="signup" && (<>
                 <PwStrength pass={pass} dark={dark} isAr={isAr}/>
-
-                {/* Confirm password */}
-                <FloatInput id="pass2" label={isAr?"تأكيد كلمة المرور":"Confirm password"}
-                  type={showP2?"text":"password"} value={pass2}
-                  onChange={v=>{setPass2(v);touch("pass2");}}
-                  autoComplete="new-password" required dark={dark} isRtl={isAr} t={t}
-                  error={fieldErr.pass2} valid={pass2Valid&&touched.pass2}
-                  rightEl={<EyeBtn show={showP2} toggle={()=>setShowP2(v=>!v)} dark={dark}/>}/>
-
-                {/* ══ INDIVIDUAL FIELDS ══════════════════════════════ */}
-                {!isCompany && (<>
-                  <Select
-                    label={isAr?"الدولة":"Country"}
-                    value={country} onChange={v=>{setCountry(v);touch("country");}}
-                    options={COUNTRIES} required error={fieldErr.country}
-                    dark={dark} t={t}
-                    placeholder={isAr?"اختر الدولة":"Select your country"}/>
-                  <Select
-                    label={isAr?"المهنة":"Profession"}
-                    value={profession} onChange={v=>setProfession(v)}
-                    options={PROFESSIONS} error="" dark={dark} t={t}
-                    placeholder={isAr?"اختر مهنتك (اختياري)":"Select profession (optional)"}/>
-                </>)}
 
                 {/* ══ COMPANY FIELDS ═════════════════════════════════ */}
                 {isCompany && (<>
@@ -1113,7 +1047,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                     {newsletter&&<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><polyline points="2 6 5 9 10 3" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                   </div>
                   <span style={{fontSize:12.5,color:t.textSub,lineHeight:1.4}}>
-                    {isAr?"أريد تلقي نصائح وتحديثات Posmoz 📬":"Send me Posmoz tips and updates 📬"}
+                    {isAr?"أريد تلقي نصائح وتحديثات Posmoz":"Send me Posmoz tips and updates"}
                   </span>
                 </label>
               </>)}
@@ -1171,7 +1105,6 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
 
       <style>{`
         @keyframes spin      { to { transform:rotate(360deg) } }
-        @media(max-width:380px){.auth-name-row{grid-template-columns:1fr!important}}
         @keyframes slideDown { from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none} }
         @keyframes popIn     { from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)} }
         input::placeholder   { color:${dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.22)"}!important }
