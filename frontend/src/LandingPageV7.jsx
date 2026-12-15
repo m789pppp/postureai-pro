@@ -1180,12 +1180,10 @@ function Features({ lang }) {
       bullets:{
         en:["Analyses 14-day posture history to spot strain patterns",
             "Risk scores for neck, lower back, shoulders & wrists",
-            "Donut chart visualises body risk zones at a glance",
-            "WhatsApp reminder when posture strain builds up"],
+            "Donut chart visualises body risk zones at a glance"],
         ar:["يحلل 14 يوماً من تاريخ الوضعية للكشف عن أنماط الإجهاد",
             "درجة خطر للرقبة، أسفل الظهر، الكتفين والمعصمين",
-            "مخطط دائري يُظهر مناطق خطر الجسم بلمحة",
-            "تذكير واتساب لما إجهاد الوضعية يزيد"],
+            "مخطط دائري يُظهر مناطق خطر الجسم بلمحة"],
       },
       // "48h early warning window" — nothing in PredictiveAI.jsx works on a
       // 48-hour horizon. forecast() projects 7 days ahead and the preventive
@@ -1233,25 +1231,9 @@ function Features({ lang }) {
       stat:{ v:"AR/EN", l:{ en:"coaching in both languages", ar:"تدريب بالعربي والإنجليزي" } },
       mock:"coach",
     },
-    {
-      icon:"chat", accentColor:"#25d366",
-      badge:{ en:"Basic +", ar:"أساسي +" }, badgeC:"#1a56db",
-      title:{ en:"WhatsApp Reminders", ar:"تذكيرات واتساب" },
-      sub:{ en:"Smart nudges in your time window · Cairo time", ar:"تنبيهات ذكية في نافذة وقتك · بتوقيت القاهرة" },
-      bullets:{
-        en:["Set your reminder window (e.g. 9 AM–5 PM Cairo time)",
-            "AI picks the sharpest message based on your recent score",
-            "Posture strain alerts when patterns worsen",
-            "Twilio-powered — works on any phone, no app download needed"],
-        ar:["حدد نافذة التذكير (مثلاً 9 صباحاً–5 مساءً بتوقيت القاهرة)",
-            "الـ AI يختار أقوى رسالة بناءً على درجتك الأخيرة",
-            "تنبيهات ألم استباقية تُرسل تلقائياً عند ارتفاع الخطر",
-            "مدعوم بـ Twilio — يعمل على أي هاتف بدون تنزيل تطبيق"],
-      },
-      // was "3x more check-ins vs. no reminders" — no such comparison exists.
-      stat:{ v:"0", l:{ en:"apps to install", ar:"تطبيقات للتثبيت" } },
-      mock:"whatsapp",
-    },
+    // The "WhatsApp Reminders" feature card was here. The reminders need
+    // Twilio keys that production does not have, so nothing was ever sent.
+    // Put the card back once reminders really go out.
     {
       icon:"barChart", accentColor:"#10b981",
       badge:{ en:"B2B", ar:"B2B" }, badgeC:"#10b981",
@@ -2246,7 +2228,6 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                 { en:"Posture Strain Card", ar:"بطاقة إجهاد الوضعية",     free:"—", basic:"✅", pro:"✅", elite:"✅" },
                 { en:"Streak Freeze",        ar:"تجميد الـ Streak",      free:"—", basic:"✅", pro:"✅", elite:"✅" },
                 { en:"Posture Habit Score",  ar:"درجة عادة الوضعية",    free:"—", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"WhatsApp Reminders",   ar:"تذكيرات واتساب",       free:"—", basic:"✅", pro:"✅", elite:"✅" },
                 { en:"AI Coach",             ar:"مدرب AI",               free:"—", basic:ar?"10 رسائل/شهر":"10 msgs/mo", pro:ar?"30 رسائل/شهر":"30 msgs/mo", elite:ar?"غير محدود":"Unlimited" },
               ],
             },
@@ -2266,7 +2247,6 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
               rows:[
                 { en:"Predictive AI (detailed)",     ar:"ذكاء اصطناعي تنبؤي تفصيلي", free:"—", basic:"—", pro:"—", elite:"✅" },
                 { en:"Voice Coach (Arabic)",          ar:"مدرب صوتي عربي",             free:"—", basic:"—", pro:"—", elite:"✅" },
-                { en:"Monthly Physiotherapist",       ar:"أخصائي علاج طبيعي شهري",    free:"—", basic:"—", pro:"—", elite:"✅" },
                 { en:"Posture DNA Report (quarterly)",ar:"تقرير Posture DNA (ربع سنوي)",free:"—",basic:"—",pro:"—", elite:"✅" },
                 { en:"Priority WhatsApp Support",     ar:"دعم واتساب أولوية",          free:"—", basic:"—", pro:"—", elite:"✅" },
                 { en:"Elite Early Access",            ar:"وصول مبكر إيليت",            free:"—", basic:"—", pro:"—", elite:"✅" },

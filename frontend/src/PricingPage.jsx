@@ -26,10 +26,10 @@ const PAID_PLANS = [
     features: {
       en: ["Unlimited sessions", "Daily Check-in", "Weekly Challenge",
            "Posture Strain Card", "Streak Freeze", "Posture Habit Score",
-           "WhatsApp Reminders", "AI Coach (10 msgs/mo)"],
+           "AI Coach (10 msgs/mo)"],
       ar: ["جلسات غير محدودة", "تسجيل يومي", "تحدي أسبوعي",
            "بطاقة إجهاد الوضعية", "تجميد الـ Streak", "درجة عادة الوضعية",
-           "تذكيرات واتساب", "مدرب AI (10 رسائل/شهر)"],
+           "مدرب AI (10 رسائل/شهر)"],
     },
   },
   {
@@ -63,10 +63,10 @@ const PAID_PLANS = [
     },
     features: {
       en: ["Everything in Pro", "AI Coach (Unlimited)", "Predictive AI (detailed)",
-           "Voice Coach (Arabic)", "Monthly Physiotherapist",
+           "Voice Coach (Arabic)",
            "Posture DNA Report (quarterly)", "Priority WhatsApp Support", "Elite Early Access"],
       ar: ["كل Pro", "مدرب AI غير محدود", "ذكاء اصطناعي تنبؤي تفصيلي",
-           "مدرب صوتي عربي", "أخصائي علاج طبيعي شهري",
+           "مدرب صوتي عربي",
            "تقرير Posture DNA (ربع سنوي)", "دعم واتساب أولوية", "وصول مبكر Elite"],
     },
   },
