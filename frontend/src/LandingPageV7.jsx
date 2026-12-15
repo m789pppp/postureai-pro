@@ -821,12 +821,12 @@ function Hero({ lang, onCTA, mode, setMode }) {
                   {ar ? "تجربة مجانية 7 أيام لفريقي" : "Free 7-day trial for my team"}
                 </button>
               ) : (
-                // plan was "personal_pro", which is not a key in TIERS or
-                // B2B_TIERS (App.jsx validates against those raw maps, and
-                // personal_pro exists only in the legacy TIER_NORMALIZE alias
-                // map) — so the plan intent was dropped and signup pre-selected
-                // nothing. "professional" is the real id for the Pro tier.
-                <button type="button" className="lp-btn lp-btn-primary" onClick={(e)=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup&plan=professional")}} style={btn("primary","lg")}>
+                // No ?plan= here. Every new account already starts a 7-day
+                // trial (firebase.js createUserProfile), and a plan in the
+                // link made the signup form say "Selected plan: Pro · monthly"
+                // and sent the new user to the pricing page after setup,
+                // which reads as "pay now" under a button that says free.
+                <button type="button" className="lp-btn lp-btn-primary" onClick={(e)=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup")}} style={btn("primary","lg")}>
                   {ar ? "ابدأ تجربة مجانية 7 أيام" : "Start 7-day free trial"}
                 </button>
               )}

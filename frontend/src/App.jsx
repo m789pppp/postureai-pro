@@ -2127,7 +2127,10 @@ export default function App(){
     if(profile?.acct_type && !acctType) setAcctType(profile.acct_type);
     else if((profile?.user_type==="employee"||profile?.user_type==="hr_admin") && !acctType) setAcctType("company");
   },[profile?.acct_type,profile?.user_type,acctType]); // "company" | "individual"
-  const[devicePref,setDevicePref]=useState(null); // "laptop" only now — Phone option removed app-wide
+  // Laptop is the only device option left (Phone/Side removed app-wide), so it
+  // starts selected: the setup screen used to make every new user tap the one
+  // card on offer before Continue would work.
+  const[devicePref,setDevicePref]=useState("laptop");
   const[camActive,setCamActive]=useState(false);
   // Popstate (browser/mobile back button) fires from a listener registered
   // once on mount — without a ref, its closure would only ever see camActive
@@ -6422,7 +6425,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           ):(
             <>
               <div style={{textAlign:"center",marginBottom:24}}>
-                {!(profile?.acct_type||profile?.user_type==="employee"||profile?.user_type==="hr_admin")&&<button onClick={()=>{setAcctType(null);setDevicePref(null);}} style={{background:"none",border:"none",color:cs.muted,cursor:"pointer",fontSize:11,marginBottom:12}}>{isAr?"→ رجوع":"← Back"}</button>}
+                {!(profile?.acct_type||profile?.user_type==="employee"||profile?.user_type==="hr_admin")&&<button onClick={()=>{setAcctType(null);}} style={{background:"none",border:"none",color:cs.muted,cursor:"pointer",fontSize:11,marginBottom:12}}>{isAr?"→ رجوع":"← Back"}</button>}
                 <div style={{fontSize:20,fontWeight:700,marginBottom:6,color:cs.text}}>{t.deviceType}</div>
                 {acctType==="company"&&<div style={{fontSize:12,color:cs.muted,marginTop:4}}>
                   {isAr?`لفريق ${profile?.company||"شركتك"}`:`For ${profile?.company||"your team"}`}
