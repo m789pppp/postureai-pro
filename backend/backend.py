@@ -47,11 +47,15 @@ try:
 except ImportError as _e:
     print(f"⚠️  Auth middleware not loaded: {_e}")
     AUTH_READY = False
-    # Stub decorators when auth not available
-    def require_auth(f): return f
-    def require_tier(*t): return lambda f: f
-    def require_admin(f): return f
-    def require_hr(f): return f
+    # Fail CLOSED when auth is not available: these used to be no-ops
+    # (`return f`), which opened every protected route to anyone. They now
+    # answer 503 without running the view. optional_auth stays a pass-through:
+    # its routes already serve signed-out visitors. See auth/unavailable.py.
+    from auth.unavailable import closed as _auth_closed, closed_tier as _auth_closed_tier
+    require_auth  = _auth_closed
+    require_admin = _auth_closed
+    require_hr    = _auth_closed
+    require_tier  = _auth_closed_tier
     def optional_auth(f): return f
     TIER_ORDER = {"standard": 0, "professional": 1, "elite": 2, "enterprise": 3}
 
