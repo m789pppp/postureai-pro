@@ -3285,13 +3285,18 @@ export default function App(){
       }
     }).catch(()=>{});
 
+    let authAnswered=false;
     const authTimeout=setTimeout(()=>{
       // Don't redirect to landing if we know we're processing an OAuth redirect
       if (_oauthRedirect.current || _oauthInProgress.current) return;
+      // A busy main thread can run this timer after the listener has already fired
+      // (it is then still loading the profile): that is not "auth never answered".
+      if (authAnswered) return;
       setAuthChecked(c=>{ if(!c){ goLandingUnlessDeepLinked(setPage); return true; } return c; });
     }, 8000);
 
     const unsub=onAuthStateChanged(async u=>{
+      authAnswered=true;
       clearTimeout(authTimeout);
       // Stale "#live" from a previous tab/reload must never be allowed to
       // render the live page while auth/profile are still loading — see
@@ -3596,8 +3601,15 @@ export default function App(){
   // Framer Motion reveals or the ambient gradients, which are normal
   // GPU-composited transform/opacity animations. Gated to signed-in users
   // only; the dashboard/live pages still preload exactly as before.
+  // Also gated to the live page. Loading here at sign-in compiled the pose model and
+  // warmed the face model on the main thread while the dashboard was opening:
+  // measured in Chrome on a laptop, two long tasks of 5.7 s and 3.3 s in the first
+  // 12 s, so the dashboard froze and the 8 s auth fallback fired in the middle of
+  // it (the landing page flashed before the dashboard). The model is only used on
+  // the live page, and the preview step there gives it time to load.
   useEffect(()=>{
     if(!user)return;
+    if(page!=="live")return;
     if(mpRef.current||window.__mpLoading)return;
     window.__mpLoading=true;
     // Sources (self-hosted first, CDN second), the delegate (GPU, or CPU
@@ -3639,7 +3651,7 @@ export default function App(){
   // who signs in after this effect's first run with no user yet must still
   // trigger the load once auth resolves, not just on anonymous first mount.
   // eslint-disable-next-line
-  },[user]);
+  },[user,page]);
 
   // Analysis loop
   const runLoop=useCallback(()=>{
