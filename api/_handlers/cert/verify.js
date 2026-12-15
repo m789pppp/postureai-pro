@@ -39,6 +39,7 @@ export default async function handler(req, res) {
     company_name:data.company_name||null, issued_at:data.issued_at,
     expires_at:data.expires_at||null,
     issuer:"Posmoz",
-    standard:"ISO 9241-110 Ergonomics of Human-System Interaction",
+    // No "standard" field: ISO 9241-110 covers software interaction design,
+    // not workplace posture, and Posmoz is not an accreditation body.
   });
 }

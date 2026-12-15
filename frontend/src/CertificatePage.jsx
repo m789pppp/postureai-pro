@@ -56,7 +56,7 @@ export async function generateCertPDF({ cert_id, name, company_name, type, issue
   // ── Title ──
   doc.setFontSize(7); doc.setTextColor(140,150,170);
   doc.text(
-    isAr ? "شهادة إرجونوميكس معتمدة" : "CERTIFIED ERGONOMIST BADGE",
+    isAr ? "شهادة Posmoz للوضعية" : "POSMOZ POSTURE CERTIFICATE",
     W/2, 24, {align:"center"}
   );
 
@@ -73,10 +73,11 @@ export async function generateCertPDF({ cert_id, name, company_name, type, issue
     W/2, 33, {align:"center"}
   );
 
-  // ── "This certifies that" ──
+  // ── "Presented to" — was "This certifies that", which read as an
+  //    attestation; the certificate attests nothing beyond membership. ──
   doc.setFontSize(7.5); doc.setTextColor(140,150,170);
   doc.text(
-    isAr ? "تُشهد Posmoz بأن" : "This certifies that",
+    isAr ? "تُمنح إلى" : "Presented to",
     W/2, 42, {align:"center"}
   );
 
@@ -96,8 +97,8 @@ export async function generateCertPDF({ cert_id, name, company_name, type, issue
   doc.setFont("helvetica","normal");
   doc.setFontSize(7); doc.setTextColor(140,150,170);
   const desc = isAr
-    ? "قد استوفى معايير الإرجونوميكس وبيئة العمل الصحية وفقاً لمعيار ISO 9241-110"
-    : "has met the ergonomics & healthy workplace standards per ISO 9241-110";
+    ? "عضو في Posmoz، تقديرًا لاهتمامه بوضعية جلوس صحية أثناء العمل. ليست مؤهلًا أو اعتمادًا مهنيًا."
+    : "Posmoz member, for working on healthier desk posture. Not a professional qualification or accreditation.";
   doc.text(desc, W/2, company_name?72:68, {align:"center", maxWidth:160});
 
   // ── Gold divider ──
@@ -139,10 +140,10 @@ export async function generateCertPDF({ cert_id, name, company_name, type, issue
   // ── Issuer stamp (left bottom) ──
   doc.setFont("helvetica","bold");
   doc.setFontSize(6.5); doc.setTextColor(212,175,55);
-  doc.text("Posmoz Coach", 25, H-22, {align:"center"});
+  doc.text("Posmoz", 25, H-22, {align:"center"});
   doc.setFont("helvetica","normal");
   doc.setFontSize(5.5); doc.setTextColor(140,150,170);
-  doc.text(isAr?"رئيس قسم تقييم الإرجونوميكس":"Chief Ergonomics Officer", 25, H-17, {align:"center"});
+  doc.text(isAr?"صادرة عن Posmoz":"Issued by Posmoz", 25, H-17, {align:"center"});
   doc.setDrawColor(140,150,170); doc.setLineWidth(0.2);
   doc.line(12, H-14, 38, H-14);
 
@@ -210,13 +211,12 @@ export function CertVerifyPage({ certId: propCertId }) {
             <div style={{fontSize:26,fontWeight:900,color:cs.text,margin:"16px 0 4px"}}>{data.name}</div>
             {data.company_name && <div style={{fontSize:14,color:"#f59e0b",marginBottom:4}}>{data.company_name}</div>}
             <div style={{fontSize:12,color:cs.muted,marginBottom:20,lineHeight:1.6}}>
-              {data.type==="company" ? "Corporate Ergonomics Certificate" : "Individual Ergonomics Certificate"}
+              {data.type==="company" ? "Corporate Posmoz certificate" : "Individual Posmoz certificate"}
             </div>
 
             <div style={{background:"rgba(255,255,255,.04)",borderRadius:12,padding:"16px 20px",textAlign:isAr?"right":"left",marginBottom:20}}>
               {[
                 ["Certificate ID", data.cert_id],
-                ["Standard", "ISO 9241-110"],
                 ["Issuer", data.issuer],
                 ["Issue Date", new Date(data.issued_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"})],
                 data.expires_at && ["Valid Until", new Date(data.expires_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"})],
@@ -229,7 +229,7 @@ export function CertVerifyPage({ certId: propCertId }) {
             </div>
 
             <div style={{fontSize:11,color:"#10b981",background:"rgba(16,185,129,.08)",borderRadius:8,padding:"8px 14px"}}>
-              ✓ This certificate is authentic and was issued by Posmoz
+              ✓ Issued by Posmoz. A membership certificate, not a professional qualification or accreditation.
             </div>
           </>
         )}
@@ -299,7 +299,7 @@ export function CertBadgeModal({ profile, cs, isAr, onClose, addToast }) {
           uid: profile.uid,
           amount: CERT_PRICE_EGP,
           currency: "EGP",
-          description: isAr ? "شهادة إرجونوميكس Posmoz" : "Posmoz Ergonomist Certificate",
+          description: isAr ? "شهادة Posmoz للوضعية" : "Posmoz Posture Certificate",
           metadata: { cert_type:"individual", cert_name: profile.name||profile.email },
           success_url: `${window.location.origin}/?cert_issued=1`,
           failure_url: `${window.location.origin}/?cert_failed=1`,
@@ -351,10 +351,10 @@ export function CertBadgeModal({ profile, cs, isAr, onClose, addToast }) {
             display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,flexShrink:0}}>🏅</div>
           <div>
             <div style={{fontSize:16,fontWeight:800,color:cs.text}}>
-              {isAr?"شهادة إرجونوميكس Posmoz":"Posmoz Ergonomist Certificate"}
+              {isAr?"شهادة Posmoz للوضعية":"Posmoz Posture Certificate"}
             </div>
             <div style={{fontSize:11,color:cs.muted,marginTop:2}}>
-              {isAr?"أثبت بيئة عملك الصحية":"Prove your healthy workplace"}
+              {isAr?"شارك اهتمامك بوضعيتك":"Show you care about your posture"}
             </div>
           </div>
           <button onClick={onClose} style={{marginInlineStart:"auto",background:"none",border:"none",
@@ -368,7 +368,7 @@ export function CertBadgeModal({ profile, cs, isAr, onClose, addToast }) {
               borderRadius:12,padding:16,marginBottom:20,textAlign:"center"}}>
               <div style={{fontSize:28,marginBottom:8}}>✅</div>
               <div style={{fontSize:14,fontWeight:700,color:"#10b981",marginBottom:4}}>
-                {isAr?"عندك شهادة معتمدة!":"You have a valid certificate!"}
+                {isAr?"عندك شهادة Posmoz":"You have a Posmoz certificate"}
               </div>
               <div style={{fontSize:11,color:cs.muted}}>
                 {isAr?`رقم الشهادة: ${profile.cert_id}`:`Certificate ID: ${profile.cert_id}`}
@@ -401,9 +401,9 @@ export function CertBadgeModal({ profile, cs, isAr, onClose, addToast }) {
             {/* Benefits */}
             <div style={{marginBottom:20}}>
               {[
-                [isAr?"PDF رسمي بـ QR code قابل للتحقق":"Official PDF badge with verifiable QR code","📄"],
+                [isAr?"PDF بـ QR code قابل للتحقق":"PDF with a verifiable QR code","📄"],
                 [isAr?"رابط تحقق لـ LinkedIn وموقعك":"Verify link for LinkedIn & your website","🔗"],
-                [isAr?"معتمد بمعيار ISO 9241-110":"Certified per ISO 9241-110","🏆"],
+                [isAr?"شهادة عضوية، مش مؤهل أو اعتماد مهني":"A membership certificate, not a professional qualification","ℹ️"],
                 [isAr?"ساري مدى الحياة للأفراد":"Lifetime validity for individuals","♾️"],
               ].map(([text,icon])=>(
                 <div key={text} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",

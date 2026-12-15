@@ -125,8 +125,7 @@ curl -X POST https://posmoz.com/api/posture-api/analyze \\
     "alerts": [
       { "type": "neck_tilt", "severity": "medium", "message": "..." }
     ],
-    "recommendations": ["Position monitor at eye level..."],
-    "iso_standard": "ISO 9241-110"
+    "recommendations": ["Position monitor at eye level..."]
   },
   "usage": { "calls_used": 42, "monthly_limit": 1000, "remaining": 958 }
 }`;

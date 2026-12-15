@@ -1,6 +1,6 @@
 /**
  * POST /api/cert/issue
- * Issues a Posmoz Ergonomist Certificate
+ * Issues a Posmoz posture certificate (membership, not a qualification)
  * Body: { uid, type: "individual"|"company", name, company_name?, payment_ref, lang }
  */
 import { initializeApp, getApps, cert } from "firebase-admin/app";
