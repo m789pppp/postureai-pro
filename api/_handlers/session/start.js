@@ -83,9 +83,11 @@ export default async function handler(req, res) {
 
       // Whitelisted accounts (university pilots, founder) are Elite
       // regardless of what is stored — see the note on ELITE_DOMAINS above.
-      // decoded.email is from the verified ID token, so this cannot be
-      // spoofed by the client.
-      const claimedEmail = decoded.email || userData.email || "";
+      // Only a verified address counts. decoded.email is signed by Firebase,
+      // but an email/password sign-up is unverified until the link is
+      // clicked, so anyone could claim name@coventry.ac.uk. userData.email is
+      // written by the client and was never safe to trust here.
+      const claimedEmail = decoded.email_verified ? (decoded.email || "") : "";
       if (shouldElevateToElite(claimedEmail)) tier = "elite";
 
       // An active trial grants the trial tier. Previously neither is_trial

@@ -87,3 +87,21 @@ class TestFrontendParity:
             "judyayman36@gmail.com", "m789pppp@gmail.com",
         }
         assert set(e.lower() for e in ELITE_EMAILS) == frontend_emails
+
+
+class TestVerifiedEmailOnly:
+    """Elite elevation trusts only a verified sign-in address."""
+
+    def test_unverified_token_gives_no_email(self):
+        from auth.middleware import _verified_email
+        assert _verified_email({"email": "x@coventry.ac.uk", "email_verified": False}) == ""
+        assert _verified_email({"email": "x@coventry.ac.uk"}) == ""
+
+    def test_verified_token_gives_its_email(self):
+        from auth.middleware import _verified_email
+        assert _verified_email({"email": "x@coventry.ac.uk", "email_verified": True}) == "x@coventry.ac.uk"
+
+    def test_missing_user(self):
+        from auth.middleware import _verified_email
+        assert _verified_email(None) == ""
+        assert _verified_email({}) == ""
