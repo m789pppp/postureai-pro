@@ -14,6 +14,8 @@ import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent, ag
 import { decimate, sessionTrend, NON_POSTURAL_METRICS } from "./lib/clinicalMetrics.js";
 import { createSessionAggregator } from "./lib/sessionFindings.js";
 import { createSlumpTracker, slumpMetric } from "./features/analysis/slumpModel.js";
+import { createSinkTracker } from "./features/analysis/sinkCue.js";
+import SetupGuide from "./SetupGuide.jsx";
 import {
   auth, db, signInGoogle, getGoogleRedirectResult, signInEmail, signUpEmail, logOut, resetPassword,
   onAuthStateChanged, createUserProfile, getUserProfile,
@@ -619,6 +621,10 @@ function postureCue(analysis, isAr){
     if(raw.distCm<raw.lo)      cands.push({sc:m.screen_distance.score,en:"Move back from the screen",ar:"ابعد عن الشاشة شوية",icon:"⟵"});
     else if(raw.distCm>raw.hi) cands.push({sc:m.screen_distance.score,en:"Move closer to the screen",ar:"اقترب من الشاشة شوية",icon:"⟶"});
   }
+  // Slid down in the chair (sinkCue.js). Ranked with the worst metrics: it is
+  // the posture a front camera can see most plainly once the hips are hidden.
+  if(analysis.sinkCue?.state==="sunk")
+    cands.push({sc:40,en:"You've slid down in the chair — sit back up tall",ar:"نزلت في الكرسي — ارجع لورا واقعد مفرود",icon:"↥"});
   if(!cands.length) return null;
   cands.sort((a,b)=>a.sc-b.sc);
   const w=cands[0];
@@ -2616,6 +2622,19 @@ export default function App(){
   // Posmoz is a wellness/awareness tool, NOT a medical device; explicit
   // informed consent protects the user and limits liability.
   const[showHealthConsent,setShowHealthConsent]=useState(false);
+  // How to place the laptop and sit (SetupGuide.jsx). Opens by itself the first
+  // time the camera preview shows on this device, and from the preview after that.
+  const[showSetupGuide,setShowSetupGuide]=useState(false);
+  const SETUP_GUIDE_KEY="posmoz_setup_guide_v1";
+  useEffect(()=>{
+    if(previewPhase!=="preview") return;
+    let seen=false; try{ seen=!!localStorage.getItem(SETUP_GUIDE_KEY); }catch{ /* private mode: show it */ }
+    if(!seen) setShowSetupGuide(true);
+  },[previewPhase]);
+  const closeSetupGuide=()=>{ setShowSetupGuide(false); try{ localStorage.setItem(SETUP_GUIDE_KEY,"1"); }catch{ /* not stored: shown again next time */ } };
+  const setupGuideEl = showSetupGuide && (
+    <SetupGuide isAr={isAr} cs={cs} onDone={closeSetupGuide} onClose={closeSetupGuide}/>
+  );
   // Consent is now a per-ACCOUNT record, not a localStorage flag.
   //
   // It used to key off localStorage("posmoz_health_consent_v1"), which made
@@ -3100,6 +3119,9 @@ export default function App(){
   // (which used to describe only the last analysed frame).
   const sessAggRef=useRef(null); if(!sessAggRef.current) sessAggRef.current=createSessionAggregator();
   const slumpRef=useRef(null); if(EXP_SLUMP && !slumpRef.current) slumpRef.current=createSlumpTracker();
+  // Sinking down in the chair, against the shoulders' own height in the first
+  // seconds. Prevention cue only (see sinkCue.js): not scored, not a metric.
+  const sinkRef=useRef(null); if(!sinkRef.current) sinkRef.current=createSinkTracker();
   const pushSessionScore=useCallback((v)=>{
     if(!Number.isFinite(v)) return;
     const now=Date.now();
@@ -3950,6 +3972,7 @@ export default function App(){
               const sm=slumpMetric(sp,{learning:slumpRef.current.learning});
               if(sm) finalResult.metrics={...finalResult.metrics, slump_posture:sm};
             }
+            finalResult.sinkCue = sinkRef.current?.update(lms,_nowTs) ?? null;
             finalResult.pain_prediction = updatePainPrediction(displayScore, finalResult.metrics);
             histRef.current.push(displayScore);
             if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
@@ -4769,6 +4792,7 @@ export default function App(){
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
       sessAggRef.current.reset();
       slumpRef.current?.reset();
+      sinkRef.current?.reset();
       goodRef.current=0; scoreV2Ref.current?.reset(); setupCheckRef.current=calibData?createSetupCheck(calibData):null; setupStartRef.current=performance.now(); setSetupChanged(null); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
       totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0};
@@ -6920,6 +6944,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
     <Toasts toasts={toasts} dismiss={dismissToast} isAr={isAr} edgeOffset={isMobile?16:336}/>
     <OfflineBanner lang={lang}/>
     {healthConsentModalEl}
+    {setupGuideEl}
     {/* The Live page has four separate "Calibrate" entry points (the
         "not calibrated" banner, the sidebar shortcut, the calibration
         nudge, and re-calibrate) that all just call openCalibration()
@@ -8070,9 +8095,12 @@ async function downloadPDF(sessionOverride, isClinical=false){
               animation:`liveuiFadeIn ${LT.duration.base}ms ease`,
             }}>
               <div style={{fontSize:12,color:"#e2e8f0",marginBottom:12,textAlign:"center",padding:"0 20px"}}>
-                {isAr?"اتأكد إنك ظاهر كويس في الكاميرا، وابدأ لما تجهز":"Make sure you're framed well, then start when you're ready"}
+                {isAr?"وضع الوقاية: هننبهك لو نزلت في الكرسي أو ملت لقدام أو قربت من الشاشة":"Prevention mode: you'll get a nudge if you slide down, lean forward or get too close"}
               </div>
-              <div style={{display:"flex",gap:10}}>
+              <div style={{display:"flex",gap:10,flexWrap:"wrap",justifyContent:"center"}}>
+                <LiveBtn size="lg" variant="ghost" cs={{muted:"#fff",border:"rgba(255,255,255,.2)"}} onClick={()=>setShowSetupGuide(true)}>
+                  {isAr?"إزاي أقعد؟":"How to set up"}
+                </LiveBtn>
                 <LiveBtn size="lg" variant="ghost" cs={{muted:"#fff",border:"rgba(255,255,255,.2)"}} onClick={cancelPreview}>
                   {isAr?"إلغاء":"Cancel"}
                 </LiveBtn>
