@@ -17,6 +17,7 @@
  *      persistent banner explaining this is a demo and inviting signup.
  */
 import { useState, useEffect } from "react";
+import { Icon } from "./LiveUI.jsx";
 import {
   getDemoProfile, startDemoProfile, startShowcaseProfile, endDemoSession,
   getDemoSessions, deleteDemoSession, DEMO_SHOWCASE_NAME,
@@ -47,7 +48,7 @@ function DemoBanner({ isAr, onExit }) {
       justifyContent: "space-between", gap: 12, marginBottom: 18, flexWrap: "wrap",
     }}>
       <div style={{ fontSize: 12.5, color: DEMO_TOKENS.text, fontWeight: 600 }}>
-        🎬 {isAr ? "وضع العرض التجريبي — البيانات محفوظة على هذا الجهاز فقط، غير مرتبطة بأي حساب"
+        {isAr ? "وضع العرض التجريبي — البيانات محفوظة على هذا الجهاز فقط، غير مرتبطة بأي حساب"
                   : "Demo Mode — data is saved on this device only, not linked to any account"}
       </div>
       <button onClick={onExit} style={{
@@ -133,9 +134,9 @@ export function DemoWelcome({ isAr, onStart, onBack }) {
           borderRadius: 14, padding: "14px 16px", color: DEMO_TOKENS.text, cursor: busy ? "wait" : "pointer",
           display: "flex", alignItems: "center", gap: 12, textAlign: isAr ? "right" : "left",
         }}>
-          <span style={{ fontSize: 22 }}>🎓</span>
+          <span style={{ display: "flex" }}><Icon name="barChart" size={22} color={DEMO_TOKENS.muted}/></span>
           <span style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>{DEMO_SHOWCASE_NAME}</div>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>{isAr ? "بيانات تجريبية" : DEMO_SHOWCASE_NAME}</div>
             <div style={{ fontSize: 11.5, color: DEMO_TOKENS.muted, marginTop: 2 }}>
               {isAr ? "شاهد البيانات والتقارير فوراً بدون كاميرا" : "See sample data & reports instantly, no camera needed"}
             </div>
@@ -198,13 +199,21 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
               {isAr ? "لوحة العرض التجريبي" : "Demo Dashboard"}
             </h1>
           </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <button onClick={onStartSession} style={{
             background: "linear-gradient(135deg,#1a56db,#0891b2)", border: "none",
             borderRadius: 10, padding: "11px 20px", color: "#fff", fontSize: 13,
             fontWeight: 700, cursor: "pointer",
           }}>
-            ▶ {isAr ? "ابدأ جلسة جديدة" : "Start New Session"}
+            {isAr ? "ابدأ جلسة جديدة" : "Start New Session"}
           </button>
+          <a href="/sidecheck.html" style={{
+            border: `1px solid ${DEMO_TOKENS.border}`, borderRadius: 10, padding: "10px 16px",
+            color: DEMO_TOKENS.text, fontSize: 13, fontWeight: 600, textDecoration: "none",
+          }}>
+            {isAr ? "قياس الرقبة من صورة جانبية" : "Neck angle from a side photo"}
+          </a>
+          </div>
         </div>
 
         {profile?.isShowcase && (

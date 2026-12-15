@@ -21,7 +21,10 @@ const SESSIONS_KEY = NS + "sessions";
 // at a conference or sales call) without anyone needing to run a live session
 // first. Resetting/clearing demo data never deletes this — it's regenerated
 // fresh each time it's selected.
-export const DEMO_SHOWCASE_NAME = "Coventry University Demo";
+// Was "Coventry University Demo": the data is generated, and no Coventry pilot has
+// run yet (see the landing page's "Where we are" section), so the name implied a
+// study that does not exist.
+export const DEMO_SHOWCASE_NAME = "Sample data";
 
 function makeShowcaseSessions() {
   // 14 days of realistic, gently-improving sample sessions — tells a believable
