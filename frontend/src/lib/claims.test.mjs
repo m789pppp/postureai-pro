@@ -152,6 +152,9 @@ noClaim("audit-log export", "audit events are not persisted in production");
 noClaim("ISO 9241-110", "a software-dialogue standard Posmoz is not assessed against");
 noClaim("Chief Ergonomics Officer", "no such person or role");
 noClaim("CERTIFIED ERGONOMIST", "Posmoz certifies nobody");
+noClaim("AI Physiotherapy Specialist", "the coach is an AI posture coach, not a physiotherapist");
+check("the PDF report prompt does not cast the model as a physiotherapist",
+  !/You are a (senior |certified )?physiotherapist/i.test(readFileSync(join(SRC, "lib/pdfReports.js"), "utf8")));
 check("two-step sign-in is enforced at login, so MFA may be claimed",
   /\/api\/auth\/mfa\/login-verify/.test(APP));
 

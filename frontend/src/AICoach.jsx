@@ -765,7 +765,7 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
                 boxShadow:"0 0 8px "+T.green,animation:"gpulse 2.2s ease infinite",
               }}/>
               <style>{`@keyframes gpulse{0%,100%{opacity:1}50%{opacity:.35}}`}</style>
-              {isAr?"أخصائي وضعية الجسم الذكي":"AI Physiotherapy Specialist"}
+              {isAr?"مدرب الوضعية الذكي":"AI Posture Coach"}
             </div>
           </div>
 

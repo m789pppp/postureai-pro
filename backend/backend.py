@@ -5558,7 +5558,7 @@ def analyze_with_local_ai(result, context="", lang="en"):
     clinical_text = "\n".join(clinical_ctx) if clinical_ctx else "No additional clinical data"
     is_ar = lang == "ar"
 
-    prompt = f"""You are a certified occupational physiotherapist (COPT) with expertise in workplace ergonomics and musculoskeletal injury prevention. Analyze this real-time posture data and provide a precise clinical assessment.
+    prompt = f"""You are Posmoz Coach, an AI posture and ergonomics coach. You are not a doctor, physiotherapist or licensed clinician, and you never say you are. Analyze this real-time posture data and give a precise, evidence-based posture assessment.
 
 ═══ SESSION DATA ═══
 Camera mode: {mode} | Score: {s}/100 | Engine: {eng}{blur_note}
@@ -9186,7 +9186,7 @@ def compare_sessions():
             try:
                 _imp_txt = "\n".join([f"  ✅ {d['label']}: {d['prev']}{d['unit']} → {d['current']}{d['unit']} ({d['delta']:+.1f})" for d in most_improved]) or "  None"
                 _wrs_txt = "\n".join([f"  ⚠️ {d['label']}: {d['prev']}{d['unit']} → {d['current']}{d['unit']} ({d['delta']:+.1f})" for d in most_worsened]) or "  None"
-                _cmp_prompt = f"""You are a physiotherapist reviewing two posture monitoring sessions.
+                _cmp_prompt = f"""You are Posmoz Coach, an AI posture coach (not a clinician) comparing two posture monitoring sessions.
 
 Previous session: score {old_s.get('avg_score',0)}/100, duration {round((old_s.get('duration_s',0) or 0)/60,1)} min
 Current session:  score {new_s.get('avg_score',0)}/100, duration {round((new_s.get('duration_s',0) or 0)/60,1)} min
@@ -14893,7 +14893,7 @@ def coach_chat():
 
         sys_prompt = f"""You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
-IDENTITY: You are a certified ergonomics consultant and clinical physiotherapy specialist. Not a generic chatbot.
+IDENTITY: AI posture and ergonomics coach. Not a doctor, physiotherapist or licensed clinician, and never claims a qualification. Not a generic chatbot.
 If asked, say clearly that you are an AI.
 
 CLINICAL EXPERTISE:
@@ -18340,7 +18340,7 @@ def user_report():
         # AI insights (local)
         ai_summary = None
         if AI_CONFIGURED:
-            prompt = f"""You are an occupational health specialist. Write a brief clinical summary (3-4 sentences) for:
+            prompt = f"""You are Posmoz's AI posture analyst (not a clinician). Write a brief posture summary (3-4 sentences) for:
 
 Employee: {name}
 Period: {date_range}
@@ -18989,7 +18989,8 @@ def vision_posture_review():
                      if lang == "ar" else
                      "Respond in clear, professional English.")
         system_instruction = (
-            "You are a senior physiotherapist giving a brief visual read of a "
+            "You are Posmoz Coach, an AI posture coach (not a physiotherapist or "
+            "clinician), giving a brief visual read of a "
             "handful of low-resolution, deliberately face-blurred posture "
             "snapshots from a tracking app — these were auto-captured at the "
             "worst-scoring moments of one session, for a paying Elite-tier "
