@@ -2,6 +2,7 @@
  * WhiteLabel.jsx — Posmoz Phase 12
  * Complete white-label configuration: branding, domain, colors, emails, login page
  */
+import { SUPPORT_EMAIL } from "./config/contact.js";
 import { useState, useEffect } from "react";
 
 /**
@@ -36,7 +37,7 @@ const DEFAULT_CONFIG = {
   logoUrl: "",
   faviconUrl: "",
   customDomain: "",
-  supportEmail: "support@posmoz.com",
+  supportEmail: SUPPORT_EMAIL,
   privacyUrl: "",
   termsUrl: "",
   hidePosmozBranding: false,

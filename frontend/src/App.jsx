@@ -164,7 +164,7 @@ const TR = {
 // ══════════════════════════════════════════════════════════════════
 // POSMOZ — Single Source of Truth for Pricing
 // EGP = Egypt market (Kashier) · USD = Gulf/International market (Stripe)
-// Annual = 20% discount (2 months free) — applied at checkout, not stored here
+// Annual = 33% off Basic/Pro, 37.5% off Elite ($79.99 / $159.99 / $299.99 a year) — applied at checkout, not stored here
 // ══════════════════════════════════════════════════════════════════
 const ALLOW_FRAME_UPLOAD = false; // Camera images stay on the device. Guarded by claims.test.mjs.
  // Coupons validated server-side via /api/coupon/validate
@@ -2957,8 +2957,11 @@ export default function App(){
       home:"Dashboard — Posmoz",live:"Live Session — Posmoz",
       profile:"Profile — Posmoz",pricing:"Plans — Posmoz",
       leaderboard:"Leaderboard — Posmoz",admin:"Admin — Posmoz",hr:"HR Panel — Posmoz"};
+    if(page==="auth" && authMode==="signup") titles.auth="Create account — Posmoz";
+    if(isAr) Object.assign(titles,{auth:authMode==="signup"?"إنشاء حساب — Posmoz":"تسجيل الدخول — Posmoz",
+      home:"لوحتي — Posmoz",live:"جلسة مباشرة — Posmoz",pricing:"الباقات — Posmoz",profile:"حسابي — Posmoz"});
     document.title=titles[page]||"Posmoz";
-  },[page]);
+  },[page,authMode,isAr]);
 
   const vidRef=useRef();const ovRef=useRef();const canvRef=useRef();const camWrapRef=useRef();
   const[isFs,setIsFs]=useState(false);
@@ -6942,10 +6945,10 @@ async function downloadPDF(sessionOverride, isClinical=false){
               {lang==="ar"?"توفير حصري":"EXCLUSIVE SAVING"}
             </div>
             <h3 style={{fontSize:22,fontWeight:700,color:"#eef2ff",margin:"0 0 8px"}}>
-              {lang==="ar"?"وفّر شهرين مجاناً 🎉":"Save 2 months free 🎉"}
+              {lang==="ar"?"السنوي أوفر بالثلث على الأقل":"Annual costs at least a third less"}
             </h3>
             <p style={{fontSize:14,color:"#94a3b8",margin:"0 0 20px",lineHeight:1.6}}>
-              {lang==="ar"?"حوّل اشتراكك لخطة سنوية واستمتع بتوفير 20٪":"Switch to annual and save 20% — that's 2 months free."}
+              {lang==="ar"?"الخطة السنوية بتوفّر 33٪ في Basic وPro و37٪ في Elite، يعني حوالي 4 شهور ببلاش.":"Annual saves 33% on Basic and Pro and 37% on Elite, about 4 months free."}
             </p>
             <div style={{background:"rgba(99,102,241,.1)",border:"1px solid rgba(99,102,241,.2)",borderRadius:12,padding:"16px",marginBottom:20}}>
               <p style={{margin:0,color:darkMode?"#a5b4fc":"#4338ca",fontSize:13}}>

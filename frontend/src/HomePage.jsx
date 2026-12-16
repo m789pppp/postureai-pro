@@ -1420,8 +1420,6 @@ function DashHR({ profile, allUsers, cs, isAr, addToast, onBilling, onInvite,
             desc={isAr?"تقرير مؤسسي":"Wellness Report"} onClick={onQuarterlyReport} cs={cs}/>
           <ToolBtn icon="⚡" label="Posture API" color="26,86,219"
             desc={isAr?"للمطورين":"For developers"} onClick={onDevPortal} cs={cs}/>
-          <ToolBtn icon="🤝" label={isAr?"تأمين":"Insurance"} color="16,185,129"
-            desc={isAr?"خصم تأمين":"Partner discount"} onClick={onInsurance} cs={cs}/>
           <ToolBtn icon="🔔" label={isAr?"تنبيهات":"Alerts"} color="245,158,11"
             desc={isAr?`${atRisk} في خطر`:`${atRisk} at risk`}
             onClick={sendRiskAlerts} cs={cs}/>
@@ -2522,23 +2520,8 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                 {isAr?"عرض التوثيق":"View Docs"}
               </button>
             </div>
-            <div style={{ background:cs.card, border:"1px dashed rgba(16,185,129,.25)",
-              borderRadius:12, padding:"12px 14px", display:"flex", flexDirection:"column", gap:7 }}>
-              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                <span style={{fontSize:16}}>🤝</span>
-                <div style={{fontSize:12,fontWeight:700,color:cs.text}}>
-                  {isAr?"خصم التأمين":"Insurance Discount"}
-                </div>
-              </div>
-              <div style={{fontSize:10.5,color:cs.muted,lineHeight:1.5}}>
-                {isAr?"وضعيتك الجيدة = خصم في تأمينك الصحي":"Good posture = health insurance discount"}
-              </div>
-              <button onClick={()=>onInsurance?.()}
-                style={{padding:"6px 0",background:"rgba(16,185,129,.1)",border:"1px solid rgba(16,185,129,.25)",
-                  borderRadius:7,color:"#10b981",fontSize:11,fontWeight:700,cursor:"pointer"}}>
-                {isAr?"اعرف أكتر":"Learn More"}
-              </button>
-            </div>
+            {/* "Insurance discount" card removed: Posmoz has no insurance partner,
+                so the discount it promised does not exist. */}
 
             {/* Certificate badge — also moved out of the main dashboard. */}
             <div style={{ background:cs.card, border:profile?.has_cert?"1px solid rgba(245,158,11,.3)":"1px dashed rgba(245,158,11,.25)",
@@ -2918,7 +2901,10 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               Coming Soon, so it doesn't need a top-of-dashboard slot; this
               is where someone configuring their notification prefs would
               look for it anyway. */}
-          {tierAtLeast(tier,"basic") && (
+          {/* WhatsApp reminders are hidden until WhatsApp sending is set up on
+              the server (no Twilio keys yet): the switch saved a setting that
+              never sent anything. Set VITE_WHATSAPP_REMINDERS=true to show it. */}
+          {tierAtLeast(tier,"basic") && import.meta.env.VITE_WHATSAPP_REMINDERS === "true" && (
             <WhatsAppReminder profile={profile} cs={cs} isAr={isAr} addToast={addToast} />
           )}
           {tierAtLeast(tier,"elite") ? (

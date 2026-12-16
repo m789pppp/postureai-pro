@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./config/api.js";
+import { SUPPORT_EMAIL } from "./config/contact.js";
 import { SALES_WHATSAPP_DISPLAY, whatsappActivationLink, activationPromise, activateLabel, openWhatsapp, ONLINE_PAYMENT_LIVE } from "./lib/salesWhatsapp.js";
 import { useState, useCallback } from "react";
 
@@ -153,7 +154,7 @@ export async function createStripeCheckout({ planId, billing, userEmail, userId,
   if (!priceId) {
     // Enterprise (company tier) is contact-sales / custom-priced — doesn't go through Stripe checkout
     if (planId === "b2b_enterprise") {
-      throw new Error("Enterprise plan requires a custom contract — contact us at support@posmoz.com");
+      throw new Error("Enterprise plan requires a custom contract — contact us at " + SUPPORT_EMAIL);
     }
     throw new Error(
       `Stripe price ID not configured for ${planId}/${billing}. ` +

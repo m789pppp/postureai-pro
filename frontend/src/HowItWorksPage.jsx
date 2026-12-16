@@ -53,7 +53,7 @@ file: team.csv`,
     code:`// Send an invite link
 POST /api/org/send-invite
 { "email": "jane@company.com",
-  "invite_url": "https://app.posmoz.com/invite/abc123" }`,
+  "invite_url": "https://postureai-pro-omega-nine.vercel.app/invite/abc123" }`,
   },
   { n:"03", icon:"camera", color:"#10d9a0", time:"2 min/day", title:"Employees run daily check-ins",
     desc:"Each employee opens Posmoz in their browser, enables their webcam for 60 seconds, and gets an instant posture score. No app install. No hardware.",
@@ -75,12 +75,11 @@ POST your-endpoint
   "recommended_action": "ergonomic_review" }`,
   },
   { n:"05", icon:"sparkle", color:"#f59e0b", time:"Always on", title:"AI Coach works in the background",
-    desc:"Posmoz' AI coach monitors trends, sends nudges, and adapts recommendations based on each employee's history. Like a physio in their pocket.",
+    desc:"Posmoz' AI coach looks at each person's own sessions and suggests what to change. It is a prevention coach, not a physiotherapist.",
     details:["Personalised stretch programs","Progress tracking over time","Personalised recommendations","Arabic and English support"],
     code:`// AI Coach response (Groq)
-{ "message": "Your neck angle improved
-    3° this week. Try this stretch...",
-  "citation": "Hansraj 2014",
+{ "message": "You leaned in less this week.
+    Try a chin tuck when you notice it...",
   "next_session": "tomorrow 9am" }`,
   },
 ];

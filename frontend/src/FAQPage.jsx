@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { SUPPORT_EMAIL } from "./config/contact.js";
 import { motion, AnimatePresence } from "framer-motion";
 import { PageShell } from "./StandaloneLayout.jsx";
 // Same hand-rolled stroke-icon set used elsewhere — the category tabs
@@ -66,8 +67,8 @@ const CATEGORIES = [
       // (trialExpires.setDate(+7)) and every other surface says 7.
       ["Is there a free trial?","Yes. All plans include a 7-day free trial — no credit card required. You get full access to all features for your plan tier during the trial."],
       ["What's the difference between Individual and Company plans?","Individual plans are for single users. Company (HR) plans add the HR dashboard, team management, department reporting, bulk user import, weekly auto-reports, and API access."],
-      ["Can I change plans later?","Yes. Message us on WhatsApp with the plan you want to move to. Upgrades are pro-rated against what you have already paid; downgrades take effect at the end of your billing period."],
-      ["Do you offer discounts for NGOs or universities?","Yes. We offer 50% discounts for verified educational institutions and NGOs. Contact us with your organisation details to apply."],
+      ["Can I change plans later?","Yes. Message us on WhatsApp with the plan you want to move to. We tell you the price before anything changes; a downgrade starts when your current period ends."],
+      ["Do you offer discounts for NGOs or universities?","Yes, for verified schools, universities and NGOs. Contact us with your organisation details and we will tell you the price."],
       ["What payment methods are accepted?","Subscriptions are activated over WhatsApp — send us the plan you want and we arrange payment (bank transfer, Vodafone Cash, or InstaPay) and activate the account, usually within 30 minutes. Online card checkout is not open yet."],
     ],
   },
@@ -200,7 +201,7 @@ export default function FAQPage() {
               <div style={{ textAlign:"center", padding:"60px 0", color:T.muted }}>
                 <div style={{ fontSize:40, marginBottom:16 }}>🤷</div>
                 <p>No questions match "{search}".<br/>
-                  Try a different keyword or <a href="mailto:support@posmoz.com" style={{ color:T.blue }}>contact us directly</a>.
+                  Try a different keyword or <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color:T.blue }}>contact us directly</a>.
                 </p>
               </div>
             ) : filtered.map(([q, a, color, cat], i) => (
@@ -241,7 +242,7 @@ export default function FAQPage() {
                   <p style={{ fontSize:12.5, color:T.muted, lineHeight:1.6, margin:"0 0 12px" }}>
                     Can't find what you're looking for? We respond within 24 hours.
                   </p>
-                  <a href="mailto:support@posmoz.com" style={{
+                  <a href={`mailto:${SUPPORT_EMAIL}`} style={{
                     display:"block", textAlign:"center", padding:"9px", borderRadius:8,
                     background:"linear-gradient(135deg,#1a56db,#0891b2)", color:"#fff",
                     textDecoration:"none", fontSize:13, fontWeight:600,

@@ -127,7 +127,7 @@ export default function EmbedWidget() {
 
       {/* Footer CTA */}
       <div style={{ textAlign: "center", marginTop: 16 }}>
-        <a href={`https://app.posmoz.com?ref=embed&org=${orgId}`}
+        <a href={`${window.location.origin}?ref=embed&org=${orgId}`}
            target="_blank" rel="noreferrer"
            style={{ fontSize: 12, color: "#6366f1", textDecoration: "none", fontWeight: 600 }}>
           Join the leaderboard →
