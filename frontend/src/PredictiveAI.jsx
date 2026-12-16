@@ -825,13 +825,13 @@ export function PredictiveAI({ profile, sessions = [], cs, lang = "en", onClose 
 
   const system = `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
-PATIENT PROFILE:
+USER PROFILE:
 - Posture: ${avgScore}/100 (${_scoreL}) | This week: ${weekAvg==null?`no sessions (${thisWeek.length} recorded) — do NOT report this as 0/100`:`${weekAvg}/100`} | Sessions: ${lifetime.count}${lifetime.exact?"":"+ (query truncated)"}
 - Risk index: ${riskScore==null?"not computable — no factor has data":`${riskScore}/100`} | Anomalies: ${anomalyReady?anomalies.length:"not tested"}
 
-CLINICAL INTERPRETATION FOR THIS PATIENT:
+HOW TO READ THESE NUMBERS:
 ${cervLoad==null
-  ? "Cervical load: NOT MEASURED. Do not estimate a flexion angle, quote a kilogram figure, cite Hansraj against this patient, or name a spinal level (no \"C5-C7\", no \"disc dehydration\") — say the measurement is unavailable and why (head or shoulders out of frame)."
+  ? "Cervical load: NOT MEASURED. Do not estimate a flexion angle, quote a kilogram figure, cite Hansraj against this user, or name a spinal level (no \"C5-C7\", no \"disc dehydration\") — say the measurement is unavailable and why (head or shoulders out of frame)."
   : `Cervical load, MEASURED (Hansraj 2014 applied to measured forward-head displacement): ~${cervLoad} kg above the 4.5 kg neutral${cervAngle!=null?` at ~${cervAngle}° flexion`:""}. Use this figure; do not re-derive one from the posture score or the risk index.`}
 ${fatigueDecline==null
   ? "Within-session decline: NOT MEASURED — do not describe fatigue as measured."

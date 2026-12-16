@@ -36,6 +36,7 @@ load_dotenv()
 # ── Auth & Redis (graceful fallback if not configured) ────────────
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
+from ai_guard import guard_system_prompt, red_flag_reply_prefix  # noqa: E402
 try:
     from auth.middleware import (
         require_auth, require_tier, require_admin, require_hr,
@@ -14939,6 +14940,7 @@ CONVERSATION STYLE:
         # Gemini-compatible contents list simultaneously:
         # - Ollama: [{role:"system",...},{role:"user",...},{role:"assistant",...}]
         # - Gemini: [{role:"user",...},{role:"model",...}] (no system role in contents)
+        sys_prompt = guard_system_prompt(sys_prompt)
         ollama_msgs = [{"role": "system", "content": sys_prompt}]
         gemini_contents = []
         last_role = None
@@ -15054,7 +15056,7 @@ CONVERSATION STYLE:
             _k2 = f"usage:{_uid}:ai_coach:{_month2}"
             rincr(_k2, ttl_s=86400 * 35)
         except Exception: pass
-        return jsonify({"text": text, "ok": True})
+        return jsonify({"text": red_flag_reply_prefix(messages) + text, "ok": True})
     except req.exceptions.Timeout:
         return jsonify({"error": "AI response timed out — try again", "ok": False}), 504
     except Exception as e:
@@ -18893,6 +18895,8 @@ def llm_proxy():
         if not messages:
             return jsonify({"error": "messages required"}), 400
 
+        system_prompt = guard_system_prompt(system_prompt)
+        _safety = red_flag_reply_prefix(messages)
         llm_messages = [{"role": "system", "content": system_prompt}] + [
             {"role": ("assistant" if m.get("role") == "assistant" else "user"),
              "content": str(m.get("content", ""))}
@@ -18903,7 +18907,7 @@ def llm_proxy():
             try:
                 gemini_text = call_gemini(llm_messages, max_tokens=max_tokens, temperature=temperature)
                 if gemini_text:
-                    resp = jsonify({"ok": True, "text": gemini_text, "model": "gemini"})
+                    resp = jsonify({"ok": True, "text": _safety + gemini_text, "model": "gemini"})
                     resp.headers["Access-Control-Allow-Origin"] = "*"
                     return resp, 200
             except Exception:
@@ -18913,7 +18917,7 @@ def llm_proxy():
             try:
                 groq_text = call_groq(llm_messages, max_tokens=max_tokens, temperature=temperature)
                 if groq_text:
-                    resp = jsonify({"ok": True, "text": groq_text, "model": "groq"})
+                    resp = jsonify({"ok": True, "text": _safety + groq_text, "model": "groq"})
                     resp.headers["Access-Control-Allow-Origin"] = "*"
                     return resp, 200
             except Exception:
@@ -18942,7 +18946,7 @@ def llm_proxy():
                 text = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
                 if not text:
                     continue
-                resp = jsonify({"ok": True, "text": text, "model": model})
+                resp = jsonify({"ok": True, "text": _safety + text, "model": model})
                 resp.headers["Access-Control-Allow-Origin"] = "*"
                 return resp, 200
             except Exception:

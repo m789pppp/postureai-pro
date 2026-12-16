@@ -134,13 +134,20 @@ export function zoneRisk(sessions, keys, n = 10) {
  * exactly what the four hardcoded `avg_score < 55 ? "18-27 kg"` lookup tables
  * were pretending to be while the real number sat unread on every session doc.
  */
+// Only side-view sessions count. The front camera cannot see head flexion: its
+// forward-head figure is an estimate from how big the face looks, and quoting a
+// kilogram load or a flexion angle from it told users a number nobody measured.
+// The side photo (Side check) is the measurement path, so the load and angle
+// come only from sessions saved with camera_view "side".
+const sideOnly = (sessions) => (sessions || []).filter((s) => s?.camera_view === "side");
+
 export function cervicalLoadKg(sessions, n = 10) {
-  return r1(mean(metricSamples(sessions, "fhp_index", "extra_load_kg", n)));
+  return r1(mean(metricSamples(sideOnly(sessions), "fhp_index", "extra_load_kg", n)));
 }
 
 /** Measured head flexion in degrees (the Hansraj input), or null. */
 export function neckFlexionDeg(sessions, n = 10) {
-  const fromFhp = mean(metricSamples(sessions, "fhp_index", "neck_angle_deg", n));
+  const fromFhp = mean(metricSamples(sideOnly(sessions), "fhp_index", "neck_angle_deg", n));
   if (fromFhp != null) return r0(fromFhp);
   // Sessions written before the engine emitted neck_angle_deg carry the
   // neck-lean angle, which is a different (lateral/sagittal lean) measurement
