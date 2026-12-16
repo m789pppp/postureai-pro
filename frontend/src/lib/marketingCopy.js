@@ -144,6 +144,22 @@ export const AR = {
   "Is the company plan per active user?": "هل تُحسب باقة الشركات لكل مستخدم نشط؟",
   "Can I get a custom quote?": "هل يمكنني طلب عرض سعر مخصّص؟",
 
+  // ── Pricing page, Dec 2026 redesign ─────────────────────────────────
+  "Plans and prices": "الباقات والأسعار",
+  "Start free. Paid plans are activated on WhatsApp within 30 minutes of your message.":
+    "ابدأ مجانًا. الباقات المدفوعة تُفعَّل عبر واتساب خلال 30 دقيقة من رسالتك.",
+  "/ month": "/ شهر",
+  "/ year": "/ سنة",
+  "10 / month": "10 / شهر",
+  "30 / month": "30 / شهر",
+  "Billed monthly": "يُدفع شهريًا",
+  "Or pay now on WhatsApp": "أو ادفع الآن عبر واتساب",
+  "7-day free trial on paid plans": "تجربة مجانية 7 أيام للباقات المدفوعة",
+  "Payment is on WhatsApp for now": "الدفع حاليًا عبر واتساب",
+  "Book a demo": "احجز عرضًا تجريبيًا",
+  "Yes. Send us the new plan on WhatsApp and we change it on your account. A move to a cheaper plan starts when the period you paid for ends.":
+    "نعم. أرسل لنا الباقة الجديدة على واتساب ونغيّرها في حسابك. الانتقال إلى باقة أرخص يبدأ بعد انتهاء المدة التي دفعتها.",
+
   // ── Pricing FAQ answers ─────────────────────────────────────────────
   "Yes. Upgrades are instant and pro-rated. Downgrades take effect at end of billing period. No penalties.":
     "نعم. الترقية فورية وتُحسب بالتناسب، والتخفيض يسري في نهاية دورة الفوترة. لا توجد أي غرامات.",
