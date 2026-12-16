@@ -4,6 +4,7 @@
  * Weekly insights · Smart recommendations
  * Uses offline AI engine (no backend, no downloads)
  */
+import { isScoredSession } from "./lib/sessionStats.js";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { geminiAnalysis } from "./gemini.js";
 import { getCached, setCache, getCachedAsync, setFirestoreCache } from "./aiPreloader.js";
@@ -307,7 +308,7 @@ export function AIInsights({ profile, sessions = [], calibration, cs, lang = "en
   const isAr = lang === "ar";
 
   // ── Derived session analytics ──────────────────────────────────
-  const allScores  = sessions.map(s => s.avg_score || 0).filter(Boolean);
+  const allScores  = sessions.filter(isScoredSession).map(s => s.avg_score);
   const avgScore   = avg(allScores);
   // avg([]) is 0, and "no sessions this week" was therefore indistinguishable
   // from "a literal 0/100 score". The earlier fix guarded trendPct but left the
@@ -324,7 +325,7 @@ export function AIInsights({ profile, sessions = [], calibration, cs, lang = "en
   const lastWeekAvg    = _wk.lastWeek.avg;
   const trendPct       = _wk.trendPct;
 
-  const last30Scores = sessions.slice(0, 30).map(s => s.avg_score || 0).filter(Boolean).reverse();
+  const last30Scores = sessions.filter(isScoredSession).slice(0, 30).map(s => s.avg_score).reverse();
 
   // ── Fatigue model: inverse of avg recent score, weighted by session count ──
   // Same missing-data issue as trendPct above: with no sessions this week,

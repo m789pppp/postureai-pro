@@ -223,6 +223,19 @@ const DAY = 864e5;
  * The screens themselves rendered an honest em-dash while the prompt beside
  * them asserted the zero.
  */
+/**
+ * A session counts toward averages, bands and trends only if it ran at least a
+ * minute and carries a real score. Shorter or score-0 sessions (dark room,
+ * nobody in frame, stopped at once) stay in history but are not averaged.
+ * Re-exported by lib/sessionStats.js, which every screen uses.
+ */
+export const MIN_SCORED_SECONDS = 60;
+export function isScoredSession(s) {
+  const sc = Number(s?.avg_score);
+  const dur = Number(s?.duration_s ?? s?.duration_sec ?? s?.duration ?? 0);
+  return Number.isFinite(sc) && sc > 0 && Number.isFinite(dur) && dur >= MIN_SCORED_SECONDS;
+}
+
 export function weekWindows(sessions, now = Date.now()) {
   const inWindow = (lo, hi) =>
     (sessions || []).filter((s) => {
@@ -231,7 +244,7 @@ export function weekWindows(sessions, now = Date.now()) {
     });
   const thisWeek = inWindow(0, 7 * DAY);
   const lastWeek = inWindow(7 * DAY, 14 * DAY);
-  const scoreOf = (arr) => arr.map((s) => s.avg_score).filter(Number.isFinite);
+  const scoreOf = (arr) => arr.filter(isScoredSession).map((s) => s.avg_score);
   const wAvg = r0(mean(scoreOf(thisWeek)));
   const lAvg = r0(mean(scoreOf(lastWeek)));
   return {
@@ -248,16 +261,17 @@ export function weekWindows(sessions, now = Date.now()) {
 /**
  * Lifetime session count, and whether it is exact.
  *
- * The session queries are `limit(50)`, so `sessions.length` saturates and every
- * screen that printed it as "Sessions: N total" told a 300-session user they
- * had 50. The profile doc carries the true count, maintained on every save.
- * When it is missing, `exact:false` says the array was truncated so callers can
- * render "50+" rather than a wrong total.
+ * The session list now holds every document for the user (firebase.js
+ * getUserSessions, capped at 2000), so its length is the true count. The
+ * profile's sessions_count drifted from it (128 stored vs 156 documents for one
+ * account), so it is only used while the list has not loaded yet, or when the
+ * list hit the cap.
  */
-export function lifetimeSessions(profile, sessions, queryLimit = 50) {
-  const n = profile?.sessions_count;
-  if (Number.isFinite(n)) return { count: n, exact: true };
+export function lifetimeSessions(profile, sessions, queryLimit = 2000) {
   const len = (sessions || []).length;
+  if (len > 0 && len < queryLimit) return { count: len, exact: true };
+  const n = profile?.sessions_count;
+  if (Number.isFinite(n) && n >= len) return { count: n, exact: true };
   return { count: len, exact: len < queryLimit };
 }
 

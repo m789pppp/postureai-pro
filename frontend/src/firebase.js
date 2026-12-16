@@ -678,41 +678,24 @@ export async function saveSession(uid, data) {
 // Firebase SDK — see the tests for why the created_at_ms fallback exists.
 const _bySessionTime = bySessionTimeDesc;
 
+// Every session document for this user, newest first.
+//
+// History, the dashboard, Details, Trend, Season, the reports and the PDFs all
+// read this list, and src/lib/sessionStats.js derives every count and average
+// from it. It used to be orderBy(created_at)+limit(50), which needs a composite
+// index that was never deployed to production, so every call fell back to an
+// UNORDERED limit(50): a user with 156 sessions saw an arbitrary 50, the newest
+// session could be missing, and each screen computed different numbers from it.
+// The query is now just uid==, which needs no composite index, and the sort is
+// done here. SESSION_FETCH_CAP only guards against a runaway account.
+export const SESSION_FETCH_CAP = 2000;
+const _userSessionsQuery = (uid) =>
+  query(collection(db,"sessions"), where("uid","==",uid), limit(SESSION_FETCH_CAP));
+const _toSessions = (docs) => docs.map(d=>({id:d.id,...d.data()})).sort(_bySessionTime);
+
 export async function getUserSessions(uid) {
-  // BUG FIX: this used to have no orderBy, with a comment saying "sort
-  // client-side instead" — but that doesn't work: limit(50) truncates to
-  // whatever arbitrary-order subset Firestore returns BEFORE any
-  // client-side sort runs, so sorting afterward can't recover the true
-  // most-recent-50 from an already-wrong subset. Needs the same composite
-  // index as onUserSessions() above — which was never declared, so this
-  // query threw and fell back to the un-ordered path on every call.
-  const q = query(
-    collection(db,"sessions"),
-    where("uid","==",uid),
-    orderBy("created_at","desc"),
-    limit(50)
-  );
-  try {
-    const snaps = await getDocs(q);
-    return snaps.docs
-      .map(d=>({id:d.id,...d.data()}))
-      .sort(_bySessionTime);
-  } catch (err) {
-    // failed-precondition = the uid+created_at composite index is missing
-    // or still building in this Firestore project. Rather than surface
-    // zero sessions (which looks exactly like data loss to the user),
-    // fall back to the un-ordered query and sort client-side — same
-    // correctness caveat as before this fix (limit(50) may not be the
-    // true most-recent-50 until the index finishes), but it's visibly
-    // better than an empty history.
-    if (err?.code === "failed-precondition") {
-      console.warn("[getUserSessions] composite index missing/building — falling back:", err.message);
-      const fq = query(collection(db,"sessions"), where("uid","==",uid), limit(50));
-      const snaps = await getDocs(fq);
-      return snaps.docs.map(d=>({id:d.id,...d.data()})).sort(_bySessionTime);
-    }
-    throw err;
-  }
+  const snaps = await getDocs(_userSessionsQuery(uid));
+  return _toSessions(snaps.docs);
 }
 
 export async function deleteSession(sessionId) {
@@ -743,49 +726,13 @@ export function onUserProfile(uid, callback, onError) {
 }
 
 export function onUserSessions(uid, callback, onError) {
-  // BUG FIX: this query had no orderBy, so Firestore's limit(50) returned
-  // an arbitrary/undefined-order subset of matching docs — not necessarily
-  // the 50 most recent sessions. Any user with more than 50 total sessions
-  // could have been looking at stale/old data across Session History,
-  // Season Progress, and dashboard stats instead of their recent activity.
-  // The composite index this needs (uid ASC + created_at DESC) did NOT exist:
-  // firestore.indexes.json declared indexes for symptom_logs, bookings,
-  // api_usage, api_keys, certificates, payments and roadmap_votes, and nothing
-  // at all for `sessions`. So this query threw failed-precondition on every
-  // call and the un-ordered fallback below was the ONLY path that ever ran —
-  // which is why a user past 50 sessions saw an arbitrary 50 of them and their
-  // dashboard stopped changing when they finished a session. The index is
-  // declared now; the fallback stays for the window while it builds.
-  const q = query(
-    collection(db,"sessions"),
-    where("uid","==",uid),
-    orderBy("created_at","desc"),
-    limit(50)
-  );
-  const sortSessions = docs => docs
-    .map(d=>({id:d.id,...d.data()}))
-    .sort((a,b)=>{
-      return _bySessionTime(a, b);
-    });
-  let fallbackUnsub = null;
-  const unsub = onSnapshot(q, snap => {
-    callback(sortSessions(snap.docs));
+  // Same query as getUserSessions(): all of the user's sessions, sorted here.
+  return onSnapshot(_userSessionsQuery(uid), snap => {
+    callback(_toSessions(snap.docs));
   }, err => {
     console.warn("onUserSessions error:", err.code);
-    // failed-precondition = composite index missing/still building. Don't
-    // just leave the caller's session list empty forever (that reads as
-    // "all my sessions disappeared") — fall back to an un-ordered live
-    // query, sorted client-side, until the index is in place.
-    if (err?.code === "failed-precondition" && !fallbackUnsub) {
-      console.warn("[onUserSessions] falling back to un-ordered live query while the index is missing/building");
-      const fq = query(collection(db,"sessions"), where("uid","==",uid), limit(50));
-      fallbackUnsub = onSnapshot(fq, snap => callback(sortSessions(snap.docs)),
-        fallbackErr => { console.error("[onUserSessions] fallback also failed:", fallbackErr.code); onError?.(fallbackErr); });
-      return; // don't call onError — fallback is handling it silently
-    }
     onError?.(err);
   });
-  return () => { unsub(); fallbackUnsub?.(); };
 }
 
 // ── Departments (isolated) ────────────────────────────────────────

@@ -2,6 +2,7 @@
  * Posmoz — HomePage v4
  * Complete rewrite: proper role separation, working tools, real data, tier gates
  */
+import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals } from "./lib/sessionStats.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { LegalFooter } from "./LegalCompliance.jsx";
 import { createPortal } from "react-dom";
@@ -94,7 +95,7 @@ function Ring({ score = 0, size = 100, cs, showValue = true }) {
   const r    = (size - 12) / 2;
   const circ = 2 * Math.PI * r;
   const pct  = Math.min(100, Math.max(0, score));
-  const col  = pct >= 80 ? "#10b981" : pct >= 60 ? "#f59e0b" : "#ef4444";
+  const col  = bandColor(pct);
   return (
     <svg width={size} height={size} style={{ transform:"rotate(-90deg)", flexShrink:0 }}>
       <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={cs.border} strokeWidth={6}/>
@@ -230,15 +231,16 @@ function WeekChart({ sessions, cs }) {
       const d=new Date(); d.setDate(d.getDate()-(6-i));
       const ds=d.toDateString();
       const ss=sessions.filter(s=>(s.created_at?.toDate?.()??new Date(s.created_at||0)).toDateString()===ds);
-      const avg=ss.length?Math.round(ss.reduce((a,s)=>a+(s.avg_score||0),0)/ss.length):0;
-      return { label:["Su","Mo","Tu","We","Th","Fr","Sa"][d.getDay()], score:avg, has:ss.length>0 };
+      const sc=ss.filter(isScoredSession);
+      const avg=sc.length?Math.round(sc.reduce((a,s)=>a+(s.avg_score||0),0)/sc.length):0;
+      return { label:["Su","Mo","Tu","We","Th","Fr","Sa"][d.getDay()], score:avg, has:sc.length>0 };
     });
   },[sessions]);
   return (
     <div style={{ display:"flex", gap:8, alignItems:"flex-end", height:56 }}>
       {days.map((d,i)=>{
         const h=d.has?Math.max(6,(d.score/100)*50):4;
-        const c=d.score>=80?"#10b981":d.score>=60?"#f59e0b":d.has?"#ef4444":cs.border;
+        const c=d.has?bandColor(d.score):cs.border;
         return (
           <div key={i} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:4 }}>
             <div style={{ width:"100%", height:h, borderRadius:4, background:c,
@@ -362,7 +364,8 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
       const d=new Date(); d.setDate(d.getDate()-(13-i));
       const ds=d.toDateString();
       const ss=userSessions.filter(s=>(s.created_at?.toDate?.()??new Date(s.created_at||0)).toDateString()===ds);
-      const avg=ss.length?Math.round(ss.reduce((a,s)=>a+(s.avg_score||0),0)/ss.length):null;
+      const sc=ss.filter(isScoredSession);
+      const avg=sc.length?Math.round(sc.reduce((a,s)=>a+(s.avg_score||0),0)/sc.length):null;
       return { label:["Su","Mo","Tu","We","Th","Fr","Sa"][d.getDay()], score:avg, count:ss.length };
     });
   },[userSessions]);
@@ -380,12 +383,12 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
 
   // Score distribution
   const dist = useMemo(()=>{
-    const ex=win14.filter(s=>(s.avg_score||0)>=80).length;
-    const gd=win14.filter(s=>(s.avg_score||0)>=60&&(s.avg_score||0)<80).length;
-    // Was `>0` — a session that scored exactly 0 (the worst possible score)
-    // fell out of all three buckets, so it silently vanished from the
-    // distribution chart entirely instead of counting as "Poor".
-    const pr=win14.filter(s=>(s.avg_score||0)>=0&&(s.avg_score||0)<60).length;
+    // Scored sessions only (a minute or longer with a real score), the same
+    // rule as every average in the app.
+    const w=win14.filter(isScoredSession);
+    const ex=w.filter(s=>s.avg_score>=70).length;
+    const gd=w.filter(s=>s.avg_score>=55&&s.avg_score<70).length;
+    const pr=w.filter(s=>s.avg_score<55).length;
     const total=ex+gd+pr||1;
     return { ex, gd, pr, total };
   },[win14]);
@@ -439,7 +442,7 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
             <div style={{ display:"flex", gap:4, alignItems:"flex-end", height:64 }}>
               {days14.map((d,i)=>{
                 const h = d.score ? Math.max(6,(d.score/maxBar)*60) : 3;
-                const col = !d.score?cs.border:d.score>=80?"#10b981":d.score>=60?"#f59e0b":"#ef4444";
+                const col = !d.score?cs.border:bandColor(d.score);
                 return (
                   <div key={i} style={{ flex:1, display:"flex", flexDirection:"column",
                     alignItems:"center", gap:4 }}>
@@ -467,9 +470,9 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
             </div>
             <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
               {[
-                { label:isAr?"ممتاز (80+)":"Excellent (80+)", val:dist.ex, col:"#10b981" },
-                { label:isAr?"جيد (60-79)":"Good (60-79)", val:dist.gd, col:"#f59e0b" },
-                { label:isAr?"ضعيف (<60)":"Poor (<60)", val:dist.pr, col:"#ef4444" },
+                { label:isAr?"جيد أو أعلى (70+)":"Good or better (70+)", val:dist.ex, col:"#10b981" },
+                { label:isAr?"مقبول (55-69)":"Fair (55-69)", val:dist.gd, col:"#f59e0b" },
+                { label:isAr?"أقل من 55":"Below 55", val:dist.pr, col:"#ef4444" },
               ].map((d,i)=>(
                 <div key={i} style={{ display:"flex", alignItems:"center", gap:5 }}>
                   <div style={{ width:8, height:8, borderRadius:2, background:d.col, flexShrink:0 }}/>
@@ -562,10 +565,13 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
   onDevPortal, onInsurance, calibData = null, goToBreak, onAllSessions }) {
   const [showSetupGuide, setShowSetupGuide] = useState(false);
 
-  const last   = userSessions[0]?.avg_score||0;
-  const avg    = profile?.avg_score || (userSessions.length ? Math.round(userSessions.reduce((a,s)=>a+(s.avg_score||0),0)/userSessions.length) : 0);
-  const month  = userSessions.filter(s=>{ const d=s.created_at?.toDate?.()??new Date(s.created_at||0); const n=new Date(); return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear(); }).length;
-  const streak = profile?.streak_days||0;
+  // Every number on this dashboard comes from lib/sessionStats.js, the same
+  // place Sessions, Details, the reports and the PDFs read from.
+  const stats  = useMemo(()=>computeSessionStats(userSessions),[userSessions]);
+  const last   = stats.last||0;
+  const avg    = stats.avg||0;
+  const month  = stats.monthCount;
+  const streak = stats.streak;
   const pro    = isPro(tier);
   const elite  = isElite(tier);
   const isFreeTier = !pro && !elite;
@@ -599,8 +605,8 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
   // first-ever real session, dismissed permanently via profile flag.
   const showTeaser = isFreeTier && userSessions.length===1 && !profile?.upgrade_teaser_seen && !teaserDismissed;
 
-  const grade = s => s>=80?(isAr?"ممتاز":"Excellent"):s>=60?(isAr?"جيد":"Good"):s>0?(isAr?"ضعيف":"Poor"):"—";
-  const gradeColor = s => s>=80?"#10b981":s>=60?"#f59e0b":"#ef4444";
+  const grade = s => s>0?bandLabel(s,isAr):"—";
+  const gradeColor = bandColor;
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
@@ -651,8 +657,9 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
               ? (isAr?"جاري تحميل بياناتك…":"Loading your data…")
               : userSessions.length===0
               ? (isAr?"ابدأ جلستك الأولى لتتبع وضعيتك":"Start your first session to track your posture")
-              : last>=80 ? (isAr?"وضعيتك ممتازة، كمّل كده":"Great posture, keep it up")
-              : last>=60 ? (isAr?"وضعيتك كويسة وبتتحسن":"Decent posture, and improving")
+              : last>=85 ? (isAr?"وضعيتك ممتازة، كمّل كده":"Great posture, keep it up")
+              : last>=70 ? (isAr?"وضعيتك كويسة":"Good posture")
+              : last>=55 ? (isAr?"وضعيتك مقبولة":"Fair posture")
               : (isAr?"وضعيتك محتاجة انتباه":"Your posture needs attention")}
           </div>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
@@ -704,7 +711,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
           it is waiting for, and while sessions are still loading it shows
           placeholders rather than zeros that will change under the reader. */}
       {(()=>{
-        const total = profile?.sessions_count || userSessions.length || 0;
+        const total = userSessions.length ? stats.count : (profile?.sessions_count || 0);
         if (sessionsLoading && !userSessions.length) return (
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(100px,1fr))", gap:10 }}>
             {[0,1,2,3].map(i=>(
@@ -789,7 +796,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
                     justifyContent:"center", fontSize:16, fontWeight:800, color:col }}>{sc||"—"}</div>
                   <div style={{ flex:1 }}>
                     <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
-                      {isAr?`جلسة #${s.session_number||(userSessions.length-i)}`:`Session #${s.session_number||(userSessions.length-i)}`}
+                      {isAr?`جلسة #${userSessions.length-i}`:`Session #${userSessions.length-i}`}
                     </div>
                     <div style={{ fontSize:12, color:cs.muted }}>
                       {d.toLocaleDateString(isAr?"ar-EG":"en-US",{weekday:"short",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
@@ -869,13 +876,14 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
 // EMPLOYEE DASHBOARD
 // ══════════════════════════════════════════════════════════════════
 function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage, startCamera, onCoach, addToast, tier, tab, setTab }) {
-  const last    = userSessions[0]?.avg_score || 0;
-  const avg     = profile?.avg_score || (userSessions.length ? Math.round(userSessions.reduce((a,s)=>a+(s.avg_score||0),0)/userSessions.length) : 0);
+  const stats   = useMemo(()=>computeSessionStats(userSessions),[userSessions]);
+  const last    = stats.last || 0;
+  const avg     = stats.avg || 0;
   // Whether there is anything to show at all, kept separate from the number
   // itself so an absence never renders as a measurement of zero.
   const hasScore = (profile?.sessions_count || 0) > 0 || userSessions.length > 0;
-  const streak  = profile?.streak_days || 0;
-  const gradeColor = s => s>=80?"#10b981":s>=60?"#f59e0b":"#ef4444";
+  const streak  = stats.streak;
+  const gradeColor = bandColor;
 
   // All hooks at top level — no conditional hook calls
   const [deptFilter, setDeptFilter] = useState("all");
@@ -1112,9 +1120,10 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
               {profile?.department&&<span style={{ color:"#60a5fa", fontWeight:500 }}>{profile.department} · </span>}
               {profile?.company||(isAr?"موظف":"Employee")}
             </div>
-            <div style={{ fontSize:12.5, color: last>=80?"#10b981":last>=60?"#f59e0b":"#8896ac", marginBottom:14, marginTop:4 }}>
-              {last>=80?(isAr?"وضعيتك ممتازة النهاردة":"Excellent posture today")
-              :last>=60?(isAr?"وضعيتك بتتحسن":"Your posture is improving")
+            <div style={{ fontSize:12.5, color: last>0?bandColor(last):"#8896ac", marginBottom:14, marginTop:4 }}>
+              {last>=85?(isAr?"وضعيتك ممتازة":"Excellent posture")
+              :last>=70?(isAr?"وضعيتك كويسة":"Good posture")
+              :last>=55?(isAr?"وضعيتك مقبولة":"Fair posture")
               :last>0?(isAr?"وضعيتك محتاجة اهتمام":"Your posture needs attention")
               :(isAr?"ابدأ أول جلسة النهاردة":"Start your first session today")}
             </div>
@@ -1164,7 +1173,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
         {[
           { label:isAr?"متوسطك":"Avg Score",  value:avg||"—",                                     color:"#3b82f6"  },
           { label:isAr?"السلسلة":"Streak",     value:streak||"—",                   color:"#10b981"  },
-          { label:isAr?"الجلسات":"Sessions",  value:profile?.sessions_count||userSessions.length||"—", color:"#a855f7" },
+          { label:isAr?"الجلسات":"Sessions",  value:stats.count||"—", color:"#a855f7" },
           { label:isAr?"آخر جلسة":"Last",     value:last||"—",                                    color:last?gradeColor(last):"#8896ac" },
         ].map(c=>(
           <div key={c.label} style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 14px", textAlign:"center" }}>
@@ -1223,17 +1232,17 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
                     justifyContent:"center", fontSize:15, fontWeight:800, color:col }}>{sc||"—"}</div>
                   <div style={{ flex:1 }}>
                     <div style={{ fontSize:12.5, fontWeight:600, color:cs.text }}>
-                      {isAr?`جلسة #${s.session_number||(userSessions.length-i)}`:`Session #${s.session_number||(userSessions.length-i)}`}
+                      {isAr?`جلسة #${userSessions.length-i}`:`Session #${userSessions.length-i}`}
                     </div>
                     <div style={{ fontSize:11, color:cs.muted }}>
                       {d.toLocaleDateString(isAr?"ar-EG":"en-US",{weekday:"short",month:"short",day:"numeric"})}
                       {dur&&<span> · {dur}</span>}
                     </div>
                   </div>
-                  <div style={{ fontSize:10, color:sc>=80?"#10b981":sc>=60?"#f59e0b":"#ef4444",
-                    fontWeight:600, background:sc>=80?"rgba(16,185,129,.1)":sc>=60?"rgba(245,158,11,.1)":"rgba(239,68,68,.1)",
+                  <div style={{ fontSize:10, color:bandColor(sc),
+                    fontWeight:600, background:sc>=70?"rgba(16,185,129,.1)":sc>=55?"rgba(245,158,11,.1)":"rgba(239,68,68,.1)",
                     padding:"3px 9px", borderRadius:99 }}>
-                    {sc>=80?(isAr?"ممتاز":"Excellent"):sc>=60?(isAr?"جيد":"Good"):(isAr?"تحسّن":"Improve")}
+                    {bandLabel(sc,isAr)}
                   </div>
                 </div>
               );
@@ -1310,7 +1319,7 @@ function DashHR({ profile, allUsers, cs, isAr, addToast, onBilling, onInvite,
   const healthy = users.filter(u=>(u.avg_score||0)>=80).length;
   const atRisk  = users.filter(u=>(u.avg_score||0)>0&&(u.avg_score||0)<50).length;
   const active  = users.filter(u=>u.last_session_at).length;
-  const gradeColor = s => s>=80?"#10b981":s>=60?"#f59e0b":s>0?"#ef4444":cs.muted;
+  const gradeColor = s => s>0?bandColor(s):cs.muted;
 
   // Was duplicated inline on the "🔔 Alerts" ToolBtn only — the risk-alert
   // banner's own "Send Alert" button just showed a canned success toast
@@ -1541,12 +1550,14 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
     action={isAr?"ابدأ جلسة":"Start Session"}
     onAction={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}/>;
 
-  const gradeColor = s => s>=80?"#10b981":s>=60?"#f59e0b":"#ef4444";
-  const grade = (s,ar) => s>=80?(ar?"ممتاز":"Excellent"):s>=60?(ar?"جيد":"Good"):(ar?"ضعيف":"Poor");
-  const totalSessions = profile?.sessions_count || userSessions.length;
-  const avgScore  = profile?.avg_score || Math.round(userSessions.reduce((a,s)=>a+(s.avg_score||0),0)/userSessions.length);
-  const bestScore = Math.max(...userSessions.map(s=>s.avg_score||0));
-  const totalMins = Math.round(userSessions.reduce((a,s)=>a+(s.duration_s||s.duration_sec||0),0)/60);
+  const gradeColor = bandColor;
+  const grade = (s,ar) => bandLabel(s,ar);
+  const stats     = computeSessionStats(userSessions);
+  const ordinals  = sessionOrdinals(userSessions);
+  const totalSessions = stats.count;
+  const avgScore  = stats.avg ?? "—";
+  const bestScore = stats.best ?? "—";
+  const totalMins = stats.totalMinutes;
   // True when the loaded list is the capped page rather than the full history,
   // so the three list-derived tiles below can say which window they cover.
   const isCapped  = totalSessions > userSessions.length;
@@ -1798,7 +1809,7 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
               {/* Info */}
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:13, fontWeight:600, color:cs.text, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                  {isAr ? `جلسة #${s.session_number||(totalSessions-i)}` : `Session #${s.session_number||(totalSessions-i)}`}
+                  {isAr ? `جلسة #${ordinals.get(s.id)??(totalSessions-i)}` : `Session #${ordinals.get(s.id)??(totalSessions-i)}`}
                   {s.mode && <span style={{ fontSize:10, color:cs.muted,
                     background:cs.inp, padding:"1px 7px", borderRadius:99 }}>
                     {s.mode}

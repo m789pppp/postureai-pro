@@ -27,7 +27,7 @@ const UI_TOKENS = {
   red:"#ef4444", redDim:"rgba(239,68,68,.08)",
   sky:"#38bdf8", purple:"#a78bfa",
 };
-const sc = v => v>=75?UI_TOKENS.green:v>=50?UI_TOKENS.amber:UI_TOKENS.red;
+const sc = v => v>=70?UI_TOKENS.green:v>=55?UI_TOKENS.amber:UI_TOKENS.red; // bands: lib/sessionStats.js
 
 // ─────────────────────────────────────────────────────────────────
 // GLOBAL STYLES (injected once)

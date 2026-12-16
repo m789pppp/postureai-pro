@@ -34,7 +34,7 @@ const eq = (name, got, want) =>
 
 const DAY = 864e5;
 const NOW = Date.UTC(2026, 0, 15);
-const sess = (o = {}) => ({ avg_score: 70, created_at: new Date(NOW - DAY), metrics: {}, ...o });
+const sess = (o = {}) => ({ avg_score: 70, duration_s: 300, created_at: new Date(NOW - DAY), metrics: {}, ...o });
 const m = (score, extra = {}) => ({ score, reliable: true, ...extra });
 
 console.log("\nmean / null discipline");
@@ -183,8 +183,9 @@ console.log("\nweek windows: absence is not a score of zero");
 
 console.log("\nlifetime totals vs the 50-row query cap");
 {
-  eq("profile count wins", lifetimeSessions({ sessions_count: 312 }, Array(50).fill(sess())), { count: 312, exact: true });
-  eq("a saturated array is flagged inexact", lifetimeSessions({}, Array(50).fill(sess())), { count: 50, exact: false });
+  eq("the loaded list wins over a drifted profile count", lifetimeSessions({ sessions_count: 128 }, Array(156).fill(sess())), { count: 156, exact: true });
+  eq("profile count while the list is still empty", lifetimeSessions({ sessions_count: 312 }, []), { count: 312, exact: true });
+  eq("a saturated array is flagged inexact", lifetimeSessions({}, Array(2000).fill(sess())), { count: 2000, exact: false });
   eq("a short array is exact", lifetimeSessions({}, [sess(), sess()]), { count: 2, exact: true });
   eq("zero sessions is exact", lifetimeSessions(null, []), { count: 0, exact: true });
 }

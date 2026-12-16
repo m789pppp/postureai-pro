@@ -1,3 +1,4 @@
+import { isScoredSession } from "./lib/sessionStats.js";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { geminiChat, friendlyError } from "./gemini.js";
 import { localChatStream, abortCurrentStream } from "./localAI.js";
@@ -487,7 +488,7 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
     // what a lifetime average does. Both figures are kept: `recent_avg` is
     // what the user is doing now and drives the pill, `avg_score` stays the
     // all-time figure the rest of the app uses.
-    const recent = (sessions||[]).slice(0, 7).map(x=>x.avg_score||0).filter(Boolean);
+    const recent = (sessions||[]).filter(isScoredSession).slice(0, 7).map(x=>x.avg_score);
     const recentAvg = avg(recent);
     const avgScore=profile?.avg_score||avg(scores);
 

@@ -4,6 +4,7 @@
  */
 import { useState, useEffect } from "react";
 import { getUserSessions, getReferralStats } from "./firebase.js";
+import { computeSessionStats, isScoredSession } from "./lib/sessionStats.js";
 import { COLORS as C, TYPE as TY, RADIUS as R, SPACE as SP,
          scoreColor, scoreGrade, GLOBAL_CSS } from "./DesignSystem.js";
 import { Skeleton, EmptyState, ProgressBar } from "./ui/index.jsx";
@@ -106,18 +107,20 @@ export function AnalyticsDashboard({ uid, profile, cs, lang="en", onBack, sessio
     return true;
   });
 
-  const avgScore  = filtered.length ? Math.round(filtered.reduce((a,s)=>a+(s.avg_score||0),0)/filtered.length) : 0;
-  const goodPct   = filtered.length ? Math.round(filtered.reduce((a,s)=>a+(s.good_pct||0),0)/filtered.length) : 0;
-  const totalMin  = Math.round(filtered.reduce((a,s)=>a+(s.duration_s||0),0)/60);
-  const scoreHist = filtered.slice(0,30).reverse().map(s=>s.avg_score||0);
-  const bestScore = filtered.length ? Math.max(...filtered.map(s=>s.avg_score||0)) : 0;
-  const streak    = profile?.streak_days || 0;
+  // Averages use only scored sessions (lib/sessionStats.js): at least a minute
+  // long and with a real score, the same rule as the dashboard and reports.
+  const scoredF   = filtered.filter(isScoredSession);
+  const fStats    = computeSessionStats(filtered);
+  const avgScore  = fStats.avg ?? 0;
+  const goodPct   = scoredF.length ? Math.round(scoredF.reduce((a,s)=>a+(s.good_pct||0),0)/scoredF.length) : 0;
+  const totalMin  = fStats.totalMinutes;
+  const scoreHist = scoredF.slice(0,30).reverse().map(s=>s.avg_score||0);
+  const bestScore = fStats.best ?? 0;
+  const streak    = computeSessionStats(sessions).streak;
 
-  const thisWeek  = filtered.filter(s=>(Date.now()-(s.created_at?.toDate?.()?.getTime()||0))<7*86400000);
-  const lastWeek  = filtered.filter(s=>{const a=Date.now()-(s.created_at?.toDate?.()?.getTime()||0);return a>=7*86400000&&a<14*86400000;});
-  const twAvg     = thisWeek.length  ? Math.round(thisWeek.reduce((a,s)=>a+(s.avg_score||0),0)/thisWeek.length) : 0;
-  const lwAvg     = lastWeek.length  ? Math.round(lastWeek.reduce((a,s)=>a+(s.avg_score||0),0)/lastWeek.length) : 0;
-  const delta     = twAvg - lwAvg;
+  const twAvg     = fStats.avg7 ?? 0;
+  const lwAvg     = fStats.avgPrev7 ?? 0;
+  const delta     = (fStats.avg7!=null && fStats.avgPrev7!=null) ? twAvg - lwAvg : 0;
 
   // ── Tab Content Renderer ──────────────────────────────────────────
   // Extracted from ternary chain to fix esbuild Arabic RTL parse error
@@ -184,7 +187,7 @@ export function AnalyticsDashboard({ uid, profile, cs, lang="en", onBack, sessio
               <KpiBox label={isAr?"أفضل جلسة":"Best Session"}
                 value={bestScore} color={TOKENS.green}/>
               <KpiBox label={isAr?"هذا الأسبوع":"This Week"}
-                value={thisWeek.length} color={TOKENS.blue}
+                value={fStats.n7} color={TOKENS.blue}
                 sub={`avg ${twAvg}/100`}/>
               <KpiBox label={isAr?"أيام متتالية":"Streak"}
                 value={streak} color={TOKENS.amber} icon="🔥"/>
@@ -193,8 +196,8 @@ export function AnalyticsDashboard({ uid, profile, cs, lang="en", onBack, sessio
             <Card title={isAr?"توزيع مؤشرات الصحة":"Health Score Distribution"}>
               <div style={{ display:"flex", gap:SP[3] }}>
                 {[["Excellent",85,100,TOKENS.green],["Good",70,85,TOKENS.blue],
-                  ["Fair",50,70,TOKENS.amber],["Poor",0,50,TOKENS.red]].map(([l,min,max,col])=>{
-                  const cnt  = filtered.filter(s=>s.avg_score>=min&&s.avg_score<max).length;
+                  ["Fair",55,70,TOKENS.amber],["Poor",0,55,TOKENS.red]].map(([l,min,max,col])=>{
+                  const cnt  = scoredF.filter(s=>s.avg_score>=min&&(s.avg_score<max||(max===100&&s.avg_score===100))).length;
                   const pct  = filtered.length?Math.round(cnt/filtered.length*100):0;
                   return (
                     <div key={l} style={{ flex:1, textAlign:"center" }}>

@@ -30,12 +30,13 @@ const DEMO_TOKENS = {
 };
 
 // Same cut-offs as gradeLabel, so a "Good" session is never drawn in amber.
-function gradeColor(s) { return s >= 70 ? DEMO_TOKENS.green : s >= 50 ? DEMO_TOKENS.amber : DEMO_TOKENS.red; }
+function gradeColor(s) { return s >= 70 ? DEMO_TOKENS.green : s >= 55 ? DEMO_TOKENS.amber : DEMO_TOKENS.red; }
 function gradeLabel(s, ar) {
   return s >= 85 ? (ar ? "ممتاز" : "Excellent")
        : s >= 70 ? (ar ? "جيد" : "Good")
-       : s >= 50 ? (ar ? "مقبول" : "Fair")
-       : (ar ? "ضعيف" : "Poor");
+       : s >= 55 ? (ar ? "مقبول" : "Fair")
+       : s >= 40 ? (ar ? "ضعيف" : "Poor")
+       : (ar ? "منخفض" : "Low");
 }
 
 // ── Persistent demo banner — shown on every demo screen ────────────

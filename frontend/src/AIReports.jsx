@@ -3,6 +3,7 @@
  * Automated summaries · PDF executive reports
  * Manager insights · Department comparisons
  */
+import { isScoredSession } from "./lib/sessionStats.js";
 import { useState, useEffect, useCallback } from "react";
 import {
   cervicalLoadKg, neckFlexionDeg, sessionFatigue,
@@ -79,7 +80,7 @@ function WeekSummaryCard({ sessions, isAr }) {
     // exercisePlanLib.js already uses for this).
     const wk = weekKey(d);
     if (!weeks[wk]) weeks[wk] = [];
-    weeks[wk].push(s.avg_score || 0);
+    if (isScoredSession(s)) weeks[wk].push(s.avg_score);
   });
   // weeks keys are inserted newest-first (sessions are newest-first) — take the
   // FIRST 6 (most recent), not the last 6 (which were the oldest weeks).
@@ -154,7 +155,7 @@ export function AIReports({ profile, sessions = [], allUsers = [], cs, lang = "e
     || !!profile?.company_id
     || profile?.acct_type === "company";
 
-  const allScores  = sessions.map(s => s.avg_score || 0).filter(Boolean);
+  const allScores  = sessions.filter(isScoredSession).map(s => s.avg_score);
   const avgScore   = avg(allScores);
   // avg([]) is 0, so a week with no sessions was passed to the clinical LLM as
   // a literal "Last week: 0/100" — a user who took a week off was described to

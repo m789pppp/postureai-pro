@@ -251,18 +251,20 @@ const PDF_FLAGS = {
 
 
 // ── Core helpers ───────────────────────────────────────────────────
-function _sc(s){ return s>=80?PDF_TOKENS.success:s>=60?PDF_TOKENS.warning:PDF_TOKENS.danger; }
+// Bands shared with the live score and the app (lib/sessionStats.js): 85/70/55/40.
+function _sc(s){ return s>=70?PDF_TOKENS.success:s>=55?PDF_TOKENS.warning:PDF_TOKENS.danger; }
 const _scoreColor = _sc; // alias used in Comparison + Longitudinal + Team PDFs
 function _scoreLabel(s,isAr){
-  if(s>=80) return isAr?"ممتاز":"Excellent";
-  if(s>=60) return isAr?"جيد":"Good";
-  if(s>=40) return isAr?"مقبول":"Fair";
-  return isAr?"يحتاج تحسين":"Needs Work";
+  if(s>=85) return isAr?"ممتاز":"Excellent";
+  if(s>=70) return isAr?"جيد":"Good";
+  if(s>=55) return isAr?"مقبول":"Fair";
+  if(s>=40) return isAr?"ضعيف":"Poor";
+  return isAr?"منخفض":"Low";
 }
 // Normalize tier string aliases (personal_elite→elite, b2b_growth→professional, etc.)
 const _t = t => (!t?"standard":t.includes("elite")||t==="enterprise"||t==="premium"?"elite":t.includes("pro")||t.includes("professional")||t==="growth"?"professional":t);
-function _scLt(s){ return s>=80?PDF_TOKENS.successLt:s>=60?PDF_TOKENS.warningLt:PDF_TOKENS.dangerLt; }
-function _sl(s,ar){ return s>=80?(ar?"ممتاز":"Excellent"):s>=60?(ar?"جيد":"Good"):(ar?"يحتاج تحسين":"Needs Work"); }
+function _scLt(s){ return s>=70?PDF_TOKENS.successLt:s>=55?PDF_TOKENS.warningLt:PDF_TOKENS.dangerLt; }
+function _sl(s,ar){ return _scoreLabel(s,ar); }
 // null = no reading. Made explicit at the primitives because there are five
 // separate zone renderers in this file and each one had its own `|| 0`, which
 // turns "we could not see your lower back" into "your lower back scored 0% —
@@ -736,8 +738,8 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   const tierLbl  = isElite?"ELITE":isPro?"PROFESSIONAL":"STARTER";
   const tierCol  = isElite?[34,197,94]:isPro?[139,92,246]:[99,102,241];
 
-  const gradeC   = avg>=80?[34,197,94]:avg>=60?[245,158,11]:[239,68,68];
-  const gradeL   = avg>=80?(isAr?"ممتاز":"Excellent"):avg>=60?(isAr?"جيد":"Good"):(isAr?"يحتاج تحسين":"Needs Work");
+  const gradeC   = avg>=70?[34,197,94]:avg>=55?[245,158,11]:[239,68,68];
+  const gradeL   = _scoreLabel(avg,isAr);
 
   const mEntries = Object.entries(metrics)
     .filter(([k])=>!k.startsWith("_")&&!META_METRIC_KEYS.has(k)&&metrics[k])

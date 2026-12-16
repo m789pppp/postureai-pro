@@ -1,3 +1,4 @@
+import { isScoredSession } from "./lib/sessionStats.js";
 import { useState, useEffect, useCallback } from "react";
 
 import { apiFetch } from "./services/api.js";
@@ -180,8 +181,9 @@ export function SeasonProgress({ sessions, cs, lang = "en", sessionsCapped = fal
     return d >= season.start && d <= season.end;
   });
   const seasonCount = seasonSessions.length;
-  const seasonAvg = seasonCount
-    ? Math.round(seasonSessions.reduce((a, s) => a + (s.avg_score || 0), 0) / seasonCount)
+  const seasonScored = seasonSessions.filter(isScoredSession);
+  const seasonAvg = seasonScored.length
+    ? Math.round(seasonScored.reduce((a, s) => a + (s.avg_score || 0), 0) / seasonScored.length)
     : 0;
 
   // `sessions` is the limit(50) query, not the user's history. Someone with 80
