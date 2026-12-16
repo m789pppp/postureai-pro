@@ -5,6 +5,7 @@
  */
 
 import { tierAtLeast } from "./tierQuality.js";
+import { isScoredSession } from "./sessionStats.js";
 import { ZONE_METRICS, NON_POSTURAL_METRICS } from "./clinicalMetrics.js";
 import { installArabicText } from "./arabicShaper.js";
 
@@ -184,6 +185,36 @@ function _icon(doc,type,cx,cy,col,s=3){
 }
 
 // ── Unified entry point (called from AIReports.jsx + App.jsx) ──────
+
+// AI text arrives as Markdown with curly quotes, dashes, bullets and now and
+// then an emoji. jsPDF's built-in Helvetica covers Latin-1 only: anything
+// outside it was drawn glyph by glyph with wide gaps ("letter-spaced") or as
+// garbage, which is what the AI Executive report looked like. This turns the
+// text into what the fonts can draw, keeping Arabic when the Arabic font is on.
+export function _pdfSafeText(s, keepArabic = false) {
+  let t = String(s || "");
+  t = t.replace(/\r/g, "")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
+    .replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|$)/g, "$1$2")
+    .replace(/`+/g, "")
+    .replace(/^\s*[-*•●▪◦]\s+/gm, "- ")
+    .replace(/[\u201C\u201D\u201E\u00AB\u00BB]/g, '"').replace(/[\u2018\u2019\u201A]/g, "'")
+    .replace(/[\u2013\u2014\u2212]/g, "-").replace(/\u2026/g, "...")
+    .replace(/[\u2022\u25CF\u25AA\u25E6]/g, "-")
+    .replace(/\u2192/g, "->").replace(/\u2190/g, "<-").replace(/\u2264/g, "<=").replace(/\u2265/g, ">=")
+    .replace(/\u00A0/g, " ").replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, "").replace(/\uFE0F/g, "");
+  // Emoji and other astral-plane symbols.
+  t = t.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "");
+  // Anything else the fonts cannot draw.
+  t = keepArabic
+    // eslint-disable-next-line no-control-regex
+    ? t.replace(/[^\u0000-\u00FF\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g, "")
+    // eslint-disable-next-line no-control-regex
+    : t.replace(/[^\u0000-\u00FF]/g, "");
+  return t.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export async function exportPDFReport({ type, sessions, session, profile, aiSummary, lang="en" }) {
   // Always use the most recent session (first in array = most recent from Firestore)
   const latestSession = session || sessions?.[0];
@@ -727,14 +758,16 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   const alerts   = session.alerts_count||0;
   const hist     = session.score_history||[];
   const metrics  = session.metrics||{};
-  const aiText   = session.ai_tip||session.ai_insight||session.claude_analysis||aiSummary||"";
+  const aiText   = _pdfSafeText(session.ai_tip||session.ai_insight||session.claude_analysis||aiSummary||"", isAr);
   const name     = profile?.name||user?.displayName||user?.email?.split("@")[0]||(isAr?"مستخدم":"User");
   const email    = user?.email||"";
   const company  = profile?.company_name||profile?.organization||"—";
   const dateStr  = _fmtDateLong(session.created_at||new Date(),isAr);
   const timeStr  = (() => { try { const d=session.created_at?.toDate?session.created_at.toDate():new Date(session.created_at||Date.now()); return d.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"}); } catch{return"—";} })();
   const dayStr   = (() => { try { const d=session.created_at?.toDate?session.created_at.toDate():new Date(session.created_at||Date.now()); return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"}); } catch{return dateStr;} })();
-  const realIdx  = (()=>{ if(sessionIndex)return sessionIndex; if(allSessions.length){const i=allSessions.findIndex(s=>(s.id||s.session_id)===(session.id||session.session_id));if(i>=0)return allSessions.length-i;} return 1; })();
+  // Position in the user's history (1 = first ever). A just-finished session
+  // that is not in the list yet is the next one, not "#1".
+  const realIdx  = (()=>{ if(sessionIndex)return sessionIndex; const _id=session.id||session.session_id; if(_id&&allSessions.length){const i=allSessions.findIndex(s=>s.id===_id||(s.session_id&&s.session_id===_id));if(i>=0)return allSessions.length-i;} return allSessions.length+1; })();
   const tierLbl  = isElite?"ELITE":isPro?"PROFESSIONAL":"STARTER";
   const tierCol  = isElite?[34,197,94]:isPro?[139,92,246]:[99,102,241];
 
@@ -742,9 +775,10 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   const gradeL   = _scoreLabel(avg,isAr);
 
   const mEntries = Object.entries(metrics)
-    .filter(([k])=>!k.startsWith("_")&&!META_METRIC_KEYS.has(k)&&metrics[k])
+    // A metric the engine could not measure is left out, not printed as 100.
+    .filter(([k])=>!k.startsWith("_")&&!META_METRIC_KEYS.has(k)&&metrics[k]&&_metricScore(metrics,k)!=null)
     .map(([k,v])=>{
-      const sc=typeof v==="number"?v:(v?.score??100);
+      const sc=_metricScore(metrics,k);
       const lbl=(isAr?METRIC_LABELS_AR[k]:METRIC_LABELS[k])||k.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
       const val=v?.value, unit=v?.unit==="depth"?"":(v?.unit||"");
       const pri=isAr?(sc<40?"أولوية عالية":sc<65?"أولوية متوسطة":"أولوية منخفضة"):(sc<40?"High Priority":sc<65?"Medium Priority":"Low Priority");
@@ -1187,7 +1221,13 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   sf(9,"bold"); tc(doc,...gradeC); doc.text(gradeL,cx2,cy2+r2+9,{align:"center"});
   // Trend vs previous session — a compact chip under the grade
   {
-    const _prev=(Array.isArray(allSessions)?allSessions:[]).find(s=>(s.id||s.session_id)!==(session.id||session.session_id)&&(s.avg_score||0)>0);
+    // The session before this one in time. allSessions is newest first, so it
+    // is the first scored session AFTER this one's position; it used to be the
+    // newest other session, which for an older report was a later session.
+    const _all=Array.isArray(allSessions)?allSessions:[];
+    const _sid=session.id||session.session_id;
+    const _at=_sid?_all.findIndex(s=>(s.id||s.session_id)===_sid||(s.session_id&&s.session_id===session.session_id)):-1;
+    const _prev=_all.slice(_at>=0?_at+1:0).find(s=>(s.id||s.session_id)!==_sid&&isScoredSession(s));
     if(_prev){
       const _d=avg-Math.round(_prev.avg_score||0);
       const _tc=_d>0?[34,197,94]:_d<0?[239,68,68]:[100,116,139];
@@ -1284,7 +1324,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   fc(doc,...BORDER);doc.setGState&&doc.setGState(new doc.GState({opacity:.4}));
   doc.rect(ml,H-9,cw,.3,"F");doc.setGState&&doc.setGState(new doc.GState({opacity:1}));
   sf(5.5,"normal");tc(doc,...TEXT3);
-  doc.text(isAr?"Posmoz · سري · ليس تشخيصاً طبياً":"Posmoz · Confidential · Not a medical diagnosis",ml,H-4.5);doc.text("1 / 2",W-mr,H-4.5,{align:"right"});
+  doc.text(isAr?"Posmoz · سري · ليس تشخيصاً طبياً":"Posmoz · Confidential · Not a medical diagnosis",ml,H-4.5); // page number added at the end for every page
 
   // PAGE 2 — full metrics + AI analysis
   doc.addPage(); fc(doc,...BG); doc.rect(0,0,W,H,"F");
@@ -1384,9 +1424,13 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
   // Full metrics (Elite only)
   if(mEntries.length>0){
     sf(7,"bold");tc(doc,...TEXT);doc.text(isAr?"جميع المقاييس":"ALL POSTURE METRICS",ml,y+5);y+=9;
+    // Rows shrink a little when that keeps them all on this page: one row
+    // used to spill over and leave a near-empty page.
+    const _room=H-18-y, _tight=mEntries.length*30>_room && mEntries.length*23<=_room;
+    const _mh=_tight?20:26, _gap=_tight?3:4;
     mEntries.forEach(({lbl,sc,val,unit,pri,priC},i)=>{
-      if(y>H-45){doc.addPage();fc(doc,...BG);doc.rect(0,0,W,H,"F");y=14;}
-      const mh=26;const iconC=sc<40?[239,68,68]:sc<65?[245,158,11]:[34,197,94];
+      if(y+_mh>H-18){doc.addPage();fc(doc,...BG);doc.rect(0,0,W,H,"F");y=14;}
+      const mh=_mh;const iconC=sc<40?[239,68,68]:sc<65?[245,158,11]:[34,197,94];
       dCard(ml,y,cw,mh,4);
       fc(doc,...iconC);doc.setGState&&doc.setGState(new doc.GState({opacity:.12}));
       rr(doc,ml+4,y+4,10,10,2,"F");doc.setGState&&doc.setGState(new doc.GState({opacity:1}));
@@ -1404,7 +1448,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
       fc(doc,...iconC);doc.setGState&&doc.setGState(new doc.GState({opacity:.12}));
       rr(doc,ml+cw-pw2-24,y+mh-10,pw2,7,2,"F");doc.setGState&&doc.setGState(new doc.GState({opacity:1}));
       sf(5.5,"bold");tc(doc,...iconC);doc.text(pri,ml+cw-pw2/2-24,y+mh-5,{align:"center"});
-      y+=mh+4;
+      y+=mh+_gap;
     });
     y+=4;
   }
@@ -1529,7 +1573,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
     sf(6.5,"bold"); tc(doc,..._wc); doc.text(isAr?"منطقة التركيز ذات الأولوية":"PRIORITY FOCUS ZONE",ml+9,ez+8);
     sf(11,"bold"); tc(doc,...TEXT); doc.text(`${isAr?_zoneInfo[_worstKey].ar[0]:_zoneInfo[_worstKey].en[0]} — ${_zPct(zonal,_worstKey,isAr)}`,ml+9,ez+18);
     sf(7.5,"normal"); tc(doc,...TEXT2);
-    doc.text(doc.splitTextToSize(isAr?"ابدأ التمارين التصحيحية من هذه المنطقة أولاً للحصول على أسرع تحسّن.":"Start corrective exercise here first for the fastest overall improvement.",cw-16)[0],ml+9,ez+26);
+    doc.text(doc.splitTextToSize(isAr?"ابدأ بالمنطقة دي الأول.":"Start with this area first for the fastest overall improvement.",cw-16)[0],ml+9,ez+26);
     ez += bnH2 + 10;
 
     // ── Zone Insights (clinical descriptions per region) ──
@@ -1569,22 +1613,26 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
         fixEn:"Stack ears over shoulders; tuck the chin slightly.", fixAr:"اجعل الأذن فوق الكتف؛ أدخل الذقن قليلاً." },
     ];
     ergo.forEach((e,i)=>{
-      const m=_mv(e.key), sc=Math.round(m.score??100), c=sc<40?[239,68,68]:sc<65?[245,158,11]:[34,197,94];
-      const pass=sc>=65, cy=ey+i*30, ch=26;
+      // Not measured stays "not measured" (grey, no number), never a 100.
+      const m=_mv(e.key), _ms=_metricScore(metrics,e.key), sc=_ms==null?null:Math.round(_ms);
+      const c=sc==null?[148,163,184]:sc<40?[239,68,68]:sc<65?[245,158,11]:[34,197,94];
+      const pass=sc!=null&&sc>=65, cy=ey+i*30, ch=26;
       dCard(ml,cy,cw,ch,4);
       fc(doc,...c); rr(doc,ml,cy,2.4,ch,1.2,"F");
       // status pill
-      const stl=pass?(isAr?"جيد":"Good"):(isAr?"يحتاج ضبط":"Adjust");
+      const stl=sc==null?(isAr?"غير مقاس":"Not measured"):pass?(isAr?"جيد":"Good"):(isAr?"يحتاج ضبط":"Adjust");
       const stw=doc.getTextWidth(stl)+10;
       fc(doc,...c); doc.setGState&&doc.setGState(new doc.GState({opacity:.14})); rr(doc,ml+8,cy+6,stw,7,2,"F"); doc.setGState&&doc.setGState(new doc.GState({opacity:1}));
       sf(6,"bold"); tc(doc,...c); doc.text(stl,ml+8+stw/2,cy+10.7,{align:"center"});
       // title + value — measure the title width at ITS font before switching
       sf(9.5,"bold"); tc(doc,...TEXT); const _et=isAr?e.ar:e.en; doc.text(_et,ml+8,cy+21);
       const _etw=doc.getTextWidth(_et);
-      if(m.value!==undefined&&m.value!==null){ sf(6.5,"normal"); tc(doc,...TEXT2); doc.text(`${Math.round(m.value*10)/10}${m.unit==="depth"?"":(m.unit||"")}`,ml+8+_etw+5,cy+21); }
+      if(sc!=null&&m.value!==undefined&&m.value!==null){ sf(6.5,"normal"); tc(doc,...TEXT2); doc.text(`${Math.round(m.value*10)/10}${m.unit==="depth"?"":(m.unit||"")}`,ml+8+_etw+5,cy+21); }
       // score number
-      sf(15,"bold"); tc(doc,...c); doc.text(String(sc),ml+cw*0.52,cy+15,{align:"right"});
-      sf(5,"normal"); tc(doc,...TEXT3); doc.text("/100",ml+cw*0.52+1,cy+15);
+      if(sc!=null){
+        sf(15,"bold"); tc(doc,...c); doc.text(String(sc),ml+cw*0.52,cy+15,{align:"right"});
+        sf(5,"normal"); tc(doc,...TEXT3); doc.text("/100",ml+cw*0.52+1,cy+15);
+      }
       // recommendation
       sf(6.3,"normal"); tc(doc,...TEXT2);
       const fx=doc.splitTextToSize(isAr?e.fixAr:e.fixEn,cw*0.42);
@@ -1824,10 +1872,10 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
     doc.addPage();
     doc.setFillColor(15,23,42); doc.rect(0,0,W,12,"F");
     doc.setFontSize(8); doc.setTextColor(148,163,184); doc.setFont("helvetica","normal");
-    doc.text("Posmoz Posture Health — Clinical Summary", ml, 8.5);
+    doc.text("Posmoz Posture Health — Summary", ml, 8.5);
     const _badgeColPg = tier==="elite" ? [180,141,60] : [14,165,233];
     doc.setFontSize(7.5); doc.setTextColor(..._badgeColPg); doc.setFont("helvetica","bold");
-    doc.text(tier==="elite"?"ELITE PHYSIOTHERAPIST REPORT":"PHYSIOTHERAPIST REPORT", W-mr, 8.5, {align:"right"});
+    doc.text("REPORT TO SHARE WITH YOUR PHYSIO", W-mr, 8.5, {align:"right"});
     return 22;
   };
 
@@ -1852,7 +1900,7 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   const goodPct = session.good_pct || 0;
   const metrics = session.metrics || {};
   const hist    = session.score_history || [];
-  const _rawName2 = profile?.name || user?.displayName || user?.email?.split("@")[0] || "Patient";
+  const _rawName2 = profile?.name || user?.displayName || user?.email?.split("@")[0] || "User";
   const name    = _rawName2.replace(/[\r\n]+/g,' ').replace(/\s{2,}/g,' ').trim();
   const email   = user?.email || "";
   const dob     = profile?.dob || "—";
@@ -1866,16 +1914,18 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   const realIndex = (() => {
     if (sessionIndex) return sessionIndex;
     if (allSessions.length) {
-      const idx = allSessions.findIndex(s=>(s.id||s.session_id)===(session.id||session.session_id));
+      const _id = session.id||session.session_id;
+      const idx = _id ? allSessions.findIndex(s=>s.id===_id||(s.session_id&&s.session_id===_id)) : -1;
       if (idx>=0) return allSessions.length - idx;
     }
-    return 1;
+    return allSessions.length + 1;
   })();
 
   const metricEntries = Object.entries(metrics)
-    .filter(([k])=>!k.startsWith("_") && !META_METRIC_KEYS.has(k) && metrics[k])
+    // Unmeasured metrics are left out rather than printed as 100/Excellent.
+    .filter(([k])=>!k.startsWith("_") && !META_METRIC_KEYS.has(k) && metrics[k] && _metricScore(metrics,k)!=null)
     .map(([k,v])=>{
-      const sc  = typeof v==="number" ? v : (v?.score ?? 100);
+      const sc  = _metricScore(metrics,k);
       // English labels — clinical report is rendered in helvetica which can't
       // shape Arabic (METRIC_LABELS now includes the engine's real keys, so
       // fhp_index → "Forward Head Posture" instead of "Fhp Index").
@@ -1901,14 +1951,14 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   doc.text("POSMOZ POSTURE HEALTH", ml, 16);
   doc.setFontSize(8.5); doc.setTextColor(148,163,184); doc.setFont("helvetica","normal");
   doc.text("AI-Assisted Workplace Ergonomics & Posture Assessment", ml, 23);
-  doc.text("For Clinical Review — Not for Diagnostic Purposes", ml, 29.5);
+  doc.text("Posture prevention report — not a medical assessment", ml, 29.5);
 
   // Document type badge — gold accent for Elite tier, cyan otherwise
   doc.setFillColor(..._badgeCol); doc.roundedRect(W-mr-42,10,42,14,2,2,"F");
   doc.setFontSize(8); doc.setTextColor(255,255,255); doc.setFont("helvetica","bold");
-  doc.text(_isElite?"ELITE CLINICAL":"CLINICAL SUMMARY", W-mr-21, 18.5, {align:"center"});
+  doc.text(_isElite?"ELITE SUMMARY":"SUMMARY", W-mr-21, 18.5, {align:"center"});
   doc.setFontSize(6.5); doc.setTextColor(255,255,255); doc.setFont("helvetica","normal");
-  doc.text("PHYSIOTHERAPIST REPORT", W-mr-21, 23.5, {align:"center"});
+  doc.text("FOR YOUR PHYSIO", W-mr-21, 23.5, {align:"center"});
 
   y=47;
 
@@ -1917,7 +1967,7 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   doc.setDrawColor(226,232,240); doc.setLineWidth(0.4); doc.roundedRect(ml,y,cw,32,3,3,"S"); doc.setLineWidth(0.3);
 
   doc.setFontSize(7.5); doc.setTextColor(100,116,139); doc.setFont("helvetica","bold");
-  doc.text("PATIENT INFORMATION", ml+4, y+7);
+  doc.text("USER INFORMATION", ml+4, y+7);
   doc.setFontSize(8.5); doc.setTextColor(15,23,42); doc.setFont("helvetica","normal");
   // Interleaved left/right so Math.floor(i/2) maps each pair to one row —
   // the old order was [left,left,right,right,...] which drew Email over
@@ -1926,7 +1976,7 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   // which cannot shape Arabic — so these labels stay English in every
   // language (Arabic here rendered as garbage like "þåþªþûþ•").
   [
-    [`Patient Name:`,       name,                           ml+4],
+    [`Name:`,       name,                           ml+4],
     [`Date of Assessment:`, dateStr,                        ml+cw/2+4],
     [`Email:`,              email,                          ml+4],
     [`Session Ref:`,        `#${realIndex}`,                ml+cw/2+4],
@@ -1952,7 +2002,7 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   y+=40;
 
   // ── Overall score clinical interpretation ─────────────────────
-  y=_clinSec(y+2,"Overall Posture Score","Session-level posture quality and clinical interpretation");
+  y=_clinSec(y+2,"Overall Posture Score","Session-level posture score (front-camera estimate)");
 
   doc.setFillColor(248,250,252); doc.roundedRect(ml,y,cw,36,3,3,"F");
   doc.setDrawColor(...gradeC); doc.setLineWidth(0.5); doc.roundedRect(ml,y,cw,36,3,3,"S"); doc.setLineWidth(0.3);
@@ -1995,7 +2045,7 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   }
 
   // ── KEY CLINICAL FINDINGS (fills the lower half of page 1) ─────
-  y=_clinSec(y,"Key Clinical Findings","The measurements furthest from the clinical norm this session");
+  y=_clinSec(y,"Main Findings","The readings furthest from good posture this session (front-camera estimates)");
   y+=2;
   const _findInterp={
     neck_lean:"Forward neck flexion increases cervical disc load and is a common driver of tension headache.",
@@ -2035,9 +2085,9 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   doc.addPage();
   doc.setFillColor(15,23,42); doc.rect(0,0,W,12,"F");
   doc.setFontSize(8); doc.setTextColor(148,163,184); doc.setFont("helvetica","normal");
-  doc.text("Posmoz Posture Health — Clinical Summary", ml, 8.5);
+  doc.text("Posmoz Posture Health — Summary", ml, 8.5);
   doc.setFontSize(7.5); doc.setTextColor(14,165,233); doc.setFont("helvetica","bold");
-  doc.text("PHYSIOTHERAPIST REPORT", W-mr, 8.5, {align:"right"});
+  doc.text("REPORT TO SHARE WITH YOUR PHYSIO", W-mr, 8.5, {align:"right"});
   y=22;
 
   y=_clinSec(y,"Spinal Zone Risk Assessment","Risk % derived computationally from posture metrics — not a medical diagnosis",[239,68,68]);
@@ -2107,9 +2157,9 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   doc.addPage();
   doc.setFillColor(15,23,42); doc.rect(0,0,W,12,"F");
   doc.setFontSize(8); doc.setTextColor(148,163,184); doc.setFont("helvetica","normal");
-  doc.text("Posmoz Posture Health — Clinical Summary", ml, 8.5);
+  doc.text("Posmoz Posture Health — Summary", ml, 8.5);
   doc.setFontSize(7.5); doc.setTextColor(14,165,233); doc.setFont("helvetica","bold");
-  doc.text("PHYSIOTHERAPIST REPORT", W-mr, 8.5, {align:"right"});
+  doc.text("REPORT TO SHARE WITH YOUR PHYSIO", W-mr, 8.5, {align:"right"});
   y=22;
 
   // ── Body Outline Diagram — zonal risk visualization ───────────
@@ -2162,7 +2212,7 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
 
   // ── Exercise Prescription ──────────────────────────────────────
   if(y>H-80){y=_clinPage();}
-  y=_clinSec(y,"Exercise Prescription","Evidence-based exercises targeting the highest-risk zones",[34,197,94]);
+  y=_clinSec(y,"Suggested Movements","Simple movements for the areas that scored lowest; not a treatment plan",[34,197,94]);
 
   const EXERCISES = {
     cervical:[
@@ -2191,7 +2241,7 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
     const col = _zColor(zonal,zk);
     doc.setFillColor(...col); doc.roundedRect(ml,y,cw,9,2,2,"F");
     doc.setFontSize(9); doc.setTextColor(255,255,255); doc.setFont("helvetica","bold");
-    doc.text(`${zk.charAt(0).toUpperCase()+zk.slice(1)} Zone Exercises (Risk: ${_zLabel(zonal,zk,false)} ${_zPct(zonal,zk,false)})`,ml+4,y+6.5); y+=13;
+    doc.text(`${zk.charAt(0).toUpperCase()+zk.slice(1)} zone movements (${_zLabel(zonal,zk,false)} ${_zPct(zonal,zk,false)})`,ml+4,y+6.5); y+=13;
     for(const ex of EXERCISES[zk].slice(0,2)){
       if(y>H-24){y=_clinPage();}
       doc.setFontSize(7.5); doc.setFont("helvetica","normal");
@@ -2199,7 +2249,7 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
       const cardH = descLines.length>1 ? 21 : 16;
       doc.setFillColor(248,250,252); doc.roundedRect(ml,y,cw,cardH,2,2,"F");
       doc.setFontSize(8.5); doc.setTextColor(15,23,42); doc.setFont("helvetica","bold");
-      doc.text(`${ex.name} — ${ex.sets}`, ml+4, y+7);
+      doc.text(ex.name, ml+4, y+7);
       doc.setFontSize(7.5); doc.setTextColor(71,85,105); doc.setFont("helvetica","normal");
       descLines.forEach((l,i)=>doc.text(l, ml+4, y+13+(i*4.5)));
       y+=cardH+3;
@@ -2239,41 +2289,15 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
 
   y+=10;
 
-  // ── Industry Benchmark Comparison ─────────────────────────────
-  // Reference cohort figures — aggregated/estimated ranges, not a
-  // live population statistic. Relabel once real anonymized cohort
-  // volume backs these numbers.
-  if(y>H-90){y=_clinPage();}
-  y=_clinSec(y,"Industry Benchmark Comparison","This session's scores against reference cohort averages",[168,85,247]);
-  y+=1;
+  // The "Industry Benchmark Comparison" (office workers 61, remote 57, top 10%
+  // 88) was removed: those numbers were typed in, not measured on any cohort.
 
-  const CLINICAL_BENCHMARKS = [
-    { label:"This Session",              value:avg,               isUser:true },
-    { label:"Office Workers (avg.)",     value:61,                isUser:false },
-    { label:"Remote/Hybrid Workers (avg.)", value:57,             isUser:false },
-    { label:"Top 10% Posmoz Users",      value:88,                isUser:false },
-  ];
-  const bLabelW = cw*0.42, bBarX = ml+bLabelW, bBarW = cw-bLabelW-16;
-  CLINICAL_BENCHMARKS.forEach(({label,value,isUser})=>{
-    const rc = isUser ? gradeC : [100,116,139];
-    doc.setFontSize(8); doc.setFont("helvetica", isUser?"bold":"normal"); doc.setTextColor(...(isUser?gradeC:[15,23,42]));
-    doc.text(label, ml, y+5.5);
-    doc.setFillColor(226,232,240); doc.roundedRect(bBarX,y+1.5,bBarW,4.6,1.2,1.2,"F");
-    const fillW = Math.max(2, bBarW*(Math.max(0,Math.min(100,value))/100));
-    doc.setFillColor(...rc); doc.roundedRect(bBarX,y+1.5,fillW,4.6,1.2,1.2,"F");
-    doc.setFontSize(7.5); doc.setFont("helvetica","bold"); doc.setTextColor(15,23,42);
-    doc.text(String(Math.round(value)), bBarX+bBarW+3, y+5.2);
-    y+=9.5;
-  });
-  doc.setFontSize(6.5); doc.setTextColor(148,163,184); doc.setFont("helvetica","italic");
-  doc.text("Benchmark figures are reference cohort estimates and may vary with sample size and role.", ml, y+3);
-  y+=12;
 
   // Clinical recommendations — keep all four notes together on one page
   // (they used to split 2/2 across a page break, leaving the next page
   // almost empty). ~135mm covers the section header + four 26mm cards.
   if(y>H-135){y=_clinPage();}
-  y=_clinSec(y,"Clinical Notes & Recommendations","Suggested focus areas — please apply clinical judgment",[99,102,241]);
+  y=_clinSec(y,"Notes & Suggestions","Areas to focus on, from this session",[99,102,241]);
 
   // The narrative compared and interpolated zone numbers directly. With a zone
   // that has no reading those comparisons are all false and the template
@@ -2291,9 +2315,9 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
 
   const clinicalRecos = [
   (avg < 60
-    ? `Overall posture score of ${avg}/100 indicates significant postural deviation across the planes that were measured.${_worstZone?` ${_worstZone[0]} zone is the largest measured contributor at ${_worstZone[1]}%.`:""} Full clinical assessment with manual palpation recommended.`
+    ? `Overall posture score of ${avg}/100 indicates significant postural deviation across the planes that were measured.${_worstZone?` ${_worstZone[0]} zone is the largest measured contributor at ${_worstZone[1]}%.`:""} If you have pain, a physiotherapist can assess it properly.`
     : avg < 80
-    ? `Moderate postural deviations identified (score: ${avg}/100).${_measured.filter(([,v])=>v>45).map(([n,v])=>` ${n} risk at ${v}% requires targeted intervention.`).join("")} Targeted corrective exercise programming is likely to yield measurable improvement within 4-6 weeks.`
+    ? `Moderate postural deviations identified (score: ${avg}/100).${_measured.filter(([,v])=>v>45).map(([n,v])=>` ${n} risk at ${v}% is worth attention.`).join("")} Setup changes and regular breaks are the first things to try.`
     : `Posture quality is broadly good during monitored sessions (${avg}/100, ${goodPct}% good posture). Reinforce current ergonomic patterns.${_worstZone?` ${_worstZone[0]} zone carries the highest measured risk at ${_worstZone[1]}%.`:""}`) + _covNote,
   _zc === null
     ? `Cervical zone was not measured in this session; no neck or head-position finding is available.`
@@ -2321,9 +2345,9 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   y=_clinSec(y,"Recommended Ergonomic Adjustments","Actionable workstation changes, prioritised for this user");
   y+=2;
   const _adj=[
-    ["Raise monitor to eye level","Top of the screen at or just below eye height — use a stand or riser.",(metrics.monitor_height?.score??100)<65],
-    ["Set viewing distance to 50–70cm","About an arm's length; enlarge on-screen text rather than leaning in.",(metrics.screen_distance?.score??100)<65],
-    ["Support elbows at 90–110°","Adjust chair and armrests so forearms rest level with the desk.",(metrics.elbow_angle?.score??100)<65],
+    ["Raise monitor to eye level","Top of the screen at or just below eye height — use a stand or riser.",(_metricScore(metrics,"monitor_height")??100)<65],
+    ["Set viewing distance to 50–70cm","About an arm's length; enlarge on-screen text rather than leaning in.",(_metricScore(metrics,"screen_distance")??100)<65],
+    ["Support elbows at 90–110°","Adjust chair and armrests so forearms rest level with the desk.",(_metricScore(metrics,"elbow_angle")??100)<65],
     ["Engage lumbar support","Sit fully back; use the chair's lumbar support or a cushion.",(_zNum(zonal,"lumbar")??0)>=40],
     ["Micro-break every 30 minutes","Stand, reset posture, and look 6m away for 20 seconds.",true],
   ];
@@ -2343,12 +2367,12 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   // Keep the follow-up timeline together with the disclaimer + signature
   // block that follows it (~135mm) so they land on the same page.
   if(y>H-140){y=_clinPage();}
-  y=_clinSec(y,"Follow-up & Monitoring Plan","Recommended re-assessment schedule");
+  y=_clinSec(y,"When to Check Again","A simple schedule to see whether the changes help");
   y+=3;
   const _fu=[
-    ["2 weeks","Re-scan after applying the adjustments above; expect early symptom relief.",[14,165,233]],
-    ["6 weeks","Progress review — corrective exercises should yield measurable metric gains.",[245,158,11]],
-    ["12 weeks","Full re-assessment; consolidate gains and update the exercise programme.",[34,197,94]],
+    ["2 weeks","Run a few sessions after the adjustments above and compare on the same setup.",[14,165,233]],
+    ["6 weeks","Look at the trend; the Side check gives an accurate neck measurement to compare.",[245,158,11]],
+    ["12 weeks","Review with a physiotherapist if any pain or stiffness remains.",[34,197,94]],
   ];
   _fu.forEach(([w,d,c],i)=>{
     const fy=y+i*16;
@@ -2363,20 +2387,23 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
   // ── Disclaimer + Signature block ─────────────────────────────
   y+=2;
   if(y>H-50){y=_clinPage();}
-  doc.setFillColor(254,243,199); doc.roundedRect(ml,y,cw,20,2,2,"F");
-  doc.setFontSize(7.5); doc.setTextColor(146,64,14); doc.setFont("helvetica","bold");
-  doc.text("IMPORTANT DISCLAIMER", ml+4, y+7);
-  doc.setFont("helvetica","normal"); doc.setTextColor(120,53,15);
-  const disc="This report is generated by an AI-based postural monitoring system and is intended to supplement, not replace, professional clinical assessment. Findings should be interpreted alongside a full physical examination by a qualified physiotherapist or medical professional.";
+  // Box height follows the text: a fixed 20 mm box cut the last line off.
+  doc.setFontSize(7.5); doc.setFont("helvetica","normal");
+  const disc="Posmoz is a posture prevention tool. The front-camera numbers in this report are estimates, not measurements, and this is not a medical assessment. If you have pain, numbness or weakness, see a physiotherapist or doctor.";
   const discLines=doc.splitTextToSize(disc,cw-8);
+  const discH=12+discLines.length*4.5;
+  doc.setFillColor(254,243,199); doc.roundedRect(ml,y,cw,discH,2,2,"F");
+  doc.setTextColor(146,64,14); doc.setFont("helvetica","bold");
+  doc.text("PLEASE NOTE", ml+4, y+7);
+  doc.setFont("helvetica","normal"); doc.setTextColor(120,53,15);
   discLines.forEach((l,i)=>doc.text(l,ml+4,y+13+(i*4.5)));
-  y+=26;
+  y+=discH+6;
 
   // Signature block
   y+=8;
   doc.setFillColor(248,250,252); doc.roundedRect(ml,y,cw,28,3,3,"F");
   doc.setFontSize(8); doc.setTextColor(15,23,42); doc.setFont("helvetica","bold");
-  doc.text("Reviewing Clinician:", ml+4, y+8);
+  doc.text("Physiotherapist notes (optional):", ml+4, y+8);
   doc.text("Signature:", ml+cw/2+4, y+8);
   doc.setDrawColor(100,116,139); doc.setLineWidth(0.3);
   doc.line(ml+4, y+18, ml+cw/2-4, y+18);
@@ -2406,7 +2433,10 @@ export async function generateClinicalPDF({ session, profile, user, lang="en", s
 // PHASE 2 — FEATURE 1: Comparison PDF (session vs session)
 // Shows delta between two sessions: scores, metrics, zones, AI narrative
 // ═══════════════════════════════════════════════════════════════════
-export async function generateComparisonPDF({ session1, session2, sessions=[], profile, user, lang="en", allSessions=[], aiSummary="" }) {
+export async function generateComparisonPDF({ session1, session2, sessions=[], profile, user, lang="en", allSessions: _allIn=[], aiSummary="" }) {
+  // App.jsx passes the history as `sessions`; without this the numbers fell
+  // back to #1 and #2 whatever the sessions were.
+  const allSessions = _allIn.length ? _allIn : sessions;
   // Support both old API (session1,session2) and new API (sessions array)
   if (!session1 && sessions.length >= 2) { session1 = sessions[0]; session2 = sessions[1]; }
   if (!session1 || !session2) {
@@ -3096,6 +3126,7 @@ export async function generateTeamPDF({ users=[], company="", dateRange=30, prof
 
 
 export async function generateLongitudinalPDF({ sessions=[], profile, user, lang="en", aiSummary="", reportKind="longitudinal" }) {
+  aiSummary = _pdfSafeText(aiSummary, lang === "ar");
   if (sessions.length === 0) throw new Error(lang==="ar" ? "لا توجد جلسات لإنشاء التقرير الطولي." : "No sessions available to generate a longitudinal report.");
   const { jsPDF } = await import("jspdf");
   if (sessions.length < 2) { console.warn("[PDF] Need more sessions for longitudinal"); }
@@ -3295,10 +3326,12 @@ export async function generateLongitudinalPDF({ sessions=[], profile, user, lang
       y += lines.length*4.5 + 4;
     });
     y += 8;
-    doc.addPage(); _hdr(doc, W, ml, mr, isAr?"التفاصيل الكاملة":"Full Detail", isAr); y = 22;
+    // The detail continues on this page when there is room: a forced new page
+    // here left the executive summary page two-thirds empty.
+    if (y > H - 90) { doc.addPage(); _hdr(doc, W, ml, mr, isAr?"التفاصيل الكاملة":"Full Detail", isAr); y = 22; }
     font(doc,9,"normal",isAr&&_cairoLoaded); tc(doc,...PDF_TOKENS.muted);
-    doc.text(isAr?"الصفحات التالية فيها نفس التحليل التفصيلي متاح في التقرير الطولي":"The following pages carry the same detailed analysis available in the Longitudinal report", ml, y);
-    y += 14;
+    doc.text(isAr?"التفاصيل":"Detail", ml, y);
+    y += 8;
   }
 
 
@@ -3396,6 +3429,9 @@ export async function generateLongitudinalPDF({ sessions=[], profile, user, lang
   y+=th+12;
 
   // ── BEST / WORST SESSION CARDS (share the trajectory page) ──
+  // Keep the header and both cards together (~100 mm); otherwise the second
+  // card went alone onto an otherwise empty page.
+  if(y>H-100){doc.addPage();_hdr(doc,W,ml,mr,isAr?"أفضل وأسوأ":"Best & Worst",isAr);y=22;}
   _sh(doc,ml,y,isAr?"أفضل وأسوأ جلسة":"Best & Worst Sessions","",PDF_TOKENS.success,isAr);
   y+=14;
   [[isAr?"الجلسة الأفضل":"Best Session",best,PDF_TOKENS.success],
@@ -3571,7 +3607,7 @@ const narrative=[
 
   // 8-week programme
   if(y>H-100){doc.addPage();_hdr(doc,W,ml,mr,isAr?"الخطة":"Programme",isAr);y=22;}
-  _sh(doc,ml,y,isAr?"برنامج التحسين — 8 أسابيع":"8-Week Improvement Programme",isAr?"خطة مخصصة لنتائجك":"Personalised to your results",PDF_TOKENS.success,isAr);
+  _sh(doc,ml,y,isAr?"روتين مقترح — 8 أسابيع":"Suggested 8-week routine",isAr?"اقتراحات عامة، مش خطة علاج":"General suggestions, not a treatment plan",PDF_TOKENS.success,isAr);
   y+=16;
 
   const highestRiskZone = avgZonal.cervical >= avgZonal.thoracic && avgZonal.cervical >= avgZonal.lumbar ? "cervical" : avgZonal.thoracic >= avgZonal.lumbar ? "thoracic" : "lumbar";
@@ -4205,14 +4241,19 @@ async function _dnaAINarrative(A, bench, isAr) {
       `Posture tracking data, last ${A.daySpan} days: ${A.sessionCount} sessions, ${Math.round(A.totalMinutes)} total minutes, overall avg score ${Math.round(A.overallAvg)}/100.`,
       `Computed pattern classification: ${A.profileType} (behavioral = gets worse the longer a session runs, points to fatigue/habit; structural = stays consistent regardless of session length, points to a fixed factor; mixed = not enough signal to tell).`,
       `Top 3 recurring low-scoring areas:\n${topLines}`,
-      `Profession benchmark ("${isAr ? bench.ar : bench.en}"): typical healthy range ${bench.typical_range[0]}-${bench.typical_range[1]}/100.`,
       `Write a 120-180 word expert narrative for the "AI Expert Analysis" section of this person's Posture DNA report. Reference the specific numbers above — do not write generic advice that could apply to anyone. Explain what this pattern most likely means for THIS person specifically, then give exactly 2 concrete next steps tailored to their #1 concern above. Do not add medical-disclaimer language — that already appears elsewhere on the report. Confident, warm, expert clinical tone, no bullet points, no markdown.`,
     ].join("\n\n");
 
     const systemPrompt = "You are Posmoz Coach, an AI posture coach (not a physiotherapist or clinician, and never say you are), writing the analysis section of a premium posture report for a paying Elite-tier user. Be precise and specific to the numbers given.";
 
-    const text = await backendAnalysisOnly(prompt, systemPrompt, 500);
-    return (text || "").trim();
+    // At most 12 s: the AI pool can take 26 s, and a report that waits that
+    // long reads as a button that did nothing. Without the narrative the
+    // report says so and still downloads.
+    const text = await Promise.race([
+      backendAnalysisOnly(prompt, systemPrompt, 500),
+      new Promise((res) => setTimeout(() => res(""), 12000)),
+    ]);
+    return _pdfSafeText(text || "", isAr);
   } catch {
     return "";
   }
@@ -4324,26 +4365,9 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
   });
   y += 8;
 
-  // ── Profession benchmark ──────────────────────────────────────
-  sf(13, "bold"); tc(doc, ...PDF_TOKENS.ink);
-  doc.text(isAr ? "مقارنة بمعايير المهنة" : "Profession benchmark", ml, y); y += 4;
-  sf(7, "normal"); tc(doc, ...PDF_TOKENS.muted);
-  const benchNote = isAr
-    ? `مدى مرجعي عام لمهنة "${bench.ar}" من إرشادات صحة مهنية منشورة — مش مقارنة ببيانات مستخدمين حقيقيين`
-    : `General reference range for "${bench.en}" from published occupational-health guidance — not a comparison to real Posmoz users`;
-  doc.text(benchNote, ml, y, { maxWidth: cw }); y += 12;
-
-  const [lo, hi] = bench.typical_range;
-  const barX = ml, barW = cw, barY = y, barH = 10;
-  fc(doc, ...PDF_TOKENS.borderSoft); rr(doc, barX, barY, barW, barH, 2, "F");
-  const loX = barX + (lo / 100) * barW, hiX = barX + (hi / 100) * barW;
-  fc(doc, ...PDF_TOKENS.primaryLt); doc.rect(loX, barY, hiX - loX, barH, "F");
-  const userX = barX + (Math.min(100, Math.max(0, A.overallAvg || 0)) / 100) * barW;
-  fc(doc, ...PDF_TOKENS.primaryDk); doc.circle(userX, barY + barH / 2, 2.2, "F");
-  sf(6, "normal"); tc(doc, ...PDF_TOKENS.muted);
-  doc.text("0", barX, barY + barH + 5); doc.text("100", barX + barW, barY + barH + 5, { align: "right" });
-  doc.text(isAr ? "المدى المرجعي المعتاد" : "typical reference range", barX + (loX + hiX) / 2 - barX, barY + barH + 5, { align: "center" });
-  y += 22;
+  // The "profession benchmark" bar that stood here was removed: its ranges
+  // were written into this file, not taken from any published source, and
+  // Posmoz scores are not a scale any guidance publishes ranges for.
 
   footer();
 
