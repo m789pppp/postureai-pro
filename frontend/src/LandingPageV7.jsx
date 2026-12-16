@@ -1616,7 +1616,7 @@ function SessionJourney({ lang }) {
     { mock:true, t: ar ? "ترى موضع رأسك بالدرجات" : "See where your head is, in degrees",
       d: ar ? "تنبيه هادئ عندما يبقى رأسك مائلًا لفترة، وليس مع كل حركة." : "A quiet nudge when your head stays down for a while, not on every movement." },
     { fig:"scap_squeeze", t: ar ? "استراحة مبنية على ما تم قياسه" : "A break built from what was measured",
-      d: ar ? "٣ دقائق من الحركات للمشكلة التي ظهرت في جلستك." : "Three minutes of movements for what your session showed." },
+      d: ar ? "دقائق قليلة من الحركات للمشكلة التي ظهرت في جلستك." : "A few minutes of movements for what your session showed." },
   ];
   return (
     <section className="lp-section" style={{ background:LPV7_TOKENS.bg }}>
