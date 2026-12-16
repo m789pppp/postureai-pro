@@ -2173,6 +2173,7 @@ export default function App(){
   // checks (SessionEntry.jsx). The main analysis loop only runs once a session
   // has started, so without this the checks had nothing to read and never passed.
   const[previewFrame,setPreviewFrame]=useState(null);
+  const[leaveAsk,setLeaveAsk]=useState(false);
   const[countdownN,setCountdownN]=useState(3);
   const countdownIvRef=useRef(null);
   // Bridges the gap between the 3-2-1 countdown finishing (previewPhase→null)
@@ -5452,20 +5453,16 @@ export default function App(){
   // click away, given it's the very first button in the top-left corner.
   // Paused/idle sessions skip the confirm since the user already
   // deliberately stepped away.
-  function backFromLive(){
-    if(camActive && !isPaused){
-      const ok=window.confirm(isAr
-        ?"الجلسة شغالة دلوقتي. تأكيد الرجوع هيوقف الجلسة ويحفظها. متأكد؟"
-        :"Your session is currently running. Going back will stop and save it. Continue?");
-      if(!ok) return;
-    }
+  // The question is asked on the video (leaveAsk), not with window.confirm():
+  // the browser dialog blocked the page and read as an error.
+  function backFromLive(force){
+    if(!force && camActive && !isPaused){ setLeaveAsk(true); return; }
+    setLeaveAsk(false);
     const hadSession = camActive;
     stopCamera();
     setCamActive(false);
-    if(hadSession){
-      setSessionResult(null);
-      addToast(isAr?"اتحفظت الجلسة":"Session saved","success");
-    }
+    // stopCamera() already says whether the session was saved (or why not).
+    if(hadSession) setSessionResult(null);
     // Play the exit fade before actually changing the page so the
     // transition feels intentional rather than an instant blank-swap.
     navigateFromLive("home");
@@ -7126,7 +7123,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       }}>
         <LiveHeader
           isAr={isAr} cs={cs} darkMode={darkMode}
-          onBack={backFromLive}
+          onBack={()=>backFromLive()}
           onToggleDark={()=>setDarkMode(!darkMode)}
           onToggleLang={()=>setLang(lang==="en"?"ar":"en")}
           mpStatus={mpStatus}
@@ -7559,6 +7556,317 @@ async function downloadPDF(sessionOverride, isClinical=false){
         <div style={{padding:"10px 14px",borderBottom:`1px solid ${cs.border}`}}>
           <div style={abox(alertMsg.type)}>{alertMsg.text}</div>
         </div>
+        )}
+
+        {analysis && score > 0 && camActive && !previewPhase && (
+          <div style={{
+            // Mirrors the persistent distance chip above (which correctly
+            // flips left:isAr?"auto":8 / right:isAr?8:"auto"). This panel
+            // was hardcoded right:10 in both languages — in Arabic that put
+            // it in the exact same top-right corner as the now-mirrored
+            // chip, overlapping its own "ERGONOMIC SCORE" header.
+            // Moved off the video into this column: over the video it covered
+            // the face and shoulders the person was trying to watch.
+            background:"#0b1220", border:"1px solid rgba(255,255,255,.08)", borderRadius:12,
+            padding:"10px 14px", margin:"10px 14px", boxSizing:"border-box",
+          }}>
+            {/* Ergonomic Score */}
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8,
+              paddingBottom:8,borderBottom:"1px solid rgba(255,255,255,.06)"}}>
+              <div style={{
+                width:38,height:38,borderRadius:"50%",
+                // Aligned to the same scoreTierColor() thresholds (70/55) used
+                // by ScoreGauge elsewhere on this page — this badge used to key
+                // off its own hardcoded 75/55 split, which disagreed with the
+                // gauge's color for any score in [70,75).
+                background:`conic-gradient(${scoreTierColor(score)} ${score*3.6}deg, rgba(255,255,255,.06) 0deg)`,
+                display:"flex",alignItems:"center",justifyContent:"center",
+                fontSize:11,fontWeight:800,color:"#f0f6ff",flexShrink:0,fontVariantNumeric:"tabular-nums",
+              }}>{score}</div>
+              <div>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:600,letterSpacing:.5}}>
+                  {isAr?"الدرجة الكلية":"ERGONOMIC SCORE"}
+                </div>
+                {/* This had its own three-tier ladder — Excellent at 70,
+                    Fair at 55, Poor below — while the engine's gradeScore()
+                    (85 / 70 / 55) and the session-summary modal both call
+                    70-84 "Good". So the band this user spent most of a real
+                    session in, 70 to 84, was labelled "Excellent" on the
+                    video and "Good" in the report on the same session, and a
+                    reading of 70 out of 100 — with a metric sitting in the
+                    High-risk tier right underneath it — was announced as
+                    excellent posture. One grader now, the engine's. */}
+                <div style={{fontSize:11,fontWeight:700,
+                  color:scoreTierColor(score)}}>
+                  {isAr?gradeScoreAr(score):gradeScore(score)}
+                </div>
+                {/* Which of the thirteen is actually costing the points.
+                    The five rows below are the five the panel has room for,
+                    and they cannot account for the number above them: on
+                    camera, one frame read 91 with all four rows Low and a
+                    later frame read 71 with all four rows Low — the twenty
+                    points were in metrics this panel does not show, and a user
+                    looking for the reason had nowhere to find it. */}
+                {(()=>{
+                  // Was missing "position_penalty" (a real scoring deduction,
+                  // not a posture metric, with a `score` field that passes
+                  // every other check below) and the backend-only diagnostic
+                  // keys fallback-mode sessions can carry — see
+                  // NON_POSTURAL_METRICS's doc comment in clinicalMetrics.js.
+                  // Someone sitting too close/far could see "biggest drop:
+                  // Positioning adjustment" here instead of a real metric.
+                  const worst = Object.entries(analysis?.metrics||{})
+                    .filter(([k,v])=>!NON_POSTURAL_METRICS.has(k) && v && v.reliable!==false && typeof v.score==="number")
+                    // `sevlabel`: rank by the engine's severity first, as the
+                    // findings do, then by score. By score alone a severe 15°
+                    // shoulder line lost the headline to a moderate forward
+                    // head with a lower raw score (camp R9b).
+                    .sort(([,a],[,b])=>{
+                      if(EXP_SEVLABEL){
+                        const R={severe:3,moderate:2,mild:1};
+                        const d=(R[b.severity]||0)-(R[a.severity]||0);
+                        if(d) return d;
+                      }
+                      return a.score-b.score;
+                    })[0];
+                  if(!worst || worst[1].score >= 80) return null;
+                  const label = isAr ? (METRIC_LABEL_AR[worst[0]]||worst[1].label) : worst[1].label;
+                  return (
+                    <div style={{fontSize:9,color:"#94a3b8",marginTop:2,whiteSpace:"nowrap"}}>
+                      {isAr?"أكبر خصم: ":"biggest drop: "}
+                      <span style={{color:scoreTierColor(worst[1].score),fontWeight:600}}>{label}</span>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+
+            {!isFs && (
+              <button onClick={()=>setScorePanelOpen(o=>!o)} aria-expanded={scorePanelOpen}
+                style={{width:"100%",background:"rgba(255,255,255,.05)",border:"1px solid rgba(255,255,255,.08)",
+                  borderRadius:8,padding:"4px 8px",fontSize:10,fontWeight:600,color:"#cbd5e1",cursor:"pointer",
+                  marginBottom:scorePanelOpen?8:0}}>
+                {scorePanelOpen ? (isAr?"إخفاء التفاصيل":"Hide details") : (isAr?"التفاصيل":"Details")}
+              </button>
+            )}
+
+            {(isFs || scorePanelOpen) && (<>
+            {/* Risk zones */}
+            {/* Two of these four rows were reporting on metrics the camera
+                could not see.
+
+                "Back" is spine_lean and "Rounding" is rounded_shoulders, and
+                both are measured from the hips — which sit below the bottom
+                edge of the frame at any laptop distance. The engine correctly
+                marks them reliable:false and drops them from the score; this
+                panel read only `.score`, got each module's default, and drew a
+                full green bar labelled "Low" next to the word Back. Every
+                session, for every user, the app was telling people their back
+                was fine while having no view of their back at all. That is a
+                worse failure than a wrong number.
+
+                The row names were also imprecise in a way that produced a
+                visible contradiction: "Shoulder" is shoulder_level (one
+                shoulder higher than the other), but the coaching cue "Drop
+                your shoulders" comes from shoulder_elevation (both shrugged) —
+                a metric with no row here. So the screen could read
+                "Shoulder — Low" while instructing the user to drop their
+                shoulders. Both are now named for what they measure, and the
+                shrug has its own row. */}
+
+            {/* When the user is too close the engine keeps scoring (soft-block)
+                but depth-dependent metrics (FHP, rounded shoulders) are less
+                accurate. Say so rather than showing confident-looking numbers.
+                qualityReason==="too_close" alone is the wrong test here — it's
+                a geometric crop check (shoulders filling ~85% of frame width),
+                a much stricter bar than the distance the app actually measures
+                and shows on the chip above. positionPenalty already found this
+                exact gap and scores off distCm vs [lo,hi] as well as the crop
+                check (see its comment) so the NUMBER already reflects being
+                too close; this caveat was still only keyed off the stricter
+                signal, so a user could see a penalized score with no
+                explanation for why. Same distCm/M_.optDist test the chip and
+                the Distance bar already use, so the three agree. */}
+            {(analysis?.qualityReason === "too_close"
+              || (distCm != null && M_ && distCm < M_.optDist[0] - 5)) && (
+              <div style={{
+                display:"flex", alignItems:"center", gap:5,
+                padding:"4px 8px", borderRadius:6, marginBottom:6,
+                background:"rgba(245,158,11,.1)", border:"1px solid rgba(245,158,11,.25)",
+              }}>
+                <span style={{fontSize:10}}>⚠️</span>
+                <span style={{fontSize:9, color:"#fbbf24", lineHeight:1.3}}>
+                  {isAr
+                    ? "أنت قريب جداً — الأرقام دي تقريبية. ابعد عن الكاميرا للحصول على قراءة دقيقة."
+                    : "Too close — readings are approximate. Back up for accurate measurements."}
+                </span>
+              </div>
+            )}
+
+            {/* Body regions (regionScores.js): which part of the body is the problem, and which
+                parts this camera view cannot measure right now. A region with nothing reliable
+                says so instead of showing a number. The pelvis is an indicator only. */}
+            {camActive && analysis && (()=>{
+              const rs=regionScores(analysis, analysis.W||1, analysis.H||1);
+              const NAMES={head_neck:["الراس والرقبة","Head & neck"],shoulders:["الكتفين","Shoulders"],trunk:["الجذع","Trunk"],pelvis:["الحوض","Pelvis"]};
+              return (
+                <div style={{marginBottom:8,padding:"7px 8px",borderRadius:8,background:"rgba(255,255,255,.03)",border:"1px solid rgba(255,255,255,.06)"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",fontSize:9,color:"#94a3b8",marginBottom:4}}>
+                    <span>{isAr?"حسب المنطقة":"By region"}</span>
+                    {rs.confidence!=null && <span>{isAr?"ثقة التتبع":"Tracking confidence"} <bdi>{rs.confidence}%</bdi></span>}
+                  </div>
+                  {Object.entries(rs.regions).map(([k,r])=>{
+                    const nm=NAMES[k][isAr?0:1];
+                    const txt=r.status==="measured"
+                      ? (r.severity==="normal"?(isAr?"كويس":"OK"):`${DEV_NAMES[r.worst]?.[isAr?0:1]||r.worst}`)
+                      : r.status==="indicator"
+                        ? (Math.abs(r.signedDeg)<2?(isAr?"مستوي":"Level"):(isAr?`مايل ${Math.abs(r.signedDeg)}° (مؤشر بس)`:`Tilted ${Math.abs(r.signedDeg)}° (indicator only)`))
+                        : (isAr?"مش متاح من زاوية الكاميرا دي":"Not measurable from this view");
+                    const col=r.status!=="measured"?"#64748b":r.severity==="normal"||r.severity==="mild"?"#4FAE8E":r.severity==="moderate"?"#D6A24C":"#C6604F";
+                    return (
+                      <div key={k} style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:10,marginTop:2}}>
+                        <span style={{color:"#cbd5e1"}}>{nm}</span>
+                        <span style={{color:col,fontWeight:600}}>{txt}</span>
+                      </div>
+                    );
+                  })}
+                  {/* Deviations held over time (deviationTracker.js) */}
+                  {devActive.filter(d=>d.phase!=="brief").slice(0,2).map(d=>(
+                    <div key={d.key} style={{fontSize:9.5,color:d.phase==="sustained"?"#fbbf24":"#94a3b8",marginTop:4}}>
+                      {DEV_NAMES[d.key]?.[isAr?0:1]||d.key} · {isAr?(d.phase==="sustained"?"مستمر":"مؤقت"):(d.phase==="sustained"?"sustained":"temporary")} · <bdi>{Math.floor(d.durationMs/60000)}:{String(Math.floor(d.durationMs/1000)%60).padStart(2,"0")}</bdi>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
+            {[
+              {
+                label:    isAr?"ميل الرقبة":"Neck tilt",
+                m:        analysis?.metrics?.neck_lean,
+                unit:     "°",
+              },
+              {
+                label:    isAr?"استواء الكتفين":"Shoulder level",
+                m:        analysis?.metrics?.shoulder_level,
+                unit:     "°",
+              },
+              {
+                label:    isAr?"رفع الكتفين":"Shoulder shrug",
+                m:        analysis?.metrics?.shoulder_elevation,
+                unit:     "%",
+              },
+              {
+                label:    isAr?"ميل الظهر":"Back lean",
+                m:        analysis?.metrics?.spine_lean,
+                unit:     "°",
+              },
+              {
+                label:    isAr?"تدوير الكتفين":"Rounding",
+                m:        analysis?.metrics?.rounded_shoulders,
+                unit:     "",
+              },
+              // Distance intentionally omitted here — it has its own dedicated
+              // persistent chip pinned on the video (see above) plus the
+              // detailed bar further down the page.
+            ].map(({label,m,unit},i)=>{
+              const unseen   = !m || m.reliable === false;
+              // learning:true means the engine is accumulating its per-person
+              // baseline and has not yet produced a reading — distinct from
+              // "no view" where landmarks are simply not visible.
+              const learning = unseen && m?.learning === true;
+              const s = unseen ? null : m.score;
+              // Same scoreTierColor() thresholds (70/55) as the badge above and
+              // ScoreGauge — these bars used to use their own 80/60 split, a
+              // third disagreeing color scheme on the same screen.
+              // `sevlabel`: the row's Low/Med/High comes from the engine's
+              // severity, the same classification that drives alerts, the
+              // findings and the score caps. With score bands, a row could read
+              // "High" (score < 55) while the engine called it mild, so the
+              // headline score next to it stayed "Excellent" (camp R13: neck
+              // High, score 93). normal/mild → Low, moderate → Med, severe → High.
+              const sevTier = (EXP_SEVLABEL && !unseen && m.severity)
+                ? ({severe:2, moderate:1}[m.severity] ?? 0) : null;
+              const tier = sevTier ?? (unseen ? null : s>=70 ? 0 : s>=55 ? 1 : 2);
+              const col = learning ? "#818cf8"            // indigo — "in progress"
+                        : unseen   ? "#64748b"            // slate  — "no data"
+                        : sevTier!=null ? scoreTierColor([100,60,0][sevTier]) // same palette as the score tiers
+                        : scoreTierColor(s);
+              const risk= learning ? (isAr?"يتعلم":"Settling")
+                        : unseen   ? (isAr?"مش ظاهر":"no view")
+                        : tier===0 ? (isAr?"منخفض":"Low")
+                        : tier===1 ? (isAr?"متوسط":"Med")
+                        :            (isAr?"مرتفع":"High");
+              return (
+                <div key={i} style={{display:"flex",alignItems:"center",
+                  justifyContent:"space-between",marginBottom:5,opacity:unseen?.6:1}}>
+                  <div style={{fontSize:10,color:"#94a3b8",width:64}}>{label}</div>
+                  <div style={{flex:1,height:4,borderRadius:8,margin:"0 6px",overflow:"hidden",
+                    background: learning
+                      ? "rgba(129,140,248,.18)"     // soft indigo fill while settling
+                      : unseen
+                      ? "repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 3px,transparent 3px 6px)"
+                      : "rgba(255,255,255,.06)"}}>
+                    {learning && <div style={{height:"100%",width:"40%",
+                      background:"rgba(129,140,248,.5)",borderRadius:8,
+                      animation:"pulse 1.6s ease-in-out infinite"}}/>}
+                    {!unseen && !learning && <div style={{height:"100%",width:`${s??0}%`,
+                      background:col,borderRadius:8,transition:"width .4s ease"}}/>}
+                  </div>
+                  <div style={{fontSize:9,fontWeight:700,color:col,width:44,textAlign:"right"}}>
+                    {risk}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Session baseline comparison — "better/worse than your first sessions" */}
+            {(()=>{
+              // The comparison was backwards, and said so out loud on every
+              // frame of every session.
+              //
+              // userSessions is sorted NEWEST FIRST — both getUserSessions()
+              // and onUserSessions() query orderBy("created_at","desc") and
+              // then sort by (tb - ta) again on top. So slice(0,3) is the three
+              // most RECENT sessions and slice(-3) the three OLDEST, while the
+              // names here said the opposite and diff was computed as
+              // oldest − newest. A user who had improved by 51 points was told,
+              // continuously, in amber, that he was "51 pts worse than your
+              // first sessions".
+              // See sessionTrend() — the guards it applies, and why each one
+              // exists, are documented there and covered by tests.
+              const tr = sessionTrend(userSessions);
+              if(!tr) return null;
+              const diff = tr.diff;
+              const up = tr.improving;
+              return (
+                <div style={{
+                  marginTop:8, paddingTop:8,
+                  borderTop:"1px solid rgba(255,255,255,.06)",
+                }}>
+                  {/* Was reading as a direct contradiction of the "Excellent"
+                      label right above it — this compares OVERALL history
+                      (first 3 vs last 3 sessions ever), not today's score,
+                      but with no label saying so it looked like the app was
+                      calling this session both excellent and worse at once. */}
+                  <div style={{fontSize:8,color:"#94a3b8",textTransform:isAr?"none":"uppercase",letterSpacing:isAr?0:".05em",marginBottom:3}}>
+                    {isAr?"الاتجاه العام (كل الجلسات)":"Overall trend (all sessions)"}
+                  </div>
+                  <div style={{display:"flex", alignItems:"center", gap:5}}>
+                    <span style={{fontSize:13}}>{up?"📈":"📉"}</span>
+                    <div style={{fontSize:9, lineHeight:1.35,
+                      color: up ? "#10d9a0" : "#D6A24C", fontWeight:600}}>
+                      {isAr
+                        ? `${up?"أحسن":"أسوأ"} بـ ${Math.abs(diff)} نقطة من أول جلساتك`
+                        : `${Math.abs(diff)} pts ${up?"better":"worse"} than your first sessions`}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+            </>)}
+
+          </div>
         )}
 
           </div>
@@ -8085,7 +8393,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               color:"#e2e8f0",cursor:"pointer",fontSize:12,fontWeight:700,
             }}>°</button>
           )}
-          {camActive && (
+          {camActive && (isAdmin||profile?.study_access===true) && (
             <button className="liveui-focusable" onClick={()=>setShowQATest(true)}
               title={isAr?"اختبار دقة QA":"QA accuracy test"}
               aria-label={isAr?"اختبار دقة QA":"QA accuracy test"} style={{
@@ -8180,6 +8488,25 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <SessionEntryOverlay frame={previewFrame} isAr={isAr} fit={isFs?"contain":"cover"}
               setupType={setupType} onStart={confirmStartSession} onCancel={cancelPreview}
               onGuide={()=>setShowSetupGuide(true)}/>
+          )}
+
+          {leaveAsk && camActive && (
+            <CameraOverlay align="center">
+              <div style={{fontSize:15,fontWeight:800,color:"#fff",textAlign:"center",padding:"0 16px"}}>
+                {isAr?"توقف الجلسة وترجع؟":"Stop the session and leave?"}
+              </div>
+              <div style={{fontSize:12.5,color:"rgba(226,232,240,.8)",textAlign:"center",padding:"0 20px"}}>
+                {isAr?"الجلسة هتتحفظ لو كانت دقيقة أو أكتر وفيها قراءة واضحة.":"The session is saved if it ran a minute or more with a clear reading."}
+              </div>
+              <div style={{display:"flex",gap:10,flexWrap:"wrap",justifyContent:"center"}}>
+                <LiveBtn size="lg" variant="ghost" cs={{muted:"#fff",border:"rgba(255,255,255,.25)"}} onClick={()=>setLeaveAsk(false)}>
+                  {isAr?"كمّل الجلسة":"Keep going"}
+                </LiveBtn>
+                <LiveBtn size="lg" variant="primary" cs={{blue:"#1a56db"}} onClick={()=>backFromLive(true)}>
+                  {isAr?"وقّف وارجع":"Stop and leave"}
+                </LiveBtn>
+              </div>
+            </CameraOverlay>
           )}
 
           {/* Paused — analysis + timer frozen, camera stays attached so
@@ -8443,317 +8770,16 @@ async function downloadPDF(sessionOverride, isClinical=false){
             already ended, layered under the buttons for the one about to
             start. */}
         {analysis && score > 0 && camActive && !previewPhase && (
-          <div style={{
-            // Mirrors the persistent distance chip above (which correctly
-            // flips left:isAr?"auto":8 / right:isAr?8:"auto"). This panel
-            // was hardcoded right:10 in both languages — in Arabic that put
-            // it in the exact same top-right corner as the now-mirrored
-            // chip, overlapping its own "ERGONOMIC SCORE" header.
-            position:"absolute", top:10, left:isAr?10:"auto", right:isAr?"auto":10,
-            background:"rgba(2,8,20,.55)", backdropFilter:"blur(8px)",
-            border:"1px solid rgba(255,255,255,.08)", borderRadius:12,
-            padding:"10px 14px", minWidth:160, zIndex:10,
-            // Never larger than the camera box: it used to grow past the
-            // bottom of the video and cover Pause and the settings below it.
-            maxHeight:"calc(100% - 20px)", maxWidth:"calc(100% - 20px)",
-            overflowY:"auto", boxSizing:"border-box",
-          }}>
-            {/* Ergonomic Score */}
-            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8,
-              paddingBottom:8,borderBottom:"1px solid rgba(255,255,255,.06)"}}>
-              <div style={{
-                width:38,height:38,borderRadius:"50%",
-                // Aligned to the same scoreTierColor() thresholds (70/55) used
-                // by ScoreGauge elsewhere on this page — this badge used to key
-                // off its own hardcoded 75/55 split, which disagreed with the
-                // gauge's color for any score in [70,75).
-                background:`conic-gradient(${scoreTierColor(score)} ${score*3.6}deg, rgba(255,255,255,.06) 0deg)`,
-                display:"flex",alignItems:"center",justifyContent:"center",
-                fontSize:11,fontWeight:800,color:"#f0f6ff",flexShrink:0,fontVariantNumeric:"tabular-nums",
-              }}>{score}</div>
-              <div>
-                <div style={{fontSize:9,color:"#94a3b8",fontWeight:600,letterSpacing:.5}}>
-                  {isAr?"الدرجة الكلية":"ERGONOMIC SCORE"}
-                </div>
-                {/* This had its own three-tier ladder — Excellent at 70,
-                    Fair at 55, Poor below — while the engine's gradeScore()
-                    (85 / 70 / 55) and the session-summary modal both call
-                    70-84 "Good". So the band this user spent most of a real
-                    session in, 70 to 84, was labelled "Excellent" on the
-                    video and "Good" in the report on the same session, and a
-                    reading of 70 out of 100 — with a metric sitting in the
-                    High-risk tier right underneath it — was announced as
-                    excellent posture. One grader now, the engine's. */}
-                <div style={{fontSize:11,fontWeight:700,
-                  color:scoreTierColor(score)}}>
-                  {isAr?gradeScoreAr(score):gradeScore(score)}
-                </div>
-                {/* Which of the thirteen is actually costing the points.
-                    The five rows below are the five the panel has room for,
-                    and they cannot account for the number above them: on
-                    camera, one frame read 91 with all four rows Low and a
-                    later frame read 71 with all four rows Low — the twenty
-                    points were in metrics this panel does not show, and a user
-                    looking for the reason had nowhere to find it. */}
-                {(()=>{
-                  // Was missing "position_penalty" (a real scoring deduction,
-                  // not a posture metric, with a `score` field that passes
-                  // every other check below) and the backend-only diagnostic
-                  // keys fallback-mode sessions can carry — see
-                  // NON_POSTURAL_METRICS's doc comment in clinicalMetrics.js.
-                  // Someone sitting too close/far could see "biggest drop:
-                  // Positioning adjustment" here instead of a real metric.
-                  const worst = Object.entries(analysis?.metrics||{})
-                    .filter(([k,v])=>!NON_POSTURAL_METRICS.has(k) && v && v.reliable!==false && typeof v.score==="number")
-                    // `sevlabel`: rank by the engine's severity first, as the
-                    // findings do, then by score. By score alone a severe 15°
-                    // shoulder line lost the headline to a moderate forward
-                    // head with a lower raw score (camp R9b).
-                    .sort(([,a],[,b])=>{
-                      if(EXP_SEVLABEL){
-                        const R={severe:3,moderate:2,mild:1};
-                        const d=(R[b.severity]||0)-(R[a.severity]||0);
-                        if(d) return d;
-                      }
-                      return a.score-b.score;
-                    })[0];
-                  if(!worst || worst[1].score >= 80) return null;
-                  const label = isAr ? (METRIC_LABEL_AR[worst[0]]||worst[1].label) : worst[1].label;
-                  return (
-                    <div style={{fontSize:9,color:"#94a3b8",marginTop:2,whiteSpace:"nowrap"}}>
-                      {isAr?"أكبر خصم: ":"biggest drop: "}
-                      <span style={{color:scoreTierColor(worst[1].score),fontWeight:600}}>{label}</span>
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-
-            {!isFs && (
-              <button onClick={()=>setScorePanelOpen(o=>!o)} aria-expanded={scorePanelOpen}
-                style={{width:"100%",background:"rgba(255,255,255,.05)",border:"1px solid rgba(255,255,255,.08)",
-                  borderRadius:8,padding:"4px 8px",fontSize:10,fontWeight:600,color:"#cbd5e1",cursor:"pointer",
-                  marginBottom:scorePanelOpen?8:0}}>
-                {scorePanelOpen ? (isAr?"إخفاء التفاصيل":"Hide details") : (isAr?"التفاصيل":"Details")}
-              </button>
-            )}
-
-            {(isFs || scorePanelOpen) && (<>
-            {/* Risk zones */}
-            {/* Two of these four rows were reporting on metrics the camera
-                could not see.
-
-                "Back" is spine_lean and "Rounding" is rounded_shoulders, and
-                both are measured from the hips — which sit below the bottom
-                edge of the frame at any laptop distance. The engine correctly
-                marks them reliable:false and drops them from the score; this
-                panel read only `.score`, got each module's default, and drew a
-                full green bar labelled "Low" next to the word Back. Every
-                session, for every user, the app was telling people their back
-                was fine while having no view of their back at all. That is a
-                worse failure than a wrong number.
-
-                The row names were also imprecise in a way that produced a
-                visible contradiction: "Shoulder" is shoulder_level (one
-                shoulder higher than the other), but the coaching cue "Drop
-                your shoulders" comes from shoulder_elevation (both shrugged) —
-                a metric with no row here. So the screen could read
-                "Shoulder — Low" while instructing the user to drop their
-                shoulders. Both are now named for what they measure, and the
-                shrug has its own row. */}
-
-            {/* When the user is too close the engine keeps scoring (soft-block)
-                but depth-dependent metrics (FHP, rounded shoulders) are less
-                accurate. Say so rather than showing confident-looking numbers.
-                qualityReason==="too_close" alone is the wrong test here — it's
-                a geometric crop check (shoulders filling ~85% of frame width),
-                a much stricter bar than the distance the app actually measures
-                and shows on the chip above. positionPenalty already found this
-                exact gap and scores off distCm vs [lo,hi] as well as the crop
-                check (see its comment) so the NUMBER already reflects being
-                too close; this caveat was still only keyed off the stricter
-                signal, so a user could see a penalized score with no
-                explanation for why. Same distCm/M_.optDist test the chip and
-                the Distance bar already use, so the three agree. */}
-            {(analysis?.qualityReason === "too_close"
-              || (distCm != null && M_ && distCm < M_.optDist[0] - 5)) && (
-              <div style={{
-                display:"flex", alignItems:"center", gap:5,
-                padding:"4px 8px", borderRadius:6, marginBottom:6,
-                background:"rgba(245,158,11,.1)", border:"1px solid rgba(245,158,11,.25)",
-              }}>
-                <span style={{fontSize:10}}>⚠️</span>
-                <span style={{fontSize:9, color:"#fbbf24", lineHeight:1.3}}>
-                  {isAr
-                    ? "أنت قريب جداً — الأرقام دي تقريبية. ابعد عن الكاميرا للحصول على قراءة دقيقة."
-                    : "Too close — readings are approximate. Back up for accurate measurements."}
-                </span>
-              </div>
-            )}
-
-            {/* Body regions (regionScores.js): which part of the body is the problem, and which
-                parts this camera view cannot measure right now. A region with nothing reliable
-                says so instead of showing a number. The pelvis is an indicator only. */}
-            {camActive && analysis && (()=>{
-              const rs=regionScores(analysis, analysis.W||1, analysis.H||1);
-              const NAMES={head_neck:["الراس والرقبة","Head & neck"],shoulders:["الكتفين","Shoulders"],trunk:["الجذع","Trunk"],pelvis:["الحوض","Pelvis"]};
-              return (
-                <div style={{marginBottom:8,padding:"7px 8px",borderRadius:8,background:"rgba(255,255,255,.03)",border:"1px solid rgba(255,255,255,.06)"}}>
-                  <div style={{display:"flex",justifyContent:"space-between",fontSize:9,color:"#94a3b8",marginBottom:4}}>
-                    <span>{isAr?"حسب المنطقة":"By region"}</span>
-                    {rs.confidence!=null && <span>{isAr?"ثقة التتبع":"Tracking confidence"} <bdi>{rs.confidence}%</bdi></span>}
-                  </div>
-                  {Object.entries(rs.regions).map(([k,r])=>{
-                    const nm=NAMES[k][isAr?0:1];
-                    const txt=r.status==="measured"
-                      ? (r.severity==="normal"?(isAr?"كويس":"OK"):`${DEV_NAMES[r.worst]?.[isAr?0:1]||r.worst}`)
-                      : r.status==="indicator"
-                        ? (Math.abs(r.signedDeg)<2?(isAr?"مستوي":"Level"):(isAr?`مايل ${Math.abs(r.signedDeg)}° (مؤشر بس)`:`Tilted ${Math.abs(r.signedDeg)}° (indicator only)`))
-                        : (isAr?"مش متاح من زاوية الكاميرا دي":"Not measurable from this view");
-                    const col=r.status!=="measured"?"#64748b":r.severity==="normal"||r.severity==="mild"?"#4FAE8E":r.severity==="moderate"?"#D6A24C":"#C6604F";
-                    return (
-                      <div key={k} style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:10,marginTop:2}}>
-                        <span style={{color:"#cbd5e1"}}>{nm}</span>
-                        <span style={{color:col,fontWeight:600}}>{txt}</span>
-                      </div>
-                    );
-                  })}
-                  {/* Deviations held over time (deviationTracker.js) */}
-                  {devActive.filter(d=>d.phase!=="brief").slice(0,2).map(d=>(
-                    <div key={d.key} style={{fontSize:9.5,color:d.phase==="sustained"?"#fbbf24":"#94a3b8",marginTop:4}}>
-                      {DEV_NAMES[d.key]?.[isAr?0:1]||d.key} · {isAr?(d.phase==="sustained"?"مستمر":"مؤقت"):(d.phase==="sustained"?"sustained":"temporary")} · <bdi>{Math.floor(d.durationMs/60000)}:{String(Math.floor(d.durationMs/1000)%60).padStart(2,"0")}</bdi>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
-
-            {[
-              {
-                label:    isAr?"ميل الرقبة":"Neck tilt",
-                m:        analysis?.metrics?.neck_lean,
-                unit:     "°",
-              },
-              {
-                label:    isAr?"استواء الكتفين":"Shoulder level",
-                m:        analysis?.metrics?.shoulder_level,
-                unit:     "°",
-              },
-              {
-                label:    isAr?"رفع الكتفين":"Shoulder shrug",
-                m:        analysis?.metrics?.shoulder_elevation,
-                unit:     "%",
-              },
-              {
-                label:    isAr?"ميل الظهر":"Back lean",
-                m:        analysis?.metrics?.spine_lean,
-                unit:     "°",
-              },
-              {
-                label:    isAr?"تدوير الكتفين":"Rounding",
-                m:        analysis?.metrics?.rounded_shoulders,
-                unit:     "",
-              },
-              // Distance intentionally omitted here — it has its own dedicated
-              // persistent chip pinned on the video (see above) plus the
-              // detailed bar further down the page.
-            ].map(({label,m,unit},i)=>{
-              const unseen   = !m || m.reliable === false;
-              // learning:true means the engine is accumulating its per-person
-              // baseline and has not yet produced a reading — distinct from
-              // "no view" where landmarks are simply not visible.
-              const learning = unseen && m?.learning === true;
-              const s = unseen ? null : m.score;
-              // Same scoreTierColor() thresholds (70/55) as the badge above and
-              // ScoreGauge — these bars used to use their own 80/60 split, a
-              // third disagreeing color scheme on the same screen.
-              // `sevlabel`: the row's Low/Med/High comes from the engine's
-              // severity, the same classification that drives alerts, the
-              // findings and the score caps. With score bands, a row could read
-              // "High" (score < 55) while the engine called it mild, so the
-              // headline score next to it stayed "Excellent" (camp R13: neck
-              // High, score 93). normal/mild → Low, moderate → Med, severe → High.
-              const sevTier = (EXP_SEVLABEL && !unseen && m.severity)
-                ? ({severe:2, moderate:1}[m.severity] ?? 0) : null;
-              const tier = sevTier ?? (unseen ? null : s>=70 ? 0 : s>=55 ? 1 : 2);
-              const col = learning ? "#818cf8"            // indigo — "in progress"
-                        : unseen   ? "#64748b"            // slate  — "no data"
-                        : sevTier!=null ? scoreTierColor([100,60,0][sevTier]) // same palette as the score tiers
-                        : scoreTierColor(s);
-              const risk= learning ? (isAr?"يتعلم":"Settling")
-                        : unseen   ? (isAr?"مش ظاهر":"no view")
-                        : tier===0 ? (isAr?"منخفض":"Low")
-                        : tier===1 ? (isAr?"متوسط":"Med")
-                        :            (isAr?"مرتفع":"High");
-              return (
-                <div key={i} style={{display:"flex",alignItems:"center",
-                  justifyContent:"space-between",marginBottom:5,opacity:unseen?.6:1}}>
-                  <div style={{fontSize:10,color:"#94a3b8",width:64}}>{label}</div>
-                  <div style={{flex:1,height:4,borderRadius:8,margin:"0 6px",overflow:"hidden",
-                    background: learning
-                      ? "rgba(129,140,248,.18)"     // soft indigo fill while settling
-                      : unseen
-                      ? "repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 3px,transparent 3px 6px)"
-                      : "rgba(255,255,255,.06)"}}>
-                    {learning && <div style={{height:"100%",width:"40%",
-                      background:"rgba(129,140,248,.5)",borderRadius:8,
-                      animation:"pulse 1.6s ease-in-out infinite"}}/>}
-                    {!unseen && !learning && <div style={{height:"100%",width:`${s??0}%`,
-                      background:col,borderRadius:8,transition:"width .4s ease"}}/>}
-                  </div>
-                  <div style={{fontSize:9,fontWeight:700,color:col,width:44,textAlign:"right"}}>
-                    {risk}
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Session baseline comparison — "better/worse than your first sessions" */}
-            {(()=>{
-              // The comparison was backwards, and said so out loud on every
-              // frame of every session.
-              //
-              // userSessions is sorted NEWEST FIRST — both getUserSessions()
-              // and onUserSessions() query orderBy("created_at","desc") and
-              // then sort by (tb - ta) again on top. So slice(0,3) is the three
-              // most RECENT sessions and slice(-3) the three OLDEST, while the
-              // names here said the opposite and diff was computed as
-              // oldest − newest. A user who had improved by 51 points was told,
-              // continuously, in amber, that he was "51 pts worse than your
-              // first sessions".
-              // See sessionTrend() — the guards it applies, and why each one
-              // exists, are documented there and covered by tests.
-              const tr = sessionTrend(userSessions);
-              if(!tr) return null;
-              const diff = tr.diff;
-              const up = tr.improving;
-              return (
-                <div style={{
-                  marginTop:8, paddingTop:8,
-                  borderTop:"1px solid rgba(255,255,255,.06)",
-                }}>
-                  {/* Was reading as a direct contradiction of the "Excellent"
-                      label right above it — this compares OVERALL history
-                      (first 3 vs last 3 sessions ever), not today's score,
-                      but with no label saying so it looked like the app was
-                      calling this session both excellent and worse at once. */}
-                  <div style={{fontSize:8,color:"#94a3b8",textTransform:isAr?"none":"uppercase",letterSpacing:isAr?0:".05em",marginBottom:3}}>
-                    {isAr?"الاتجاه العام (كل الجلسات)":"Overall trend (all sessions)"}
-                  </div>
-                  <div style={{display:"flex", alignItems:"center", gap:5}}>
-                    <span style={{fontSize:13}}>{up?"📈":"📉"}</span>
-                    <div style={{fontSize:9, lineHeight:1.35,
-                      color: up ? "#10d9a0" : "#D6A24C", fontWeight:600}}>
-                      {isAr
-                        ? `${up?"أحسن":"أسوأ"} بـ ${Math.abs(diff)} نقطة من أول جلساتك`
-                        : `${Math.abs(diff)} pts ${up?"better":"worse"} than your first sessions`}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-            </>)}
-
+          // On the video: only the score and its band, in a corner, so the
+          // face and shoulders stay clear. The details are in the panel beside.
+          <div style={{position:"absolute", top:10, left:isAr?10:"auto", right:isAr?"auto":10, zIndex:10,
+            display:"flex", alignItems:"center", gap:8, padding:"6px 12px 6px 6px", borderRadius:99,
+            background:"rgba(2,8,20,.72)", backdropFilter:"blur(8px)", border:"1px solid rgba(255,255,255,.1)"}}>
+            <div style={{width:34,height:34,borderRadius:"50%",
+              background:`conic-gradient(${scoreTierColor(score)} ${score*3.6}deg, rgba(255,255,255,.08) 0deg)`,
+              display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:"#f0f6ff",
+              fontVariantNumeric:"tabular-nums"}}>{score}</div>
+            <div style={{fontSize:13,fontWeight:700,color:scoreTierColor(score)}}>{isAr?gradeScoreAr(score):gradeScore(score)}</div>
           </div>
         )}
           {/* (Removed the redundant bottom-left score box — the score already
