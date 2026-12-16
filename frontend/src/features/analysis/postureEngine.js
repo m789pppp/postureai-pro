@@ -1194,7 +1194,7 @@ function estimateHeadYaw(lms, W, H) {
  *
  * @param {number|null} calibFactor - user calibration constant (optional)
  */
-function estimateDistanceCm(lms, W, H, yawDeg = 0, calibFactor = null, effectiveShoulderWidthCm = SHOULDER_WIDTH_CM) {
+export function estimateDistanceCm(lms, W, H, yawDeg = 0, calibFactor = null, effectiveShoulderWidthCm = SHOULDER_WIDTH_CM) {
   try {
     const g   = i => lms[i];
     const vis = i => (g(i)?.visibility ?? 0) >= VIS_MIN;

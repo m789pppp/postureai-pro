@@ -1,0 +1,342 @@
+/**
+ * SessionEntry — the start of a front-camera session.
+ *
+ * Replaces the card that sat above the video (LivePreflight) and the strip of
+ * buttons at the bottom of the preview. Everything the person has to look at
+ * while getting ready is now on the video itself:
+ *
+ *   - a head-and-shoulders outline to sit inside, drawn where the camera wants
+ *     the head and shoulders to be; it turns green once the picture is right
+ *   - the person's own head, neck and shoulder line drawn live on top, so they
+ *     can see themselves move into the outline
+ *   - one instruction at a time (the first check that is not met)
+ *   - a distance meter with the 50-70 cm band (OSHA 50-100 cm, CCOHS 40-74 cm)
+ *   - Start / Cancel
+ *
+ * Below the video (SetupPicker) the person picks the desk they are at, with a
+ * drawing of each, because sessions are only compared within the same setup.
+ *
+ * The session never starts by itself: Chrome only lets the alert sound and the
+ * voice coach play after a tap, so Start stays a button. When every check is
+ * met it says so and turns green.
+ *
+ * Landmarks are MediaPipe's 33-point pose, normalised to the camera frame. The
+ * video is mirrored and shown with object-fit cover (contain in full screen),
+ * so points are mapped to the box the person actually sees.
+ */
+import { useEffect, useRef, useState } from "react";
+import { framingChecks, allFramingOk, framingText, DIST_TARGET } from "./features/analysis/framingCheck.js";
+import { SETUP_TYPES } from "./LivePreflight.jsx";
+
+const GREEN = "#34d399", AMBER = "#fbbf24", WHITE = "rgba(255,255,255,.85)";
+
+// Where the outline sits, as fractions of the VISIBLE box. Eyes a little above
+// a third of the height leaves the shoulders well inside the frame and matches
+// framingCheck's "eyes in the upper half" rule.
+const TARGET = { headCx: 0.5, headCy: 0.32, headRy: 0.15, shoulderY: 0.66, shoulderHalfW: 0.25 };
+
+function useBoxSize(ref) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(read) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", read);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", read); };
+  }, [ref]);
+  return size;
+}
+
+/** Map a normalised camera point to the mirrored, cover/contain-fitted box. */
+export function mapPoint(p, { w, h, vw, vh, fit = "cover" }) {
+  if (!p || !w || !h || !vw || !vh) return null;
+  const scale = fit === "contain" ? Math.min(w / vw, h / vh) : Math.max(w / vw, h / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const dx = (w - dw) / 2, dy = (h - dh) / 2;
+  return { x: (1 - p.x) * dw + dx, y: p.y * dh + dy };
+}
+
+function outlinePath(w, h) {
+  const cx = TARGET.headCx * w, cy = TARGET.headCy * h;
+  const ry = TARGET.headRy * h, rx = ry * 0.78;
+  const neckW = rx * 0.55, neckTop = cy + ry * 0.92, shY = TARGET.shoulderY * h;
+  const sw = TARGET.shoulderHalfW * Math.min(w, h * 1.33);
+  const bottom = h * 0.98;
+  return [
+    // head
+    `M ${cx} ${cy - ry}`,
+    `A ${rx} ${ry} 0 1 1 ${cx - 0.01} ${cy - ry}`,
+    // neck and shoulders, left then right
+    `M ${cx - neckW} ${neckTop}`,
+    `L ${cx - neckW} ${shY - h * 0.06}`,
+    `Q ${cx - neckW} ${shY - h * 0.02} ${cx - sw * 0.55} ${shY - h * 0.01}`,
+    `Q ${cx - sw} ${shY} ${cx - sw * 1.08} ${bottom}`,
+    `M ${cx + neckW} ${neckTop}`,
+    `L ${cx + neckW} ${shY - h * 0.06}`,
+    `Q ${cx + neckW} ${shY - h * 0.02} ${cx + sw * 0.55} ${shY - h * 0.01}`,
+    `Q ${cx + sw} ${shY} ${cx + sw * 1.08} ${bottom}`,
+  ].join(" ");
+}
+
+function DistanceMeter({ cm, isAr, h }) {
+  const lo = 30, hi = 100, band = DIST_TARGET;
+  const H = Math.max(120, Math.min(220, h * 0.5));
+  const y = v => H - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * H;
+  const inBand = cm != null && cm >= band[0] && cm <= band[1];
+  return (
+    <div aria-hidden="true" style={{ position: "absolute", top: "50%", transform: "translateY(-50%)",
+      [isAr ? "left" : "right"]: 12, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+      <div style={{ fontSize: 10.5, fontWeight: 700, color: "rgba(255,255,255,.75)", letterSpacing: ".02em" }}>
+        {isAr ? "المسافة" : "Distance"}
+      </div>
+      <div style={{ position: "relative", width: 10, height: H, borderRadius: 99, background: "rgba(255,255,255,.18)" }}>
+        <div style={{ position: "absolute", left: 0, right: 0, top: y(band[1]), height: y(band[0]) - y(band[1]),
+          background: "rgba(52,211,153,.55)", borderRadius: 99 }} />
+        {cm != null && (
+          <div style={{ position: "absolute", left: -5, width: 20, height: 4, borderRadius: 2, top: y(cm) - 2,
+            background: inBand ? GREEN : AMBER, boxShadow: "0 0 0 2px rgba(0,0,0,.35)", transition: "top 200ms linear" }} />
+        )}
+      </div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: cm == null ? "rgba(255,255,255,.6)" : inBand ? GREEN : AMBER,
+        fontVariantNumeric: "tabular-nums", minWidth: 44, textAlign: "center" }}>
+        {cm == null ? "—" : `${Math.round(cm)} ${isAr ? "سم" : "cm"}`}
+      </div>
+    </div>
+  );
+}
+
+const CHECK_LABEL = {
+  person: { en: "You", ar: "انت" },
+  shoulders: { en: "Shoulders", ar: "الكتاف" },
+  centred: { en: "Centre", ar: "النص" },
+  head_height: { en: "Eye level", ar: "مستوى العين" },
+  distance: { en: "Distance", ar: "المسافة" },
+  light: { en: "Light", ar: "الإضاءة" },
+};
+
+/**
+ * Overlay drawn inside the camera box during the preview.
+ * frame: { lms, vw, vh, distCm, lowLight, modelReady }
+ */
+export function SessionEntryOverlay({ frame, isAr, fit = "cover", setupType, onStart, onCancel, onGuide }) {
+  const boxRef = useRef(null);
+  const { w, h } = useBoxSize(boxRef);
+  const lms = frame?.lms || null;
+  const analysis = { lms, distCm: frame?.distCm ?? null, qualityReason: lms ? null : "no_person" };
+  const checks = framingChecks({ analysis, lowLight: !!frame?.lowLight });
+  const ready = !!frame?.modelReady && allFramingOk(checks);
+  const firstBad = checks.find(c => !c.ok);
+  const needSetup = !setupType;
+
+  // Hold the green state briefly before calling the picture ready, so a single
+  // good frame while the person is still moving does not flash "ready".
+  const [steady, setSteady] = useState(false);
+  useEffect(() => {
+    if (!ready) { setSteady(false); return; }
+    const t = setTimeout(() => setSteady(true), 1200);
+    return () => clearTimeout(t);
+  }, [ready]);
+  const allGood = steady && !needSetup;
+
+  const stroke = allGood ? GREEN : ready ? AMBER : WHITE;
+  const map = p => mapPoint(p, { w, h, vw: frame?.vw, vh: frame?.vh, fit });
+
+  let skel = null;
+  if (lms && w) {
+    const nose = map(lms[0]), lE = map(lms[7]), rE = map(lms[8]);
+    const lS = map(lms[11]), rS = map(lms[12]);
+    const vis = i => (lms[i]?.visibility ?? 1) >= 0.5;
+    const col = allGood ? GREEN : ready ? AMBER : "#93c5fd";
+    if (nose && lS && rS && vis(11) && vis(12)) {
+      const mid = { x: (lS.x + rS.x) / 2, y: (lS.y + rS.y) / 2 };
+      const earSpan = lE && rE && vis(7) && vis(8) ? Math.hypot(lE.x - rE.x, lE.y - rE.y) : Math.abs(lS.x - rS.x) * 0.38;
+      const r = Math.max(14, earSpan * 0.62);
+      skel = (
+        <g stroke={col} strokeWidth={4} strokeLinecap="round" fill="none" opacity={0.95}>
+          <circle cx={nose.x} cy={nose.y - r * 0.15} r={r} />
+          <line x1={nose.x} y1={nose.y + r * 0.85} x2={mid.x} y2={mid.y} />
+          <line x1={lS.x} y1={lS.y} x2={rS.x} y2={rS.y} />
+          <circle cx={lS.x} cy={lS.y} r={5} fill={col} />
+          <circle cx={rS.x} cy={rS.y} r={5} fill={col} />
+        </g>
+      );
+    }
+  }
+
+  const instruction = !frame?.modelReady
+    ? (isAr ? "بنجهّز الكاميرا…" : "Getting the camera ready…")
+    : firstBad
+      ? framingText(firstBad, isAr)
+      : needSetup
+        ? (isAr ? "اختار تحت انت قاعد على إيه" : "Pick your desk setup below")
+        : steady
+          ? (isAr ? "تمام كده، اضغط ابدأ" : "All set, press Start")
+          : (isAr ? "اثبت كده لحظة…" : "Hold still a moment…");
+
+  const distCheck = checks.find(c => c.id === "distance");
+
+  return (
+    <div ref={boxRef} dir={isAr ? "rtl" : "ltr"} style={{ position: "absolute", inset: 0, zIndex: 15, pointerEvents: "none" }}>
+      <svg width={w} height={h} style={{ position: "absolute", inset: 0 }} aria-hidden="true">
+        <defs>
+          <mask id="se-dim">
+            <rect width={w} height={h} fill="white" />
+            {w > 0 && <ellipse cx={TARGET.headCx * w} cy={TARGET.headCy * h} rx={TARGET.headRy * h * 0.78} ry={TARGET.headRy * h} fill="black" />}
+          </mask>
+        </defs>
+        <rect width={w} height={h} fill="rgba(2,8,16,.28)" mask="url(#se-dim)" />
+        {w > 0 && (
+          <path d={outlinePath(w, h)} fill="none" stroke={stroke} strokeWidth={3}
+            strokeDasharray={allGood ? "none" : "10 8"} strokeLinecap="round"
+            style={{ transition: "stroke 250ms linear" }} />
+        )}
+        {skel}
+      </svg>
+
+      {/* Steps */}
+      <div style={{ position: "absolute", top: 10, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 6 }}>
+        {[
+          { n: 1, on: !needSetup, t: isAr ? "تجهيزك" : "Your desk" },
+          { n: 2, on: ready, t: isAr ? "ادخل في الإطار" : "Fit the outline" },
+          { n: 3, on: allGood, t: isAr ? "ابدأ" : "Start" },
+        ].map(s => (
+          <div key={s.n} style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 99,
+            background: s.on ? "rgba(52,211,153,.22)" : "rgba(2,8,16,.55)", border: `1px solid ${s.on ? "rgba(52,211,153,.6)" : "rgba(255,255,255,.2)"}`,
+            color: "#fff", fontSize: 11.5, fontWeight: 700 }}>
+            <span style={{ width: 16, height: 16, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center",
+              background: s.on ? GREEN : "rgba(255,255,255,.2)", color: s.on ? "#04210f" : "#fff", fontSize: 10 }}>{s.on ? "✓" : s.n}</span>
+            {s.t}
+          </div>
+        ))}
+      </div>
+
+      {/* One instruction */}
+      <div aria-live="polite" style={{ position: "absolute", top: 46, left: 16, right: 16, textAlign: "center" }}>
+        <span style={{ display: "inline-block", padding: "8px 14px", borderRadius: 10, background: "rgba(2,8,16,.72)",
+          color: allGood ? GREEN : "#fff", fontSize: 15, fontWeight: 800, lineHeight: 1.4, maxWidth: 520 }}>
+          {instruction}
+        </span>
+      </div>
+
+      {frame?.modelReady && <DistanceMeter cm={distCheck?.cm ?? null} isAr={isAr} h={h} />}
+
+      {/* Checks + buttons */}
+      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "28px 12px 14px",
+        background: "linear-gradient(to top, rgba(2,8,16,.88), transparent)", pointerEvents: "auto",
+        display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+          {checks.map(c => (
+            <li key={c.id} title={framingText(c, isAr)} style={{ display: "flex", alignItems: "center", gap: 4, padding: "3px 8px",
+              borderRadius: 99, fontSize: 11, fontWeight: 700, color: "#fff",
+              background: c.ok ? "rgba(52,211,153,.25)" : "rgba(255,255,255,.12)" }}>
+              <span aria-hidden="true" style={{ color: c.ok ? GREEN : "rgba(255,255,255,.55)" }}>{c.ok ? "✓" : "•"}</span>
+              {isAr ? CHECK_LABEL[c.id].ar : CHECK_LABEL[c.id].en}
+            </li>
+          ))}
+        </ul>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+          <button type="button" onClick={onCancel} style={btn("ghost")}>{isAr ? "إلغاء" : "Cancel"}</button>
+          <button type="button" onClick={onGuide} style={btn("ghost")}>{isAr ? "إزاي أقعد؟" : "How to set up"}</button>
+          <button type="button" onClick={onStart} style={btn(allGood ? "go" : "primary")}>
+            {allGood ? (isAr ? "ابدأ الجلسة" : "Start session") : (isAr ? "ابدأ من غير ما أكمّل" : "Start anyway")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function btn(kind) {
+  const base = { minHeight: 40, padding: "9px 16px", borderRadius: 10, fontSize: 14, fontWeight: 700,
+    cursor: "pointer", fontFamily: "inherit", border: "1px solid transparent" };
+  if (kind === "ghost") return { ...base, background: "rgba(255,255,255,.08)", color: "#fff", borderColor: "rgba(255,255,255,.25)" };
+  if (kind === "go") return { ...base, background: "#059669", color: "#fff", boxShadow: "0 0 0 3px rgba(52,211,153,.35)" };
+  return { ...base, background: "#1a56db", color: "#fff" };
+}
+
+function DeskDrawing({ id, on }) {
+  const s = on ? "#93c5fd" : "#94a3b8";
+  const common = { fill: "none", stroke: s, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
+  return (
+    <svg width="84" height="56" viewBox="0 0 84 56" aria-hidden="true">
+      <line x1="4" y1="50" x2="80" y2="50" {...common} />
+      {id === "laptop_desk" && (<>
+        <path d="M30 50 L58 50 L62 47 L34 47 Z" {...common} />
+        <path d="M36 47 L40 30 L62 30 L58 47" {...common} />
+      </>)}
+      {id === "laptop_stand" && (<>
+        <rect x="40" y="36" width="20" height="14" {...common} />
+        <path d="M38 36 L62 36" {...common} />
+        <path d="M42 36 L46 16 L66 16 L62 36" {...common} />
+        <path d="M14 50 L32 50 L34 47 L16 47 Z" {...common} />
+      </>)}
+      {id === "monitor" && (<>
+        <rect x="36" y="10" width="34" height="24" rx="2" {...common} />
+        <path d="M53 34 L53 44 M46 44 L60 44" {...common} />
+        <circle cx="53" cy="13" r="1.4" fill={s} stroke="none" />
+        <path d="M12 50 L32 50 L34 47 L14 47 Z" {...common} />
+      </>)}
+    </svg>
+  );
+}
+
+const TIP = {
+  laptop_desk: {
+    en: "The screen sits below eye level, so the head tips down. Raise it on books and use a separate keyboard if you can.",
+    ar: "الشاشة تحت مستوى عينك فراسك بتنزل. لو تقدر، ارفعه على كتب واستخدم كيبورد لوحده.",
+  },
+  laptop_stand: {
+    en: "Keep the top of the screen at or a little below eye level, keyboard close.",
+    ar: "خلّي أعلى الشاشة على مستوى عينك أو تحته شوية، والكيبورد قريب منك.",
+  },
+  monitor: {
+    en: "Put the camera on top of the screen you look at, in the middle.",
+    ar: "حط الكاميرا فوق الشاشة اللي بتبص فيها وفي نصها.",
+  },
+};
+
+/** Desk setup cards, shown under the video during the preview. */
+export function SetupPicker({ isAr, cs, setupType, onSetupType }) {
+  return (
+    <div dir={isAr ? "rtl" : "ltr"} style={{ margin: "10px 14px 0", background: cs.card, border: `1px solid ${cs.border}`,
+      borderRadius: 12, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: cs.text }}>
+          {isAr ? "1. انت قاعد على إيه؟" : "1. What are you sitting at?"}
+        </div>
+        <div style={{ fontSize: 12, color: cs.muted }}>
+          {isAr ? "الجلسات بتتقارن ببعض بس على نفس التجهيز" : "Sessions are compared only on the same setup"}
+        </div>
+      </div>
+      <div role="radiogroup" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
+        {SETUP_TYPES.map(s => {
+          const on = setupType === s.id;
+          return (
+            <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => onSetupType(s.id)}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "8px 6px",
+                borderRadius: 10, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: on ? 800 : 600,
+                color: cs.text, background: on ? "rgba(26,86,219,.14)" : cs.inp,
+                border: `1.5px solid ${on ? "#1a56db" : cs.border}` }}>
+              <DeskDrawing id={s.id} on={on} />
+              {isAr ? s.ar : s.en}
+            </button>
+          );
+        })}
+      </div>
+      {setupType && (
+        <div style={{ fontSize: 12.5, color: cs.muted, lineHeight: 1.6 }}>
+          {isAr ? TIP[setupType].ar : TIP[setupType].en}
+        </div>
+      )}
+      <div style={{ fontSize: 12, color: cs.muted, lineHeight: 1.6, borderTop: `1px solid ${cs.border}`, paddingTop: 8 }}>
+        {isAr
+          ? "الكاميرا الأمامية للوقاية: بتنبّهك لما تنزل في الكرسي أو تميل لقدام أو تقرّب. لقياس الرقبة بدقة استخدم "
+          : "The front camera is for prevention: it nudges you when you sink, lean in or get too close. For an accurate neck measurement use "}
+        <a href="/sidecheck.html" style={{ color: "#60a5fa", fontWeight: 700 }}>Side check</a>.
+      </div>
+    </div>
+  );
+}
