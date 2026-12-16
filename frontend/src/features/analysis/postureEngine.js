@@ -2465,8 +2465,16 @@ function analyzeMonitorHeight(lms, W, H, distCm, calib = null, head = null) {
   // without a personal baseline, so the composite leans on it less.
   const okThr  = personalNeutral != null ? THR.MONITOR_PITCH.ok  : 12;
   const badThr = personalNeutral != null ? THR.MONITOR_PITCH.bad : 25;
-  const score    = scoreMetric(Math.abs(pitchDeg), 0, okThr, badThr);
-  const severity = classify(Math.abs(pitchDeg), personalNeutral != null
+  // Looking up costs more than looking down, as in the 3-D path above
+  // (HEAD_PITCH_3D.upFactor): ISO 11226 accepts 0-25 deg of head inclination
+  // forward but no neck extension without full head support. Without this a
+  // head tipped back 35 deg scored the same as a 17 deg glance down.
+  // The first 8 deg up are scored as before: at close range the front camera
+  // reads a level head as slightly raised, and the 45-85 cm invariance check
+  // holds the score steady there.
+  const effPitch = pitchDeg >= -8 ? Math.abs(pitchDeg) : 8 + (-pitchDeg - 8) * HEAD_PITCH_3D.upFactor;
+  const score    = scoreMetric(effPitch, 0, okThr, badThr);
+  const severity = classify(effPitch, personalNeutral != null
     ? SEV.MONITOR_PITCH
     : { mild: 12, moderate: 18, severe: 25 });
   // The face model tends to lose the face exactly when the head is turned far
@@ -3221,7 +3229,17 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
   // and range from single digits to 19. A real severe fault, not a jitter
   // spike, is what should trip this — so the SAME module has to read severe
   // continuously for ALERT_DWELL_MS, exactly like an alert condition does.
-  const _severeCandidates = { neck, headTilt, shoulder, spine, fhp, rounded, yaw, elbow, monitor, shoulderElev, torsoFlex, trunkRot };
+  // Sitting too close is a fault of its own: OSHA's computer workstation guide
+  // puts the screen at least 20 in (~50 cm) away. It used to cost at most the
+  // 18-point position penalty, so a lean to ~25 cm still read "Good" (73).
+  // Under 30 cm (well inside CCOHS's 40 cm lower bound) counts as severe;
+  // between that and the mode's near limit, moderate. The uncalibrated
+  // distance reads up to ~10 cm short, so the severe line sits low enough that
+  // someone at a real 45 cm is never capped (the 45-85 cm stability check).
+  const _distanceFault = Number.isFinite(distCm) && distCm > 0
+    ? { reliable: true, severity: distCm < 30 ? "severe" : distCm < lo ? "moderate" : "normal" }
+    : { reliable: false, severity: "normal" };
+  const _severeCandidates = { neck, headTilt, shoulder, spine, fhp, rounded, yaw, elbow, monitor, shoulderElev, torsoFlex, trunkRot, distance: _distanceFault };
   if (!analyzeMP._severeDwell) analyzeMP._severeDwell = Object.create(null);
   const _severeDwell = analyzeMP._severeDwell;
   let _anySevereSustained = false;
@@ -3481,6 +3499,10 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
     headYaw,
     detected: true,
     fatigue_adjusted_score: Math.max(0, overall - fatiguePenalty),
+    // A fault has read severe for ALERT_DWELL_MS: the score is held at or below
+    // 69 ("Fair"). The live page shows this at once instead of letting a
+    // 10-second display average keep "Good" on screen.
+    severeSustained: _anySevereSustained,
     calibrationStatus: quality.reason,
     // True when the postural angles were scored against the user's own
     // calibrated neutral rather than population defaults.
