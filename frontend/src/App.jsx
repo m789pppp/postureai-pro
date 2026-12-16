@@ -384,6 +384,7 @@ function analyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,
     calibrationStatus:  eng.calibrationStatus,
     personalised:       eng.personalised,
     fatigue_adjusted_score: eng.fatigue_adjusted_score,
+    severeSustained:    !!eng.severeSustained,
     // Rebuild lms refs for drawFront overlay
     lms: _buildLmsRefs(lms,W,H),
     raw: {neckLean:eng.metrics?.neck_lean?.value, headTilt:eng.metrics?.head_tilt?.value,
@@ -577,6 +578,11 @@ function postureCue(analysis, isAr){
   const m=analysis?.metrics; if(!m) return null;
   const raw=analysis.raw||{};
   const cands=[];
+  // Leaning in toward the screen distorts the other readings (a live test read
+  // a lean to ~25 cm as "shoulders held up 28%"), so when the person is clearly
+  // too close, moving back is the one cue shown.
+  if(raw.distCm!=null && raw.lo!=null && raw.distCm < raw.lo-8)
+    return {en:"Move back from the screen",ar:"ابعد عن الشاشة شوية",icon:"⟵",col:"#ef4444",text:isAr?"ابعد عن الشاشة شوية":"Move back from the screen"};
   const add=(k,en,ar,icon)=>{ const sc=m[k]?.score; if(typeof sc==="number"&&sc<55&&m[k]?.reliable!==false) cands.push({sc,en,ar,icon}); };
   add("fhp_index","Tuck your chin back","أدخل ذقنك للخلف","⟲");
   // NOT "raise your screen". analyzeNeckLean() measures the ear-to-shoulder
@@ -773,7 +779,6 @@ function drawFront(ctx,res,W,H,isAr=false,opts={}){
   if(fhpMet?.reliable!==false && valid(lm.midSh) && valid(lm.midEar)){
     const[sx,sy]=px(lm.midSh); const[ex,ey]=px(lm.midEar);
     const fhpCm   = fhpMet?.value ?? 0;
-    const loadKg  = fhpMet?.extra_load_kg ?? 0;
     const fhpCol  = fhpCm > 6 ? "#C6604F" : fhpCm > 3 ? "#D6A24C" : "#4FAE8E";
 
     // Ideal ear position (directly above shoulder midpoint)
@@ -824,9 +829,10 @@ function drawFront(ctx,res,W,H,isAr=false,opts={}){
       // down. Sat low enough to clear the chips at any sane scale factor.
       _roundRect(ctx, SX(bx + 110), 150, 110, 30, 6); ctx.fill();
       ctx.fillStyle = fhpCol; ctx.font = "bold 10px system-ui";
-      mtext(`FHP ${fhpCm}cm`, SX(bx + 6), 164);
-      ctx.fillStyle = "#94a3b8"; ctx.font = "9px system-ui";
-      mtext(`+${loadKg}kg load`, SX(bx + 6), 175);
+      // Prevention wording: the front camera estimates how far forward the
+      // head is; it does not measure a load. No "+N kg load" on the video.
+      mtext(isAr ? (fhpCm > 6 ? "الراس لقدام" : fhpCm > 3 ? "الراس لقدام شوية" : "الراس فوق الكتف")
+                 : (fhpCm > 6 ? "Head forward" : fhpCm > 3 ? "Head a bit forward" : "Head over shoulders"), SX(bx + 6), 170);
     }
     ctx.restore();
   }
@@ -2202,6 +2208,11 @@ export default function App(){
   const[analysis,setAnalysis]=useState(null);
   const[history,setHistory]=useState([]);
   const[sessionTime,setSessionTime]=useState(0);
+  // Readings are shown only once they can mean something: after the first
+  // seconds of a session (the pose model and smoothing settle), with enough
+  // light, and with the person in the picture. Before this the first frames,
+  // dark rooms and empty frames showed numbers like "forward head 136 cm".
+  const liveReadable = !lowLight && !personAbsent && sessionTime >= 5;
   const[alertCounts,setAlertCounts]=useState({total:0,neck:0,dist:0});
   const[alerts,setAlerts]=useState([]);
   // "Select mode to begin" was the default before Phone/Side modes were
@@ -4018,10 +4029,18 @@ export default function App(){
             // onboarding. Using the engine's own result directly removes the
             // second, broken calculation instead of trying to patch it.
             const finalResult = result;
-            if(finalResult.overall>=65){goodRef.current++;}
+            // "Good posture" means the Good band (70+, gradeScore). It counted from 65, so a
+            // session held at the severe-fault floor (69) still read "100% good posture".
+            if(finalResult.overall>=70){goodRef.current++;}
             // Score pipeline: buffer(60frames) → calibration → EMA smoother → UI
             const smoothed1=pushScore(finalResult.overall);
-            const displayScore = smoothed1 ?? finalResult.overall;
+            // The 10-second display average kept "Good" on screen for the whole of a
+            // 10-second head tilt back that the engine already scored as severe. While a
+            // severe fault is sustained, show the engine's floored score at once; the
+            // average takes over again when the fault ends.
+            const displayScore = (finalResult.severeSustained && smoothed1!=null)
+              ? Math.min(smoothed1, finalResult.overall)
+              : (smoothed1 ?? finalResult.overall);
             // A SECOND beep system used to fire here: useSoundFeedback calls
             // playPostureAlert() on every frame where the score is under 60, on
             // its own 45s cooldown, with no idea which fault is responsible and
@@ -4531,7 +4550,7 @@ export default function App(){
             const result={...d, overall: smoothed};
             result.pain_prediction = updatePainPrediction(smoothed, result.metrics);
             totalRef.current++;
-            if(smoothed>=65){goodRef.current++;}
+            if(smoothed>=70){goodRef.current++;}
             histRef.current.push(smoothed);
             if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
             pushSessionScore(smoothed);
@@ -5187,8 +5206,8 @@ export default function App(){
                               ar: val!=null?`كتفان مدوّران ${val}${unit} — اسحب لوحَي الكتف للداخل وللأسفل`:"اسحب كتفيك للداخل وللأسفل" },
           head_yaw:        { en: val!=null?`Head turned ${val}${unit} — reposition monitor or keyboard to face you directly`:"Face your monitor directly — avoid turning head",
                              ar: val!=null?`رأسك مدار ${val}${unit} — حرّك الشاشة أو الكيبورد ليكونا أمامك مباشرة`:"اجعل الشاشة أمامك مباشرة" },
-          fhp:             { en: val!=null?`Forward head ${val}cm (+${Math.round((4.5/Math.cos(Math.atan2(val,15))-4.5)*10)/10}kg neck load) — tuck chin, pull head directly above shoulders`:"Tuck chin — ear should be above shoulder",
-                             ar: val!=null?`الرأس متقدم ${val}سم — أدخل ذقنك للداخل حتى تكون الأذن فوق الكتف مباشرة`:"أدخل ذقنك — الأذن فوق الكتف" },
+          fhp:             { en: "Head forward: tuck your chin so your ear sits over your shoulder",
+                             ar: "الراس لقدام: دخّل دقنك لحد ما ودنك تبقى فوق كتفك" },
         };
         const tipObj = specific[key];
         if(tipObj) return isAr ? tipObj.ar : tipObj.en;
@@ -7558,7 +7577,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         </div>
         )}
 
-        {analysis && score > 0 && camActive && !previewPhase && (
+        {analysis && score > 0 && camActive && !previewPhase && liveReadable && (
           <div style={{
             // Mirrors the persistent distance chip above (which correctly
             // flips left:isAr?"auto":8 / right:isAr?8:"auto"). This panel
@@ -8769,7 +8788,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             user read a score, a grade and five risk rows for a session that had
             already ended, layered under the buttons for the one about to
             start. */}
-        {analysis && score > 0 && camActive && !previewPhase && (
+        {analysis && score > 0 && camActive && !previewPhase && liveReadable && (
           // On the video: only the score and its band, in a corner, so the
           // face and shoulders stay clear. The details are in the panel beside.
           <div style={{position:"absolute", top:10, left:isAr?10:"auto", right:isAr?"auto":10, zIndex:10,
@@ -8785,12 +8804,23 @@ async function downloadPDF(sessionOverride, isClinical=false){
           {/* (Removed the redundant bottom-left score box — the score already
               shows in the on-video panel header and in the left column ring.) */}
 
+          {camActive && !previewPhase && !isPaused && !liveReadable && (
+            <div aria-live="polite" style={{position:"absolute",left:12,right:12,bottom:12,zIndex:10,textAlign:"center"}}>
+              <span style={{display:"inline-block",padding:"8px 14px",borderRadius:10,background:"rgba(2,8,16,.8)",
+                color:"#fff",fontSize:14,fontWeight:700}}>
+                {lowLight ? (isAr?"النور ضعيف: مفيش قراءة لحد ما الإضاءة تتحسن":"Too dark: no reading until the light improves")
+                  : personAbsent ? (isAr?"مش شايفك في الصورة: مفيش قراءة دلوقتي":"You're not in the picture: no reading right now")
+                  : (isAr?"بنتعرف على قعدتك… ثواني":"Getting to know how you sit… a few seconds")}
+              </span>
+            </div>
+          )}
+
           {/* Big actionable correction cue — the single most useful "do this
               now" instruction, shown over the video when a metric is clearly
               off. Excludes isPaused: `analysis` isn't cleared on pause, so
               without this the last cue stayed rendered — a second, stale
               message layered right alongside the "Session paused" overlay. */}
-          {camActive && !previewPhase && !isPaused && (()=>{
+          {camActive && !previewPhase && !isPaused && liveReadable && (()=>{
             const cue=stabilizeCue(postureCue(analysis,isAr), analysis);
             if(!cue) return null;
             return (
