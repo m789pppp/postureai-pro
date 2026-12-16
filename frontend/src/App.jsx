@@ -17,7 +17,8 @@ import { createSessionAggregator } from "./lib/sessionFindings.js";
 import { createSlumpTracker, slumpMetric } from "./features/analysis/slumpModel.js";
 import { createSinkTracker } from "./features/analysis/sinkCue.js";
 import SetupGuide from "./SetupGuide.jsx";
-import LivePreflight, { readSetupType, SETUP_TYPE_KEY } from "./LivePreflight.jsx";
+import { readSetupType, SETUP_TYPE_KEY } from "./LivePreflight.jsx";
+import { SessionEntryOverlay, SetupPicker } from "./SessionEntry.jsx";
 import { DIST_TARGET } from "./features/analysis/framingCheck.js";
 import {
   auth, db, signInGoogle, getGoogleRedirectResult, signInEmail, signUpEmail, logOut, resetPassword,
@@ -50,7 +51,7 @@ import { getLocalAIStatus, onLocalAIStatus } from "./localAI.js";
 import { useToasts, useOnline } from "./hooks/index.js";
 import { Toasts, EmptyState, Btn, BarChart, OfflineBanner, ModalPortal } from "./ui/index.jsx";
 import { LT, Icon, Btn as LiveBtn, SectionCard, StatTile, LiveHeader, ScoreGauge, AICoachCard, CameraOverlay, StartingRing, CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha, Switch, SettingsRow, SettingsDivider } from "./LiveUI.jsx";
-import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions } from "./features/analysis/postureEngine.js";
+import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions, estimateDistanceCm } from "./features/analysis/postureEngine.js";
 import { speakCoach, setVoiceCoachEnabled, stopSpeaking, isVoiceCoachEnabled, primeSpeech, hasVoiceFor, resetSpeechCooldown } from "./lib/voiceCoach.js";
 // Rendered inline in the Live session-settings panel (and, as a full card, on
 // the account settings page) so the coach's accent/voice/speed are reachable
@@ -2168,6 +2169,10 @@ export default function App(){
   const[cameraStatus,setCameraStatus]=useState("idle"); // idle | requesting | ready | denied | no-device
   // Camera preview → 3-2-1 countdown flow, cancellable the whole time.
   const[previewPhase,setPreviewPhase]=useState(null); // null | "preview" | "countdown"
+  // What the camera sees during the preview, for the session-entry outline and
+  // checks (SessionEntry.jsx). The main analysis loop only runs once a session
+  // has started, so without this the checks had nothing to read and never passed.
+  const[previewFrame,setPreviewFrame]=useState(null);
   const[countdownN,setCountdownN]=useState(3);
   const countdownIvRef=useRef(null);
   // Bridges the gap between the 3-2-1 countdown finishing (previewPhase→null)
@@ -2645,6 +2650,41 @@ export default function App(){
     if(previewPhase!=="preview") return;
     let seen=false; try{ seen=!!localStorage.getItem(SETUP_GUIDE_KEY); }catch{ /* private mode: show it */ }
     if(!seen) setShowSetupGuide(true);
+  },[previewPhase]);
+  useEffect(()=>{
+    if(previewPhase!=="preview"){ setPreviewFrame(null); return; }
+    let stop=false, busy=false, wasLow=false;
+    const dists=[];
+    const canvas=document.createElement("canvas"); canvas.width=24; canvas.height=18;
+    const tick=async()=>{
+      if(stop||busy) return;
+      const vid=vidRef.current, pose=mpRef.current;
+      if(!vid || vid.readyState<2 || !vid.videoWidth){ setPreviewFrame(f=>f??{modelReady:false}); return; }
+      busy=true;
+      try{
+        try{
+          const ctx=canvas.getContext("2d",{willReadFrequently:true});
+          ctx.drawImage(vid,0,0,24,18);
+          wasLow=nextLowLight(wasLow, meanLuma(ctx.getImageData(0,0,24,18).data));
+        }catch{ /* light unknown this tick */ }
+        if(!pose){ setPreviewFrame({modelReady:false,lowLight:wasLow}); return; }
+        let det=pose.detectForVideo(vid,performance.now());
+        if(det && typeof det.then==="function") det=await det;
+        const lms=det?.landmarks?.[0]||null;
+        let distCm=null;
+        if(lms){
+          const d=estimateDistanceCm(lms,vid.videoWidth,vid.videoHeight,0,effCalib?.distCalibFactor||null);
+          if(Number.isFinite(d)){ dists.push(d); if(dists.length>5) dists.shift(); }
+          const sorted=[...dists].sort((a,b)=>a-b); distCm=sorted[Math.floor(sorted.length/2)];
+        } else dists.length=0;
+        if(!stop) setPreviewFrame({modelReady:true,lms,vw:vid.videoWidth,vh:vid.videoHeight,distCm,lowLight:wasLow});
+      }catch{ /* a failed frame: try the next one */ }
+      finally{ busy=false; }
+    };
+    const iv=setInterval(tick,220);
+    tick();
+    return ()=>{ stop=true; clearInterval(iv); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[previewPhase]);
   const closeSetupGuide=()=>{ setShowSetupGuide(false); try{ localStorage.setItem(SETUP_GUIDE_KEY,"1"); }catch{ /* not stored: shown again next time */ } };
   const setupGuideEl = showSetupGuide && (
@@ -7697,10 +7737,6 @@ async function downloadPDF(sessionOverride, isClinical=false){
             plain welcome only shows for an already-calibrated user who
             simply hasn't run a session yet. */}
         {/* Before a front-camera session: what it is, which desk, and live framing checks. */}
-        {previewPhase==="preview" && M_ && (
-          <LivePreflight analysis={analysis} lowLight={lowLight} isAr={isAr} cs={cs}
-            setupType={setupType} onSetupType={setSetupType} onGuide={()=>setShowSetupGuide(true)}/>
-        )}
         {!camActive && previewPhase!=="preview" && (!calibData ? true : sessionTime===0 && avg===0) && (()=>{
           const needsCalib = !calibData;
           const col = needsCalib ? "#D6A24C" : (TN?.color || "#1a56db");
@@ -8141,28 +8177,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
 
           {previewPhase==="preview" && (
-            <div style={{
-              position:"absolute",inset:0,display:"flex",flexDirection:"column",
-              alignItems:"center",justifyContent:"flex-end",padding:"0 0 22px",
-              background:"linear-gradient(to top, rgba(2,8,16,.85), transparent 45%)",zIndex:15,
-              animation:`liveuiFadeIn ${LT.duration.base}ms ease`,
-            }}>
-              <div style={{fontSize:12,color:"#e2e8f0",marginBottom:12,textAlign:"center",padding:"0 20px"}}>
-                {isAr?"وضع الوقاية: هننبهك لو نزلت في الكرسي أو ملت لقدام أو قربت من الشاشة":"Prevention mode: you'll get a nudge if you slide down, lean forward or get too close"}
-              </div>
-              <div style={{display:"flex",gap:10,flexWrap:"wrap",justifyContent:"center"}}>
-                <LiveBtn size="lg" variant="ghost" cs={{muted:"#fff",border:"rgba(255,255,255,.2)"}} onClick={()=>setShowSetupGuide(true)}>
-                  {isAr?"إزاي أقعد؟":"How to set up"}
-                </LiveBtn>
-                <LiveBtn size="lg" variant="ghost" cs={{muted:"#fff",border:"rgba(255,255,255,.2)"}} onClick={cancelPreview}>
-                  {isAr?"إلغاء":"Cancel"}
-                </LiveBtn>
-                <LiveBtn size="lg" variant="primary" icon="play" cs={{blue:"#1a56db"}} onClick={confirmStartSession}
-                  style={{boxShadow:"0 4px 14px rgba(26,86,219,.33)"}}>
-                  {isAr?"ابدأ الجلسة الآن":"Start session now"}
-                </LiveBtn>
-              </div>
-            </div>
+            <SessionEntryOverlay frame={previewFrame} isAr={isAr} fit={isFs?"contain":"cover"}
+              setupType={setupType} onStart={confirmStartSession} onCancel={cancelPreview}
+              onGuide={()=>setShowSetupGuide(true)}/>
           )}
 
           {/* Paused — analysis + timer frozen, camera stays attached so
@@ -8819,6 +8836,12 @@ async function downloadPDF(sessionOverride, isClinical=false){
             </div>
           )}
         </div>
+
+        {/* Step 1 of the session entry: which desk, with drawings. The outline,
+            live checks and Start are on the video above (SessionEntry.jsx). */}
+        {previewPhase==="preview" && (
+          <SetupPicker isAr={isAr} cs={cs} setupType={setupType} onSetupType={setSetupType}/>
+        )}
 
         {/* Primary control — placed directly under the camera so Start / Stop
             is always visible without scrolling past the metrics list. */}
