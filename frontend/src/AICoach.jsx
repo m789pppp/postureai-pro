@@ -1,4 +1,5 @@
 import { isScoredSession } from "./lib/sessionStats.js";
+import { plainAlert } from "./lib/aiGuard.js";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { geminiChat, friendlyError } from "./gemini.js";
 import { localChatStream, abortCurrentStream } from "./localAI.js";
@@ -336,7 +337,7 @@ function buildSystemPrompt(ctx, isAr) {
   const flex = ctx.neck_flexion_deg;           // measured, from fhp_index
   const sessTxt = ctx.sessions_exact ? `${ctx.sessions_count}` : `${ctx.sessions_count}+`;
   const al = (ctx.top_alerts||[]).slice(0,5).join("; ")||"None recorded";
-  const nm = ctx.user_name||"Patient";
+  const nm = ctx.user_name||"User";
   // The stored value is an id ("lower_back"). Interpolating it raw put an
   // English identifier into the Arabic prompt, which forbids English output.
   const _paDef = PAIN_AREAS.find(a => a.id === ctx.pain_area);
@@ -367,7 +368,7 @@ ${load==null
 
 ## بروتوكول الرد:
 - **ألم:** قيّم (مكان، طبيعة، انتشار، محسّنات/مسيئات) → اشرح البنية التشريحية
-- **تمارين:** وصف دقيق (sets×reps، مدة الثبات، تكرار يومي، العضلة المستهدفة، أسابيع متوقعة)
+- **حركات بسيطة:** لحد 3 حركات عامة، من غير عدات أو أسابيع
 - **أرقام:** فسّر سريرياً (ماذا يعني للحمل العضلي، أي بنى في خطر)
 - ⚕️ علامات الخطر: ألم متشع / تنميل / ضعف أحادي → "راجع فيزيوثيرابيست"
 - ابدأ مباشرة — بدون "سؤال ممتاز" أو "بالطبع"
@@ -401,7 +402,7 @@ ${load==null
 
 ## PROTOCOL
 - PAIN → assess (location, character, radiation, provocateurs) + explain structure
-- EXERCISE → precise Rx: name, sets×reps, hold time, frequency, muscle target, weeks to improve
+- MOVEMENTS → up to three simple general movements; no sets, reps, weeks or prescriptions
 - DATA → clinical interpretation: MSK load meaning, structures at risk
 - PLAN → weekly protocol with progressions
 - ⚕️ Red flags (radiation/numbness/unilateral weakness) → advise in-person physio
@@ -480,7 +481,7 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
         if(k) ac[k]=(ac[k]||0)+1;
       });
     });
-    const topAlerts=Object.entries(ac).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k])=>k);
+    const topAlerts=Object.entries(ac).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k])=>plainAlert(k,isAr));
     // profile.avg_score is a LIFETIME cumulative mean, recomputed on every
     // save as ((old * (n-1)) + this) / n. At 73 sessions a perfect session
     // moves it by under one point, so the pill reads the same number week

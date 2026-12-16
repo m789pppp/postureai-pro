@@ -103,9 +103,11 @@ console.log("\ncervical zone picks up backend-sourced sessions' head-turn readin
 console.log("\ncervical load and flexion come from the engine's measurement");
 {
   const s = [
-    sess({ avg_score: 95, metrics: { fhp_index: m(30, { extra_load_kg: 18.2, neck_angle_deg: 41 }) } }),
-    sess({ avg_score: 95, metrics: { fhp_index: m(30, { extra_load_kg: 17.8, neck_angle_deg: 39 }) } }),
+    sess({ avg_score: 95, camera_view: "side", metrics: { fhp_index: m(30, { extra_load_kg: 18.2, neck_angle_deg: 41 }) } }),
+    sess({ avg_score: 95, camera_view: "side", metrics: { fhp_index: m(30, { extra_load_kg: 17.8, neck_angle_deg: 39 }) } }),
   ];
+  eq("a front-camera session never yields a load", cervicalLoadKg(s.map((x) => ({ ...x, camera_view: "front" }))), null);
+  eq("a front-camera session never yields an angle", neckFlexionDeg(s.map((x) => ({ ...x, camera_view: undefined }))), null);
   eq("load is the mean measured extra_load_kg", cervicalLoadKg(s), 18);
   eq("flexion is the mean measured angle", neckFlexionDeg(s), 40);
   // The four hardcoded tables keyed load off avg_score, so this user (95/100)

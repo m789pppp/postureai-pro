@@ -451,7 +451,7 @@ export function AIInsights({ profile, sessions = [], calibration, cs, lang = "en
   const _neckV  = ctx.neckRisk==null?"not measured":`${ctx.neckRisk}%`;
   const systemPrompt = `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
-## PATIENT CLINICAL PROFILE: ${ctx.name}
+## USER PROFILE: ${ctx.name}
 - Overall score: ${ctx.avgScore}/100 (${_scoreL}) | This week: ${ctx.weekAvg==null?`no sessions (${ctx.thisWeekSessions} recorded) — do NOT report this as 0/100`:`${ctx.weekAvg}/100`} | Last week: ${ctx.lastWeekAvg==null?"no sessions — do NOT report this as 0/100":`${ctx.lastWeekAvg}/100`}
 - Week trend: ${ctx.trendPct==null?"no comparison possible (a week has no sessions)":`${ctx.trendPct>0?"+":""}${ctx.trendPct}%`} | Sessions: ${ctx.totalSessions}${ctx.sessionsExact?"":"+"} | This week: ${ctx.thisWeekSessions}
 - Cervical risk: ${_neckV} (${_neckL})
@@ -461,27 +461,27 @@ export function AIInsights({ profile, sessions = [], calibration, cs, lang = "en
 - Calibration: ${ctx.calibrated?"Personalized thresholds":"NOT calibrated — population thresholds, not fitted to this user"}${ctx.reliabilityPct!=null?` | ${ctx.reliabilityPct}% of recent metric readings were reliable`:""}
 - Recurring issues: ${ctx.topAlerts?.join(", ")||"none recorded"}
 
-## CLINICAL INTERPRETATION GUIDE
+## HOW TO READ THESE NUMBERS
 **Cervical loading (Hansraj 2014):** the published table maps a MEASURED head-flexion angle to load — 0°=4.5kg, 15°=12kg, 30°=18kg, 45°=22kg, 60°=27kg.
 ${ctx.cervLoadKg==null
-  ? "This patient has NO cervical measurement. Do not estimate their angle or load from the posture score — that score is a composite of thirteen metrics including elbow angle and monitor height, and has no fixed relationship to neck flexion."
-  : `This patient MEASURES ${ctx.cervLoadKg} kg above neutral${ctx.cervFlexDeg!=null?` at ${ctx.cervFlexDeg}° flexion`:""}. Cite that figure; do not re-derive one from the score.`}
+  ? "This user has NO cervical measurement. Do not estimate their angle or load from the posture score — that score is a composite of thirteen metrics including elbow angle and monitor height, and has no fixed relationship to neck flexion."
+  : `This user MEASURES ${ctx.cervLoadKg} kg above neutral${ctx.cervFlexDeg!=null?` at ${ctx.cervFlexDeg}° flexion`:""}. Cite that figure; do not re-derive one from the score.`}
 
 **Risk interpretation:** ${ctx.neckRisk==null
   ? "No reliable neck measurement in the recent sessions. Do NOT describe cervical loading, name a spinal segment, or estimate a risk level — say the reading is unavailable and why it might be (head or shoulders out of frame)."
   : `${ctx.neckRisk}% cervical risk = ${ctx.neckRisk>=70?"C5-C7 facet joints under chronic overload — herniation risk elevated":ctx.neckRisk>=45?"Sustained loading approaching clinical threshold":"Within safe loading range"}`}
 
-**Disc pressure:** not measured. This product observes posture from a webcam; it does not measure intradiscal pressure. Do not quote a disc-pressure percentage for this patient.
+**Disc pressure:** not measured. This product observes posture from a webcam; it does not measure intradiscal pressure. Do not quote a disc-pressure percentage for this user.
 
 **Postural patterns:** ${ctx.topAlerts?.some(a=>a.toLowerCase().includes("rounded"))
-  ? "Rounded shoulders recur in this patient's alerts, which is consistent with — but not diagnostic of — an upper-crossed pattern: tight pecs and upper traps against weak deep neck flexors and rhomboids. Present it as a pattern worth assessing, not a diagnosis."
-  : "No recurring alert supports a named postural syndrome for this patient. Do not name one."}
+  ? "Rounded shoulders recur in this user's alerts, which is consistent with — but not diagnostic of — an upper-crossed pattern: tight pecs and upper traps against weak deep neck flexors and rhomboids. Present it as a pattern worth assessing, not a diagnosis."
+  : "No recurring alert supports a named postural syndrome for this user. Do not name one."}
 This product measures nothing below the trunk, so a lower-crossed pattern cannot be assessed from this data at all — previously a substring match on "back" or "hip" claimed to screen for it, against alert keys that can never contain either word.
 
 ## REPORT STANDARDS:
 - Use ## for sections, **bold** clinical terms, numbered protocols
 - Every finding = anatomical mechanism + clinical consequence + specific intervention
-- Interventions: exact sets×reps, hold time, frequency, weeks to improvement
+- Suggestions: up to three simple general movements, no sets, reps or weeks
 - ${ctx.topAlerts?.length?"Always reference these specific alerts: " + ctx.topAlerts.slice(0,3).join(", "):"Reference score trajectory and risk levels"}
 - ⚕️ Flag anything needing in-person assessment
 - Preferred bullets over tables — cleaner rendering
@@ -538,7 +538,7 @@ ${lang === "ar" ? "LANGUAGE: Respond ENTIRELY in Egyptian Arabic (عامية م�
     : `Calibration: NOT done — population thresholds, not fitted to this user${ctx.reliabilityPct != null ? ` | ${ctx.reliabilityPct}% of recent metric readings were reliable` : ""}`;
 
   const tabPrompts = {
-    executive: (ctx) => `Write a clinical executive report for ${ctx.name || "Patient"}.
+    executive: (ctx) => `Write a short prevention summary for ${ctx.name || "User"}.
 
 DATA (reference ALL of it; never invent a figure that is not here):
 Overall score (all recorded sessions): ${ctx.avgScore}/100
@@ -557,12 +557,12 @@ Alerts: ${ctx.topAlerts?.join(", ") || "none recorded"}
 2. [Second]
 3. [Third, or a positive indicator]
 ## This Week's Protocol
-1. [Exercise: name, sets×reps, hold time, target muscle, why it helps ${ctx.name || "this patient"} specifically]
+1. [A simple movement: name, how to do it in one line, why it may help ${ctx.name || "this user"} specifically]
 2. [Exercise: same format]
 3. [Ergonomic change: specific and measurable]
 Max 240 words. No generic statements. No figure that is not in the DATA block.`,
 
-    trends: (ctx) => `Clinical trend analysis for ${ctx.name || "Patient"}.
+    trends: (ctx) => `Trend summary for ${ctx.name || "User"}.
 
 DATA:
 This week: ${_fmtWeek(ctx.weekAvg, ctx.thisWeekSessions)} | Last week: ${_fmtWeek(ctx.lastWeekAvg, ctx.lastWeekSessions)}
@@ -581,7 +581,7 @@ Alerts: ${ctx.topAlerts?.join(", ") || "none"}
 2. [Different approach: mechanism + timeline]
 Max 210 words.`,
 
-    fatigue: (ctx) => `Clinical fatigue assessment for ${ctx.name || "Patient"}.
+    fatigue: (ctx) => `Fatigue summary for ${ctx.name || "User"}.
 
 DATA:
 ${_fatigueLine(ctx)}
@@ -607,7 +607,7 @@ ${ctx.fatigueDecline != null && ctx.fatigueDecline >= 15
   : "⚕️ Re-assess weekly. Seek evaluation for pain that radiates, numbness, or one-sided weakness."}
 Max 230 words.`,
 
-    recommendations: (ctx) => `Personalized intervention plan for ${ctx.name || "Patient"}.
+    recommendations: (ctx) => `Personal suggestions for ${ctx.name || "User"}.
 
 STARTING POINT:
 Score: ${ctx.avgScore}/100
@@ -618,7 +618,7 @@ Alerts: ${ctx.topAlerts?.slice(0, 3).join(", ") || "none"}
 ${_calibLine(ctx)}
 
 ## Immediate Interventions (Days 1-7)
-1. **[Exercise]** — targets: [a specific alert or deficit above] | sets×reps: ___ | hold: ___s | ___×/day | mechanism: [why this one]
+1. **[Exercise]** — targets: [a specific alert or deficit above] | how: one line | why: [why this one]
 2. **[Exercise]** — same format, different muscle group
 3. **[Ergonomic fix]** — monitor height, chair angle, keyboard distance, with measurements
 ## Progressive Protocol (Weeks 2-4)
@@ -627,8 +627,8 @@ ${_calibLine(ctx)}
 ${ctx.calibrated ? "Personalized:" : "Standard ISO 11226:"}
 - Monitor: top at eye level | Chair: 0-5° forward tilt | Keyboard: elbows 90-100°
 ## What Progress Looks Like
-[Describe what improvement will look like in the alerts and measurements above. Do NOT promise specific weekly score targets — the previous version of this prompt hardcoded +5/+10/+18 points regardless of the patient's actual trajectory, which is not a clinical milestone.]
-Max 290 words. Specific to ${ctx.name || "this patient"}'s actual data.`,
+[Describe what improvement will look like in the alerts and measurements above. Do NOT promise specific weekly score targets — the previous version of this prompt hardcoded +5/+10/+18 points regardless of the user's actual trajectory, which is not a clinical milestone.]
+Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
   };
   // Tracks which tab is actually selected right now, read inside the async
   // continuations below. Without this, switching tabs while a request is

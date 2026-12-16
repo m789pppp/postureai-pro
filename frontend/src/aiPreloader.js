@@ -191,7 +191,7 @@ function buildCtx(profile, sessions, calibration, effectiveTier) {
   }));
   const topAlerts = Object.entries(alertCounts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k])=>k);
   const _tier = effectiveTier||profile?.tier||"standard";
-  const _name = profile?.name?.split(" ")[0]||"Patient";
+  const _name = profile?.name?.split(" ")[0]||"User";
   return { avgScore, weekAvg, lastWeekAvg, trendPct,
     totalSessions:lifetime.count, sessionsExact:lifetime.exact,
     thisWeekSessions:_wk.thisWeek.n, lastWeekSessions:_wk.lastWeek.n,
@@ -210,7 +210,7 @@ function buildPrompts(ctx, lang) {
 
   const system = `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
-PATIENT — ${ctx.name} | Tier: ${ctx.tier}
+USER — ${ctx.name} | Tier: ${ctx.tier}
 Score: ${ctx.avgScore}/100 (${scoreLabel}) | This week: ${wk(ctx.weekAvg)} | Last week: ${wk(ctx.lastWeekAvg)}
 Trend: ${tr(ctx.trendPct)} | Sessions: ${ctx.totalSessions}${ctx.sessionsExact?"":"+"} | This week: ${ctx.thisWeekSessions}
 Cervical risk: ${ctx.neckRisk==null?"NOT MEASURED — do not describe cervical loading or name a spinal level":`${ctx.neckRisk}%`}
@@ -249,7 +249,7 @@ CONCISE: Max 200 words. Start answer immediately — no preamble.
 [3 numbered specific interventions — mechanism + benefit]
 Max 200 words.`,
 
-    trends: `Clinical trend analysis for ${ctx.name}.
+    trends: `Trend summary for ${ctx.name}.
 Scores: ${ctx.avgScore}/100 overall | ${wk(ctx.weekAvg)} this week | ${wk(ctx.lastWeekAvg)} last week | ${tr(ctx.trendPct)}
 ## Trend Direction
 [${ctx.trendPct==null?"There is no week-over-week comparison — say so plainly and do not describe a decline or an improvement":`Interpret the ${ctx.trendPct}% change clinically`}]
@@ -277,7 +277,7 @@ Score: ${ctx.avgScore}/100 | Calibration: ${ctx.calibrated?"personalized":"gener
 ## Workstation Protocol
 [Specific measurements — monitor height, chair angle, keyboard distance]
 ## Exercise Program
-[4 exercises with sets×reps, target muscle, frequency]
+[up to 3 simple movements, one line each, no sets or reps]
 ## What Progress Looks Like
 [Describe improvement in terms of the alerts and measurements above. Do NOT promise specific weekly score targets.]
 Max 250 words.`,

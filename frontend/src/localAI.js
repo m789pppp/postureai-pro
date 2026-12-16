@@ -10,6 +10,7 @@
 import { API_BASE_URL } from "./config/api.js";
 import { getAuthToken } from "./services/api.js";
 
+import { guardPrompt, safetyPrefix, withSafetyPrefix } from "./lib/aiGuard.js";
 export function getLocalAIStatus() { return { ready:true, loading:false, progress:100, error:null }; }
 export function onLocalAIStatus(cb) { return ()=>{}; }
 export async function initLocalAI()   { return true; }
@@ -88,7 +89,7 @@ async function _backendLLM(messages, systemPrompt, maxTokens, temperature = 0.5)
 // paying for, not a graceful degradation. Callers should catch and simply
 // omit the AI section when this throws, rather than rendering a fallback.
 export async function backendAnalysisOnly(prompt, systemPrompt = "", maxTokens = 500) {
-  return _backendLLM([{ role: "user", content: prompt }], systemPrompt, maxTokens);
+  return _backendLLM([{ role: "user", content: prompt }], guardPrompt(systemPrompt), maxTokens);
 }
 
 // Pollinations text/chat completions: per their current docs, anonymous
@@ -1199,7 +1200,7 @@ function buildLLMSystemPrompt(systemPrompt, forAnalysis = false) {
   // Explicit null checks now separate the two.
   const has = v => v != null;
   const dataLines = [
-    name           && `Patient: ${name}`,
+    name           && `User: ${name}`,
     has(avg)       && `Overall posture score (all sessions): ${avg}/100 (${scoreLabel})`,
     has(avgRecent) && `Recent average (last ${recentN} sessions): ${avgRecent}/100`,
     has(weekAvg)   ? `This week average: ${weekAvg}/100`
@@ -1242,11 +1243,11 @@ CLINICAL KNOWLEDGE:
 REPORT FORMAT RULES:
 - Use ## section headers, **bold** clinical terms, numbered protocols
 - Always explain WHY a finding matters anatomically — not just what it is
-- Include specific patient numbers in every section — no generic statements
+- Include the user's own numbers in every section — no generic statements
 - Provide interventions with precise parameters: sets × reps, hold time, frequency, expected weeks to improvement
 - Flag ⚕️ any red flags requiring professional consultation
 
-PATIENT CLINICAL DATA:
+USER DATA:
 ${dataLines || "No session data available."}
 
 ${langLine}`;
@@ -1265,7 +1266,7 @@ CLINICAL EXPERTISE:
 - Therapeutic exercise: McKenzie method, muscle energy techniques, neuromuscular re-education
 
 RESPONSE PRINCIPLES:
-1. Reference the patient's ACTUAL DATA in every response — score, risk%, alerts. Never be generic.
+1. Reference the user's ACTUAL DATA in every response — score, risk%, alerts. Never be generic.
 2. For every recommendation: WHAT → WHY (anatomical mechanism) → HOW (precise steps) → BENEFIT → TIMEFRAME.
 3. Never say "maintain good posture" — describe the specific correction and the muscle group it targets.
 4. Cite evidence naturally: "Hansraj (2014) showed that at 45° neck flexion, cervical load reaches 22 kg — nearly 5× neutral..."
@@ -1275,8 +1276,8 @@ RESPONSE PRINCIPLES:
 8. Topic boundary: posture, ergonomics, MSK health, workspace, physiotherapy exercises ONLY. Redirect others warmly.
 9. Conversational responses: 150-220 words. Multi-section reports: up to 350 words.
 
-PATIENT CLINICAL DATA (always reference these numbers):
-${dataLines || "No session data yet. Encourage the patient to run their first analysis."}
+USER DATA (always reference these numbers):
+${dataLines || "No session data yet. Encourage the user to run their first analysis."}
 
 ${langLine}
 
@@ -1296,7 +1297,12 @@ export function abortCurrentStream() {
   }
 }
 
-export async function localChatStream(messages, systemPrompt, maxTokens, onChunk) {
+export async function localChatStream(messages, systemPrompt, maxTokens, onChunkRaw) {
+  // Same rules and safety line as the server (lib/aiGuard.js), so the
+  // fallback providers that bypass the server follow them too.
+  systemPrompt = guardPrompt(systemPrompt);
+  const _pre = safetyPrefix(messages);
+  const onChunk = s => onChunkRaw(withSafetyPrefix(_pre, s));
   abortCurrentStream();
   const ctrl = new AbortController();
   _activeStreamAbort = ctrl;
@@ -1320,11 +1326,15 @@ export async function localChatStream(messages, systemPrompt, maxTokens, onChunk
   }
 }
 
-export async function localChat(messages, {systemPrompt=""} = {}) {
+export async function localChat(messages, opts = {}) {
+  const _pre = safetyPrefix(messages);
+  return withSafetyPrefix(_pre, await _localChat(messages, opts));
+}
+async function _localChat(messages, {systemPrompt=""} = {}) {
   const d = parseData(systemPrompt);
-  const sp = systemPrompt && systemPrompt.length > 200
+  const sp = guardPrompt(systemPrompt && systemPrompt.length > 200
     ? systemPrompt
-    : buildLLMSystemPrompt(systemPrompt, false);
+    : buildLLMSystemPrompt(systemPrompt, false));
 
   // Hard ceiling: 20s total for non-streaming chat
   const hardDeadline = Date.now() + 20000;
@@ -1356,9 +1366,9 @@ export async function localChat(messages, {systemPrompt=""} = {}) {
 }
 
 export async function localAnalysis(prompt, {systemPrompt=""} = {}) {
-  const sp = systemPrompt && systemPrompt.length > 100
+  const sp = guardPrompt(systemPrompt && systemPrompt.length > 100
     ? systemPrompt
-    : buildLLMSystemPrompt(systemPrompt + " " + prompt, true);
+    : buildLLMSystemPrompt(systemPrompt + " " + prompt, true));
 
   // Hard ceiling: 22s total for analysis
   const hardDeadline = Date.now() + 22000;

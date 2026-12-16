@@ -4,7 +4,7 @@
  * Manager insights · Department comparisons
  */
 import { isScoredSession } from "./lib/sessionStats.js";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   cervicalLoadKg, neckFlexionDeg, sessionFatigue,
   weekWindows, lifetimeSessions, readingReliability,
@@ -117,7 +117,9 @@ function ReportSkeleton() {
 export function AIReports({ profile, sessions = [], allUsers = [], cs, lang = "en", effectiveTier, onClose, uid }) {
   useBodyScrollLock();
   const [tab, setTab]           = useState("summary");
-  const [aiText, setAiText]     = useState({});  // keyed by tab
+  const [aiText, setAiText]     = useState({});  // keyed by tab, reset when the range changes
+  const aiTextRef = useRef(aiText);
+  aiTextRef.current = aiText;
   const [loading, setLoading]   = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfType, setPdfType]   = useState("ai"); // "session"|"clinical"|"comparison"|"longitudinal"|"ai"
@@ -155,7 +157,11 @@ export function AIReports({ profile, sessions = [], allUsers = [], cs, lang = "e
     || !!profile?.company_id
     || profile?.acct_type === "company";
 
-  const allScores  = sessions.filter(isScoredSession).map(s => s.avg_score);
+  // The score the report talks about is for the range picked above (week,
+  // month, all). It used to use every session whatever the range, so the three
+  // buttons produced the same report.
+  const allScores  = filteredSessions.filter(isScoredSession).map(s => s.avg_score);
+  const _periodL   = dateRange === "week" ? "last 7 days" : dateRange === "month" ? "last 30 days" : "all sessions";
   const avgScore   = avg(allScores);
   // avg([]) is 0, so a week with no sessions was passed to the clinical LLM as
   // a literal "Last week: 0/100" — a user who took a week off was described to
@@ -186,7 +192,7 @@ export function AIReports({ profile, sessions = [], allUsers = [], cs, lang = "e
   // than "measured, unchanged". Every consumer below now checks for null.
   const trendPctNum = _wk.trendPct;
 
-  const _name = profile?.name?.split(" ")[0] || (isAr ? "المستخدم" : "Patient");
+  const _name = profile?.name?.split(" ")[0] || (isAr ? "المستخدم" : "User");
   const _scoreL = avgScore>=85?"Excellent":avgScore>=70?"Good":avgScore>=55?"Fair":"Needs Attention";
   const _wkL    = weekAvg==null?"no sessions":weekAvg>=85?"Excellent":weekAvg>=70?"Good":weekAvg>=55?"Fair":"Needs Attention";
 
@@ -214,18 +220,19 @@ export function AIReports({ profile, sessions = [], allUsers = [], cs, lang = "e
 
   const system = `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
-PATIENT: ${_name} | Tier: ${_tier}
-Score: ${avgScore}/100 (${_scoreL}) | This week: ${weekAvg==null?`no sessions (${thisWeek.length} recorded) — do NOT report this as 0/100`:`${weekAvg}/100`} | Last week: ${lastWeekAvg==null?"no sessions — do NOT report this as 0/100":`${lastWeekAvg}/100`}
+USER: ${_name} | Tier: ${_tier}
+Period: ${_periodL} (${filteredSessions.length} sessions)
+Score for this period: ${avgScore}/100 (${_scoreL}) | This week: ${weekAvg==null?`no sessions (${thisWeek.length} recorded) — do NOT report this as 0/100`:`${weekAvg}/100`} | Last week: ${lastWeekAvg==null?"no sessions — do NOT report this as 0/100":`${lastWeekAvg}/100`}
 Trend: ${trendPct} | Sessions: ${lifetime.count}${lifetime.exact?"":"+ (query truncated)"} total, ${thisWeek.length} this week, ${lastWeek.length} last week
 ${reliability!=null?`Reading reliability: ${reliability.pct}% of recent metric readings were reliable`:""}
 
 CLINICAL INTERPRETATION FOR THIS REPORT:
 ${cervLoad==null
-  ? "Cervical load: NOT MEASURED for this patient. Do not estimate a flexion angle, quote a kilogram figure, cite Hansraj against this patient, or name a spinal level — say the measurement is unavailable and why (head or shoulders out of frame)."
+  ? "Cervical load: NOT MEASURED for this user. Do not estimate a flexion angle, quote a kilogram figure, cite Hansraj against this user, or name a spinal level — say the measurement is unavailable and why (head or shoulders out of frame)."
   : `Cervical loading, MEASURED (Hansraj 2014 applied to measured forward-head displacement): ~${cervLoad} kg above the 4.5 kg neutral${cervAngle!=null?` at ~${cervAngle}° flexion`:""}. Use this figure; do not re-derive one from the posture score.
 ${cervLoad>=15?"Sustained loading at this magnitude warrants clinical assessment.":cervLoad>=8?"Elevated loading — ergonomic correction indicated.":"Within a manageable loading range."}`}
 
-Disc pressure: NOT MEASURED. This product observes posture from a webcam and does not measure intradiscal pressure — do not quote a disc-pressure percentage for this patient.
+Disc pressure: NOT MEASURED. This product observes posture from a webcam and does not measure intradiscal pressure — do not quote a disc-pressure percentage for this user.
 
 ${_fatigue
   ? `Within-session posture decline: ${_fatigue.declinePoints} pts from the first third of a session to the last, across ${_fatigue.from} sessions. This is the only fatigue signal available; there is no fatigue index and no burnout measurement.`
@@ -237,7 +244,7 @@ ${trendPctNum!=null&&trendPctNum<-5&&thisWeek.length>4?"⚠️ High frequency + 
 
 STANDARDS:
 1. Every section must use ${_name}'s actual numbers — zero generic statements
-2. Interventions must be PRECISE: exercise name, sets×reps, hold time, daily frequency, weeks to improvement
+2. Suggestions stay general: up to three simple movements, no sets, reps or weeks
 3. Clinical flow: identify issue → anatomical mechanism → specific intervention → expected outcome + timeline
 4. ## for sections, **bold** key terms, numbered protocols — prefer bullets over tables
 5. ⚕️ Flag anything requiring in-person physiotherapy
@@ -265,7 +272,7 @@ ${isAr?"LANGUAGE: Egyptian Arabic (عامية مصرية) — medical terms + si
 [3 numbered, specific, evidence-based interventions — not generic advice. Include WHY and TIMEFRAME for each.]`,
 
     manager: () => `Generate a manager insights report:
-Patient: ${_name} | Tier: ${_tier}
+User: ${_name} | Tier: ${_tier}
 Avg score: ${avgScore}/100 | This week: ${weekAvg==null?"no sessions":`${weekAvg}/100`} | Sessions/week: ${thisWeek.length} | Total: ${lifetime.exact ? lifetime.count : `${lifetime.count}+`}
 Trend: ${trendPctNum==null?"no comparison possible — a week has no sessions":`${trendPct} week-over-week`}
 
@@ -278,7 +285,7 @@ Trend: ${trendPctNum==null?"no comparison possible — a week has no sessions":`
 Available user data: ${allUsers.length} team members
 Average team score: ${deptData.length ? `${avg(deptData.map(d => d.score))}/100 (across ${deptData.length} members who have recorded sessions${_myDept ? ` in ${_myDept}` : ""})` : "not available — no colleagues have recorded sessions"}
 Top score on the team: ${deptData.length ? `${Math.max(...deptData.map(d => d.score))}/100` : "not available"}
-NOTE: team figures are lifetime averages from each member's profile. This patient's ${avgScore}/100 above is the mean of their most recent sessions, so the two are not exactly like-for-like — do not present a small gap between them as a meaningful ranking.
+NOTE: team figures are lifetime averages from each member's profile. This user's ${avgScore}/100 above is the mean of their most recent sessions, so the two are not exactly like-for-like — do not present a small gap between them as a meaningful ranking.
 This user score: ${avgScore}/100
 
 ## Department Health Overview
@@ -288,7 +295,7 @@ This user score: ${avgScore}/100
   };
 
   const loadReport = useCallback(async (key) => {
-    if (aiText[key]) return; // already loaded this mount
+    if (aiTextRef.current[key]) return; // already loaded for this range
     if (!sessions.length && key !== "department") return;
 
     // Persistent cache (mirrors AIInsights.jsx/PredictiveAI.jsx's own
@@ -301,7 +308,7 @@ This user score: ${avgScore}/100
     // never got the fix. cacheTabKey is prefixed so these reports don't
     // collide with AIInsights'/PredictiveAI's own cache entries for the
     // same uid/lang/session-count.
-    const cacheTabKey = `reports_${key}`;
+    const cacheTabKey = `reports_${key}_${dateRange}`;
     const memCached = uid ? getCached(uid, cacheTabKey, lang, sessions.length) : null;
     if (memCached) { setAiText(prev => ({ ...prev, [key]: memCached })); return; }
 
@@ -330,6 +337,15 @@ This user score: ${avgScore}/100
   }, [sessions, avgScore, weekAvg, allUsers, lang, uid]);
 
   useEffect(() => { loadReport(tab); }, [tab]);
+  // A new range is a new report: drop the old text and load this tab again.
+  const firstRange = useRef(true);
+  useEffect(() => {
+    if (firstRange.current) { firstRange.current = false; return; }
+    aiTextRef.current = {};
+    setAiText({});
+    loadReport(tab);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateRange]);
 
   // PDF type definitions — longitudinal gated to Elite only
   const PDF_TYPES = [
