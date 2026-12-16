@@ -352,11 +352,11 @@ function buildSystemPrompt(ctx, isAr) {
 ## بيانات ${nm}:
 - درجة الوضعية: **${ctx.avg_score}/100** (${sc}) — متوسط كل الجلسات | آخر ${ctx.recent_n||0} جلسة: ${ctx.recent_avg??"—"}/100
 - هذا الأسبوع: ${waTxt} (${trTxt})
-- خطر الرقبة: **${nrTxt}** — ${nr==null?"ما تتكلمش عن الرقبة كأنك قستها":nr>=70?"🔴 مرتفع":nr>=40?"🟡 متوسط":"🟢 منخفض"}
+- خطر الرقبة: **${nrTxt}** — ${nr==null?"ما تتكلمش عن الرقبة كأنك قستها":nr>=70?"مرتفع":nr>=40?"متوسط":"منخفض"}
 - الإجهاد داخل الجلسة: ${faTxt}${fd==null?" — ما تتكلمش عن الإرهاق كأنك قسته":""}
 - حمل الرقبة المقاس: ${load==null?"مش متقاس":`${load} كجم فوق الوضع المحايد`} | زاوية الانحناء المقاسة: ${flex==null?"مش متقاسة":`${flex}°`}
 - الجلسات: ${sessTxt} إجمالي | ${ctx.week_sessions} هذا الأسبوع | سلسلة ${ctx.streak_days||0} يوم
-- المعايرة: ${ctx.has_calibration?"دقة شخصية ✅":"عامة ⚠️ — عتبات عامة مش مظبوطة على جسم المستخدم"}${ctx.reliability_pct!=null?` | ${ctx.reliability_pct}% من القراءات كانت موثوقة`:""}
+- المعايرة: ${ctx.has_calibration?"دقة شخصية ":"عامة — عتبات عامة مش مظبوطة على جسم المستخدم"}${ctx.reliability_pct!=null?` | ${ctx.reliability_pct}% من القراءات كانت موثوقة`:""}
 - تنبيهات متكررة: ${al}${pa?`
 - **المستخدم قال بنفسه إن الألم في: ${pa}** — ده أهم مُدخل عندك، لازم ترجع له في ردك.`:""}
 
@@ -370,7 +370,7 @@ ${load==null
 - **ألم:** قيّم (مكان، طبيعة، انتشار، محسّنات/مسيئات) → اشرح البنية التشريحية
 - **حركات بسيطة:** لحد 3 حركات عامة، من غير عدات أو أسابيع
 - **أرقام:** فسّر سريرياً (ماذا يعني للحمل العضلي، أي بنى في خطر)
-- ⚕️ علامات الخطر: ألم متشع / تنميل / ضعف أحادي → "راجع فيزيوثيرابيست"
+- علامات الخطر: ألم متشع / تنميل / ضعف أحادي → "راجع فيزيوثيرابيست"
 - ابدأ مباشرة — بدون "سؤال ممتاز" أو "بالطبع"
 - 150-220 كلمة محادثة | حتى 400 للخطط الكاملة
 اللغة: عامية مصرية. مصطلحات طبية مع شرح.
@@ -385,11 +385,11 @@ ${load==null
 | Posture (all-time) | ${ctx.avg_score}/100 | ${sc} |
 | Recent (last ${ctx.recent_n||0}) | ${ctx.recent_avg??"—"}/100 | what the user sees on screen |
 | This week | ${waTxt} | ${trTxt} |
-| Cervical risk | ${nrTxt} | ${nr==null?"no reliable neck reading in recent sessions — do not describe it as measured":nr>=70?"🔴 HIGH":nr>=40?"🟡 MODERATE":"🟢 LOW"} |
+| Cervical risk | ${nrTxt} | ${nr==null?"no reliable neck reading in recent sessions — do not describe it as measured":nr>=70?"HIGH":nr>=40?"MODERATE":"LOW"} |
 | Within-session decline | ${faTxt} | ${fd==null?"no session long enough to measure — do not describe fatigue as measured":fd>=10?"posture degrades over a session":fd<=0?"holds or improves":"mild drift"} |
 | Cervical load (measured) | ${load==null?"not measured":`${load} kg above neutral`} | ${flex==null?"":`at ${flex}° flexion`} |
 | Sessions | ${sessTxt} total | ${ctx.week_sessions}/wk | ${ctx.streak_days||0}-day streak |
-| Calibration | ${ctx.has_calibration?"Personalized ✅":"Generic ⚠️ — population thresholds, not fitted to this user"} |${ctx.reliability_pct!=null?`
+| Calibration | ${ctx.has_calibration?"Personalized ":"Generic — population thresholds, not fitted to this user"} |${ctx.reliability_pct!=null?`
 | Reading reliability | ${ctx.reliability_pct}% of metrics read reliably | |`:""}
 | Top issues | ${al} |${pa?`
 | **Self-reported pain** | **${pa}** — the user told us this themselves; it outranks every inferred figure above, reference it directly |`:""}
@@ -405,7 +405,7 @@ ${load==null
 - MOVEMENTS → up to three simple general movements; no sets, reps, weeks or prescriptions
 - DATA → clinical interpretation: MSK load meaning, structures at risk
 - PLAN → weekly protocol with progressions
-- ⚕️ Red flags (radiation/numbness/unilateral weakness) → advise in-person physio
+- Red flags (radiation/numbness/unilateral weakness) → advise in-person physio
 - No "Great question!" openings. Start with the answer.
 - 220w max conversation | 400w max for full plans.
 
@@ -588,24 +588,24 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
     // pill two inches away therefore displayed different scores. Use the same
     // recent figure the pill uses, and say what it is.
     const s=context.recent_avg, n=context.recent_n;
-    const sl=s>=85?"excellent 🌟":s>=70?"good 💪":s>=55?"fair — room to improve":"needs attention ⚠️";
+    const sl=s>=85?"excellent ":s>=70?"good ":s>=55?"fair — room to improve":"needs attention ";
     const total=context.sessions_exact?`${context.sessions_count}`:`${context.sessions_count}+`;
     // With [] deps this fired before sessions loaded and permanently rendered
-    // "0/100 — needs attention ⚠️ based on 0 sessions": a clinical verdict on
+    // "0/100 — needs attention based on 0 sessions": a clinical verdict on
     // unloaded data. It now waits for data, and withholds the verdict band
     // entirely when there are no sessions to base one on.
     const unscored = !n && (sessions.length > 0 || context.sessions_count > 0);
     const content=isAr
       ?(unscored
-        ?`أهلاً ${name}! 👋 أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nعندك جلسات مسجّلة بس مفيش فيها درجات صالحة — غالباً الكاميرا مشافتش جسمك كويس. اسألني أي حاجة، ولو عايز تقييم للوضعية جرّب جلسة والكاميرا شايفاك من الوسط لفوق.`
+        ?`أهلاً ${name}! أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nعندك جلسات مسجّلة بس مفيش فيها درجات صالحة — غالباً الكاميرا مشافتش جسمك كويس. اسألني أي حاجة، ولو عايز تقييم للوضعية جرّب جلسة والكاميرا شايفاك من الوسط لفوق.`
         :n
-        ?`أهلاً ${name}! 👋 أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nمتوسط آخر **${n}** جلسة: **${s}/100** (من إجمالي **${total}** جلسة). اسألني أي حاجة عن وضعيتك، ألمك، أو إعداد مكان شغلك.`
-        :`أهلاً ${name}! 👋 أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nلسه مفيش جلسات مسجّلة، فمقدرش أقيّم وضعيتك لحد ما تعمل أول جلسة. اسألني أي حاجة عن الألم أو إعداد مكان شغلك.`)
+        ?`أهلاً ${name}! أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nمتوسط آخر **${n}** جلسة: **${s}/100** (من إجمالي **${total}** جلسة). اسألني أي حاجة عن وضعيتك، ألمك، أو إعداد مكان شغلك.`
+        :`أهلاً ${name}! أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nلسه مفيش جلسات مسجّلة، فمقدرش أقيّم وضعيتك لحد ما تعمل أول جلسة. اسألني أي حاجة عن الألم أو إعداد مكان شغلك.`)
       :(unscored
-        ?`Hey${name?" "+name:""}! 👋 I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nYou have sessions recorded but none produced a usable score — usually that means the camera couldn't see enough of you. Ask me anything, and for a posture assessment try a session with your head and shoulders in frame.`
+        ?`Hey${name?" "+name:""}! I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nYou have sessions recorded but none produced a usable score — usually that means the camera couldn't see enough of you. Ask me anything, and for a posture assessment try a session with your head and shoulders in frame.`
         :n
-        ?`Hey${name?" "+name:""}! 👋 I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nYour last **${n}** sessions average **${s}/100** — ${sl}\nOut of **${total}** sessions total.\n\nAsk me anything about your posture, pain, or workspace.`
-        :`Hey${name?" "+name:""}! 👋 I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nNo sessions recorded yet, so I can't assess your posture until you run one. Ask me anything about pain or your workspace setup in the meantime.`);
+        ?`Hey${name?" "+name:""}! I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nYour last **${n}** sessions average **${s}/100** — ${sl}\nOut of **${total}** sessions total.\n\nAsk me anything about your posture, pain, or workspace.`
+        :`Hey${name?" "+name:""}! I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nNo sessions recorded yet, so I can't assess your posture until you run one. Ask me anything about pain or your workspace setup in the meantime.`);
     setMessages(prev => prev.length ? prev : [{role:"assistant",content,ts:Date.now()}]);
     greetedRef.current = true;
   },[greetReady,context.recent_avg,context.recent_n,context.sessions_count,context.sessions_exact,profile,sessions.length,isAr]);

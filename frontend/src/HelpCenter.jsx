@@ -93,7 +93,7 @@ export function HelpCenter({ cs, lang, onClose }) {
       <div style={box} onClick={e=>e.stopPropagation()}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
           <h2 style={{margin:0,color:"#eef2ff",fontSize:20,fontWeight:700}}>
-            {isAr ? "❓ مركز المساعدة" : "❓ Help Center"}
+            {isAr ? "مركز المساعدة" : "Help Center"}
           </h2>
           <button onClick={onClose} style={{background:"rgba(255,255,255,.06)",border:"none",borderRadius:8,color:"#94a3b8",cursor:"pointer",padding:"6px 12px",fontSize:13}}>
             {isAr ? "إغلاق" : "Close"}

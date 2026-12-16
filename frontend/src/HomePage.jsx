@@ -328,9 +328,9 @@ function TierBadge({ tier, isAr }) {
   // saw their plan badge in English regardless. Same tier names used on
   // the landing page / FeatureTier label above.
   const map = isAr
-    ? { elite:["#10b981","إيليت ✦"], professional:["#3b82f6","احترافي"],
+    ? { elite:["#10b981","إيليت "], professional:["#3b82f6","احترافي"],
         basic:["#a855f7","أساسي"], standard:["#64748b","مجاني"] }
-    : { elite:["#10b981","Elite ✦"], professional:["#3b82f6","Pro"],
+    : { elite:["#10b981","Elite "], professional:["#3b82f6","Pro"],
         basic:["#a855f7","Basic"], standard:["#64748b","Free"] };
   // Was a raw lookup on the literal `tier` string, so any B2B account
   // (tier="b2b_starter"/"b2b_growth"/"b2b_enterprise" — real, paid plans,
@@ -918,7 +918,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
             style={{ padding:"12px 28px", background:"linear-gradient(135deg,#6366f1,#4f7cf9)",
               color:"#fff", border:"none", borderRadius:10, fontSize:14, fontWeight:700, cursor:"pointer",
               boxShadow:"0 4px 16px rgba(99,102,241,.4)" }}>
-            {isAr?"🤖 افتح مدرب AI":"🤖 Open AI Coach"}
+            {isAr?"افتح مدرب AI":"Open AI Coach"}
           </button>
         </div>
         {/* coach tips */}
@@ -1321,7 +1321,7 @@ function DashHR({ profile, allUsers, cs, isAr, addToast, onBilling, onInvite,
   const active  = users.filter(u=>u.last_session_at).length;
   const gradeColor = s => s>0?bandColor(s):cs.muted;
 
-  // Was duplicated inline on the "🔔 Alerts" ToolBtn only — the risk-alert
+  // Was duplicated inline on the "Alerts" ToolBtn only — the risk-alert
   // banner's own "Send Alert" button just showed a canned success toast
   // with no dispatchNotification call at all, so an HR admin who clicked
   // it believed at-risk employees were notified when nothing was sent.
@@ -1895,7 +1895,7 @@ function AddPasswordForm({ user, isAr, cs, addToast, onSuccess }) {
           const { auth } = await import("./firebase.js");
           const cred = EmailAuthProvider.credential(user.email, pw);
           await linkWithCredential(auth.currentUser, cred);
-          addToast(isAr?"✅ تمت إضافة كلمة المرور":"✅ Password added","success");
+          addToast(isAr?"تمت إضافة كلمة المرور":"Password added","success");
           setPw("");
           onSuccess?.();
         } catch(e) { addToast(e.code==="auth/weak-password"?"Password too weak":e.message||"Error","error"); }
@@ -2030,7 +2030,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
       setProfile(p=>({...(p||{}), name: trimmedName}));
       setName(trimmedName);
       setNameDirty(false); // Reset dirty flag after successful save
-      addToast(isAr?"✅ تم حفظ الاسم":"✅ Name saved","success");
+      addToast(isAr?"تم حفظ الاسم":"Name saved","success");
     } catch(err) {
       console.error("Save name error:", err?.code, err?.message, err);
       let msg;
@@ -2050,7 +2050,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
           setProfile(p=>({...(p||{}), name: trimmedName}));
           setName(trimmedName);
           setNameDirty(false);
-          addToast(isAr?"✅ تم حفظ الاسم":"✅ Name saved","success");
+          addToast(isAr?"تم حفظ الاسم":"Name saved","success");
           setSaving(false);
           return;
         } catch(e2) {
@@ -2070,7 +2070,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
       const { GoogleAuthProvider, linkWithPopup } = await import("firebase/auth");
       const { auth } = await import("./firebase.js");
       await linkWithPopup(auth.currentUser, new GoogleAuthProvider());
-      addToast(isAr?"✅ تم ربط Google":"✅ Google linked","success");
+      addToast(isAr?"تم ربط Google":"Google linked","success");
     } catch(e) {
       if(e.code==="auth/credential-already-in-use") addToast(isAr?"هذا الحساب مرتبط بمستخدم آخر":"This Google account is already in use","error");
       else addToast(e.message||"Error","error");
@@ -2147,7 +2147,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                     try{
                       await updateUserProfile(user.uid,{photoURL:dataUrl});
                       setProfile(p=>({...p,photoURL:dataUrl}));
-                      addToast(isAr?"✅ تم تحديث الصورة":"✅ Photo updated","success");
+                      addToast(isAr?"تم تحديث الصورة":"Photo updated","success");
                     }catch(err){ addToast(err?.message||"Upload error","error"); }
                   };
                   img.src=url;
@@ -2534,7 +2534,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               </div>
               <div style={{fontSize:10.5,color:cs.muted,lineHeight:1.5}}>
                 {profile?.has_cert
-                  ?(isAr?"✅ شهادتك صالحة · "+profile.cert_id:"✅ Valid · "+profile.cert_id)
+                  ?(isAr?"شهادتك صالحة · "+profile.cert_id:"Valid · "+profile.cert_id)
                   :(isAr?"أثبت بيئة عملك الصحية على LinkedIn":"Prove healthy workspace on LinkedIn")}
               </div>
               <button onClick={()=>setShowCertModal?.(true)}
@@ -2577,7 +2577,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                   id:"professional", color:"#8b5cf6",
                   name:    isAr?"احترافي":"Pro",
                   priceEGP:399, priceUSD:19.99,
-                  tag:     isAr?"الأكثر طلباً ⭐":"Most Popular ⭐",
+                  tag:     isAr?"الأكثر طلباً ":"Most Popular ",
                   features:isAr
                     ?["كل Basic","رؤى AI","تقارير","مقارنة الجلسات","تصدير CSV/PDF"]
                     :["Everything in Basic","AI Insights","Reports","Compare sessions","Export CSV/PDF"],
@@ -3118,7 +3118,7 @@ function FamilyPartnerSettings({ cs, isAr, tier, onUpgrade, addToast }) {
     try {
       const res = await FamilyAPI.invite(email.trim());
       addToast?.(res.email_sent
-        ? (isAr ? "✅ اتبعتت الدعوة" : "✅ Invite sent")
+        ? (isAr ? "اتبعتت الدعوة" : "Invite sent")
         : (isAr ? "اتسجلت الدعوة لكن الإيميل ما اتبعتش — جرب تاني" : "Invite created but the email didn't send — try again"),
         res.email_sent ? "success" : "warn");
       setEmail("");
@@ -3243,7 +3243,7 @@ function EarlyAccessPanel({ cs, isAr, tier, onUpgrade }) {
         </div>
         <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"linear-gradient(135deg,#d4af37,#b8860b)",
           border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:700, cursor:"pointer", flexShrink:0 }}>
-          {isAr?"⭐ إيليت":"⭐ Elite"}
+          {isAr?"إيليت":"Elite"}
         </button>
       </div>
     );
@@ -3298,7 +3298,7 @@ function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
       </div>
       <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"linear-gradient(135deg,#d4af37,#b8860b)",
         border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:700, cursor:"pointer", flexShrink:0 }}>
-        {isAr?"⭐ إيليت":"⭐ Elite"}
+        {isAr?"إيليت":"Elite"}
       </button>
     </div>
   );

@@ -344,7 +344,7 @@ export function WeeklyChallengeCard({ wc, cs, lang = "en" }) {
         </div>
         <div style={{ fontSize: 10, fontWeight: 700, color: wc.complete ? "#10b981" : "#6366f1" }}>
           {wc.complete
-            ? (isAr ? "مكتمل! 🎉" : "Complete! 🎉")
+            ? (isAr ? "مكتمل! " : "Complete! ")
             : `${wc.days_qualified}/${wc.target_days}`}
           {wc.newly_completed ? ` · +${wc.xp_reward} XP` : ""}
         </div>
@@ -874,7 +874,7 @@ export function GamificationPanel({ profile, sessions, calibration, employees, c
               {gamData?.daily_goal && (
                 <div style={{ background: "rgba(26,86,219,.06)", border: "0.5px solid rgba(26,86,219,.15)", borderRadius: 10, padding: "12px 16px", marginBottom: 16 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: DARK.text }}>{lang === "ar" ? "🎯 هدف اليوم" : "🎯 Daily Goal"}</div>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: DARK.text }}>{lang === "ar" ? "هدف اليوم" : "Daily Goal"}</div>
                     <div style={{ fontSize: 10, color: "#6366f1" }}>+{gamData.daily_goal.xp_reward} XP</div>
                   </div>
                   <div style={{ fontSize: 12, color: DARK.muted }}>{(lang === "ar" && gamData.daily_goal.label_ar) || gamData.daily_goal.label}</div>
@@ -883,7 +883,7 @@ export function GamificationPanel({ profile, sessions, calibration, employees, c
               {/* New achievements toast */}
               {gamData?.new_achievements?.length > 0 && (
                 <div style={{ background: "rgba(99,102,241,.08)", border: "0.5px solid rgba(99,102,241,.2)", borderRadius: 10, padding: "12px 16px", marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: "#a5b4fc", marginBottom: 8 }}>{lang === "ar" ? "🎉 إنجازات جديدة!" : "🎉 New achievements unlocked!"}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: "#a5b4fc", marginBottom: 8 }}>{lang === "ar" ? "إنجازات جديدة!" : "New achievements unlocked!"}</div>
                   {gamData.new_achievements.map(a => (
                     <div key={a.id} style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 4 }}>
                       <span style={{ fontSize: 18 }}>{a.icon}</span>

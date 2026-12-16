@@ -859,7 +859,7 @@ function drawFront(ctx,res,W,H,isAr=false,opts={}){
   // classification the side panel's "Rounding" row uses (score>=80 Low,
   // >=60 Med, else High). Since THR.ROUNDED={ok:10,bad:22}, a depth of
   // 6-9 already scores 80-90 ("Low" in the side panel) while still being
-  // >5 here — so this badge could show "⚠ Rounded" on top of the video
+  // >5 here — so this badge could show "Rounded" on top of the video
   // at the exact same time the side panel said "Rounding: Low", a
   // confirmed live contradiction (seen in a user screenshot). Now driven
   // by the same score thresholds as the side panel, so the two can never
@@ -873,7 +873,7 @@ function drawFront(ctx,res,W,H,isAr=false,opts={}){
     const _bx = isAr ? W - 118 : 8;
     _roundRect(ctx, W - (_bx + 110), 186, 110, 20, 5); ctx.fill();
     ctx.fillStyle = rsCol; ctx.font = "bold 9px system-ui";
-    mtext(`⚠ Rounded ${Math.round(rsMet.value??0)}`, W - (_bx + 6), 199);
+    mtext(`Rounded ${Math.round(rsMet.value??0)}`, W - (_bx + 6), 199);
     ctx.restore();
   }
 
@@ -1011,7 +1011,7 @@ function Auth({cs,t,darkMode,setDarkMode,lang,setLang,onAuth}){
       onAuth(c.user);
     }catch(e2){
       const raw = e2?.code || e2?.message || String(e2);
-      console.error("🔴 Google auth error:", raw, e2);
+      console.error("Google auth error:", raw, e2);
       setErr(humanErr(raw));
     }
     setLoading(false);
@@ -1284,8 +1284,8 @@ function Admin({adminUser,cs,t,onBack,addToast,lang}){
     // Mark coupon as used
     if(pay.coupon)PaymentAPI.validateCoupon({code:pay.coupon}).catch(()=>{});
     addToast(invoiceSent
-      ? "✅ Confirmed — invoice sent to "+pay.user_email
-      : "✅ Confirmed — but the invoice email did NOT send. Send it manually to "+pay.user_email,
+      ? "Confirmed — invoice sent to "+pay.user_email
+      : "Confirmed — but the invoice email did NOT send. Send it manually to "+pay.user_email,
       invoiceSent ? "success" : "warn");
     await load();setProc(null);
     return true;
@@ -2338,7 +2338,7 @@ export default function App(){
     window.history.replaceState({}, "", url.pathname + url.search + url.hash);
     FamilyAPI.accept(token)
       .then(() => {
-        addToast(isAr ? "🎉 اتربط حسابك بنجاح — عندك دلوقتي نفس صلاحيات الباقة" : "🎉 Account linked — you now have the same plan access", "success");
+        addToast(isAr ? "اتربط حسابك بنجاح — عندك دلوقتي نفس صلاحيات الباقة" : "Account linked — you now have the same plan access", "success");
       })
       .catch(e => {
         addToast(e?.message || (isAr ? "تعذر قبول الدعوة" : "Couldn't accept the invite"), "error");
@@ -2568,8 +2568,8 @@ export default function App(){
       const mCfg = ALERT_METRICS.find(m=>m.id===rule.metric);
       const label = mCfg ? (isAr?mCfg.label_ar:mCfg.label) : rule.metric;
       const msg = isAr
-        ? `⚠️ ${label} تعدّى ${rule.thresholdDeg}° لأكتر من ${Math.round(rule.durationSec/60)} دقيقة`
-        : `⚠️ ${label} exceeded ${rule.thresholdDeg}° for over ${Math.round(rule.durationSec/60)} min`;
+        ? `${label} تعدّى ${rule.thresholdDeg}° لأكتر من ${Math.round(rule.durationSec/60)} دقيقة`
+        : `${label} exceeded ${rule.thresholdDeg}° for over ${Math.round(rule.durationSec/60)} min`;
       addToast(msg,"warn");
       // Was {force:true}, which bypassed the Elite entitlement as well as the
       // cooldown — a Pro user with a voice rule got spoken alerts they had not
@@ -2760,7 +2760,7 @@ export default function App(){
       ]).then(([a,b])=>{
         if(a.status==="rejected"||b.status==="rejected"){
           console.warn("consent record write failed",a.reason?.code,b.reason?.code);
-          addToast(isAr?"⚠️ حفظ الموافقة فشل — ممكن تُسأل تاني المرة الجاية":"⚠️ Consent didn't save — you may be asked again next time","warn");
+          addToast(isAr?"حفظ الموافقة فشل — ممكن تُسأل تاني المرة الجاية":"Consent didn't save — you may be asked again next time","warn");
         }
       });
     }
@@ -2900,7 +2900,7 @@ export default function App(){
         // and the wizard would silently come back on the next login with
         // no explanation why.
         console.warn("onboard complete save failed",e);
-        addToast(isAr?"⚠️ حفظ معلومات الإعداد فشل — ممكن الشاشة دي ترجع تظهرلك":"⚠️ Setup info didn't save — this screen may reappear next time","warn");
+        addToast(isAr?"حفظ معلومات الإعداد فشل — ممكن الشاشة دي ترجع تظهرلك":"Setup info didn't save — this screen may reappear next time","warn");
       });
     }
     setPage("home"); // FIX: go to home first, don't force camera
@@ -2932,7 +2932,7 @@ export default function App(){
       if(res==="success"&&user) getUserProfile(user.uid).then(setProfile).catch(e=>console.warn("[Profile]",e.message));
     }
     if(p.get("payment")==="success"){
-      toast(isAr?"✅ تم تفعيل خطتك!":"✅ Your plan is now active!","success");
+      toast(isAr?"تم تفعيل خطتك!":"Your plan is now active!","success");
       // Refresh profile — backend webhook may have updated tier already
       if(user?.uid){
         setTimeout(()=>{
@@ -3561,7 +3561,7 @@ export default function App(){
                 }
                 localStorage.setItem(key, JSON.stringify([...others,...stillFailed]));
                 if(mine.length>stillFailed.length){
-                  addToast?.(isAr?`✅ اتحفظت ${mine.length-stillFailed.length} جلسة كانت متعلقة`:`✅ Saved ${mine.length-stillFailed.length} previously pending session(s)`,"success");
+                  addToast?.(isAr?`اتحفظت ${mine.length-stillFailed.length} جلسة كانت متعلقة`:`Saved ${mine.length-stillFailed.length} previously pending session(s)`,"success");
                   getUserSessions(u.uid).then(setUserSessions).catch(()=>{});
                 }
               }catch{}
@@ -5220,7 +5220,7 @@ export default function App(){
       pain_summary: (()=>{
         const painMins=la.pain_prediction?.minutes_to_pain;
         if(painMins==null) return null;
-        if(painMins<30) return isAr?`⚠️ إجهاد الوضعية بيزيد — خد استراحة دلوقتي`:`⚠️ Posture strain is building — take a break now`;
+        if(painMins<30) return isAr?`إجهاد الوضعية بيزيد — خد استراحة دلوقتي`:`Posture strain is building — take a break now`;
         if(painMins<90) return isAr?`إجهاد الوضعية كان متوسط في الجلسة دي`:`Moderate posture strain this session`;
         return null;
       })(),
@@ -5277,7 +5277,7 @@ export default function App(){
           score_history: hist.slice(-20),
         });
       });
-      addToast(isAr?"✅ تم حفظ الجلسة (محلياً)":"✅ Session saved (locally)","success");
+      addToast(isAr?"تم حفظ الجلسة (محلياً)":"Session saved (locally)","success");
     } else if(window.__demoMode && dur < 5){
       if(dur > 0 || totalRef.current > 0)
         addToast(isAr?"الجلسة قصيرة جداً (أقل من 5 ثواني)":"Session too short (under 5s) — not saved","info");
@@ -5345,18 +5345,18 @@ export default function App(){
       const _alertsAtSave = alRef.current.slice();
       saveSession(user.uid, _sessionPayload).then(()=>{
         setIsSavingSession(false);
-        addToast(isAr?"✅ تم حفظ الجلسة":"✅ Session saved","success");
+        addToast(isAr?"تم حفظ الجلسة":"Session saved","success");
         // Refresh sessions list so the new session appears immediately
         // without waiting for the user to re-login or navigate away. The
         // session itself is already safely saved at this point (the
-        // "✅ Session saved" toast above already fired) — if only this
+        // "Session saved" toast above already fired) — if only this
         // refresh fails, the dashboard just looks like the session is
         // missing until the next reload, which is exactly what the user
         // reports as "my session isn't showing up." Warn so it's clear
         // that's a listing hiccup, not a lost session.
         if(user) getUserSessions(user.uid).then(setUserSessions).catch(e=>{
           console.warn("session list refresh failed",e?.code);
-          addToast(isAr?"⚠️ الجلسة محفوظة بس الداشبورد ممكن ياخد تحديث — رجّع الصفحة لو مش ظاهرة":"⚠️ Session saved, but the dashboard may need a refresh to show it","warn");
+          addToast(isAr?"الجلسة محفوظة بس الداشبورد ممكن ياخد تحديث — رجّع الصفحة لو مش ظاهرة":"Session saved, but the dashboard may need a refresh to show it","warn");
         });
         // #9 Compute weekly pattern from this session's alert causes
         if(_alertsAtSave.length>=3){
@@ -5405,10 +5405,10 @@ export default function App(){
           // resource-exhausted and a rejected write all looked identical.
           const _code = e?.code || e?.message || "unknown";
           addToast(isAr
-            ? `⚠️ فشل حفظ الجلسة (${_code}) — محفوظة عندك وهنحاول تاني`
-            : `⚠️ Session save failed (${_code}) — kept locally, will retry`, "warn");
+            ? `فشل حفظ الجلسة (${_code}) — محفوظة عندك وهنحاول تاني`
+            : `Session save failed (${_code}) — kept locally, will retry`, "warn");
         }catch{
-          addToast("❌ Save failed: "+(e?.code||e?.message||"unknown"),"error");
+          addToast("Save failed: "+(e?.code||e?.message||"unknown"),"error");
         }
       });
     } else if(user && dur < 5){
@@ -5797,7 +5797,7 @@ export default function App(){
       });
       // Copy to clipboard
       await navigator.clipboard.writeText(url).catch(()=>{});
-      addToast(isAr?`✅ الرابط جاهز — تم النسخ! (صالح 30 يوم)`:`✅ Link ready — copied! (expires in 30 days)`,"success");
+      addToast(isAr?`الرابط جاهز — تم النسخ! (صالح 30 يوم)`:`Link ready — copied! (expires in 30 days)`,"success");
       // Also open the report in a new tab
       window.open(url,"_blank","noopener");
     } catch(e) {
@@ -5819,7 +5819,7 @@ export default function App(){
     try {
       const { generateLongitudinalPDF } = await import("./lib/pdfReports.js");
       await generateLongitudinalPDF({ sessions: userSessions, profile, aiSummary: "" });
-      addToast(isAr?"✅ تم تحميل التقرير الطولي":"✅ Longitudinal PDF downloaded","success");
+      addToast(isAr?"تم تحميل التقرير الطولي":"Longitudinal PDF downloaded","success");
     } catch(e) {
       console.error("[Longitudinal PDF]", e);
       addToast(isAr?"تعذر إنشاء التقرير الطولي — جرب تاني":"Couldn't generate the longitudinal report — try again", "error");
@@ -5835,7 +5835,7 @@ export default function App(){
     try {
       const { generatePostureDNAReport } = await import("./lib/pdfReports.js");
       await generatePostureDNAReport({ sessions: userSessions, profile, user, profession: profile?.profession || "other", lang });
-      addToast(isAr?"✅ تم تحميل تقرير بصمة الوضعية":"✅ Posture DNA report downloaded","success");
+      addToast(isAr?"تم تحميل تقرير بصمة الوضعية":"Posture DNA report downloaded","success");
     } catch(e) {
       console.error("[Posture DNA PDF]", e);
       addToast((isAr?"تعذر إنشاء التقرير: ":"Couldn't generate the report: ")+(e?.message||String(e)), "error");
@@ -5855,7 +5855,7 @@ export default function App(){
     try {
       const { generateComparisonPDF } = await import("./lib/pdfReports.js");
       await generateComparisonPDF({ session1, session2, sessions: userSessions, profile, lang: isAr?"ar":"en", aiSummary: "" });
-      addToast(isAr?"✅ تم تحميل تقرير المقارنة":"✅ Comparison PDF downloaded","success");
+      addToast(isAr?"تم تحميل تقرير المقارنة":"Comparison PDF downloaded","success");
     } catch(e) {
       console.error("[Comparison PDF]", e);
       addToast(isAr?"تعذر إنشاء تقرير المقارنة — جرب تاني":"Couldn't generate the comparison report — try again", "error");
@@ -5876,7 +5876,7 @@ export default function App(){
       const { generateTeamPDF } = await import("./lib/pdfReports.js");
       const teamUsers = allUsers.map(u => ({ ...u, last_session: u.last_session_at || u.last_session }));
       await generateTeamPDF({ users: teamUsers, company: profile?.company||profile?.company_name||(isAr?"الشركة":"Company"), dateRange: 30, profile, lang: isAr?"ar":"en" });
-      addToast(isAr?"✅ تم تحميل تقرير الفريق":"✅ Team PDF downloaded","success");
+      addToast(isAr?"تم تحميل تقرير الفريق":"Team PDF downloaded","success");
     } catch(e) {
       console.error("[Team PDF]", e);
       addToast(isAr?"تعذر إنشاء تقرير الفريق — جرب تاني":"Couldn't generate the team report — try again","error");
@@ -5972,8 +5972,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
       ai_tip:          aiTip,
       improvement_tip: la.improvement_tip||"",
       pain_summary:    la.pain_prediction?.minutes_to_pain < 90
-        ? (isAr?`⚠️ إجهاد الوضعية بيزيد`
-                :`⚠️ Posture strain building`)
+        ? (isAr?`إجهاد الوضعية بيزيد`
+                :`Posture strain building`)
         : null,
       pain_prediction: la.pain_prediction||null,
     };
@@ -5993,8 +5993,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
         aiSummary: sessionData.ai_tip || sessionData.ai_insight || "",
       });
       addToast(isClinical
-        ? (isAr?"✅ تم تحميل التقرير الطبي":"✅ Clinical PDF downloaded")
-        : (isAr?"✅ تم تحميل الـ PDF":"✅ PDF downloaded"), "success");
+        ? (isAr?"تم تحميل التقرير الطبي":"Clinical PDF downloaded")
+        : (isAr?"تم تحميل الـ PDF":"PDF downloaded"), "success");
     }catch(err){
       console.error("PDF error:",err);
       addToast(isAr?"تعذر تحميل الـ PDF — جرب تاني":"Couldn't download the PDF — try again","error");
@@ -6210,7 +6210,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         }
         if(persisted){
           setTier(newTier);
-          addToast(isAr?"✅ تم تحديث خطتك":"✅ Plan updated","success");
+          addToast(isAr?"تم تحديث خطتك":"Plan updated","success");
         }else{
           addToast(isAr
             ?"تم استلام الدفع، لكن تفعيل الخطة محتاج يتم من عندنا. كلّمنا وهنفعّلها فوراً."
@@ -6307,7 +6307,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           setCompanyId(company_id);
           if(profile) setProfile(p=>({...p,company_id,role}));
           setPage("home");
-          addToast(isAr?"✅ انضممت للفريق!":"✅ Joined the team!","success");
+          addToast(isAr?"انضممت للفريق!":"Joined the team!","success");
         }}
         onError={()=>{
           delete window.__invite_token;
@@ -6574,7 +6574,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 ))}
               </div>
               <button onClick={async ()=>{
-                if(!devicePref){addToast(isAr?"اختار جهازك الأول 👆":"Choose your device first 👆","warn");return;}
+                if(!devicePref){addToast(isAr?"اختار جهازك الأول ":"Choose your device first ","warn");return;}
                 const defaultMode="laptop"; // Phone/Side removed app-wide
                 setMode(defaultMode);
                 // An employee's role/company link comes from their invite (see
@@ -6603,7 +6603,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     // send them right back into this same setup screen with no
                     // explanation why. Surface it so they know to retry.
                     console.warn("setup save failed",e);
-                    addToast(isAr?"⚠️ حفظ الإعداد فشل — جرب تاني لو الشاشة دي رجعت تظهرلك":"⚠️ Setup didn't save — try again if this screen reappears","warn");
+                    addToast(isAr?"حفظ الإعداد فشل — جرب تاني لو الشاشة دي رجعت تظهرلك":"Setup didn't save — try again if this screen reappears","warn");
                   }
                 }
                 const freshP=user?.uid?await getUserProfile(user.uid).catch(()=>null):null;
@@ -6730,14 +6730,14 @@ async function downloadPDF(sessionOverride, isClinical=false){
       <ModalPortal>
       {/* ── ALL MODALS — shown on home page too ────────────────── */}
       {showCompanyOnboard&&<ErrorBoundary key="companyonboard"><CompanyOnboarding profile={profile} cs={cs} lang={lang} addToast={addToast} onComplete={async(company)=>{setShowCompanyOnboard(false);setCompanyId(company?.id);setProfile(p=>({...p,company_id:company?.id,company:company?.name,is_org_owner:true,user_type:"hr_admin"}));
-        // Was an empty catch{} with the "✅ Company created" toast fired
+        // Was an empty catch{} with the "Company created" toast fired
         // UNCONDITIONALLY right after it — a failed write (same Firestore
         // rules gap just fixed, or any future transient one) still told the
         // HR admin their company was created. _saved tracks whether it
         // actually was, so the toast says what happened.
         let _coSaved=true;
         if(user?.uid&&company?.id){try{const{doc:_d,updateDoc:_u,serverTimestamp:_s}=await import("firebase/firestore");const{db:_db}=await import("./firebase.js");await _u(_d(_db,"users",user.uid),{company_id:company.id,company:company.name||"",is_org_owner:true,user_type:"hr_admin",setup_complete:true,updated_at:_s()});}catch(e){console.warn("company onboard save failed",e);_coSaved=false;}}
-        addToast(_coSaved?(isAr?"✅ تم إنشاء شركتك":"✅ Company created"):(isAr?"⚠️ الشركة اتعرضت بس الحفظ فشل — جرب تاني":"⚠️ Company set up locally but saving failed — please try again"),_coSaved?"success":"warn");}}/></ErrorBoundary>}
+        addToast(_coSaved?(isAr?"تم إنشاء شركتك":"Company created"):(isAr?"الشركة اتعرضت بس الحفظ فشل — جرب تاني":"Company set up locally but saving failed — please try again"),_coSaved?"success":"warn");}}/></ErrorBoundary>}
       {showOnboard&&<ErrorBoundary key="onboard"><OnboardingWizard user={user} lang={lang} onComplete={handleOnboardComplete} onSkip={async()=>{
         setShowOnboard(false);
         // Persist skip so wizard never shows again on next login
@@ -6754,7 +6754,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             // reappear on the next login with no explanation why a choice
             // the user already made didn't stick.
             console.warn("skip onboard:",e?.code);
-            addToast(isAr?"⚠️ حفظ الإعداد فشل — ممكن الشاشة دي ترجع تظهرلك":"⚠️ Didn't save — this screen may reappear next time","warn");
+            addToast(isAr?"حفظ الإعداد فشل — ممكن الشاشة دي ترجع تظهرلك":"Didn't save — this screen may reappear next time","warn");
           }
         }
       }}/></ErrorBoundary>}
@@ -6762,7 +6762,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         const newTier = normalizeTier(plan);
         setTier(newTier);
         setShowBilling(false);
-        addToast(isAr?"✅ تم تحديث خطتك":"✅ Plan updated","success");
+        addToast(isAr?"تم تحديث خطتك":"Plan updated","success");
         // Persist tier to Firestore so it survives refresh
         if(user?.uid){
           try{
@@ -6814,7 +6814,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           // load with no indication why.
           if(user?.uid) updateUserProfile(user.uid,{custom_alert_rules:next}).catch((e)=>{
             console.warn("custom alert rules save failed",e);
-            addToast(isAr?"⚠️ حفظ قواعد التنبيه فشل — جرب تاني":"⚠️ Alert rules didn't save — please try again","warn");
+            addToast(isAr?"حفظ قواعد التنبيه فشل — جرب تاني":"Alert rules didn't save — please try again","warn");
           });
         }}
         onClose={()=>setShowCustomAlertRules(false)}/>}
@@ -7069,7 +7069,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       const newTier = normalizeTier(plan);
       setTier(newTier);
       setShowBilling(false);
-      addToast(isAr?"✅ تم تحديث خطتك":"✅ Plan updated","success");
+      addToast(isAr?"تم تحديث خطتك":"Plan updated","success");
       if(user?.uid){
         try{
           const{doc:_d,updateDoc:_u,serverTimestamp:_s}=await import("firebase/firestore");
@@ -7096,7 +7096,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         // was a bare .catch(()=>{}) with no feedback on failure.
         if(user?.uid) updateUserProfile(user.uid,{custom_alert_rules:next}).catch((e)=>{
           console.warn("custom alert rules save failed",e);
-          addToast(isAr?"⚠️ حفظ قواعد التنبيه فشل — جرب تاني":"⚠️ Alert rules didn't save — please try again","warn");
+          addToast(isAr?"حفظ قواعد التنبيه فشل — جرب تاني":"Alert rules didn't save — please try again","warn");
         });
       }}
       onClose={()=>setShowCustomAlertRules(false)}/>}
@@ -7116,7 +7116,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           // the next login with no explanation why a choice the user
           // already made didn't stick.
           console.warn("skip onboard:",e?.code);
-          addToast(isAr?"⚠️ حفظ الإعداد فشل — ممكن الشاشة دي ترجع تظهرلك":"⚠️ Didn't save — this screen may reappear next time","warn");
+          addToast(isAr?"حفظ الإعداد فشل — ممكن الشاشة دي ترجع تظهرلك":"Didn't save — this screen may reappear next time","warn");
         }
       }
     }}/></ErrorBoundary>}
@@ -7125,7 +7125,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       // was an empty catch{} with the success toast fired unconditionally.
       let _coSavedLive=true;
       if(user?.uid&&company?.id){try{const{doc:_d,updateDoc:_u,serverTimestamp:_s}=await import("firebase/firestore");const{db:_db}=await import("./firebase.js");await _u(_d(_db,"users",user.uid),{company_id:company.id,company:company.name||"",is_org_owner:true,user_type:"hr_admin",setup_complete:true,updated_at:_s()});}catch(e){console.warn("company onboard save failed",e);_coSavedLive=false;}}
-      addToast(_coSavedLive?(isAr?"✅ تم إنشاء شركتك":"✅ Company created"):(isAr?"⚠️ الشركة اتعرضت بس الحفظ فشل — جرب تاني":"⚠️ Company set up locally but saving failed — please try again"),_coSavedLive?"success":"warn");}}/></ErrorBoundary>}
+      addToast(_coSavedLive?(isAr?"تم إنشاء شركتك":"Company created"):(isAr?"الشركة اتعرضت بس الحفظ فشل — جرب تاني":"Company set up locally but saving failed — please try again"),_coSavedLive?"success":"warn");}}/></ErrorBoundary>}
     <div dir={dir} style={{
       display:"grid",
       gridTemplateColumns: isMobile ? "1fr" : "1fr 380px",
@@ -7180,7 +7180,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     await updateUserProfile(profile?.uid,{last_nps_at:new Date().toISOString()});
                   } catch(_) {}
                   setShowNPS(false);
-                  if(n>=9) toast(lang==="ar"?"شكراً! 🎉":"Thank you! 🎉","success");
+                  if(n>=9) toast(lang==="ar"?"شكراً! ":"Thank you! ","success");
                 }}
                   style={{width:36,height:36,borderRadius:8,border:`1px solid ${cs.border}`,background:cs.inp,color:cs.text,cursor:"pointer",fontSize:13,fontWeight:600,transition:"all .15s"}}
                   onMouseEnter={e=>{e.target.style.background=cs.blue;e.target.style.borderColor=cs.blue;}}
@@ -7307,7 +7307,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   style={{padding:"12px",background:"transparent",color:cs.text,
                     border:`1px solid ${cs.border}`,borderRadius:12,fontSize:14,
                     fontWeight:700,cursor:"pointer"}}>
-                  {isAr?"📤 شارك نتيجتك":"📤 Share your score"}
+                  {isAr?"شارك نتيجتك":"Share your score"}
                 </button>
               )}
               <button className="liveui-focusable" onClick={()=>{setSessionResult(null);setPage("live");setTimeout(()=>startCamera(),300);}}
@@ -7348,13 +7348,13 @@ async function downloadPDF(sessionOverride, isClinical=false){
                       allSessions: userSessions,
                       aiSummary: lastAnalRef.current?.ai_tip||lastAnalRef.current?.ai_insight||sessionResult.ai_tip||"",
                     });
-                    addToast(isAr?"✅ تم تحميل PDF":"✅ PDF downloaded","success");
+                    addToast(isAr?"تم تحميل PDF":"PDF downloaded","success");
                   } catch(e) {
                     addToast("PDF error: "+(e?.message||"unknown"),"error");
                   }
                 }}
                   style={{flex:1,padding:"10px",background:qualityFor(effectiveTier).pdfDetail==="none"?"rgba(255,255,255,.05)":effectiveTier==="elite"?"rgba(79,174,142,.15)":"rgba(99,102,241,.15)",color:qualityFor(effectiveTier).pdfDetail==="none"?"rgba(255,255,255,.4)":effectiveTier==="elite"?"#6ee7b7":"#a5b4fc",border:`1px solid ${qualityFor(effectiveTier).pdfDetail==="none"?"rgba(255,255,255,.1)":effectiveTier==="elite"?"rgba(79,174,142,.3)":"rgba(99,102,241,.3)"}`,borderRadius:12,fontSize:13,fontWeight:600,cursor:"pointer"}}>
-                  {qualityFor(effectiveTier).pdfDetail==="none" ? `🔒 ${isAr?"تنزيل PDF (Pro+)":"Download PDF (Pro+)"}` : `📄 ${effectiveTier==="elite"?(isAr?"تنزيل PDF Elite":"Download Elite PDF"):(isAr?"تنزيل PDF":"Download PDF")}`}
+                  {qualityFor(effectiveTier).pdfDetail==="none" ? `${isAr?"تنزيل PDF (Pro+)":"Download PDF (Pro+)"}` : `${effectiveTier==="elite"?(isAr?"تنزيل PDF Elite":"Download Elite PDF"):(isAr?"تنزيل PDF":"Download PDF")}`}
                 </button>
                 {/* Share button — Elite only. Was gated on raw `tier`, which
                     doesn't reflect trial_tier elevation or the b2b_enterprise
@@ -7510,7 +7510,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           <div style={{padding:"4px 14px 12px"}}>
             <AICoachCard cs={cs} isAr={isAr} text={aiInsight}
               locked={!aiInsight && !tierAtLeast(effectiveTier,"elite")}
-              onUnlock={()=>{ addToast(isAr?"🧠 تحليل AI اللحظي متاح لباقة Elite فقط":"🧠 Live AI analysis is an Elite feature","warn"); setShowBilling(true); }}/>
+              onUnlock={()=>{ addToast(isAr?"تحليل AI اللحظي متاح لباقة Elite فقط":"Live AI analysis is an Elite feature","warn"); setShowBilling(true); }}/>
           </div>
         )}
 
@@ -8612,7 +8612,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               {/* Was one static "Tap Start Analysis" message regardless of
                   cameraStatus — including while the status pill (below) was
                   already saying "Denied" and the Start button (further
-                  below) had switched to "🔄 Retry". Match this overlay's
+                  below) had switched to "Retry". Match this overlay's
                   copy to the actual error instead of repeating the generic
                   first-run instruction over it. */}
               <GuidanceHint icon="camera"
@@ -8687,7 +8687,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               if(cameraStatus==="requesting") return pill("#D6A24C",isAr?"جاري الفتح...":"Opening...");
               if(cameraStatus==="denied")     return pill("#C6604F",isAr?"مرفوضة — اضغط سماح":"Denied — Allow camera");
               // #17: no-device pill removed — the Start Analysis button below already
-              // shows "❌ No camera found" clearly; showing it twice was confusing.
+              // shows "No camera found" clearly; showing it twice was confusing.
               // Pause releases the camera now, so this pill must stop saying
               // "Live" with a green dot while the hardware is off — that is
               // the single most load-bearing status indicator on the screen
@@ -8756,7 +8756,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     display:"flex",alignItems:"center",gap:5,fontSize:10,fontWeight:700,
                     color:col,backdropFilter:"blur(6px)",border:`1px solid ${col}40`,
                   }}>
-                    📏 {label}
+                    {label}
                     {!badQuality && distCm!=null && !inRange && (
                       <span style={{opacity:.7,fontWeight:500}}>
                         {distCm<M_.optDist[0] ? (isAr?"↩ ابعد":"↩ back up") : (isAr?"↪ اقترب":"↪ move in")}
@@ -9215,7 +9215,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                       allSessions: userSessions,
                       aiSummary: lastAnalRef.current?.ai_tip||lastAnalRef.current?.ai_insight||"",
                     });
-                    addToast(isAr?"✅ تم تحميل PDF":"✅ PDF downloaded","success");
+                    addToast(isAr?"تم تحميل PDF":"PDF downloaded","success");
                   } catch(e){ addToast("PDF: "+(e?.message||"error"),"error"); }
                 }}
                 // Was the same rotated-chevron affordance used for "Alert
@@ -9318,7 +9318,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <div style={{display:"flex",flexWrap:"wrap",gap:6,paddingTop:2}}>
               {!tierAtLeast(effectiveTier,"professional")&&(
                 <button className="liveui-focusable" onClick={()=>{
-                  addToast(isAr?"⚙️ قواعد التنبيه المخصصة متاحة لباقة Pro فأعلى":"⚙️ Custom Alert Rules is a Pro feature","warn");
+                  addToast(isAr?"قواعد التنبيه المخصصة متاحة لباقة Pro فأعلى":"Custom Alert Rules is a Pro feature","warn");
                   setShowBilling(true);
                 }} style={{
                   background:cs.inp,border:`1px solid ${cs.border}`,borderRadius:8,
@@ -9331,7 +9331,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               )}
               {!tierAtLeast(effectiveTier,"elite")&&(
                 <button className="liveui-focusable" onClick={()=>{
-                  addToast(isAr?"🎙️ المدرب الصوتي متاح لباقة Elite فقط":"🎙️ Voice coach is an Elite feature","warn");
+                  addToast(isAr?"المدرب الصوتي متاح لباقة Elite فقط":"Voice coach is an Elite feature","warn");
                   setShowBilling(true);
                 }} style={{
                   background:cs.inp,border:`1px solid ${cs.border}`,borderRadius:8,
@@ -9510,7 +9510,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 against this app's near-white light background) — darker
                 variant for light mode, same pattern as the abox() fix above. */}
             <div style={{fontSize:13,fontWeight:700,color:darkMode?"#fcd34d":"#b45309",marginBottom:4}}>
-              ⚡ {isAr?`سلسلة الـ ${profile?.streak_days} يوم بتاعتك في خطر!`:`Your ${profile?.streak_days}-day streak is at risk!`}
+              {isAr?`سلسلة الـ ${profile?.streak_days} يوم بتاعتك في خطر!`:`Your ${profile?.streak_days}-day streak is at risk!`}
             </div>
             <div style={{fontSize:11,color:cs.muted,marginBottom:10}}>
               {isAr?"وضعيتك وحشة أكتر من دقيقتين. خذ استراحة صغيرة؟":"Poor posture for 2+ min. Take a quick break to protect it?"}
@@ -9595,7 +9595,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         <div style={{padding:"10px 14px",fontSize:10,color:cs.muted,textAlign:"center"}}>
           {window.__demoMode
             ? (isAr ? "وضع تجريبي · النتائج محفوظة على الجهاز ده بس" : "Demo mode · results are saved on this device only")
-            : (isAr ? "☁ تم الحفظ · ⚡ مدعوم بالذكاء الاصطناعي" : "☁ Data saved · ⚡ AI powered")}
+            : (isAr ? "تم الحفظ · مدعوم بالذكاء الاصطناعي" : "Data saved · AI powered")}
         </div>
       </div>
     </div>{/* end live page grid */}
