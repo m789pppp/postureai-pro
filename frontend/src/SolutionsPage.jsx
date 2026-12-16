@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { SUPPORT_EMAIL } from "./config/contact.js";
 import { motion, useInView } from "framer-motion";
 import { PageShell } from "./StandaloneLayout.jsx";
 // Same hand-rolled stroke-icon set used throughout the landing page and
@@ -232,7 +233,7 @@ export default function SolutionsPage() {
               </div>
             </div>
 
-            <a href={`mailto:support@posmoz.com?subject=Posmoz Demo — ${ind.name}`}
+            <a href={`mailto:${SUPPORT_EMAIL}?subject=Posmoz Demo — ${ind.name}`}
               style={{
                 display:"flex", alignItems:"center", justifyContent:"center", gap:8,
                 padding:"14px", borderRadius:12, fontSize:15, fontWeight:700,

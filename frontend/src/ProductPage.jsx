@@ -37,7 +37,7 @@ const FEATURES = [
     // method instead, which is genuinely differentiating on its own.
     desc:"MediaPipe Pose tracks 33 body landmarks in the browser and derives 13 posture metrics — neck, shoulder, trunk and forward-head geometry — frame by frame. Runs entirely on-device; no video ever leaves the machine.",
     specs:[["Body landmarks","33 (MediaPipe Pose)"],["Posture metrics","13 per frame"],["Analysis","Live, on-device"],["Camera required","Any webcam"]],
-    bullets:["Forward head posture detection (Hansraj 2014)","Shoulder asymmetry & neck tilt","OSHA-compliant elbow angle monitoring","Fatigue curve scoring (Richter 2011)"],
+    bullets:["Head-forward and slouch alerts","Shoulder and head tilt","Screen distance, with the 50-70 cm target from OSHA and CCOHS guidance","Front-camera readings are prevention estimates; the Side check photo is the measurement"],
   },
   {
     icon:"barChart", color:"#22d3ee",
@@ -52,8 +52,8 @@ const FEATURES = [
     title:"AI Coach — Powered by Groq",
     badge:"AI Layer",
     desc:"Every employee gets a personal AI posture coach. Practical recommendations based on each session.",
-    specs:[["Model","Llama 3.1 8B"],["Response time","< 2 sec"],["Languages","AR + EN"],["Fallback","48-intent local AI"]],
-    bullets:["Session-aware therapeutic advice","Scientific citation support","Personalised stretch programs","Progressive overload tracking"],
+    specs:[["Languages","AR + EN"],["Fallback","Built-in answers when the AI is busy"],["Role","Prevention coach, not a clinician"],["Data","Your own sessions"]],
+    bullets:["Advice based on your own sessions","Replies in Arabic or English","Simple movements and break reminders","Tells you to see a doctor for warning symptoms"],
   },
   {
     icon:"plug", color:"#818cf8",

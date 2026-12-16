@@ -471,7 +471,7 @@ export function CustomerSuccess({ profile, cs, lang, token, onClose }) {
                   <div style={{ fontSize:16, fontWeight:700, color:CS_TOKENS.green }}>No open tickets!</div>
                   <div style={{ fontSize:13, color:CS_TOKENS.muted, marginTop:6 }}>
                     Email <a href={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL||"m789pppp@gmail.com"}`}
-                      style={{ color:CS_TOKENS.primary }}>support@posmoz.com</a> to open one.
+                      style={{ color:CS_TOKENS.primary }}>{import.meta.env.VITE_SUPPORT_EMAIL||"m789pppp@gmail.com"}</a> to open one.
                   </div>
                 </div>
               ) : (

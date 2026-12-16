@@ -6,6 +6,7 @@
  *   DeveloperPortalModal  — API key management + docs + usage
  *   InsurancePartnerPage  — insurance partnership info + contact
  */
+import { SUPPORT_EMAIL } from "./config/contact.js";
 import React, { useState, useEffect } from "react";
 import { getAuth } from "firebase/auth";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
@@ -375,8 +376,8 @@ curl -X POST https://posmoz.com/api/posture-api/analyze \\
               </div>
               <div style={{ fontSize:11,color:cs.muted,textAlign:"center" }}>
                 {isAr
-                  ? "لطلب Enterprise أو الاستفسار: sales@posmoz.com"
-                  : "For Enterprise or custom pricing: sales@posmoz.com"}
+                  ? `لطلب Enterprise أو الاستفسار: ${SUPPORT_EMAIL}`
+                  : `For Enterprise or custom pricing: ${SUPPORT_EMAIL}`}
               </div>
             </div>
           )}
@@ -404,7 +405,7 @@ export function InsurancePartnerModal({ cs, isAr, onClose, addToast }) {
         method:"POST",
         headers:{"Content-Type":"application/json"},
         body: JSON.stringify({
-          to: "partnerships@posmoz.com",
+          to: SUPPORT_EMAIL,
           subject: `[Insurance Partnership] ${form.company}`,
           html: `<h2>Insurance Partnership Inquiry</h2>
 <p><b>Name:</b> ${form.name}</p><p><b>Email:</b> ${form.email}</p>
@@ -426,8 +427,8 @@ export function InsurancePartnerModal({ cs, isAr, onClose, addToast }) {
       addToast?.(isAr?"✅ تم إرسال طلبك":"✅ Request sent","success");
     } catch (e) {
       addToast?.(isAr
-        ? "تعذّر إرسال الطلب — حاول تاني أو ابعتلنا على partnerships@posmoz.com"
-        : "Couldn't send your request — try again, or email partnerships@posmoz.com","error");
+        ? `تعذّر إرسال الطلب، حاول تاني أو ابعتلنا على ${SUPPORT_EMAIL}`
+        : `Couldn't send your request. Try again, or email ${SUPPORT_EMAIL}`,"error");
       console.warn("[insurance] send failed:", e?.message);
     }
     setSending(false);

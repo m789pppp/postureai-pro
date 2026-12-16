@@ -3,6 +3,7 @@
  * FAQ + quick start guides, bilingual AR/EN
  * No external deps — pure React with search
  */
+import { SUPPORT_EMAIL } from "./config/contact.js";
 import React, { useState, useMemo } from "react";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 
@@ -25,8 +26,8 @@ const FAQ = [
     category: "billing",     category_ar: "الفواتير",
     q_en: "Can I switch from monthly to annual billing?",
     q_ar: "هل يمكنني التحويل من الفوترة الشهرية إلى السنوية؟",
-    a_en: "Yes! Go to Settings → Billing and click 'Switch to Annual'. You'll save 20% (2 months free) and we'll prorate your current month.",
-    a_ar: "نعم! اذهب إلى الإعدادات ← الفواتير وانقر 'التحويل للاشتراك السنوي'. ستوفر 17٪ وسنحسب الفرق تلقائياً.",
+    a_en: "Yes. Message us on WhatsApp from the Pricing page with the annual plan you want. Annual saves 33% on Basic and Pro and 37% on Elite ($79.99, $159.99 and $299.99 a year). We tell you the price before anything changes.",
+    a_ar: "أيوه. ابعتلنا على واتساب من صفحة الأسعار بالخطة السنوية اللي عايزها. السنوي بيوفّر 33٪ في Basic وPro و37٪ في Elite (79.99 و159.99 و299.99 دولار في السنة). بنقولك السعر قبل أي تغيير.",
   },
   {
     category: "billing",     category_ar: "الفواتير",
@@ -118,7 +119,7 @@ export function HelpCenter({ cs, lang, onClose }) {
         {/* FAQ items */}
         {filtered.length === 0 && (
           <p style={{color:"#475569",textAlign:"center",padding:24}}>
-            {isAr ? "لا توجد نتائج" : "No results found"} — <a href="mailto:support@posmoz.com" style={{color:"#6366f1"}}>Contact support</a>
+            {isAr ? "لا توجد نتائج" : "No results found"} — <a href={`mailto:${SUPPORT_EMAIL}`} style={{color:"#6366f1"}}>Contact support</a>
           </p>
         )}
 
@@ -144,7 +145,7 @@ export function HelpCenter({ cs, lang, onClose }) {
           <p style={{margin:"0 0 10px",color:"#94a3b8",fontSize:13}}>
             {isAr ? "لم تجد إجابتك؟" : "Didn't find what you need?"}
           </p>
-          <a href="mailto:support@posmoz.com"
+          <a href={`mailto:${SUPPORT_EMAIL}`}
              style={{padding:"9px 20px",borderRadius:8,background:"#6366f1",color:"#fff",textDecoration:"none",fontSize:13,fontWeight:600}}>
             {isAr ? "تواصل مع الدعم ←" : "Contact Support →"}
           </a>

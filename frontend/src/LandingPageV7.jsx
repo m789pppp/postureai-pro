@@ -1150,12 +1150,12 @@ function Features({ lang }) {
       sub:{ en:"33 body landmarks · 13 posture metrics · live, on-device", ar:"33 نقطة جسم · 13 مقياس وضعية · مباشر على الجهاز" },
       bullets:{
         en:["MediaPipe Pose tracks 33 body landmarks in the browser, every frame",
-            "13 measured metrics: forward head, neck and trunk lean, shoulder symmetry, screen distance and more",
-            "Each reading carries its own reliability flag — an unmeasurable metric is reported as unmeasured, never guessed",
+            "13 posture readings from the front camera: head forward, neck and trunk lean, shoulder symmetry, screen distance and more (prevention estimates)",
+            "A reading the camera cannot see well is shown as not measured",
             "Live 0–100 score with green/amber/red alerts once a fault persists"],
         ar:["يتتبع MediaPipe Pose 33 نقطة في الجسم داخل المتصفح، في كل إطار",
-            "13 مقياس فعلي: الرأس الأمامي، ميل الرقبة والجذع، تماثل الكتفين، مسافة الشاشة وغيرها",
-            "كل قراءة معها مؤشر موثوقية، والمقياس الذي لا يمكن قياسه يظهر كغير متاح ولا يُخمَّن",
+            "13 قراءة للوضعية من الكاميرا الأمامية: الرأس الأمامي، ميل الرقبة والجذع، تماثل الكتفين، مسافة الشاشة وغيرها (تقديرات للوقاية)",
+            "القراءة التي لا تراها الكاميرا جيداً تظهر كغير مقاسة",
             "درجة حية 0-100 مع تنبيهات ملونة عندما يستمر الخطأ"],
       },
       // NOT a landmark count, and NOT an accuracy percentage.
@@ -2099,7 +2099,9 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                         href={whatsappActivationLink({
                           planName: ar ? (p.nameAr || p.name) : p.name,
                           billing,
-                          price: billing === "yearly" ? Math.round((p.priceEGP.yearly||0)/12) : (p.priceEGP.monthly||0),
+                          // The yearly message carries the yearly amount: it used to send
+                          // the per-month figure (1590/12 = 133) labelled "yearly".
+                          price: billing === "yearly" ? (p.priceEGP.yearly||0) : (p.priceEGP.monthly||0),
                           currency: "EGP",
                           isAr: ar,
                         })}

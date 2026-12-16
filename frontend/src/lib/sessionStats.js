@@ -160,7 +160,9 @@ export function withSessionStats(profile, sessions, now = Date.now()) {
     sessions_count: st.count,
     avg_score: st.avg ?? 0,
     streak_days: st.streak,
-    best_avg_score: Math.max(Number(profile.best_avg_score) || 0, st.best || 0),
+    // An average, not the best single session: achievements like "average
+    // 90+" were unlocked by one good session.
+    best_avg_score: Math.max(Number(profile.best_avg_score) || 0, st.avg || 0),
     best_streak: Math.max(Number(profile.best_streak) || 0, st.streak),
     sessions_this_month: st.monthCount,
     score_trend_30d: st.avg30 != null && st.avgPrev30 != null ? st.avg30 - st.avgPrev30 : 0,
