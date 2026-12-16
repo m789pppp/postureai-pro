@@ -9,6 +9,7 @@ if (typeof window !== 'undefined') {
   });
 }
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo, startTransition } from "react";
+import { withSessionStats, computeSessionStats, isScoredSession } from "./lib/sessionStats.js";
 import { API_BASE_URL } from "./config/api.js";
 import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent, ageFromDob } from "./lib/consent.js";
 import { decimate, sessionTrend, NON_POSTURAL_METRICS } from "./lib/clinicalMetrics.js";
@@ -1914,7 +1915,12 @@ export default function App(){
   const[user,setUser]=useState(null);
   const[mfaChallengePending,setMfaChallengePending]=useState(false);
   const[backendDown,setBackendDown]=useState(false); // true when /api/analyze fails repeatedly in fallback mode — see runLoop
-  const[profile,setProfile]=useState(null);
+  const[profileRaw,setProfile]=useState(null);
+  const[userSessions,setUserSessions]=useState([]);
+  // `profile` is the stored profile with sessions_count / avg_score /
+  // streak_days / best / 30-day trend recomputed from the session documents
+  // (lib/sessionStats.js). The stored copies drifted from the real history.
+  const profile=useMemo(()=>withSessionStats(profileRaw,userSessions),[profileRaw,userSessions]);
   const[authChecked,setAuthChecked]=useState(false);
 
   // ── ABSOLUTE SAFETY NET — app MUST unblock within 6s no matter what ──
@@ -2340,7 +2346,6 @@ export default function App(){
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[user?.uid, profile?.onboarding_done?.length, profile?.acct_type, profile?.user_type, profile?.company_id, page]);
-  const[userSessions,setUserSessions]=useState([]);
   // "We have not fetched yet" is a different fact from "there is nothing".
   //
   // `userSessions` starts as [] and every empty state in the product keys off
@@ -5181,9 +5186,13 @@ export default function App(){
     // 5 seconds is saved either (see the branches underneath), so a session
     // that was not worth recording is not worth reporting on: the "session too
     // short" toast already says what happened.
-    if(dur >= 5) setSessionResult(result);
+    // A session with no scored frame (camera dark, nobody in frame, stopped
+    // before scoring began) has nothing to report. It used to be saved with a
+    // score of 0, which then dragged every average and trend down.
+    const _noScore = !hist.length || !(avg > 0);
+    if(dur >= 5 && !_noScore) setSessionResult(result);
     else setSessionResult(null);
-      if(dur >= 5 && (result.avg_score||0)>=70){
+      if(dur >= 5 && !_noScore && (result.avg_score||0)>=70){
         // sessions/name were never set here — ShareCard destructures both
         // and draws them directly onto the card (session count, name
         // badge), so every shared card silently showed "Sessions: 0" and
@@ -5192,7 +5201,9 @@ export default function App(){
           avgScore:result.avg_score, sessions:(userSessions?.length||0), name:profile?.name||""});
       }
 
-    if(window.__demoMode && dur >= 5){
+    if(dur >= 5 && _noScore){
+      addToast(isAr?"الجلسة متحفظتش: مفيش قراءة واضحة لوضعيتك (الإضاءة أو مكانك في الصورة)":"Session not saved: no clear reading of your posture (light or position in frame)","info");
+    } else if(window.__demoMode && dur >= 5){
       // Demo Mode — same analysis engine, but the result is saved to
       // localStorage only (see DemoMode.js), never touches Firestore/auth.
       import("./DemoMode.js").then(({ saveDemoSession }) => {
@@ -6723,9 +6734,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         // computation from App()'s own state (profile/userSessions), mirroring
         // Profile's own avgScore formula (persistent counter first, else a
         // live average over the loaded session list).
-        const currentAvgScore = profile?.avg_score ?? (userSessions?.length
-          ? Math.round(userSessions.reduce((a,s)=>a+(s.avg_score||0),0)/userSessions.length)
-          : 0);
+        const currentAvgScore = computeSessionStats(userSessions).avg ?? 0;
         const enriched = { ...d, baseline_avg_score: currentAvgScore || null };
         setCalibData(enriched);
         setCalibStale(false);

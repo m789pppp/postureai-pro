@@ -2,6 +2,7 @@
  * TrendChart — 30-day posture trend with linear regression line
  * Shows: daily avg scores, 7-day rolling avg, regression line + verdict
  */
+import { isScoredSession } from "./lib/sessionStats.js";
 import React, { useMemo } from "react";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import { tierAtLeast } from "./lib/tierQuality.js";
@@ -47,7 +48,7 @@ export default function TrendChart({ sessions = [], cs, lang, onClose, effective
     for (let i = 29; i >= 0; i--) {
       const d   = new Date(now); d.setDate(d.getDate() - i);
       const ds  = d.toDateString();
-      const day_sessions = sessions.filter(s => {
+      const day_sessions = sessions.filter(isScoredSession).filter(s => {
         const sd = s.created_at?.toDate?.() ?? new Date(s.created_at || 0);
         return sd.toDateString() === ds;
       });

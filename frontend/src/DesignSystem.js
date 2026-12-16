@@ -324,12 +324,14 @@ export const COMP = {
 // ─────────────────────────────────────────────
 // SCORE HELPERS
 // ─────────────────────────────────────────────
-export const scoreColor = v => v >= 75 ? COLORS.green : v >= 50 ? COLORS.amber : COLORS.red;
+// Same bands as the live score and lib/sessionStats.js: 85 / 70 / 55 / 40.
+export const scoreColor = v => v >= 70 ? COLORS.green : v >= 55 ? COLORS.amber : COLORS.red;
 export const scoreGrade = (v, ar) =>
   v >= 85 ? (ar?"ممتاز":"Excellent") :
   v >= 70 ? (ar?"جيد":"Good")        :
-  v >= 50 ? (ar?"مقبول":"Fair")      :
-            (ar?"ضعيف":"Poor");
+  v >= 55 ? (ar?"مقبول":"Fair")      :
+  v >= 40 ? (ar?"ضعيف":"Poor")       :
+            (ar?"منخفض":"Low");
 export const tierMeta = {
   elite:        { color:"#a78bfa", bg:"rgba(167,139,250,.1)", border:"rgba(167,139,250,.25)" },
   professional: { color:"#38bdf8", bg:"rgba(56,189,248,.1)",  border:"rgba(56,189,248,.25)"  },

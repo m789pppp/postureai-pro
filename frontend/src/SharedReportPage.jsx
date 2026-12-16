@@ -79,14 +79,16 @@ const SRP_TOKENS = {
 
 
 function scoreColor(s) {
-  if (s >= 80) return "#10b981";
-  if (s >= 60) return "#f59e0b";
+  if (s >= 70) return "#10b981";
+  if (s >= 55) return "#f59e0b";
   return "#ef4444";
 }
 function scoreGrade(s) {
-  if (s >= 80) return "Excellent";
-  if (s >= 60) return "Good";
-  return "Needs Work";
+  if (s >= 85) return "Excellent";
+  if (s >= 70) return "Good";
+  if (s >= 55) return "Fair";
+  if (s >= 40) return "Poor";
+  return "Low";
 }
 function riskColor(v) {
   if (v < 20) return "#10b981";

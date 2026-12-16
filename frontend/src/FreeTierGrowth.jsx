@@ -131,7 +131,7 @@ export function DemoSessionModal({ isAr, cs, onClose, onStartReal }) {
 
   useEffect(() => () => clearInterval(timerRef.current), []);
 
-  const scoreColor = s => s >= 80 ? "#10b981" : s >= 60 ? "#f59e0b" : "#ef4444";
+  const scoreColor = s => s >= 70 ? "#10b981" : s >= 55 ? "#f59e0b" : "#ef4444";
 
   return (
     <div style={{
