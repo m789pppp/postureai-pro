@@ -23,6 +23,9 @@ const T = {
 const FD = "'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif";
 const SUPPORT = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
 const NUM = { fontVariantNumeric:"tabular-nums", direction:"ltr", unicodeBidi:"isolate" };
+// A value such as "10 / شهر" must follow the page direction, or it reads
+// "شهر / 10"; only pure numbers and prices are forced left-to-right.
+const numStyle = (text) => (/[\u0600-\u06FF]/.test(text) ? { fontVariantNumeric:"tabular-nums" } : NUM);
 
 // ── Individual Plans ──────────────────────────────────────────────
 
@@ -288,7 +291,7 @@ function PlanCard({ plan, egp, billing, ar }) {
             <Tick/>
             <span>
               {tr(t, ar)}
-              {typeof v === "string" && <span style={{ color:T.text, fontWeight:600 }}>{ar ? ": " : ": "}<span style={NUM}>{tr(v, ar)}</span></span>}
+              {typeof v === "string" && <span style={{ color:T.text, fontWeight:600 }}>{": "}<span style={numStyle(tr(v, ar))}>{tr(v, ar)}</span></span>}
             </span>
           </li>
         ))}
@@ -300,7 +303,8 @@ function PlanCard({ plan, egp, billing, ar }) {
 function Cell({ v, ar }) {
   if (v === "✓") return <svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label={ar ? "متاح" : "Included"}><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke={T.green} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
   if (v === "—") return <span aria-label={ar ? "غير متاح" : "Not included"} style={{ color:"#4b5a70" }}>—</span>;
-  return <span style={{ color:T.text, fontSize:13.5, ...NUM }}>{tr(v.replace("/mo", " / month"), ar)}</span>;
+  const text = tr(v.replace("/mo", " / month"), ar);
+  return <span style={{ color:T.text, fontSize:13.5, ...numStyle(text) }}>{text}</span>;
 }
 
 const FAQ = [
@@ -462,7 +466,7 @@ export default function PricingPageStandalone() {
                       <th scope="col" key={p.name}>
                         <div>{tr(p.name, ar)}</div>
                         <div style={{ fontSize:12, fontWeight:500, color:T.muted, marginTop:2 }}>
-                          {pr.kind === "free" ? tr("Free", ar)
+                          {pr.kind === "free" ? <span style={NUM}>{money(0, egp)}</span>
                             : <><span style={NUM}>{money(pr.charge, egp)}</span> {tr(pr.period === "year" ? "/ year" : "/ month", ar)}</>}
                         </div>
                       </th>
