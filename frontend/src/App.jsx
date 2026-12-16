@@ -2176,6 +2176,9 @@ export default function App(){
   const[isPaused,setIsPaused]=useState(false);
   const pausedAtRef=useRef(null);
   const[mpStatus,setMpStatus]=useState("loading");
+  // Set once the dashboard has been up and the browser idle (see the model-loading effect).
+  const mpIdleReadyRef=useRef(false);
+  const[mpLoadNow,setMpLoadNow]=useState(0);
   // AI Coach status — previously the sidebar dot was hardcoded to always show
   // "AI Coach (local, free)" regardless of whether WebLLM had actually loaded.
   // Now wired to the real localAI.js state via its subscription API.
@@ -3601,16 +3604,27 @@ export default function App(){
   // Framer Motion reveals or the ambient gradients, which are normal
   // GPU-composited transform/opacity animations. Gated to signed-in users
   // only; the dashboard/live pages still preload exactly as before.
-  // Also gated to the live page. Loading here at sign-in compiled the pose model and
-  // warmed the face model on the main thread while the dashboard was opening:
-  // measured in Chrome on a laptop, two long tasks of 5.7 s and 3.3 s in the first
-  // 12 s, so the dashboard froze and the 8 s auth fallback fired in the middle of
-  // it (the landing page flashed before the dashboard). The model is only used on
-  // the live page, and the preview step there gives it time to load.
+  // Timing. Loading at the moment of sign-in compiled the pose model and warmed the
+  // face model on the main thread while the dashboard was still opening: measured in
+  // Chrome on a laptop, long tasks of 5.7 s and 3.3 s in the first 12 s, so the
+  // dashboard froze and the landing page flashed before it. Loading only once the
+  // live page opened (PR 60) moved the same freeze into the camera start, and the
+  // camera then timed out ("Camera error"). So: on the live page, load at once;
+  // anywhere else, wait until the dashboard is up (authChecked) and the browser is
+  // idle, so the page is already on screen when the freeze happens and the model is
+  // ready before the camera opens.
   useEffect(()=>{
     if(!user)return;
-    if(page!=="live")return;
     if(mpRef.current||window.__mpLoading)return;
+    if(page!=="live" && !mpIdleReadyRef.current){
+      if(!authChecked) return;
+      let idleId=null;
+      const t=setTimeout(()=>{
+        const go=()=>{ mpIdleReadyRef.current=true; setMpLoadNow(n=>n+1); };
+        if(window.requestIdleCallback) idleId=window.requestIdleCallback(go,{timeout:3000}); else go();
+      },2500);
+      return ()=>{ clearTimeout(t); if(idleId!=null) window.cancelIdleCallback?.(idleId); };
+    }
     window.__mpLoading=true;
     // Sources (self-hosted first, CDN second), the delegate (GPU, or CPU
     // where WebGL is a software rasteriser — the "GPU" delegate loads
@@ -3651,7 +3665,7 @@ export default function App(){
   // who signs in after this effect's first run with no user yet must still
   // trigger the load once auth resolves, not just on anonymous first mount.
   // eslint-disable-next-line
-  },[user,page]);
+  },[user,page,authChecked,mpLoadNow]);
 
   // Analysis loop
   const runLoop=useCallback(()=>{
