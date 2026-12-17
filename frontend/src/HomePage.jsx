@@ -4,7 +4,7 @@
  */
 import { openSideCheck } from "./SideCheckHost.jsx";
 import { arDays } from "./lib/arDays.js";
-import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals } from "./lib/sessionStats.js";
+import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals, sessionDurationS } from "./lib/sessionStats.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { LegalFooter } from "./LegalCompliance.jsx";
 import { createPortal } from "react-dom";
@@ -18,8 +18,7 @@ import { PushAPI, dispatchNotification, FeatureFlagsAPI, BillingAPI, FamilyAPI }
 // inline — see VoiceCoachSettings.jsx.
 import VoiceCoachSettings from "./VoiceCoachSettings.jsx";
 import { SessionUsageBar, DemoSessionModal, UpgradeTeaser, FirstSessionBadge, FREE_MONTHLY_SESSION_LIMIT } from "./FreeTierGrowth.jsx";
-import { StressCheckIn, StressCorrelationCard } from "./StressPosture.jsx";
-import { BasicDashboard, WhatsAppReminder } from "./BasicFeatures.jsx";
+import { BasicDashboard, HabitScoreCard, WhatsAppReminder } from "./BasicFeatures.jsx";
 // One icon language for the whole product. The sidebar was built out of emoji
 // (🏆 🤖 🧠 🔮 🩺 next to a geometric ⊞), so a single nav column mixed flat
 // glyphs with full-colour OS stickers that render differently on Windows,
@@ -193,34 +192,34 @@ function PainRiskCard({ sessions, cs, isAr }) {
   const col   = level === "high" ? "#ef4444" : level === "moderate" ? "#f59e0b" : "#10b981";
 
   const msgEn = level === "low"
-    ? `Low posture strain right now — your posture over the last 48h has stayed mostly healthy. Keep it up.`
-    : `Your posture over the last 48h shows ${level === "high" ? "high" : "moderate"} strain around the ${region.en}. Try a short break and a posture reset.`;
+    ? `Your posture over the last 48 hours stayed mostly within a comfortable range.`
+    : `Most of the strain in the last 48 hours was around the ${region.en}. A short break and a reset of how you sit will help.`;
   const msgAr = level === "low"
-    ? `إجهاد الوضعية قليل حاليًا — وضعيتك في آخر 48 ساعة كانت كويسة في الغالب. استمر كده.`
-    : `وضعيتك آخر 48 ساعة بتوضح إجهاد ${level === "high" ? "عالي" : "متوسط"} حوالين ${region.ar}. جرّب استراحة قصيرة وعدّل قعدتك.`;
+    ? `كانت وضعيتك في آخر 48 ساعة ضمن نطاق مريح في أغلب الوقت.`
+    : `تركّز معظم الإجهاد في آخر 48 ساعة حول ${region.ar}. تساعد استراحة قصيرة وضبط طريقة الجلوس.`;
 
+  const levelWord = isAr
+    ? (level === "high" ? "عالٍ" : level === "moderate" ? "متوسط" : "قليل")
+    : (level === "high" ? "High" : level === "moderate" ? "Moderate" : "Low");
   return (
-    <div style={{
-      // Was a hardcoded borderLeft accent stripe regardless of language —
-      // in RTL the stripe should sit on the same side the text starts
-      // from, matching how this convention is applied elsewhere in the app.
-      background: `${col}12`, border: `1px solid ${col}44`,
-      borderLeft: isAr ? "none" : `4px solid ${col}`,
-      borderRight: isAr ? `4px solid ${col}` : "none",
-      borderRadius: 12, padding: "14px 18px", display: "flex", alignItems: "flex-start", gap: 12,
-    }}>
-      <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: "50%", background: col, flexShrink: 0, marginTop: 6 }} />
-      <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: cs.text, marginBottom: 4 }}>
-          {isAr ? "إجهاد الوضعية" : "Posture Strain"}
+    <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14,
+      padding: "18px 20px", height: "100%", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: cs.text }}>
+          {isAr ? "إجهاد الوضعية" : "Posture strain"}
         </div>
-        <div style={{ fontSize: 14, color: cs.text, lineHeight: 1.6 }}>
-          {isAr ? msgAr : msgEn}
-        </div>
-        <div style={{ fontSize: 12, color: cs.muted, marginTop: 6 }}>
-          {isAr ? "تقدير توعوي مبني على جلساتك الأخيرة — ليس تشخيصاً طبياً"
-                : "Awareness estimate based on your recent sessions — not a medical diagnosis"}
-        </div>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700,
+          color: col, background: `${col}14`, border: `1px solid ${col}40`, padding: "3px 10px", borderRadius: 99 }}>
+          <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col }} />
+          {levelWord}
+        </span>
+      </div>
+      <div style={{ fontSize: 13.5, color: cs.text, lineHeight: 1.6 }}>
+        {isAr ? msgAr : msgEn}
+      </div>
+      <div style={{ fontSize: 11.5, color: cs.muted, marginTop: 8, lineHeight: 1.5 }}>
+        {isAr ? "تقدير توعوي من جلسات آخر 48 ساعة، وليس تشخيصًا طبيًا."
+              : "An awareness estimate from the last 48 hours of sessions, not a medical diagnosis."}
       </div>
     </div>
   );
@@ -570,6 +569,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
   // Every number on this dashboard comes from lib/sessionStats.js, the same
   // place Sessions, Details, the reports and the PDFs read from.
   const stats  = useMemo(()=>computeSessionStats(userSessions),[userSessions]);
+  const ordinals = useMemo(()=>sessionOrdinals(userSessions),[userSessions]);
   const last   = stats.last||0;
   const avg    = stats.avg||0;
   const month  = stats.monthCount;
@@ -698,7 +698,6 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
         <SessionUsageBar used={Math.max(realMonthUsage ?? 0, month)} limit={FREE_MONTHLY_SESSION_LIMIT} isAr={isAr} cs={cs} onUpgrade={onBilling}/>
       )}
 
-      {tierAtLeast(tier,"basic") && <PainRiskCard sessions={userSessions} cs={cs} isAr={isAr} />}
 
       <JourneyCard isAr={isAr} cs={cs} calibData={calibData} userSessions={userSessions}
         onCalibrate={onCalib} onStart={()=>{setPage("live");setTimeout(()=>startCamera?.(),200);}}
@@ -764,6 +763,17 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
         );
       })()}
 
+      {/* Two short status cards side by side: how regular the sessions are
+          (habit) and where the recent strain is (posture strain). Both are
+          Basic and above. PainRiskCard renders nothing until there are
+          sessions from the last 48 hours. */}
+      {tierAtLeast(tier,"basic") && userSessions.length>0 && (
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))", gap:12, alignItems:"stretch" }}>
+          <HabitScoreCard userSessions={userSessions} cs={cs} isAr={isAr}/>
+          <PainRiskCard sessions={userSessions} cs={cs} isAr={isAr}/>
+        </div>
+      )}
+
       {/* Analytics section — inline rich view */}
       <AnalyticsInline
         userSessions={userSessions} profile={profile} cs={cs} isAr={isAr} tier={tier}
@@ -784,11 +794,16 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
             )}
           </div>
           <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-            {userSessions.slice(0,3).map((s,i)=>{
+            {stats.sorted.slice(0,3).map((s,i)=>{
               const d=s.created_at?.toDate?.()??new Date(s.created_at||0);
-              const sc=s.avg_score||0;
-              const col=gradeColor(sc);
-              const dur=s.duration_sec?`${Math.round(s.duration_sec/60)}m`:"";
+              // A session under a minute keeps its place in history but has no
+              // score; it was shown in the red "Low" band before.
+              const scored=isScoredSession(s);
+              const sc=scored?Math.round(s.avg_score):0;
+              const col=scored?gradeColor(sc):cs.muted;
+              const mins=Math.round(sessionDurationS(s)/60);
+              const dur=sessionDurationS(s)>0?(mins<1?(isAr?"أقل من دقيقة":"under 1 min"):(isAr?`${mins} د`:`${mins} min`)):"";
+              const num=ordinals.get(s.id ?? s) ?? (userSessions.length-i);
               return (
                 <div key={i} style={{ display:"flex", alignItems:"center", gap:12,
                   padding:"10px 12px", background:cs.inp,
@@ -798,15 +813,15 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
                     justifyContent:"center", fontSize:16, fontWeight:800, color:col }}>{sc||"—"}</div>
                   <div style={{ flex:1 }}>
                     <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
-                      {isAr?`جلسة #${userSessions.length-i}`:`Session #${userSessions.length-i}`}
+                      {isAr?<>جلسة رقم <bdi>{num}</bdi></>:`Session ${num}`}
                     </div>
                     <div style={{ fontSize:12, color:cs.muted }}>
-                      {d.toLocaleDateString(isAr?"ar-EG":"en-US",{weekday:"short",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+                      {d.toLocaleDateString(isAr?"ar-EG-u-nu-latn":"en-GB",{weekday:"short",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
                       {dur&&<span> · {dur}</span>}
                     </div>
                   </div>
                   <span style={{ fontSize:12, fontWeight:600, padding:"3px 10px", borderRadius:99,
-                    background:`${col}15`, color:col }}>{grade(sc)}</span>
+                    background:`${col}15`, color:col }}>{scored?grade(sc):(isAr?"قصيرة":"Short")}</span>
                 </div>
               );
             })}
@@ -820,27 +835,10 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
           onAction={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}/>
       )}
 
-      {/* Basic Plan extras — streak freeze, habit score, WhatsApp reminder
-          (daily check-in / weekly challenge / pain prediction render
-          elsewhere on this page as the AI-backed, server-verified versions).
-          The Certificate card used to repeat here as a second full-width
-          row right after the Calibrate+Certificate grid above — same card,
-          rendered twice. */}
-      <BasicDashboard
-        profile={profile}
-        userSessions={userSessions}
-        cs={cs}
-        isAr={isAr}
-        addToast={addToast}
-        tier={tier}
-      />
-
-      {pro && (
-        <>
-          <StressCheckIn isAr={isAr} cs={cs}/>
-          <StressCorrelationCard isAr={isAr} cs={cs}/>
-        </>
-      )}
+      {/* The stress check-in and "Stress x Posture" card were removed (the
+          owner asked for it): they asked for a mood rating with no clinical
+          use in this product and took the bottom of the page. The habit
+          score moved up beside posture strain. */}
 
       {/* PainAreaSelfReport ("Where does it hurt?") removed from the
           dashboard — redundant next to Symptom Log, which asks the same
