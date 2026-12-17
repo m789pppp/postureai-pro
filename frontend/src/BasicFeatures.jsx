@@ -5,10 +5,11 @@
  * with three extras that don't overlap with those:
  *
  * 1. StreakFreezeButton — one-per-month streak protection
- * 2. HabitScoreCard     — consistency score (not accuracy)
+ * 2. HabitScoreCard     — days with a session in the last 14 (lib/habitScore.js)
  * 3. WhatsAppReminder   — session reminder via WhatsApp
  */
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
+import { computeHabit } from "./lib/habitScore.js";
 import { updateUserProfile, getAuthToken } from "./firebase.js";
 import { tierAtLeast } from "./lib/tierQuality.js";
 
@@ -92,111 +93,67 @@ export function StreakFreezeButton({ profile, cs, isAr, addToast }) {
 }
 
 // ── 2. HABIT SCORE CARD ──────────────────────────────────────────
-export function HabitScoreCard({ profile, userSessions, cs, isAr }) {
-  // Habit Score = consistency, not perfection
-  // Formula: days with any session in last 14 days / 14 × 100
-  // Bonus: +5 per daily check-in streak day (max +20)
-  // Penalty: -3 per skipped day after streak > 5
-  const score = (() => {
-    if (!userSessions?.length) return 0;
-    const now = new Date();
-    const days = new Set();
-    userSessions.forEach(s => {
-      const d = s.created_at?.toDate?.() ?? new Date(s.created_at || 0);
-      const diff = Math.floor((now - d) / 86400000);
-      if (diff <= 13) days.add(diff);
-    });
-    const activeDays = days.size;
-    let base = Math.round((activeDays / 14) * 100);
-    const checkinBonus = Math.min(20, (profile?.checkin_streak || 0) * 5);
-    base = Math.min(100, base + checkinBonus);
-    return base;
-  })();
-
-  const label = score >= 80
-    ? (isAr ? "عادة راسخة 🏆" : "Rock solid 🏆")
-    : score >= 60 ? (isAr ? "في الطريق الصح ✅" : "On track ✅")
-    : score >= 40 ? (isAr ? "محتاج انتظام أكتر" : "Needs more consistency")
-    : (isAr ? "ابدأ العادة دلوقتي" : "Start the habit now");
-
-  const color = score >= 80 ? "#10b981" : score >= 60 ? "#1a56db" : score >= 40 ? "#f59e0b" : "#ef4444";
-  const activeDaysCount = (() => {
-    const now = new Date();
-    const days = new Set();
-    userSessions.forEach(s => {
-      const d = s.created_at?.toDate?.() ?? new Date(s.created_at || 0);
-      if (Math.floor((now - d) / 86400000) <= 13) days.add(Math.floor((now - d) / 86400000));
-    });
-    return days.size;
-  })();
+// Regularity, not posture quality: days in the last 14 with a real session.
+// The arithmetic is in lib/habitScore.js (calendar days, sessions of a minute
+// or longer, no hidden bonus), so the number and the strip always agree.
+export function HabitScoreCard({ userSessions, cs, isAr }) {
+  const h = useMemo(() => computeHabit(userSessions), [userSessions]);
+  const { score, activeDays, days, level } = h;
+  const R = 25, C = 2 * Math.PI * R;
+  const fmt = (d) => d.toLocaleDateString(isAr ? "ar-EG-u-nu-latn" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
 
   return (
-    <div style={card(cs)}>
+    <div style={{ ...card(cs), height: "100%", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 14 }}>
         <div style={{ position: "relative", width: 64, height: 64, flexShrink: 0 }}>
-          <svg width="64" height="64" style={{ transform: "rotate(-90deg)" }}>
-            <circle cx="32" cy="32" r="25" fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="6" />
-            <circle cx="32" cy="32" r="25" fill="none" stroke={color} strokeWidth="6"
-              strokeDasharray={`${(score / 100) * 157.1} 157.1`} strokeLinecap="round" />
+          <svg width="64" height="64" style={{ transform: "rotate(-90deg)" }} aria-hidden="true">
+            <circle cx="32" cy="32" r={R} fill="none" stroke={cs.border} strokeWidth="6" />
+            {score > 0 && (
+              <circle cx="32" cy="32" r={R} fill="none" stroke={level.color} strokeWidth="6"
+                strokeDasharray={`${(score / 100) * C} ${C}`} strokeLinecap="round" />
+            )}
           </svg>
           <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <div style={{ fontSize: 14, fontWeight: 900, color, lineHeight: 1 }}>{score}</div>
+            <bdi style={{ fontSize: 16, fontWeight: 800, color: cs.text, lineHeight: 1 }}>{score}</bdi>
           </div>
         </div>
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: cs.text, marginBottom: 3 }}>
-            {isAr ? "درجة العادة اليومية" : "Habit Score"}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: cs.text, marginBottom: 3 }}>
+            {isAr ? "درجة الانتظام" : "Habit score"}
           </div>
-          <div style={{ fontSize: 12, color, fontWeight: 600, marginBottom: 2 }}>{label}</div>
-          <div style={{ fontSize: 10.5, color: cs.muted }}>
+          <div style={{ fontSize: 13, color: level.color === "#94a3b8" ? cs.muted : level.color, fontWeight: 700, marginBottom: 2 }}>
+            {isAr ? level.ar : level.en}
+          </div>
+          <div style={{ fontSize: 12.5, color: cs.muted, lineHeight: 1.5 }}>
             {isAr
-              ? `${activeDaysCount} من 14 يوم نشط — الانتظام أهم من الكمال`
-              : `${activeDaysCount}/14 active days — consistency beats perfection`}
+              ? <>جلسات في <bdi>{activeDays}</bdi> من آخر <bdi>14</bdi> يومًا</>
+              : <>Sessions on <bdi>{activeDays}</bdi> of the last 14 days</>}
           </div>
         </div>
       </div>
 
-      {/* 14-day grid */}
-      <div>
-        <div style={{ fontSize: 10, color: cs.muted, marginBottom: 6 }}>
-          {isAr ? "آخر 14 يوم" : "Last 14 days"}
-        </div>
-        <div style={{ display: "flex", gap: 3 }}>
-          {Array.from({ length: 14 }, (_, i) => {
-            const d = new Date();
-            d.setDate(d.getDate() - (13 - i));
-            const hasSession = userSessions.some(s => {
-              const sd = s.created_at?.toDate?.() ?? new Date(s.created_at || 0);
-              return sd.toDateString() === d.toDateString();
-            });
-            const isToday = i === 13;
-            const avgForDay = hasSession ? (() => {
-              const ss = userSessions.filter(s => {
-                const sd = s.created_at?.toDate?.() ?? new Date(s.created_at || 0);
-                return sd.toDateString() === d.toDateString();
-              });
-              return ss.reduce((a, s) => a + (s.avg_score || 0), 0) / ss.length;
-            })() : 0;
-            const col = hasSession
-              ? (avgForDay >= 75 ? "#10b981" : avgForDay >= 55 ? "#f59e0b" : "#ef4444")
-              : "rgba(255,255,255,.06)";
-            return (
-              <div key={i} title={d.toLocaleDateString()}
-                style={{ flex: 1, height: 28, borderRadius: 4, background: col,
-                  border: isToday ? "2px solid #1a56db" : "none",
-                  transition: "transform .15s" }} />
-            );
-          })}
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 5, fontSize: 9, color: cs.muted }}>
-          <span>{isAr ? "14 يوم" : "14d ago"}</span>
-          <div style={{ display: "flex", gap: 10 }}>
-            <span style={{ color: "#10b981" }}>■ 75+</span>
-            <span style={{ color: "#f59e0b" }}>■ 55–74</span>
-            <span style={{ color: "#ef4444" }}>■ &lt;55</span>
-          </div>
-          <span>{isAr ? "اليوم" : "Today"}</span>
-        </div>
+      <div role="img" aria-label={isAr ? `أيام بها جلسة: ${activeDays} من 14` : `Days with a session: ${activeDays} of 14`}
+        style={{ display: "flex", gap: 4 }}>
+        {days.map((d, i) => {
+          const isToday = i === days.length - 1;
+          return (
+            <div key={i}
+              title={`${fmt(d.date)}: ${d.has ? (isAr ? `${d.count} جلسة` : `${d.count} session${d.count > 1 ? "s" : ""}`) : (isAr ? "لا جلسة" : "no session")}`}
+              style={{ flex: 1, height: 22, borderRadius: 4,
+                background: d.has ? "#1a56db" : "transparent",
+                border: `1.5px solid ${d.has ? "#1a56db" : isToday ? cs.muted : cs.border}`,
+                boxSizing: "border-box" }} />
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 11.5, color: cs.muted }}>
+        <span>{isAr ? "قبل 14 يومًا" : "14 days ago"}</span>
+        <span>{isAr ? "اليوم" : "Today"}</span>
+      </div>
+      <div style={{ fontSize: 11.5, color: cs.muted, marginTop: 8, lineHeight: 1.5 }}>
+        {isAr
+          ? "يُحسب اليوم عند وجود جلسة مدتها دقيقة أو أكثر. الانتظام هنا، ودرجة الوضعية في «تقدّمك»."
+          : "A day counts when it has a session of a minute or longer. This is regularity; your posture score is in Your progress."}
       </div>
     </div>
   );
@@ -371,7 +328,7 @@ export function BasicDashboard({ profile, userSessions, cs, isAr, addToast, tier
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <HabitScoreCard profile={profile} userSessions={userSessions} cs={cs} isAr={isAr} />
+      <HabitScoreCard userSessions={userSessions} cs={cs} isAr={isAr} />
       {/* StreakFreezeButton moved to the Progress & Achievements panel,
           next to the streak display it protects — see Gamification.jsx.
           WhatsAppReminder moved to Settings — delivery is Coming Soon, so
