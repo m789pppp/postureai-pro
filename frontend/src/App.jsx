@@ -5906,7 +5906,7 @@ export default function App(){
     addToast(isAr?"جاري إنشاء التقرير الطولي...":"Generating longitudinal report...","info");
     try {
       const { generateLongitudinalPDF } = await import("./lib/pdfReports.js");
-      await generateLongitudinalPDF({ sessions: userSessions, profile, aiSummary: "" });
+      await generateLongitudinalPDF({ sessions: userSessions, profile, user, lang: isAr?"ar":"en", aiSummary: "" });
       addToast(isAr?"تم تحميل التقرير الطولي":"Longitudinal PDF downloaded","success");
     } catch(e) {
       console.error("[Longitudinal PDF]", e);
