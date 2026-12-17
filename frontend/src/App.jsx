@@ -8,6 +8,7 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 }
+import { openSideCheck } from "./SideCheckHost.jsx";
 import { arDays } from "./lib/arDays.js";
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo, startTransition } from "react";
 import { withSessionStats, computeSessionStats, isScoredSession } from "./lib/sessionStats.js";
@@ -8086,7 +8087,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           </div>
           <div style={{fontSize:12,color:cs.muted,lineHeight:1.5,marginBottom:8}}>
             {isAr?"للوقاية: تقديرية وممكن يكون فيها أخطاء. للقياس الدقيق استخدم ":"For prevention: estimates that can be off. For an accurate measurement use "}
-            <a href="/sidecheck.html" style={{color:"#60a5fa",fontWeight:600}}>Side check</a>
+            <button type="button" onClick={openSideCheck} style={{background:"none",border:"none",padding:0,color:"#60a5fa",fontWeight:600,cursor:"pointer",font:"inherit",textDecoration:"underline"}}>Side check</button>
           </div>
           {analysis?.metrics
             ? (

@@ -2,6 +2,7 @@
  * Posmoz — HomePage v4
  * Complete rewrite: proper role separation, working tools, real data, tier gates
  */
+import { openSideCheck } from "./SideCheckHost.jsx";
 import { arDays } from "./lib/arDays.js";
 import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals } from "./lib/sessionStats.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
@@ -680,10 +681,10 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
             </button>
             {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
             {/* Side check: CVA from a side photo, with the points checked by hand. It is
-                its own page (/sidecheck.html) so it loads without the live engine. */}
-            <a href="/sidecheck.html" style={secondaryBtn(cs)}>
+                a sheet over this page (SideCheckHost.jsx), loaded only when opened. */}
+            <button type="button" onClick={openSideCheck} style={secondaryBtn(cs)}>
               <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
-            </a>
+            </button>
           </div>
         </div>
       </div>
@@ -1150,10 +1151,10 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
             </button>
             {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
             {/* Side check: CVA from a side photo, with the points checked by hand. It is
-                its own page (/sidecheck.html) so it loads without the live engine. */}
-            <a href="/sidecheck.html" style={secondaryBtn(cs)}>
+                a sheet over this page (SideCheckHost.jsx), loaded only when opened. */}
+            <button type="button" onClick={openSideCheck} style={secondaryBtn(cs)}>
               <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
-            </a>
+            </button>
             </div>
           </div>
 
@@ -3329,7 +3330,6 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
   // single place to see "what's not live yet and why" instead of
   // stumbling into disabled features one at a time.
   const [showRoadmap, setShowRoadmap] = useState(false);
-  const [showSetupGuide, setShowSetupGuide] = useState(false);
   const nav = (()=>{
     if(userRole==="hr_admin"||userRole==="platform_admin") return [
       { id:"home",      icon:"⊞", ico:"grid",  en:"Overview",   ar:"النظرة العامة" },
@@ -3396,18 +3396,6 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
       ],
     }] : []),
   ] : [
-    {
-      // Front camera = prevention; the side photo is the measurement. Both
-      // sit here so neither is buried. "What's coming" moved to the footer.
-      id: "measure",
-      header: { en:"Setup & measurement", ar:"التجهيز والقياس" },
-      items: [
-        { id:"t-setup", ico:"laptop", en:"Set up your desk", ar:"إزاي تجهّز مكانك",
-          onClick:()=>setShowSetupGuide(true) },
-        { id:"t-side", ico:"angle", en:"Side photo check", ar:"قياس من صورة جانبية",
-          onClick:()=>{ window.location.href="/sidecheck.html"; } },
-      ],
-    },
     {
       id: "track",
       header: { en:"Track & Improve", ar:"المتابعة والتحسين" },
@@ -3641,7 +3629,6 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
     {showRoadmap && createPortal(
       <RoadmapModal isAr={isAr} cs={cs} onClose={()=>setShowRoadmap(false)} />,
     document.body)}
-    {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
     </>
   );
 }

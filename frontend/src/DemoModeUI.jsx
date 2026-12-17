@@ -16,6 +16,7 @@
  *   3. Dashboard — shows demo session history from localStorage, with a
  *      persistent banner explaining this is a demo and inviting signup.
  */
+import { openSideCheck } from "./SideCheckHost.jsx";
 import { useState, useEffect } from "react";
 import { Icon } from "./LiveUI.jsx";
 import {
@@ -208,12 +209,12 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
           }}>
             {isAr ? "ابدأ جلسة جديدة" : "Start New Session"}
           </button>
-          <a href="/sidecheck.html" style={{
+          <button type="button" onClick={openSideCheck} style={{
             border: `1px solid ${DEMO_TOKENS.border}`, borderRadius: 10, padding: "10px 16px",
-            color: DEMO_TOKENS.text, fontSize: 13, fontWeight: 600, textDecoration: "none",
+            color: DEMO_TOKENS.text, fontSize: 13, fontWeight: 600, background: "none", cursor: "pointer",
           }}>
             {isAr ? "قياس الرقبة من صورة جانبية" : "Neck angle from a side photo"}
-          </a>
+          </button>
           </div>
         </div>
 

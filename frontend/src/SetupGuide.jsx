@@ -28,6 +28,7 @@
  * The drawings are plain SVG written here, so there is no image licence to
  * track (see public/exercises/CREDITS.md for why that matters).
  */
+import { openSideCheck } from "./SideCheckHost.jsx";
 import { useEffect, useState } from "react";
 
 const STROKE = "currentColor";
@@ -216,9 +217,9 @@ export default function SetupGuide({ isAr = false, cs = {}, onDone, onClose }) {
                 ? "قارن جلساتك فقط عندما تكون في نفس المكان وبنفس الإعداد."
                 : "Compare sessions only when you are in the same place with the same setup."}</li>
             </ul>
-            <a href="/sidecheck.html" style={{ fontSize: 13, color: accent, fontWeight: 700 }}>
+            <button type="button" onClick={openSideCheck} style={{ fontSize: 13, color: accent, fontWeight: 700, background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "start" }}>
               {isAr ? "افتح Side check" : "Open Side check"}
-            </a>
+            </button>
           </>
         )}
 

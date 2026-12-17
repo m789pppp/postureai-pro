@@ -23,6 +23,7 @@
  * video is mirrored and shown with object-fit cover (contain in full screen),
  * so points are mapped to the box the person actually sees.
  */
+import { openSideCheck } from "./SideCheckHost.jsx";
 import { useEffect, useRef, useState } from "react";
 import { framingChecks, allFramingOk, framingText, DIST_TARGET } from "./features/analysis/framingCheck.js";
 import { SETUP_TYPES } from "./LivePreflight.jsx";
@@ -305,7 +306,7 @@ export function SessionEntryPanel({ entry, isAr, cs, setupType, onSetupType, onS
           {isAr
             ? "الكاميرا الأمامية للوقاية: بتنبّهك لما تنزل في الكرسي أو تميل لقدام أو تقرّب. لقياس الرقبة بدقة استخدم "
             : "The front camera is for prevention: it nudges you when you sink, lean in or get too close. For an accurate neck measurement use "}
-          <a href="/sidecheck.html" style={{ color: "#60a5fa", fontWeight: 700 }}>Side check</a>.
+          <button type="button" onClick={openSideCheck} style={{ background: "none", border: "none", padding: 0, color: "#60a5fa", fontWeight: 700, cursor: "pointer", font: "inherit", textDecoration: "underline" }}>Side check</button>.
         </div>
       </div>
     </div>
@@ -405,7 +406,7 @@ export function SetupPicker({ isAr, cs, setupType, onSetupType, bare = false }) 
         {isAr
           ? "الكاميرا الأمامية للوقاية: بتنبّهك لما تنزل في الكرسي أو تميل لقدام أو تقرّب. لقياس الرقبة بدقة استخدم "
           : "The front camera is for prevention: it nudges you when you sink, lean in or get too close. For an accurate neck measurement use "}
-        <a href="/sidecheck.html" style={{ color: "#60a5fa", fontWeight: 700 }}>Side check</a>.
+        <button type="button" onClick={openSideCheck} style={{ background: "none", border: "none", padding: 0, color: "#60a5fa", fontWeight: 700, cursor: "pointer", font: "inherit", textDecoration: "underline" }}>Side check</button>.
       </div>}
     </div>
   );
