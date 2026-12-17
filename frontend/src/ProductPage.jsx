@@ -148,7 +148,7 @@ export default function ProductPage() {
               onMouseLeave={e=>{e.currentTarget.style.transform="none";e.currentTarget.style.boxShadow="0 4px 24px rgba(26,86,219,.4)"}}>
                 Start Free Trial
               </a>
-              <a href="/#casestudies" style={{
+              <a href="/#demo" style={{
                 display:"inline-flex", alignItems:"center", gap:8, padding:"14px 30px",
                 borderRadius:12, fontSize:16, fontWeight:600,
                 background:"rgba(255,255,255,.05)", color:T.sub,
@@ -156,7 +156,7 @@ export default function ProductPage() {
               }}
               onMouseEnter={e=>{e.currentTarget.style.color=T.text;e.currentTarget.style.borderColor="rgba(255,255,255,.22)"}}
               onMouseLeave={e=>{e.currentTarget.style.color=T.sub;e.currentTarget.style.borderColor="rgba(255,255,255,.1)"}}>
-                See results →
+                Try the demo →
               </a>
             </div>
           </Reveal>

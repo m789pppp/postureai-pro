@@ -1,4 +1,4 @@
-import { isScoredSession } from "./lib/sessionStats.js";
+import { isScoredSession, scoreColor } from "./lib/sessionStats.js";
 import { useState, useEffect, useCallback } from "react";
 
 import { apiFetch } from "./services/api.js";
@@ -65,12 +65,14 @@ function computeGamificationLocal({ sessions = [], profile = {}, calibration, av
     goodMinByDay[dayKey] = (goodMinByDay[dayKey] || 0) + mins;
   });
 
+  // Same target as the server: 5 minutes a day at 70+ (sessions run minutes).
+  const WC_MIN = 5;
   const days_detail = Array.from({ length: 7 }, (_, i) => {
     const dayDt = new Date(weekStartLocal);
     dayDt.setUTCDate(weekStartLocal.getUTCDate() + i);
     const dayKey = dayDt.toISOString().slice(0, 10);
     const mins   = Math.round((goodMinByDay[dayKey] || 0) * 10) / 10;
-    return { date: dayKey, weekday: i, minutes: mins, qualified: mins >= 20, is_future: dayDt > nowLocal };
+    return { date: dayKey, weekday: i, minutes: mins, qualified: mins >= WC_MIN, is_future: dayDt > nowLocal };
   });
   const days_qualified = days_detail.filter(d => d.qualified).length;
 
@@ -118,15 +120,15 @@ function computeGamificationLocal({ sessions = [], profile = {}, calibration, av
     xp_to_next:   needed,
     level_label:  `Level ${lvl}`,
     weekly_challenge: {
-      target_days: 5, target_minutes: 20, target_score: 70, xp_reward: 150,
+      target_days: 5, target_minutes: WC_MIN, target_score: 70, xp_reward: 150,
       days_detail, days_qualified, complete: days_qualified >= 5,
-      label:    "Sit correctly 20 min/day for 5 days",
-      label_ar: "اجلس صح 20 دقيقة يومياً لمدة 5 أيام",
+      label:    "Sit well (70+) for 5 min a day on 5 days this week",
+      label_ar: "اقعد صح (70+) 5 دقايق في اليوم، 5 أيام الأسبوع ده",
     },
     daily_goal: {
-      target_score: 75, target_minutes: 30,
-      label:    "Maintain 75+ posture for 30 minutes",
-      label_ar: "حافظ على 75+ لمدة 30 دقيقة",
+      target_score: 70, target_minutes: 5,
+      label:    "Sit well (70+) for 5 minutes today",
+      label_ar: "اقعد صح (70+) 5 دقايق النهارده",
       xp_reward: 50,
     },
     new_achievements,
@@ -323,7 +325,7 @@ export function StreakDisplay({ streak, cs, lang = "en" }) {
 }
 
 // ── Weekly Challenge Card ────────────────────────────────────────
-// "Sit correctly 20 min/day, 5 days this week" — a concrete bounded target
+// "Sit well 5 min a day, 5 days this week" — a concrete bounded target
 // with real per-day progress, shown next to the bare streak counter (which
 // on its own gives a "0 day streak" with no context to work toward).
 export function WeeklyChallengeCard({ wc, cs, lang = "en" }) {
@@ -434,7 +436,8 @@ export function PostureHeatmap({ sessions, cs, lang = "en" }) {
 
   useEffect(() => { load(); }, [load]);
 
-  const sc = v => v >= 75 ? "#10b981" : v >= 50 ? "#f59e0b" : v ? "#ef4444" : "rgba(148,163,184,.1)";
+  // Same bands as every other screen (lib/sessionStats.js): 70 Good, 55 Fair.
+  const sc = v => v ? scoreColor(v) : "rgba(148,163,184,.1)";
   const DARK = cs || { border: "rgba(148,163,184,.1)", text: "#f0f4f8", muted: "#64748b", card: "#05101f" };
   const T = { en: { title: "Posture Heatmap", subtitle: "When is your posture best/worst?", noData: "Complete more sessions to see your heatmap", hours: "Hour of day", days: "Day of week" }, ar: { title: "خريطة الوضعية الحرارية", subtitle: "متى تكون وضعيتك الأفضل والأسوأ؟", noData: "أكمل المزيد من الجلسات لرؤية خريطتك", hours: "ساعة اليوم", days: "يوم الأسبوع" } };
   const t = T[lang] || T.en;
@@ -513,27 +516,28 @@ export function PostureHeatmap({ sessions, cs, lang = "en" }) {
       </div>
 
       {/* AI Insights */}
-      {data.insights?.length > 0 && (
+      {(() => { const list = (lang === "ar" ? data.insights_ar : data.insights) || []; return list.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-          {data.insights.map((ins, i) => (
+          {list.map((ins, i) => (
             <div key={i} style={{ fontSize: 11, color: DARK.muted, padding: "6px 10px", background: "rgba(148,163,184,.04)", borderLeft: "2px solid #1a56db", paddingLeft: 10, borderRadius: "0 6px 6px 0" }}>
               {ins}
             </div>
           ))}
-          {data.ai_insight && (
-            <div style={{ fontSize: 11, color: "#93c5fd", padding: "6px 10px", background: "rgba(99,102,241,.06)", border: "0.5px solid rgba(99,102,241,.2)", borderRadius: 6, marginTop: 4 }}>
-              🤖 {data.ai_insight}
-            </div>
-          )}
         </div>
-      )}
+      ) : (
+        <div style={{ fontSize: 11, color: DARK.muted, lineHeight: 1.6 }}>
+          {lang === "ar"
+            ? "محتاج 3 جلسات على الأقل في الساعة أو اليوم قبل ما نقول إمتى قعدتك أحسن أو أضعف."
+            : "Each hour or day needs at least 3 sessions before we say when your posture is best or weakest."}
+        </div>
+      ); })()}
 
       {/* Legend */}
       <div style={{ display: "flex", gap: 10, marginTop: 12, alignItems: "center" }}>
         <span style={{ fontSize: 9, color: DARK.muted }}>{lang==="ar"?"الدرجة:":"Score:"}</span>
         {(lang==="ar"
-          ? [["ضعيف <50", "#ef4444"], ["مقبول 50-75", "#f59e0b"], ["جيد 75+", "#10b981"]]
-          : [["Poor <50", "#ef4444"], ["Fair 50-75", "#f59e0b"], ["Good 75+", "#10b981"]]).map(([l, c]) => (
+          ? [["أقل من 55", scoreColor(40)], ["55 لـ 69", scoreColor(60)], ["70 وأكتر", scoreColor(80)]]
+          : [["Below 55", scoreColor(40)], ["55 to 69", scoreColor(60)], ["70 and up", scoreColor(80)]]).map(([l, c]) => (
           <div key={l} style={{ display: "flex", gap: 4, alignItems: "center" }}>
             <div style={{ width: 10, height: 10, borderRadius: 2, background: c }} />
             <span style={{ fontSize: 9, color: DARK.muted }}>{l}</span>

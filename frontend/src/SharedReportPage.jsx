@@ -4,6 +4,7 @@
  * Data: Firestore "shared_reports" collection (public read, no write)
  * Expires: 30 days after creation
  */
+import { arDays } from "./lib/arDays.js";
 import { useEffect, useState, useRef } from "react";
 import { ZONE_METRICS, NON_POSTURAL_METRICS } from "./lib/clinicalMetrics.js";
 import { getSharedReport } from "./firebase.js";
@@ -377,7 +378,7 @@ export default function SharedReportPage() {
           </div>
           <div style={{ textAlign:"right" }}>
             <div style={{ fontSize:11, color:"#64748b" }}>{isAr ? "تقرير الوضعية المشترك" : "Shared Posture Report"}</div>
-            <div style={{ fontSize:11, color:"#64748b" }}>{isAr ? `ينتهي خلال ${daysLeft} يوم` : `Expires in ${daysLeft} days`}</div>
+            <div style={{ fontSize:11, color:"#64748b" }}>{isAr ? `ينتهي خلال ${arDays(daysLeft)}` : `Expires in ${daysLeft} days`}</div>
           </div>
         </div>
       </header>

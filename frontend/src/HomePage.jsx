@@ -2,6 +2,7 @@
  * Posmoz — HomePage v4
  * Complete rewrite: proper role separation, working tools, real data, tier gates
  */
+import { arDays } from "./lib/arDays.js";
 import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals } from "./lib/sessionStats.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { LegalFooter } from "./LegalCompliance.jsx";
@@ -647,7 +648,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
                 <TierBadge tier={tier} isAr={isAr}/>
                 {/* "d" suffix was hardcoded English even in Arabic mode. */}
                 {streak>0&&<span style={{ fontSize:12, color:cs.muted, fontWeight:600, display:"inline-flex", alignItems:"center", gap:4 }}>
-                  <NavIcon name="flame" size={13} color="#f59e0b"/>{isAr?<>سلسلة <bdi>{streak}</bdi> يوم</>:<>{streak}-day streak</>}
+                  <NavIcon name="flame" size={13} color="#f59e0b"/>{isAr?<>سلسلة {arDays(streak)}</>:<>{streak}-day streak</>}
                 </span>}
               </div>
             </div>
@@ -2742,7 +2743,9 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                 </span>
               </div>
             </div>
-            {/* Password change */}
+            {/* Password change: only for accounts that have a password. A Google-only
+                account has none to change; it can add one under Linked accounts. */}
+            {hasEmail && (
             <div style={{ padding:"14px 16px", background:cs.inp,
               borderRadius:10, border:`1px solid ${cs.border}`,
               display:"flex", justifyContent:"space-between", alignItems:"center" }}>
@@ -2764,6 +2767,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                 {isAr?"تغيير":"Change"}
               </button>
             </div>
+            )}
             {/* Sign out all */}
             <div style={{ padding:"14px 16px", background:"rgba(239,68,68,.04)",
               borderRadius:10, border:"1px solid rgba(239,68,68,.12)",
