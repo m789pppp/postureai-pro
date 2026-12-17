@@ -39,12 +39,7 @@ export function scoreWord(s, isAr) {
   return isAr ? b.ar : b.en;
 }
 
-export const SETUP_LABELS = {
-  laptop_desk:  { en: "Laptop on the desk",          ar: "لابتوب على المكتب" },
-  laptop_stand: { en: "Laptop raised with keyboard", ar: "لابتوب مرفوع مع لوحة مفاتيح" },
-  monitor:      { en: "External screen",             ar: "شاشة خارجية" },
-};
-export const setupLabel = (id, isAr) => SETUP_LABELS[id]?.[isAr ? "ar" : "en"] || (isAr ? "غير محدد" : "Not recorded");
+export { SETUP_LABELS, setupLabel } from "./postureText.js";
 
 // ── Text the fonts can draw ─────────────────────────────────────────
 // Helvetica covers Latin-1 only and Cairo adds Arabic. Markdown, curly
