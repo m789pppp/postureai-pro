@@ -40,6 +40,7 @@ try {
 // App.jsx for identifyUser/captureError — but its initSentry() was never
 // actually called, so it silently did nothing. Fixed to use the real one.
 import { initSentry } from "./sentry.js";
+import SideCheckHost from "./SideCheckHost.jsx";
 import { activeExperiments } from "./features/analysis/experiments.js";
 
 // Read ?exp= on the very first page load. experiments.js saves the switches to
@@ -315,6 +316,7 @@ if (!isKnownPath) {
             </div>
           }>
             <App />
+            <SideCheckHost />
           </Suspense>
         </ErrorBoundary>
       </StrictMode>

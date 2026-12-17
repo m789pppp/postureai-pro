@@ -8,6 +8,7 @@
  *   3. The picture: live checks from framingCheck.js, ticked as they are met.
  * Start stays available when a check is not met; the checks guide, they do not lock.
  */
+import { openSideCheck } from "./SideCheckHost.jsx";
 import { framingChecks, allFramingOk, framingText, DIST_TARGET } from "./features/analysis/framingCheck.js";
 
 export const SETUP_TYPE_KEY = "posmoz_setup_type";
@@ -51,7 +52,7 @@ export default function LivePreflight({ analysis, lowLight, optDist = DIST_TARGE
           {isAr
             ? "هتظبط قعدتك ومسافتك وتنبّهك لما تنزل في الكرسي أو تميل لقدام أو تقرّب. الأرقام هنا تقريبية وممكن يكون فيها أخطاء لأن الكاميرا مش من الجنب. لو عايز قياس دقيق للرقبة استخدم "
             : "It keeps your sitting and distance in check and nudges you when you sink, lean in or get too close. The numbers here are estimates and can be off because the camera is not side-on. For an accurate neck measurement use "}
-          <a href="/sidecheck.html" style={{ color: "#60a5fa", fontWeight: 700 }}>Side check</a>
+          <button type="button" onClick={openSideCheck} style={{ background: "none", border: "none", padding: 0, color: "#60a5fa", fontWeight: 700, cursor: "pointer", font: "inherit", textDecoration: "underline" }}>Side check</button>
           .
         </div>
       </div>
