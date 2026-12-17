@@ -1007,6 +1007,15 @@ console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
   const rUp = readPitch(-15);
   check("Looking up 15° raises the looking-up alert", has(rUp, "mon_hi") && !has(rUp, "mon_low"));
 
+  // Looking up must move the overall score, not only the 6%-weight head-pitch row:
+  // ISO 11226 accepts no neck extension without head support. Neutral measured at
+  // the session entry is passed as neutralDeg, as App.jsx now does.
+  const ov = d => readPitch(d, { neutralDeg: 0, settle: 30 })?.score;
+  const lvl = ov(0), up10 = ov(-10), up15 = ov(-15);
+  check("Looking up 10° held (moderate) keeps the overall under Excellent", up10 <= 84, `level ${lvl}, up 10° ${up10}`);
+  check("Looking up 15° held (severe) keeps the overall under Good", up15 <= 69, `up 15° ${up15}`);
+  check("A level head is not capped", lvl >= 85, `level ${lvl}`);
+
   // camera tilt: the same posture through a lid leaning 12° back must read the same
   const flat = mon(readPitch(25)), tilted = mon(readPitch(25, { cameraTilt: 12 }));
   check("A tilted camera does not change the reading (neutral is learned)", Math.abs((flat?.pitchDeg ?? 0) - (tilted?.pitchDeg ?? 99)) <= 0.5,
