@@ -85,5 +85,30 @@ check("A measured metric still returns its score",
       _metricScore(metrics, "neck_lean") === metrics.neck_lean.score &&
       Number.isFinite(_metricScore(metrics, "head_tilt")), "");
 
+// 5. The Posture DNA report builds with real-shaped sessions. A score passed
+//    to jsPDF as a number ("66") threw and took the whole report down.
+{
+  const { jsPDF } = await import("jspdf");
+  let saved = 0;
+  const realSave = jsPDF.API.save;
+  jsPDF.API.save = function () { saved++; return this; };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  const { generatePostureDNAReport } = await import("./pdfReports.js");
+  const now = Date.now();
+  const sessions = Array.from({ length: 24 }, (_, i) => ({
+    id: "s" + i, uid: "u", avg_score: 50 + (i * 7) % 40, duration_s: 120 + i * 30,
+    created_at: new Date(now - i * 2 * 86400000), camera_view: "front", setup_type: "laptop_desk",
+  }));
+  for (const lang of ["ar", "en"]) {
+    let err = null;
+    const before = saved;
+    try { await generatePostureDNAReport({ sessions, profile: { name: "Test" }, user: { uid: "u" }, lang }); }
+    catch (e) { err = e; }
+    check(`Posture DNA report builds (${lang})`, !err && saved === before + 1, err ? err.message : "");
+  }
+  jsPDF.API.save = realSave; globalThis.fetch = realFetch;
+}
+
 console.log(`\n${"─".repeat(58)}\n${pass} passed · ${fail} failed\n${"─".repeat(58)}`);
 if (fail) { console.log("\nFailures:"); failures.forEach(f => console.log("  · " + f)); process.exit(1); }

@@ -9,6 +9,16 @@ import { isScoredSession } from "./sessionStats.js";
 import { ZONE_METRICS, NON_POSTURAL_METRICS } from "./clinicalMetrics.js";
 import { installArabicText } from "./arabicShaper.js";
 
+// jsPDF throws "Type of text must be string or Array" on a number, which took
+// the whole Posture DNA report down for a real account (a score of 66 passed
+// as a number). Every document made here coerces numbers to text first.
+function _guardText(doc) {
+  const text = doc.text.bind(doc);
+  const str = v => (typeof v === "number" ? String(v) : v);
+  doc.text = (t, ...rest) => text(Array.isArray(t) ? t.map(str) : str(t), ...rest);
+  return doc;
+}
+
 // ── Metric labels (used in PDF tables) ───────────────────────────
 // Keys must match the ACTUAL keys the posture engine emits (see
 // postureEngine.js metrics object): fhp_index, shoulder_level,
@@ -745,7 +755,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
                  : _rawTier;
   const isElite= tierAtLeast(tier,"elite");
   const isPro  = !isElite && tierAtLeast(tier,"professional");
-  const doc    = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const doc    = _guardText(new jsPDF({orientation:"portrait",unit:"mm",format:"a4"}));
   await Promise.all([_ensureCairoFont(doc,isAr), _ensureLogo()]);
 
   const W=210,H=297,ml=14,mr=14,cw=W-ml-mr;
@@ -1853,7 +1863,7 @@ export async function generateSessionPDF({ session, profile, user, lang="en", se
 export async function generateClinicalPDF({ session, profile, user, lang="en", sessionIndex, allSessions=[], aiSummary="" }) {
   if (!session) throw new Error(lang==="ar" ? "لا توجد بيانات جلسة لعرضها في هذا التقرير." : "No session data available to generate this report.");
   const { jsPDF } = await import("jspdf");
-  const doc   = new jsPDF({ orientation:"portrait", unit:"mm", format:"a4" });
+  const doc   = _guardText(new jsPDF({ orientation:"portrait", unit:"mm", format:"a4" }));
   // Clinical report is rendered entirely in helvetica/English regardless of
   // `lang` (see date-formatting notes below) — Cairo is never used here, so
   // it's never loaded. This alone was ~90% of this report's file size.
@@ -2448,7 +2458,7 @@ export async function generateComparisonPDF({ session1, session2, sessions=[], p
   const tier = _t(profile?.tier||"standard");
   // tier check handled in UI — proceed regardless
 
-  const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const doc = _guardText(new jsPDF({orientation:"portrait",unit:"mm",format:"a4"}));
   await Promise.all([_ensureCairoFont(doc,isAr), _ensureLogo()]);
   const W=210, H=297, ml=18, mr=18, cw=W-ml-mr;
   const now = new Date();
@@ -2926,7 +2936,7 @@ export async function generateTeamPDF({ users=[], company="", dateRange=30, prof
   const tier = _t(profile?.tier||"standard");
   // tier check handled in UI — proceed regardless
 
-  const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const doc = _guardText(new jsPDF({orientation:"portrait",unit:"mm",format:"a4"}));
   const W=210,H=297,ml=18,mr=18,cw=W-ml-mr;
   const cairo = await _loadCairo(doc,isAr);
   const sf = (sz,st="normal") => cairo&&isAr ? fontAr(doc,sz,st,true) : font(doc,sz,st);
@@ -3134,7 +3144,7 @@ export async function generateLongitudinalPDF({ sessions=[], profile, user, lang
   const tier = _t(profile?.tier||"standard");
   // tier check handled in UI — proceed regardless
 
-  const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const doc = _guardText(new jsPDF({orientation:"portrait",unit:"mm",format:"a4"}));
   await Promise.all([_ensureCairoFont(doc,isAr), _ensureLogo()]);
   const W=210,H=297,ml=18,mr=18,cw=W-ml-mr;
   const _rawName4 = profile?.name||user?.displayName||(isAr?"مستخدم":"User");
@@ -3742,7 +3752,7 @@ export async function generateQuarterlyWellnessReport({
 }) {
   const { jsPDF } = await import("jspdf");
   const isAr = lang === "ar";
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const doc = _guardText(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   const W = 210, H = 297, ml = 18, mr = 18, cw = W - ml - mr;
   const cairo = await _loadCairo(doc, isAr);
   const sf = (sz, st = "normal") => cairo && isAr ? fontAr(doc, sz, st, true) : font(doc, sz, st);
@@ -4262,7 +4272,7 @@ async function _dnaAINarrative(A, bench, isAr) {
 export async function generatePostureDNAReport({ sessions = [], profile, user, profession = "other", lang = "en" }) {
   const { jsPDF } = await import("jspdf");
   const isAr = lang === "ar";
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const doc = _guardText(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   const W = 210, H = 297, ml = 18, mr = 18, cw = W - ml - mr;
   const cairo = await _loadCairo(doc, isAr);
   const sf = (sz, st = "normal") => cairo && isAr ? fontAr(doc, sz, st, true) : font(doc, sz, st);
@@ -4330,7 +4340,7 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
   doc.text(isAr ? "نظرة عامة" : "Overview", ml, y); y += 10;
 
   const ov = [
-    { v: Math.round(A.overallAvg || 0), l: isAr ? "متوسط الدرجة" : "Avg Score", col: _sc(A.overallAvg || 0) },
+    { v: String(Math.round(A.overallAvg || 0)), l: isAr ? "متوسط الدرجة" : "Avg Score", col: _sc(A.overallAvg || 0) },
     { v: String(A.sessionCount), l: isAr ? "عدد الجلسات" : "Sessions", col: PDF_TOKENS.primary },
     { v: `${Math.round(A.totalMinutes)}`, l: isAr ? "دقيقة متابعة" : "Minutes tracked", col: PDF_TOKENS.indigo },
     { v: `${A.daySpan}`, l: isAr ? "يوم" : "Days span", col: PDF_TOKENS.teal },
