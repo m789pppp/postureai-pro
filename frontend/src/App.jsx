@@ -18,7 +18,7 @@ import { createSlumpTracker, slumpMetric } from "./features/analysis/slumpModel.
 import { createSinkTracker } from "./features/analysis/sinkCue.js";
 import SetupGuide from "./SetupGuide.jsx";
 import { readSetupType, SETUP_TYPE_KEY } from "./LivePreflight.jsx";
-import { SessionEntryOverlay, SetupPicker } from "./SessionEntry.jsx";
+import { SessionEntryOverlay, SessionEntryPanel, useEntryState } from "./SessionEntry.jsx";
 import { DIST_TARGET } from "./features/analysis/framingCheck.js";
 import {
   auth, db, signInGoogle, getGoogleRedirectResult, signInEmail, signUpEmail, logOut, resetPassword,
@@ -2179,6 +2179,8 @@ export default function App(){
   // checks (SessionEntry.jsx). The main analysis loop only runs once a session
   // has started, so without this the checks had nothing to read and never passed.
   const[previewFrame,setPreviewFrame]=useState(null);
+  // One read of the entry state for both the overlay on the video and the panel beside it.
+  const entry=useEntryState(previewFrame,setupType);
   const[leaveAsk,setLeaveAsk]=useState(false);
   const[countdownN,setCountdownN]=useState(3);
   const countdownIvRef=useRef(null);
@@ -6008,6 +6010,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
   // ── Role Detection ─────────────────────────────────────────────
   // platform_admin: is_admin=true in Firestore (set manually, never by client)
   const isAdmin   = profile?.is_admin === true;
+  const showResearchHud = isAdmin || profile?.study_access === true;
   // hr_admin: org owner OR explicitly set as HR OR signed up as company
   // Was also `|| profile?.acct_type === "company"` — but every EMPLOYEE
   // profile is written with acct_type:"company" too (see the onboarding
@@ -7440,7 +7443,13 @@ async function downloadPDF(sessionOverride, isClinical=false){
             </SectionCard>
           );
         })()}
-        {(camActive || previewPhase || sessionTime>0 || avg>0) && (
+        {/* Session entry, beside the camera: the video keeps only the outline,
+            the person's own line and one instruction (SessionEntry.jsx). */}
+        {previewPhase==="preview" && !isMobile && (
+          <SessionEntryPanel entry={entry} isAr={isAr} cs={cs} setupType={setupType} onSetupType={setSetupType}
+            onStart={confirmStartSession} onCancel={cancelPreview} onGuide={()=>setShowSetupGuide(true)}/>
+        )}
+        {(camActive || previewPhase==="countdown" || sessionTime>0 || avg>0) && previewPhase!=="preview" && (
         <SectionCard title={isAr?"ملخص الجلسة":"Session Summary"} icon="barChart" cs={cs} style={{margin:"14px 16px 0"}}>
           <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
             <StatTile cs={cs} label={isAr?"متوسط النقاط":"Avg Score"} value={avg||"--"} tone={avg?(avg>=70?"good":avg>=55?"warn":"bad"):"neutral"}/>
@@ -7486,7 +7495,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             column overflowed while this panel stayed mostly empty. Same blocks,
             same data, same gating; only where they sit changed. Left: score, the
             one status line and the coach tip. Right: the measurements. */}
-        {(camActive || previewPhase==="preview" || previewPhase==="countdown") && previewPhase!=="calibrate" && !showCalibWizard && (
+        {(camActive || previewPhase==="countdown") && previewPhase!=="calibrate" && !showCalibWizard && (
         <div style={{margin:"14px 16px 0",display:"grid",gap:12,alignItems:"start",
           gridTemplateColumns: isMobile ? "1fr" : "minmax(0,1fr) minmax(0,1fr)"}}>
           <div style={camActive?{background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12,overflow:"hidden",minWidth:0}:{minWidth:0}}>
@@ -8354,7 +8363,10 @@ async function downloadPDF(sessionOverride, isClinical=false){
             style={{width:"100%",height:"100%",objectFit:isFs?"contain":"cover",transform:"scaleX(-1)",display:"block"}}/>
           <canvas ref={ovRef} style={{position:"absolute",inset:0,width:"100%",height:"100%",transform:"scaleX(-1)",objectFit:isFs?"contain":"cover"}}/>
           <canvas ref={canvRef} style={{display:"none"}}/>
-          {camActive && precision && <PrecisionHud data={precision} isAr={isAr} calibrated={!!calibData?.calib_version}/>}
+          {/* Research read-out (kg, ISO zone, model count): study and admin accounts
+              only, and on the video only in full screen. In the small view it sits
+              under the video so it never covers the face. */}
+          {camActive && precision && showResearchHud && isFs && <PrecisionHud data={precision} isAr={isAr} calibrated={!!calibData?.calib_version}/>}
           {EXP_DIAG && <Suspense fallback={null}><DiagPanel/></Suspense>}
 
           {/* Viewfinder frame — this is a computer-vision scanner, so the
@@ -8507,9 +8519,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
 
           {previewPhase==="preview" && (
-            <SessionEntryOverlay frame={previewFrame} isAr={isAr} fit={isFs?"contain":"cover"}
-              setupType={setupType} onStart={confirmStartSession} onCancel={cancelPreview}
-              onGuide={()=>setShowSetupGuide(true)}/>
+            <SessionEntryOverlay frame={previewFrame} entry={entry} isAr={isAr} fit={isFs?"contain":"cover"}/>
           )}
 
           {leaveAsk && camActive && (
@@ -8823,7 +8833,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               off. Excludes isPaused: `analysis` isn't cleared on pause, so
               without this the last cue stayed rendered — a second, stale
               message layered right alongside the "Session paused" overlay. */}
-          {camActive && !previewPhase && !isPaused && liveReadable && (()=>{
+          {camActive && !previewPhase && !isPaused && liveReadable && isFs && (()=>{
             const cue=stabilizeCue(postureCue(analysis,isAr), analysis);
             if(!cue) return null;
             return (
@@ -8896,10 +8906,32 @@ async function downloadPDF(sessionOverride, isClinical=false){
           )}
         </div>
 
-        {/* Step 1 of the session entry: which desk, with drawings. The outline,
-            live checks and Start are on the video above (SessionEntry.jsx). */}
-        {previewPhase==="preview" && (
-          <SetupPicker isAr={isAr} cs={cs} setupType={setupType} onSetupType={setSetupType}/>
+        {/* Outside the video in the normal view: the one thing to do now, then the
+            research read-out for study accounts. Inside, only the score pill and the
+            status stay, so the face and shoulders are clear. */}
+        {camActive && !previewPhase && !isPaused && liveReadable && !isFs && (()=>{
+          const cue=stabilizeCue(postureCue(analysis,isAr), analysis);
+          if(!cue) return null;
+          return (
+            <div role="status" style={{margin:"10px 14px 0",background:cs.card,border:`1.5px solid ${cue.col}`,borderRadius:12,
+              padding:"10px 12px",display:"flex",alignItems:"center",gap:10,animation:"fadeUp .3s ease"}}>
+              <span aria-hidden="true" style={{fontSize:22,color:cue.col,fontWeight:800,lineHeight:1,flexShrink:0}}>{cue.icon}</span>
+              <span style={{fontSize:14,fontWeight:800,color:cs.text,lineHeight:1.4}}>{cue.text}</span>
+            </div>
+          );
+        })()}
+        {camActive && precision && showResearchHud && !isFs && (
+          <div style={{margin:"10px 14px 0"}}>
+            <PrecisionHud inline data={precision} isAr={isAr} calibrated={!!calibData?.calib_version}/>
+          </div>
+        )}
+
+        {/* On a phone the two columns stack and the wide panel lands far below,
+            so the entry panel (desk, checklist, Start) sits right under the video.
+            On a computer it is in the wide panel beside the camera. */}
+        {previewPhase==="preview" && isMobile && (
+          <SessionEntryPanel entry={entry} isAr={isAr} cs={cs} setupType={setupType} onSetupType={setSetupType}
+            onStart={confirmStartSession} onCancel={cancelPreview} onGuide={()=>setShowSetupGuide(true)}/>
         )}
 
         {/* Primary control — placed directly under the camera so Start / Stop

@@ -1,20 +1,19 @@
 /**
  * SessionEntry — the start of a front-camera session.
  *
- * Replaces the card that sat above the video (LivePreflight) and the strip of
- * buttons at the bottom of the preview. Everything the person has to look at
- * while getting ready is now on the video itself:
- *
+ * Inside the video (SessionEntryOverlay), only what the person lines up with:
  *   - a head-and-shoulders outline to sit inside, drawn where the camera wants
  *     the head and shoulders to be; it turns green once the picture is right
  *   - the person's own head, neck and shoulder line drawn live on top, so they
  *     can see themselves move into the outline
  *   - one instruction at a time (the first check that is not met)
  *   - a distance meter with the 50-70 cm band (OSHA 50-100 cm, CCOHS 40-74 cm)
- *   - Start / Cancel
  *
- * Below the video (SetupPicker) the person picks the desk they are at, with a
- * drawing of each, because sessions are only compared within the same setup.
+ * Beside the video (SessionEntryPanel): the three steps, the desk picker with
+ * a drawing of each desk (sessions are only compared within the same setup),
+ * the live checklist saying what to do for each check, and Start / Cancel.
+ * Tested on a real laptop camera: with all of it on a 380 px video the chips
+ * and buttons covered the face, so they moved out.
  *
  * The session never starts by itself: Chrome only lets the alert sound and the
  * voice coach play after a tap, so Start stays a button. When every check is
@@ -118,17 +117,17 @@ const CHECK_LABEL = {
 };
 
 /**
- * Overlay drawn inside the camera box during the preview.
+ * The entry's state, worked out once and shared by the overlay on the video
+ * and the panel beside it, so both always say the same thing.
  * frame: { lms, vw, vh, distCm, lowLight, modelReady }
  */
-export function SessionEntryOverlay({ frame, isAr, fit = "cover", setupType, onStart, onCancel, onGuide }) {
-  const boxRef = useRef(null);
-  const { w, h } = useBoxSize(boxRef);
+export function useEntryState(frame, setupType) {
   const lms = frame?.lms || null;
   const analysis = { lms, distCm: frame?.distCm ?? null, qualityReason: lms ? null : "no_person" };
   const checks = framingChecks({ analysis, lowLight: !!frame?.lowLight });
-  const ready = !!frame?.modelReady && allFramingOk(checks);
-  const firstBad = checks.find(c => !c.ok);
+  const modelReady = !!frame?.modelReady;
+  const ready = modelReady && allFramingOk(checks);
+  const firstBad = checks.find(c => !c.ok) || null;
   const needSetup = !setupType;
 
   // Hold the green state briefly before calling the picture ready, so a single
@@ -140,6 +139,29 @@ export function SessionEntryOverlay({ frame, isAr, fit = "cover", setupType, onS
     return () => clearTimeout(t);
   }, [ready]);
   const allGood = steady && !needSetup;
+  const distCm = checks.find(c => c.id === "distance")?.cm ?? null;
+  return { checks, modelReady, ready, steady, allGood, needSetup, firstBad, distCm };
+}
+
+function entryInstruction(entry, isAr) {
+  if (!entry.modelReady) return isAr ? "بنجهّز الكاميرا…" : "Getting the camera ready…";
+  if (entry.firstBad) return framingText(entry.firstBad, isAr);
+  if (entry.needSetup) return isAr ? "اختار انت قاعد على إيه" : "Pick your desk setup";
+  return entry.steady ? (isAr ? "تمام كده، اضغط ابدأ" : "All set, press Start")
+    : (isAr ? "اثبت كده لحظة…" : "Hold still a moment…");
+}
+
+/**
+ * Inside the video: only what the person lines their body up with. The
+ * outline, their own head and shoulder line, one instruction and the distance
+ * meter. The steps, the checklist and the buttons are in the panel beside the
+ * video (SessionEntryPanel), so nothing covers the face.
+ */
+export function SessionEntryOverlay({ frame, entry, isAr, fit = "cover" }) {
+  const boxRef = useRef(null);
+  const { w, h } = useBoxSize(boxRef);
+  const lms = frame?.lms || null;
+  const { allGood, ready } = entry;
 
   const stroke = allGood ? GREEN : ready ? AMBER : WHITE;
   const map = p => mapPoint(p, { w, h, vw: frame?.vw, vh: frame?.vh, fit });
@@ -166,18 +188,7 @@ export function SessionEntryOverlay({ frame, isAr, fit = "cover", setupType, onS
     }
   }
 
-  const instruction = !frame?.modelReady
-    ? (isAr ? "بنجهّز الكاميرا…" : "Getting the camera ready…")
-    : firstBad
-      ? framingText(firstBad, isAr)
-      : needSetup
-        ? (isAr ? "اختار تحت انت قاعد على إيه" : "Pick your desk setup below")
-        : steady
-          ? (isAr ? "تمام كده، اضغط ابدأ" : "All set, press Start")
-          : (isAr ? "اثبت كده لحظة…" : "Hold still a moment…");
-
-  const distCheck = checks.find(c => c.id === "distance");
-
+  const small = w > 0 && w < 520;
   return (
     <div ref={boxRef} dir={isAr ? "rtl" : "ltr"} style={{ position: "absolute", inset: 0, zIndex: 15, pointerEvents: "none" }}>
       <svg width={w} height={h} style={{ position: "absolute", inset: 0 }} aria-hidden="true">
@@ -196,65 +207,121 @@ export function SessionEntryOverlay({ frame, isAr, fit = "cover", setupType, onS
         {skel}
       </svg>
 
-      {/* Steps */}
-      <div style={{ position: "absolute", top: 10, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 6 }}>
-        {[
-          { n: 1, on: !needSetup, t: isAr ? "تجهيزك" : "Your desk" },
-          { n: 2, on: ready, t: isAr ? "ادخل في الإطار" : "Fit the outline" },
-          { n: 3, on: allGood, t: isAr ? "ابدأ" : "Start" },
-        ].map(s => (
-          <div key={s.n} style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 99,
-            background: s.on ? "rgba(52,211,153,.22)" : "rgba(2,8,16,.55)", border: `1px solid ${s.on ? "rgba(52,211,153,.6)" : "rgba(255,255,255,.2)"}`,
-            color: "#fff", fontSize: 11.5, fontWeight: 700 }}>
-            <span style={{ width: 16, height: 16, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center",
-              background: s.on ? GREEN : "rgba(255,255,255,.2)", color: s.on ? "#04210f" : "#fff", fontSize: 10 }}>{s.on ? "✓" : s.n}</span>
-            {s.t}
-          </div>
-        ))}
-      </div>
-
-      {/* One instruction */}
-      <div aria-live="polite" style={{ position: "absolute", top: 46, left: 16, right: 16, textAlign: "center" }}>
-        <span style={{ display: "inline-block", padding: "8px 14px", borderRadius: 10, background: "rgba(2,8,16,.72)",
-          color: allGood ? GREEN : "#fff", fontSize: 15, fontWeight: 800, lineHeight: 1.4, maxWidth: 520 }}>
-          {instruction}
+      <div aria-live="polite" style={{ position: "absolute", bottom: 12, left: 12, right: 12, textAlign: "center" }}>
+        <span style={{ display: "inline-block", padding: small ? "6px 10px" : "8px 14px", borderRadius: 10,
+          background: "rgba(2,8,16,.78)", color: allGood ? GREEN : "#fff", fontSize: small ? 13 : 15, fontWeight: 800,
+          lineHeight: 1.4, maxWidth: 520 }}>
+          {entryInstruction(entry, isAr)}
         </span>
       </div>
 
-      {frame?.modelReady && <DistanceMeter cm={distCheck?.cm ?? null} isAr={isAr} h={h} />}
+      {entry.modelReady && <DistanceMeter cm={entry.distCm} isAr={isAr} h={h} />}
+    </div>
+  );
+}
 
-      {/* Checks + buttons */}
-      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "28px 12px 14px",
-        background: "linear-gradient(to top, rgba(2,8,16,.88), transparent)", pointerEvents: "auto",
-        display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+/**
+ * Beside the video: the three steps, the live checklist with what to do for
+ * each one, the desk picker and the buttons.
+ */
+export function SessionEntryPanel({ entry, isAr, cs, setupType, onSetupType, onStart, onCancel, onGuide }) {
+  const { checks, needSetup, ready, allGood, modelReady } = entry;
+  const steps = [
+    { n: 1, on: !needSetup, t: isAr ? "اختار مكتبك" : "Pick your desk" },
+    { n: 2, on: ready, t: isAr ? "اقعد جوه الإطار" : "Fit the outline" },
+    { n: 3, on: allGood, t: isAr ? "ابدأ" : "Start" },
+  ];
+  const okCount = checks.filter(c => c.ok).length;
+  const head = { fontSize: 14, fontWeight: 800, color: cs.text };
+  const sub = { fontSize: 12.5, color: cs.muted, lineHeight: 1.6 };
+  return (
+    <div dir={isAr ? "rtl" : "ltr"} style={{ margin: "14px 16px 0", background: cs.card, border: `1px solid ${cs.border}`,
+      borderRadius: 14, overflow: "hidden" }}>
+      <div style={{ padding: "16px 18px 12px", borderBottom: `1px solid ${cs.border}` }}>
+        <div style={{ fontSize: 18, fontWeight: 800, color: cs.text }}>{isAr ? "جهّز جلستك" : "Get set up"}</div>
+        <div style={{ ...sub, marginTop: 2 }}>
+          {isAr ? "اقعد قدام الكاميرا لحد ما الإطار على الفيديو يبقى أخضر." : "Sit in front of the camera until the outline on the video turns green."}
+        </div>
+        <ol style={{ listStyle: "none", margin: "12px 0 0", padding: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {steps.map(s => (
+            <li key={s.n} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 99,
+              fontSize: 12.5, fontWeight: 700, color: cs.text,
+              background: s.on ? "rgba(52,211,153,.14)" : cs.inp, border: `1px solid ${s.on ? "rgba(52,211,153,.5)" : cs.border}` }}>
+              <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: "50%", display: "inline-flex", alignItems: "center",
+                justifyContent: "center", fontSize: 11, background: s.on ? GREEN : cs.border, color: s.on ? "#04210f" : cs.text }}>
+                {s.on ? "✓" : s.n}
+              </span>
+              {s.t}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div style={{ padding: "14px 18px", borderBottom: `1px solid ${cs.border}` }}>
+        <SetupPicker isAr={isAr} cs={cs} setupType={setupType} onSetupType={onSetupType} bare />
+      </div>
+
+      <div style={{ padding: "14px 18px", borderBottom: `1px solid ${cs.border}` }}>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+          <div style={head}>{isAr ? "2. مكانك قدام الكاميرا" : "2. Your place in front of the camera"}</div>
+          {modelReady && (
+            <div style={{ fontSize: 12, fontWeight: 700, color: okCount === checks.length ? GREEN : cs.muted, fontVariantNumeric: "tabular-nums" }}>
+              {okCount}/{checks.length}
+            </div>
+          )}
+        </div>
+        <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "grid", gap: 6 }}>
           {checks.map(c => (
-            <li key={c.id} title={framingText(c, isAr)} style={{ display: "flex", alignItems: "center", gap: 4, padding: "3px 8px",
-              borderRadius: 99, fontSize: 11, fontWeight: 700, color: "#fff",
-              background: c.ok ? "rgba(52,211,153,.25)" : "rgba(255,255,255,.12)" }}>
-              <span aria-hidden="true" style={{ color: c.ok ? GREEN : "rgba(255,255,255,.55)" }}>{c.ok ? "✓" : "•"}</span>
-              {isAr ? CHECK_LABEL[c.id].ar : CHECK_LABEL[c.id].en}
+            <li key={c.id} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, lineHeight: 1.5,
+              color: c.ok ? cs.text : cs.text }}>
+              <span aria-hidden="true" style={{ flexShrink: 0, marginTop: 2, width: 18, height: 18, borderRadius: "50%",
+                display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800,
+                background: !modelReady ? cs.inp : c.ok ? "rgba(52,211,153,.2)" : "rgba(251,191,36,.18)",
+                color: !modelReady ? cs.muted : c.ok ? GREEN : AMBER }}>
+                {!modelReady ? "·" : c.ok ? "✓" : "!"}
+              </span>
+              <span style={{ color: !modelReady ? cs.muted : c.ok ? cs.muted : cs.text, fontWeight: c.ok ? 500 : 700 }}>
+                {modelReady ? framingText(c, isAr) : (isAr ? CHECK_LABEL[c.id].ar : CHECK_LABEL[c.id].en)}
+              </span>
             </li>
           ))}
         </ul>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-          <button type="button" onClick={onCancel} style={btn("ghost")}>{isAr ? "إلغاء" : "Cancel"}</button>
-          <button type="button" onClick={onGuide} style={btn("ghost")}>{isAr ? "إزاي أقعد؟" : "How to set up"}</button>
-          <button type="button" onClick={onStart} style={btn(allGood ? "go" : "primary")}>
-            {allGood ? (isAr ? "ابدأ الجلسة" : "Start session") : (isAr ? "ابدأ من غير ما أكمّل" : "Start anyway")}
-          </button>
+      </div>
+
+      <div style={{ padding: "14px 18px", display: "flex", flexDirection: "column", gap: 10 }}>
+        <button type="button" onClick={onStart} style={{ ...btnSolid(allGood ? "go" : "primary"), width: "100%", minHeight: 48, fontSize: 15.5 }}>
+          {allGood ? (isAr ? "ابدأ الجلسة" : "Start session") : (isAr ? "ابدأ الجلسة من غير ما تكمّل" : "Start anyway")}
+        </button>
+        {!allGood && (
+          <div style={{ ...sub, textAlign: "center", marginTop: -4 }}>
+            {isAr ? "تقدر تبدأ دلوقتي، بس القراءة هتبقى أضعف لحد ما الإطار يخضر." : "You can start now, but the reading is weaker until the outline turns green."}
+          </div>
+        )}
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" onClick={onGuide} style={{ ...btnPlain(cs), flex: 1 }}>{isAr ? "إزاي أقعد؟" : "How to set up"}</button>
+          <button type="button" onClick={onCancel} style={{ ...btnPlain(cs), flex: 1 }}>{isAr ? "إلغاء" : "Cancel"}</button>
+        </div>
+        <div style={{ ...sub, fontSize: 12, borderTop: `1px solid ${cs.border}`, paddingTop: 10 }}>
+          {isAr
+            ? "الكاميرا الأمامية للوقاية: بتنبّهك لما تنزل في الكرسي أو تميل لقدام أو تقرّب. لقياس الرقبة بدقة استخدم "
+            : "The front camera is for prevention: it nudges you when you sink, lean in or get too close. For an accurate neck measurement use "}
+          <a href="/sidecheck.html" style={{ color: "#60a5fa", fontWeight: 700 }}>Side check</a>.
         </div>
       </div>
     </div>
   );
 }
 
-function btn(kind) {
-  const base = { minHeight: 40, padding: "9px 16px", borderRadius: 10, fontSize: 14, fontWeight: 700,
-    cursor: "pointer", fontFamily: "inherit", border: "1px solid transparent" };
-  if (kind === "ghost") return { ...base, background: "rgba(255,255,255,.08)", color: "#fff", borderColor: "rgba(255,255,255,.25)" };
-  if (kind === "go") return { ...base, background: "#059669", color: "#fff", boxShadow: "0 0 0 3px rgba(52,211,153,.35)" };
-  return { ...base, background: "#1a56db", color: "#fff" };
+function btnSolid(kind) {
+  const base = { padding: "10px 16px", borderRadius: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
+    border: "1px solid transparent", color: "#fff", transition: "background 200ms linear, box-shadow 200ms linear" };
+  if (kind === "go") return { ...base, background: "#059669", boxShadow: "0 0 0 3px rgba(52,211,153,.3)" };
+  return { ...base, background: "#1a56db" };
+}
+
+function btnPlain(cs) {
+  return { minHeight: 42, padding: "9px 14px", borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: "pointer",
+    fontFamily: "inherit", background: cs.inp, color: cs.text, border: `1px solid ${cs.border}` };
 }
 
 function DeskDrawing({ id, on }) {
@@ -299,10 +366,13 @@ const TIP = {
 };
 
 /** Desk setup cards, shown under the video during the preview. */
-export function SetupPicker({ isAr, cs, setupType, onSetupType }) {
+export function SetupPicker({ isAr, cs, setupType, onSetupType, bare = false }) {
+  const shell = bare
+    ? { display: "flex", flexDirection: "column", gap: 10 }
+    : { margin: "10px 14px 0", background: cs.card, border: `1px solid ${cs.border}`,
+        borderRadius: 12, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 };
   return (
-    <div dir={isAr ? "rtl" : "ltr"} style={{ margin: "10px 14px 0", background: cs.card, border: `1px solid ${cs.border}`,
-      borderRadius: 12, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+    <div dir={isAr ? "rtl" : "ltr"} style={shell}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: cs.text }}>
           {isAr ? "1. انت قاعد على إيه؟" : "1. What are you sitting at?"}
@@ -331,12 +401,12 @@ export function SetupPicker({ isAr, cs, setupType, onSetupType }) {
           {isAr ? TIP[setupType].ar : TIP[setupType].en}
         </div>
       )}
-      <div style={{ fontSize: 12, color: cs.muted, lineHeight: 1.6, borderTop: `1px solid ${cs.border}`, paddingTop: 8 }}>
+      {!bare && <div style={{ fontSize: 12, color: cs.muted, lineHeight: 1.6, borderTop: `1px solid ${cs.border}`, paddingTop: 8 }}>
         {isAr
           ? "الكاميرا الأمامية للوقاية: بتنبّهك لما تنزل في الكرسي أو تميل لقدام أو تقرّب. لقياس الرقبة بدقة استخدم "
           : "The front camera is for prevention: it nudges you when you sink, lean in or get too close. For an accurate neck measurement use "}
         <a href="/sidecheck.html" style={{ color: "#60a5fa", fontWeight: 700 }}>Side check</a>.
-      </div>
+      </div>}
     </div>
   );
 }

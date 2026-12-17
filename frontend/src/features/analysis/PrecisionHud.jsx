@@ -8,7 +8,7 @@ const fmt = sec => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export default function PrecisionHud({ data, isAr = false, calibrated = false }) {
+export default function PrecisionHud({ data, isAr = false, calibrated = false, inline = false }) {
   if (!data) return null;
   const T = isAr
     ? { conf: "الثقة", dist: "المسافة", head: "انحناء الراس", time: "وقت الخطر", flex: "راس منحنية", close: "قريب جدًا",
@@ -26,7 +26,8 @@ export default function PrecisionHud({ data, isAr = false, calibrated = false })
   const R = 15, L = 2 * Math.PI * R;
   return (
     <div dir={isAr ? "rtl" : "ltr"} style={{
-      position: "absolute", top: 10, insetInlineEnd: 10, zIndex: 3, width: 190, padding: "10px 12px",
+      ...(inline ? { position: "relative" } : { position: "absolute", top: 10, insetInlineEnd: 10, zIndex: 3, width: 190 }),
+      padding: "10px 12px",
       borderRadius: 14, background: "rgba(2,8,16,.84)", backdropFilter: "blur(8px)",
       border: "1px solid rgba(148,163,184,.18)", color: "#e2e8f0", pointerEvents: "none",
       fontVariantNumeric: "tabular-nums",
