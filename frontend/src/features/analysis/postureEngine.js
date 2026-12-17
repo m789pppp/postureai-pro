@@ -3276,8 +3276,15 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
   // cap that satisfies "cannot read as Good/Excellent", not an arbitrarily
   // harsher one; the weighted average still decides how far below that a
   // frame with other real faults lands.
+  // Looking UP is the one moderate fault capped for everyone. ISO 11226 accepts
+  // up to 25 deg of forward head inclination but no neck extension without full
+  // head support, and RULA puts any extension in its worst neck band. Measured on
+  // the synthetic subject, a head tipped back far enough to read "moderate" still
+  // scored 93-94 overall, because head pitch carries 6% of the weighted score.
+  const _extensionSustained = monitor?.reliable && monitor?.direction === "above" &&
+    _moderateDwell.monitor != null && _nowMs - _moderateDwell.monitor >= ALERT_DWELL_MS;
   const overall = _anySevereSustained ? Math.min(_rawOverall, 69)
-    : (_anyModerateSustained && ext?.moderateCap) ? Math.min(_rawOverall, 84) : _rawOverall;   // opt-in: see experiments.js
+    : ((_anyModerateSustained && ext?.moderateCap) || _extensionSustained) ? Math.min(_rawOverall, 84) : _rawOverall;   // moderateCap opt-in: see experiments.js
 
   // Mispositioning is charged twice — once by capping distSc (which makes the
   // distance metric reflect reality) and once by positionPenalty (the ergonomic

@@ -33,8 +33,12 @@ test("App.jsx uses the worker, the adaptive rate and the uncalibrated 3-D head p
   assert.match(src, /HEAD3D\?\{head:headPose,moderateCap:true\}:\{\}/);
   assert.match(src, /EXP_EDGE\?\{edgeGuard:true\}:\{\}/);
   assert.match(src, /const engineExt=\(head3dOn\|\|HEAD3D\|\|EXP_EDGE\|\|EXP_FHPGUARD\|\|EXP_TRUNKLEAN\|\|EXP_MODCAP\|\|EXP_TILTGUARD\)\?/);
-  // without the switch, the 3-D head pitch is used only with a neutral calibrated on this camera
-  assert.match(src, /const head3dOn=HEAD3D\|\|\(Number\.isFinite\(effCalib\?\.head_pose_neutral\?\.pitch\)&&!effCalib\?\.camera_mismatch\);/);
+  // without the switch, the 3-D head pitch is used only with a MEASURED neutral: calibrated on
+  // this camera, or taken at the session entry while every framing check was green
+  assert.match(src, /const head3dOn=HEAD3D\|\|\(Number\.isFinite\(effCalib\?\.head_pose_neutral\?\.pitch\)&&!effCalib\?\.camera_mismatch\)\|\|!!enhancerRef\.current\?\.hasMeasuredNeutral\?\.\(\);/);
+  // the entry neutral is sampled only while the entry reads ready, and seeded at session start
+  assert.match(src, /if\(Number\.isFinite\(hp\)&&entryReadyRef\.current\)/);
+  assert.match(src, /enhancerRef\.current\?\.seedNeutral\?\.\(entryNeutralRef\.current\)/);
   assert.match(src, /EXP_TILTGUARD\?\{tiltGuard:true\}:\{\}/);
   assert.match(src, /EXP_MODCAP\?\{moderateCap:true\}:\{\}/);
   assert.match(src, /EXP_TRUNKLEAN\?\{trunkLean:true\}:\{\}/);

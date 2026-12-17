@@ -65,3 +65,23 @@ test("on another camera the calibrated neutral is not used", async () => {
   const { hp } = await read(enh, f, 25);
   assert.notEqual(hp.neutralDeg, 5);
 });
+
+test("a neutral measured at the session entry is used without calibration, and survives the session reset", async () => {
+  const f = face();
+  const enh = createLiveEnhancer(null, { rtmw: false, faceTask: Promise.resolve(f) });
+  // preview: sampleHead runs the face model and returns the raw pitch
+  f.pitch = 8;
+  let t = 1000, raw = null;
+  for (let i = 0; i < 6; i++) { raw = enh.sampleHead({}, 1280, 720, t) ?? raw; await tick(); t += 50; }
+  assert.ok(Number.isFinite(raw), "preview gets a head pitch");
+  assert.equal(enh.hasMeasuredNeutral(), false);
+  enh.resetSession();
+  enh.seedNeutral(raw);
+  assert.equal(enh.hasMeasuredNeutral(), true);
+  const { hp } = await read(enh, f, 8 - 15, t);          // head tipped 15° back from where it sat
+  assert.ok(Number.isFinite(hp.neutralDeg), JSON.stringify(hp));
+  const rel = hp.pitchDeg - hp.neutralDeg;
+  assert.ok(Math.abs(Math.abs(rel) - 15) < 0.8, `relative ${rel}°`);
+  enh.seedNeutral(null);
+  assert.equal(enh.hasMeasuredNeutral(), false);
+});

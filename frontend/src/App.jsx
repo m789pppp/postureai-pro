@@ -628,6 +628,15 @@ function postureCue(analysis, isAr){
   add("shoulder_level","Level your shoulders","سوِّ كتفيك","⇄");
   add("shoulder_elevation","Drop your shoulders — let them relax down","ارخي كتفيك للأسفل — رخي عضلات الرقبة","↓");
   add("head_tilt","Level your head","سوِّ رأسك","⟲");
+  // Head pitch (monitor_height). Looking up had no cue at all, so a head tipped
+  // back read as nothing to fix while its score sat in the red.
+  {
+    const mh=m.monitor_height;
+    if(typeof mh?.score==="number" && mh.score<55 && mh.reliable!==false){
+      if(mh.direction==="above")      cands.push({sc:mh.score,en:"Bring your chin down — look at the middle of the screen",ar:"نزّل دقنك شوية وبص على نص الشاشة",icon:"↓"});
+      else if(mh.direction==="below") cands.push({sc:mh.score,en:"Lift your gaze — raise the screen if you can",ar:"ارفع عينك، ولو تقدر ارفع الشاشة",icon:"↑"});
+    }
+  }
   if(typeof m.screen_distance?.score==="number" && m.screen_distance.score<55 && raw.distCm!=null && raw.lo!=null){
     if(raw.distCm<raw.lo)      cands.push({sc:m.screen_distance.score,en:"Move back from the screen",ar:"ابعد عن الشاشة شوية",icon:"⟵"});
     else if(raw.distCm>raw.hi) cands.push({sc:m.screen_distance.score,en:"Move closer to the screen",ar:"اقترب من الشاشة شوية",icon:"⟶"});
@@ -2182,6 +2191,18 @@ export default function App(){
   const[previewFrame,setPreviewFrame]=useState(null);
   // One read of the entry state for both the overlay on the video and the panel beside it.
   const entry=useEntryState(previewFrame,setupType);
+  // Head pitch while every framing check is green: the person's own neutral for this
+  // session, so looking UP is read by the face model against how they actually sat.
+  const entryReadyRef=useRef(false); entryReadyRef.current=entry.ready;
+  const entryPitchRef=useRef([]);
+  const entryNeutralRef=useRef(null);
+  const ensureEnhancer=()=>{
+    if(!enhancerRef.current){
+      enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,faceTask:mpRef.current?.faceTask||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
+      enhancerRef.current.seedNeutral?.(entryNeutralRef.current);
+    }
+    return enhancerRef.current;
+  };
   const[leaveAsk,setLeaveAsk]=useState(false);
   const[countdownN,setCountdownN]=useState(3);
   const countdownIvRef=useRef(null);
@@ -2668,6 +2689,7 @@ export default function App(){
   },[previewPhase]);
   useEffect(()=>{
     if(previewPhase!=="preview"){ setPreviewFrame(null); return; }
+    entryPitchRef.current=[];
     let stop=false, busy=false, wasLow=false;
     const dists=[];
     const canvas=document.createElement("canvas"); canvas.width=24; canvas.height=18;
@@ -2692,6 +2714,10 @@ export default function App(){
           if(Number.isFinite(d)){ dists.push(d); if(dists.length>5) dists.shift(); }
           const sorted=[...dists].sort((a,b)=>a-b); distCm=sorted[Math.floor(sorted.length/2)];
         } else dists.length=0;
+        try{
+          const hp=ensureEnhancer().sampleHead?.(vid,vid.videoWidth,vid.videoHeight,performance.now());
+          if(Number.isFinite(hp)&&entryReadyRef.current){ const a=entryPitchRef.current; a.push(hp); if(a.length>40) a.shift(); }
+        }catch{ /* no face reading this tick */ }
         if(!stop) setPreviewFrame({modelReady:true,lms,vw:vid.videoWidth,vh:vid.videoHeight,distCm,lowLight:wasLow});
       }catch{ /* a failed frame: try the next one */ }
       finally{ busy=false; }
@@ -3910,7 +3936,7 @@ export default function App(){
             }
           }
           // 3-model fusion (MediaPipe + RTMW-x, motion-compensated) before smoothing
-          if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,faceTask:mpRef.current?.faceTask||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
+          if(!enhancerRef.current) ensureEnhancer();
           let fusedLms=rawLms;
           try{ fusedLms=enhancerRef.current.fuse(rawLms,vidRef.current,W,H,performance.now()); }catch(e){ fusedLms=rawLms; }
           const lms=lmSmootherRef.current.smooth(fusedLms);
@@ -3925,7 +3951,7 @@ export default function App(){
           // this camera: their neutral is measured, not learned from the first seconds (the
           // part that went wrong when it went to everyone), and the landmark proxy misses
           // looking up and reads a 30° nod as ~10° (camp R3; OpenSim fixture).
-          const head3dOn=HEAD3D||(Number.isFinite(effCalib?.head_pose_neutral?.pitch)&&!effCalib?.camera_mismatch);
+          const head3dOn=HEAD3D||(Number.isFinite(effCalib?.head_pose_neutral?.pitch)&&!effCalib?.camera_mismatch)||!!enhancerRef.current?.hasMeasuredNeutral?.();
           const headPose=head3dOn?(enhancerRef.current?.headPitch?.(performance.now())??null):null;
           const engineExt=(head3dOn||HEAD3D||EXP_EDGE||EXP_FHPGUARD||EXP_TRUNKLEAN||EXP_MODCAP||EXP_TILTGUARD)?{...(head3dOn&&!HEAD3D&&headPose?{head:headPose}:{}),...(HEAD3D?{head:headPose,moderateCap:true}:{}),...(EXP_EDGE?{edgeGuard:true}:{}),...(EXP_FHPGUARD?{fhpGuard:true}:{}),...(EXP_TRUNKLEAN?{trunkLean:true}:{}),...(EXP_MODCAP?{moderateCap:true}:{}),...(EXP_TILTGUARD?{tiltGuard:true}:{})}:null;
           const rawResult=analyzeMP(lms,W,H,mode,effCalib?.distCalibFactor,sessRef.current,effCalib?.knownDistCm,effCalib,engineExt); // Side mode removed app-wide
@@ -3933,7 +3959,7 @@ export default function App(){
           // Live precision layer: runs beside the engine; it only replaces the distance
           // when this camera was calibrated with a measured distance (iris + real focal).
           try{
-            if(!enhancerRef.current) enhancerRef.current=createLiveEnhancer(effCalib,{face:mpRef.current?.faceDetector||null,faceTask:mpRef.current?.faceTask||null,learnNeutral:HEAD3D,headCardGain:EXP_HEADCARD});
+            if(!enhancerRef.current) ensureEnhancer();
             else enhancerRef.current.setCalibration(effCalib);
             const prec=enhancerRef.current.process(vidRef.current,lms,W,H,performance.now(),lastAnalRef.current?.overall??null);
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
@@ -4859,6 +4885,10 @@ export default function App(){
     // is a ref (synchronous, unlike previewPhase state), so checking it
     // here closes the race regardless of render timing.
     if(countdownIvRef.current) return;
+    {
+      const a=[...entryPitchRef.current].sort((x,y)=>x-y);
+      entryNeutralRef.current=a.length>=6?a[Math.floor(a.length/2)]:null;
+    }
     // This is the last real user gesture before the session runs, and both
     // audio and speech are gesture-gated by Chrome. Without priming here, the
     // first alert arrives minutes later with no gesture on the stack: the
@@ -4926,6 +4956,7 @@ export default function App(){
       distSmootherRef.current?.reset();
       resetProportions();
       enhancerRef.current?.resetSession?.(); // new session: relearn the head-pitch neutral
+      enhancerRef.current?.seedNeutral?.(entryNeutralRef.current); // measured at the entry, or none
       resetScore();
       resetPainPrediction();
       insightsRef.current=null;setSessionInsights([]);

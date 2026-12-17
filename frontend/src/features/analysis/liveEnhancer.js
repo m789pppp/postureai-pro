@@ -251,13 +251,19 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
   // the neutral. An absolute angle includes the camera's own tilt: on a laptop whose lid
   // leans back, a level head read as "+13° head flexion" and counted toward "head down".
   const pitchNeutral = createNeutralLearner();
+  // Neutral measured at the session entry: the head pitch while every framing check was
+  // green (sitting back, facing the camera, at a good distance). Same convention as the
+  // calibrated one (raw MediaPipe pitch). A calibrated neutral still wins.
+  let seeded = null;
   const distGate = createDistanceGate();
   // learnNeutral is opt-in (experiment "head3d"). Off, an uncalibrated session reads against 0 as it always did.
   // A neutral calibrated on another camera does not apply here (camera tilt differs), so
   // it is learned again like an uncalibrated one.
   const neutralPitch = () => {
     const n = calib?.camera_mismatch ? undefined : calib?.head_pose_neutral?.pitch;
-    return typeof n === "number" ? n : (learnNeutral || calib?.camera_mismatch) ? pitchNeutral.value : 0;
+    if (typeof n === "number") return n;
+    if (seeded != null) return seeded;
+    return (learnNeutral || calib?.camera_mismatch) ? pitchNeutral.value : 0;
   };
   // The card held on the face measured how MediaPipe's pitch reads against the real head
   // angle (gain and sign, faceCard.js). When that check was clean (r ≥ 0.9) it is applied to
@@ -469,6 +475,18 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
       return { pitchDeg: neutralDeg + (raw - neutralDeg) / gain, neutralDeg, gain };
     },
     resetExposure() { exposure.reset(); },
+    /** Preview only: run the face model on this frame and return the raw head pitch, or null. */
+    sampleHead(video, W, H, tMs) {
+      detectFace(video, W, H, tMs);
+      return head && tMs - lastFaceT <= 500 ? head.pitch : null;
+    },
+    /** Use a neutral measured at the session entry (raw pitch). null clears it. */
+    seedNeutral(rawPitch) { seeded = Number.isFinite(rawPitch) ? rawPitch : null; },
+    /** True when head pitch is read against a measured neutral (calibrated or from the entry). */
+    hasMeasuredNeutral() {
+      const n = calib?.camera_mismatch ? undefined : calib?.head_pose_neutral?.pitch;
+      return typeof n === "number" || seeded != null;
+    },
     /** New session: forget the learned neutral (a calibrated one is unaffected) and the exposure totals. */
     resetSession() { pitchNeutral.reset(); exposure.reset(); },
     close() { closed = true; if (!external && !shared) { try { face?.close(); } catch { /* ignore */ } } face = null; rtmw?.close(); rtmw = null; },
