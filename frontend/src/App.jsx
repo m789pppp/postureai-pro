@@ -53,6 +53,7 @@ import { useToasts, useOnline } from "./hooks/index.js";
 import { Toasts, EmptyState, Btn, BarChart, OfflineBanner, ModalPortal } from "./ui/index.jsx";
 import { LT, Icon, Btn as LiveBtn, SectionCard, StatTile, LiveHeader, ScoreGauge, AICoachCard, CameraOverlay, StartingRing, CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha, Switch, SettingsRow, SettingsDivider } from "./LiveUI.jsx";
 import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions, estimateDistanceCm } from "./features/analysis/postureEngine.js";
+import { createEscalation, loudText } from "./lib/alertEscalation.js";
 import { speakCoach, setVoiceCoachEnabled, stopSpeaking, isVoiceCoachEnabled, primeSpeech, hasVoiceFor, resetSpeechCooldown } from "./lib/voiceCoach.js";
 // Rendered inline in the Live session-settings panel (and, as a full card, on
 // the account settings page) so the coach's accent/voice/speed are reachable
@@ -3224,6 +3225,10 @@ export default function App(){
   // alertCauseRef: { [causeKey]: { last: timestamp, count: number } }
   // count drives exponential backoff: 1st repeat → 5min, 2nd → 10min, 3rd+ → 20min
   const alertCauseRef=useRef({});
+  // Same fault, still not fixed: screen, then sound, then notification + voice.
+  // See lib/alertEscalation.js for the evidence and the cap.
+  const escRef=useRef(null);
+  if(!escRef.current) escRef.current=createEscalation();
   const histRef=useRef([]);const goodRef=useRef(0);const totalRef=useRef(0);
   // histRef is the 40-entry SPARKLINE buffer (it feeds the 40-bar chart, so it
   // is capped at 40). It was also being used as the session record — but
@@ -4271,6 +4276,7 @@ export default function App(){
               }
             }else if(gateScore<SENS.gate){
               goodSinceRef.current=0;
+              escRef.current.markBad();
               if(!badRef.current)badRef.current=now;
               else if(now-badRef.current>SENS.dwellMs){
                 // Severity-aware cooldown: severe=5s, moderate=15s, mild=30s
@@ -4383,7 +4389,20 @@ export default function App(){
                   // channel still hardcoded to the English string, so an
                   // Arabic user's screen lit up in English.
                   let handled = false;
-                  if(tabHidden && desktopNotifs){
+                  const esc = escRef.current.onReminder(causeKey, now);
+                  if(esc.loud){
+                    // Third reminder for a fault that is still there: both loud
+                    // channels at once, then the shared 10-minute cap applies.
+                    const loudMsg = loudText(displayMsg, isAr);
+                    if(desktopNotifs) sendDesktopNotif(loudMsg, finalResult.overall,
+                      { lang: isAr?"ar":"en", onClick: ()=>{} });
+                    const spokeLoud = (voiceOn && !tabHidden)
+                      ? speakCoach(loudMsg, isAr?"ar":"en", {severity:sev, force:true}) === "spoken"
+                      : false;
+                    if(!spokeLoud && sound) playBeep("severe");
+                    handled = true;
+                  }
+                  if(!handled && tabHidden && desktopNotifs){
                     handled = sendDesktopNotif(displayMsg, finalResult.overall,
                       { lang: isAr?"ar":"en", onClick: ()=>{} });
                   }
@@ -4410,7 +4429,7 @@ export default function App(){
                     // (denied, unsupported, or switched off) and no beep, that
                     // alert reached the user through nothing at all — which is
                     // the failure this whole arbitration exists to prevent.
-                    if(!spoke && sound && (sev !== "mild" || SENS.mildBeeps || tabHidden)){
+                    if(!spoke && sound && (sev !== "mild" || SENS.mildBeeps || tabHidden || esc.audible)){
                       playBeep(sev);
                     }
                   }
@@ -4424,6 +4443,7 @@ export default function App(){
               } // close else if(badRef>15000)
             }else{
               badRef.current=null;
+              escRef.current.markGood(now);
               clearStaleAlert(now);
               // Good posture — silent status update only, no alert box noise
               // NOTE: was `grade(finalResult.overall,t)` — `grade()` reads
@@ -4612,6 +4632,7 @@ export default function App(){
             const now=Date.now();
             if(smoothed<65){
               goodSinceRef.current=0;
+              escRef.current.markBad();
               if(!badRef.current)badRef.current=now;
               else if(now-badRef.current>15000){
                 // Severity-aware cooldown: severe=5s, moderate=15s, mild=30s
@@ -4649,7 +4670,17 @@ export default function App(){
                   const _sevFb = smoothed<40?"severe":smoothed<55?"moderate":"mild";
                   const _hidden = typeof document !== "undefined" && document.hidden;
                   let _handledFb = false;
-                  if(_hidden && desktopNotifs)
+                  const _escFb = escRef.current.onReminder(causeKeyBE, now);
+                  if(_escFb.loud){
+                    const _loudFb = loudText(msgFb, isAr);
+                    if(desktopNotifs) sendDesktopNotif(_loudFb, smoothed, { lang: isAr?"ar":"en" });
+                    const _spokeLoud = (isVoiceCoachEnabled() && !_hidden)
+                      ? speakCoach(_loudFb, isAr?"ar":"en", {severity:_sevFb, force:true}) === "spoken"
+                      : false;
+                    if(!_spokeLoud && sound) playBeep("severe");
+                    _handledFb = true;
+                  }
+                  if(!_handledFb && _hidden && desktopNotifs)
                     _handledFb = sendDesktopNotif(msgFb, smoothed, { lang: isAr?"ar":"en" });
                   if(!_handledFb){
                     const _spokeFb = (isVoiceCoachEnabled() && !_hidden)
@@ -4657,7 +4688,7 @@ export default function App(){
                       : false;
                     // See the note in the local-engine path above: a hidden tab
                     // has no visible banner, so mild cannot be left silent.
-                    if(!_spokeFb && sound && (_sevFb !== "mild" || SENS.mildBeeps || _hidden)) playBeep(_sevFb);
+                    if(!_spokeFb && sound && (_sevFb !== "mild" || SENS.mildBeeps || _hidden || _escFb.audible)) playBeep(_sevFb);
                   }
                 }
                 } // close per-cause backoff
@@ -4665,6 +4696,7 @@ export default function App(){
               } // close else if(badRef>15000)
             }else{
               badRef.current=null;
+              escRef.current.markGood(now);
               clearStaleAlert(now);
               startTransition(()=>setScoreStatus({score:smoothed,grade:isAr?gradeScoreAr(smoothed):gradeScore(smoothed)}));
             }
@@ -4968,6 +5000,7 @@ export default function App(){
       lightAlRef.current=0;
       badRef.current=null;
       alertCauseRef.current={};
+      escRef.current?.reset();
       // Same reasoning, for the spoken channel: its cooldown lives in the
       // voiceCoach module, so it was the one alert timer NOT on this list and
       // the only one that leaked across sessions. Stop a session and start
@@ -9177,7 +9210,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     ? (isAr?"محظورة من المتصفح — فعّلها من إعدادات الموقع":"Blocked in your browser — enable it in site settings")
                     : notifPerm==="unsupported"
                     ? (isAr?"المتصفح ده مش بيدعمها":"Not supported by this browser")
-                    : (isAr?"لما تكون في تاب تاني":"When you're in another tab")}
+                    : (isAr?"لما تكون في تاب تاني، أو لو نفس الغلطة اتكررت 3 مرات من غير ما تتصلح":"When you're in another tab, or when one fault repeats 3 times without being fixed")}
               right={notifPerm==="granted"
                 ? <Switch cs={cs} on={desktopNotifs} label={isAr?"إشعارات النظام":"Desktop notifications"}
                     onChange={()=>setDesktopNotifs(v=>!v)}/>
@@ -9623,7 +9656,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               🔔 {isAr?"تفعيل التنبيهات؟":"Enable background alerts?"}
             </div>
             <div style={{fontSize:10,color:cs.muted,marginBottom:10,lineHeight:1.5}}>
-              {isAr?"نبعتلك تنبيه لو وضعيتك وحشت وانت مش شايف الشاشة — مفيش spam.":"Get notified when posture drops even when the tab is in the background. No spam."}
+              {isAr?"بنبعت إشعار لو وضعيتك وقعت وانت في تاب تاني، أو لو نفس الغلطة اتكررت 3 مرات. مرة واحدة كل 10 دقايق بالكتير.":"You get a notification when posture drops while you're in another tab, or when one fault repeats 3 times. At most once every 10 minutes."}
             </div>
             <div style={{display:"flex",gap:6}}>
               <button className="liveui-focusable" onClick={async()=>{const r=await requestNotificationPermission();setNotifPerm(r);if(r==="granted")setDesktopNotifs(true);setShowNotifCard(false);}} style={{
