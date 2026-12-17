@@ -116,35 +116,71 @@ function shapeRun(chars) {
   return out;
 }
 
-// Reshape a full string: shape Arabic runs, keep other runs, order runs RTL.
+// Reshape a full string for a right-to-left line.
+//
+// A small bidi pass for one RTL paragraph (UAX#9 in spirit, not in full):
+//   - Arabic runs are shaped into presentation forms.
+//   - Latin letters and digits are strong left-to-right; a sign or separator
+//     touching them ("-7", "40%", "01:35", "4.2cm") travels with them, and a
+//     space between two left-to-right words keeps "Mohamed Yasser" in order.
+//   - Every other neutral (spaces, brackets, "·", "،") takes the paragraph
+//     direction, so it is reversed with the Arabic and brackets are mirrored.
+// The old version kept whole non-Arabic runs in place, which put the space on
+// the wrong side of a number ("100من") and printed "(للوقاية)" as ")للوقاية(".
+const MIRROR = { 0x28: 0x29, 0x29: 0x28, 0x5B: 0x5D, 0x5D: 0x5B, 0x7B: 0x7D, 0x7D: 0x7B, 0x3C: 0x3E, 0x3E: 0x3C };
+const isLtrStrong = cp => (cp >= 0x30 && cp <= 0x39) || (cp >= 0x41 && cp <= 0x5A) || (cp >= 0x61 && cp <= 0x7A) || (cp >= 0xC0 && cp <= 0x24F);
+const JOINS_LTR = new Set([0x2E, 0x2C, 0x3A, 0x25, 0x2B, 0x2D, 0x2F, 0xB0, 0x27, 0x40, 0x5F, 0x26]); // . , : % + - / ° ' @ _ &
+
 export function shapeArabic(input) {
   const str = String(input);
   if (!hasArabic(str)) return str;
-
   const cps = Array.from(str, ch => ch.codePointAt(0));
-  // Segment into runs: "ar" (arabic/diacritic) vs "other".
-  const runs = [];
-  let cur = null;
-  for (const cp of cps) {
-    const kind = isArabicChar(cp) ? "ar" : "other";
-    if (!cur || cur.kind !== kind) { cur = { kind, cps: [] }; runs.push(cur); }
-    cur.cps.push(cp);
-  }
 
-  // Build visual output. Overall direction is RTL, so we emit runs from the
-  // last logical run to the first. Arabic runs are shaped+reversed internally;
-  // "other" runs (digits, latin, spaces, punctuation) keep their internal
-  // left-to-right order but are placed according to RTL run ordering.
-  const visualRuns = [];
-  for (const run of runs) {
-    if (run.kind === "ar") visualRuns.push(shapeRun(run.cps));
-    else visualRuns.push(run.cps); // keep order
+  // 1. Shape each Arabic run in logical order; mark every unit R or L or N.
+  const units = []; // { cps:[...], dir:"R"|"L"|"N" }
+  for (let i = 0; i < cps.length;) {
+    if (isArabicChar(cps[i])) {
+      let j = i; while (j < cps.length && isArabicChar(cps[j])) j++;
+      const visual = shapeRun(cps.slice(i, j));          // visual order
+      units.push({ cps: visual.reverse(), dir: "R" });   // back to logical
+      i = j;
+    } else {
+      const cp = cps[i];
+      units.push({ cps: [cp], dir: isLtrStrong(cp) ? "L" : (cp >= 0x0600 && cp <= 0x06FF ? "R" : "N") });
+      i++;
+    }
   }
-  visualRuns.reverse(); // RTL ordering of runs
-
-  const flat = [];
-  for (const r of visualRuns) for (const cp of r) flat.push(cp);
-  return String.fromCodePoint(...flat);
+  // 2. Signs touching a left-to-right character join it.
+  for (let pass = 0; pass < 2; pass++) {
+    units.forEach((u, k) => {
+      if (u.dir === "N" && JOINS_LTR.has(u.cps[0]) && (units[k - 1]?.dir === "L" || units[k + 1]?.dir === "L")) u.dir = "L";
+    });
+  }
+  // 3. Neutrals between two left-to-right units are left-to-right; the rest are RTL.
+  for (let k = 0; k < units.length; k++) {
+    if (units[k].dir !== "N") continue;
+    let a = k; while (a >= 0 && units[a].dir === "N") a--;
+    let b = k; while (b < units.length && units[b].dir === "N") b++;
+    const dir = units[a]?.dir === "L" && units[b]?.dir === "L" ? "L" : "R";
+    for (let m = k; m < b; m++) units[m].dir = dir;
+    k = b - 1;
+  }
+  // 4. Visual order: reverse everything, then put each left-to-right stretch back.
+  const vis = [...units].reverse();
+  const out = [];
+  for (let k = 0; k < vis.length;) {
+    if (vis[k].dir === "L") {
+      let j = k; while (j < vis.length && vis[j].dir === "L") j++;
+      for (let m = j - 1; m >= k; m--) out.push(...vis[m].cps);
+      k = j;
+    } else {
+      const u = vis[k];
+      if (u.cps.length === 1 && MIRROR[u.cps[0]]) out.push(MIRROR[u.cps[0]]);
+      else out.push(...[...u.cps].reverse());
+      k++;
+    }
+  }
+  return String.fromCodePoint(...out);
 }
 
 // Install a wrapper on a jsPDF doc so every doc.text() call auto-reshapes

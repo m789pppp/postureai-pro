@@ -110,5 +110,24 @@ check("A measured metric still returns its score",
   jsPDF.API.save = realSave; globalThis.fetch = realFetch;
 }
 
+// 6. Arabic: every isolated letter has a glyph, and mixed lines keep their order.
+{
+  const { jsPDF } = await import("jspdf");
+  const { CAIRO_B64 } = await import("../assets/cairoFont.js");
+  const { shapeArabic } = await import("./arabicShaper.js");
+  const doc = new jsPDF();
+  doc.addFileToVFS("C.ttf", CAIRO_B64); doc.addFont("C.ttf", "cairo", "normal"); doc.setFont("cairo", "normal");
+  const iso = [0xFE8D, 0xFE93, 0xFE95, 0xFEA9, 0xFEAD, 0xFEED, 0xFEF1];
+  // The font's own character map: a width check passes for a missing glyph.
+  const cmap = doc.getFont().metadata?.cmap?.unicode?.codeMap || {};
+  const bad = iso.filter(cp => !cmap[cp]);
+  check("Cairo draws the isolated Arabic forms (alef, taa marbuta, dal...)", bad.length === 0,
+        bad.length ? bad.map(c => c.toString(16)).join(", ") : "");
+  const rtl = s => [...shapeArabic(s)].reverse().join("");
+  check("A number keeps its space next to Arabic", /ﻣﻦ 001$/.test(rtl("النتيجة من 100")), rtl("النتيجة من 100"));
+  check("Brackets are mirrored in Arabic", rtl("أمامية (للوقاية)").includes(")ﻟﻠﻮﻗﺎﻳﺔ("), rtl("أمامية (للوقاية)"));
+  check("A Latin name stays in order", shapeArabic("الاسم Mohamed Yasser").includes("Mohamed Yasser"));
+}
+
 console.log(`\n${"─".repeat(58)}\n${pass} passed · ${fail} failed\n${"─".repeat(58)}`);
 if (fail) { console.log("\nFailures:"); failures.forEach(f => console.log("  · " + f)); process.exit(1); }
