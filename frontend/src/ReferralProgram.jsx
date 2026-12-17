@@ -128,7 +128,7 @@ export function ReferralProgram({ profile, cs, lang, onClose }) {
                   { step:1, text:isAr?"شارك رابطك الفريد مع الزملاء أو على السوشيال ميديا":"Share your unique link with colleagues or on social media" },
                   { step:2, text:isAr?"يسجلون برابطك ويحصلون على 50 جنيه رصيد فوراً":"They sign up using your link and get 50 EGP credit immediately" },
                   { step:3, text:isAr?"لما يشتركوا بخطة مدفوعة، إنت تكسب رصيد كمان":"When they become a paying customer, you earn credit too" },
-                  { step:4, text:isAr?"الرصيد يُطبَّق تلقائياً في عملية الدفع القادمة":"Credit is applied automatically at your next checkout" },
+                  { step:4, text:isAr?"الرصيد بيتحفظ في حسابك وتشوفه هنا":"Your credit is saved on your account and shows here" },
                 ].map(s => (
                   <div key={s.step} style={{ display:"flex", gap:10, marginBottom:8, alignItems:"flex-start" }}>
                     <div style={{ width:22, height:22, borderRadius:"50%", background:"rgba(99,102,241,0.2)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, color:"#6366f1", flexShrink:0 }}>{s.step}</div>

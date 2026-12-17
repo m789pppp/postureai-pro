@@ -11,6 +11,7 @@
  *     Before that threshold, shows a progress nudge instead of a
  *     misleading/empty chart.
  */
+import { arDays } from "./lib/arDays.js";
 import { useState, useEffect } from "react";
 import { StressAPI } from "./services/api.js";
 
@@ -106,7 +107,7 @@ export function StressCorrelationCard({ isAr, cs }) {
         </div>
         <div style={{ fontSize: 11.5, color: cs.muted, lineHeight: 1.5 }}>
           {isAr
-            ? `سجّل التوتر ${left} يوم كمان (مع جلسة وضعية في نفس اليوم) عشان نوريك العلاقة.`
+            ? `سجّل التوتر ${arDays(left)} كمان (مع جلسة وضعية في نفس اليوم) عشان نوريك العلاقة.`
             : `Log stress for ${left} more day${left===1?"":"s"} (with a posture session that day) to unlock this.`}
         </div>
       </div>
@@ -138,7 +139,7 @@ export function StressCorrelationCard({ isAr, cs }) {
               : "No clear link between stress and posture in the data yet.")}
       </div>
       <div style={{ fontSize: 10, color: cs.muted, marginTop: 8, opacity: 0.7 }}>
-        {isAr ? `مبني على ${data.days_logged} يوم مسجّل` : `Based on ${data.days_logged} logged days`}
+        {isAr ? `مبني على تسجيل ${arDays(data.days_logged)}` : `Based on ${data.days_logged} logged days`}
       </div>
     </div>
   );

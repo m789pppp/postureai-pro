@@ -15307,10 +15307,14 @@ ACHIEVEMENTS = [
     {"id": "streak_7",        "name": "Week Warrior",     "name_ar": "محارب الأسبوع",      "icon": "🔥", "xp": 200, "req": {"streak": 7}},
     {"id": "streak_30",       "name": "Monthly Master",   "name_ar": "سيد الشهر",          "icon": "💎", "xp": 500, "req": {"streak": 30}},
     {"id": "calibrated",      "name": "Personalized",     "name_ar": "معاير شخصياً",       "icon": "🎯", "xp": 100, "req": {"calibrated": True}},
-    {"id": "referral_1",      "name": "Evangelist",       "name_ar": "سفير المنتج",         "icon": "🤝", "xp": 150, "req": {"referrals": 1}},
-    {"id": "referral_5",      "name": "Growth Driver",    "name_ar": "محرك النمو",          "icon": "🚀", "xp": 400, "req": {"referrals": 5}},
-    {"id": "night_owl",       "name": "Night Owl",        "name_ar": "بومة الليل",          "icon": "🦉", "xp": 75,  "req": {"late_session": True}},
-    {"id": "early_bird",      "name": "Early Bird",       "name_ar": "الطائر المبكر",       "icon": "🌅", "xp": 75,  "req": {"early_session": True}},
+    {"id": "referral_1",      "name": "First invite",     "name_ar": "أول دعوة",            "icon": "🤝", "xp": 150, "req": {"referrals": 1}},
+    {"id": "referral_5",      "name": "Five invites",     "name_ar": "5 دعوات",             "icon": "🚀", "xp": 400, "req": {"referrals": 5}},
+    # Retired: a badge for sessions between 22:00 and 07:59 rewarded working
+    # through the night, which a posture and health product should not do.
+    # Kept here only so users who already earned one keep its XP (XP must never
+    # fall); nobody can earn them now and they are not listed.
+    {"id": "night_owl",       "name": "Night Owl",        "name_ar": "بومة الليل",          "icon": "🦉", "xp": 75,  "req": {"late_session": True}, "retired": True},
+    {"id": "early_bird",      "name": "Early Bird",       "name_ar": "الطائر المبكر",       "icon": "🌅", "xp": 75,  "req": {"early_session": True}, "retired": True},
     {"id": "perfect_week",    "name": "Perfect Week",     "name_ar": "أسبوع مثالي",         "icon": "✨", "xp": 350, "req": {"perfect_week": True}},
 ]
 
@@ -15414,7 +15418,7 @@ def compute_gamification():
         # shipped.
 
         for ach in ACHIEVEMENTS:
-            if ach["id"] in all_earned: continue
+            if ach["id"] in all_earned or ach.get("retired"): continue
             req = ach["req"]
             earned = False
             if "sessions"      in req and sessions_n >= req["sessions"]: earned = True
@@ -15429,12 +15433,13 @@ def compute_gamification():
                 all_earned.append(ach["id"])
                 xp += ach["xp"]
 
-        # Daily goal: 30 min at 75+
+        # Daily goal sized to real front-camera sessions, which run minutes,
+        # not half an hour: 5 minutes at 70+ (the "Good" band).
         daily_goal = {
-            "target_score":    75,
-            "target_minutes":  30,
-            "label":           "Maintain 75+ posture for 30 minutes",
-            "label_ar":        "حافظ على 75+ لمدة 30 دقيقة",
+            "target_score":    70,
+            "target_minutes":  5,
+            "label":           "Sit well (70+) for 5 minutes today",
+            "label_ar":        "اقعد صح (70+) 5 دقايق النهارده",
             "xp_reward":       50,
         }
 
@@ -15446,7 +15451,7 @@ def compute_gamification():
         # daily_goal above — a day "counts" if the user accumulated 20+
         # minutes in sessions averaging 70+ that day.
         WC_TARGET_DAYS   = 5
-        WC_TARGET_MIN    = 20
+        WC_TARGET_MIN    = 5   # was 20 min/day; real sessions run 1-4 minutes
         WC_TARGET_SCORE  = 70
         WC_XP_REWARD     = 150
         weekly_challenge = None
@@ -15574,8 +15579,8 @@ def compute_gamification():
                 "newly_completed": newly_completed,
                 "xp_reward":       WC_XP_REWARD,
                 "weeks_completed": wc_completed,
-                "label":           f"Sit correctly ({WC_TARGET_SCORE}+) for {WC_TARGET_MIN} min/day, {WC_TARGET_DAYS} days this week",
-                "label_ar":        f"اجلس صح ({WC_TARGET_SCORE}+) لمدة {WC_TARGET_MIN} دقيقة يوميًا، {WC_TARGET_DAYS} أيام هذا الأسبوع",
+                "label":           f"Sit well ({WC_TARGET_SCORE}+) for {WC_TARGET_MIN} min a day on {WC_TARGET_DAYS} days this week",
+                "label_ar":        f"اقعد صح ({WC_TARGET_SCORE}+) {WC_TARGET_MIN} دقايق في اليوم، {WC_TARGET_DAYS} أيام الأسبوع ده",
                 "badge":           "🏅",
             }
         except Exception as e:
@@ -15627,7 +15632,7 @@ def compute_gamification():
             "all_achievements":  all_earned,
             "daily_goal":        daily_goal,
             "weekly_challenge":  weekly_challenge,
-            "achievements_list": ACHIEVEMENTS,
+            "achievements_list": [a for a in ACHIEVEMENTS if not a.get("retired")],
         })
     except Exception as e:
         return safe_error(e)
@@ -16323,22 +16328,34 @@ def compute_heatmap():
         hourly_avg = {h: round(sum(v)/len(v)) if v else None for h, v in hourly.items()}
         daily_avg  = {d: round(sum(v)/len(v)) if v else None for d, v in daily.items()}
 
-        # Find worst/best times
-        filled_h = {h: v for h, v in hourly_avg.items() if v is not None}
-        filled_d = {d: v for d, v in daily_avg.items() if v is not None}
-        worst_h  = min(filled_h, key=filled_h.get) if filled_h else None
-        best_h   = max(filled_h, key=filled_h.get) if filled_h else None
-        worst_d  = min(filled_d, key=filled_d.get) if filled_d else None
-        days_n   = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
+        # Best/worst times only from hours and days with enough sessions to
+        # mean something. With one session on a Tuesday the panel used to say
+        # "Tuesday is your worst posture day", and it told people to put their
+        # important work at whatever hour their single best session fell on.
+        MIN_PER_BUCKET = 3
+        MIN_GAP        = 5   # points between best and worst before naming them
+        filled_h = {h: v for h, v in hourly_avg.items() if v is not None and len(hourly[h]) >= MIN_PER_BUCKET}
+        filled_d = {d: v for d, v in daily_avg.items() if v is not None and len(daily[d]) >= MIN_PER_BUCKET}
+        worst_h = best_h = worst_d = None
+        if len(filled_h) >= 2:
+            _wh = min(filled_h, key=filled_h.get); _bh = max(filled_h, key=filled_h.get)
+            if filled_h[_bh] - filled_h[_wh] >= MIN_GAP: worst_h, best_h = _wh, _bh
+        if len(filled_d) >= 2:
+            _wd = min(filled_d, key=filled_d.get); _bd = max(filled_d, key=filled_d.get)
+            if filled_d[_bd] - filled_d[_wd] >= MIN_GAP: worst_d = _wd
+        days_n    = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
+        days_n_ar = ["الاتنين","التلات","الأربع","الخميس","الجمعة","السبت","الحد"]
 
-        insights = []
+        insights, insights_ar = [], []
         if worst_h is not None:
-            hr_label = f"{worst_h}:00–{worst_h+1}:00"
-            insights.append(f"Your posture is weakest around {hr_label} — consider a break before this time.")
+            insights.append(f"Your posture is weakest around {worst_h}:00 ({len(hourly[worst_h])} sessions). A short break before then may help.")
+            insights_ar.append(f"قعدتك بتبقى أضعف حوالي الساعة {worst_h}:00 ({len(hourly[worst_h])} جلسات). بريك قصير قبلها ممكن يفرق.")
         if best_h is not None:
-            insights.append(f"Your best posture is around {best_h}:00 — schedule important tasks then.")
+            insights.append(f"Your posture is best around {best_h}:00 ({len(hourly[best_h])} sessions).")
+            insights_ar.append(f"قعدتك بتبقى أحسن حوالي الساعة {best_h}:00 ({len(hourly[best_h])} جلسات).")
         if worst_d is not None:
-            insights.append(f"{days_n[worst_d]} is your worst posture day — plan extra stretch breaks.")
+            insights.append(f"{days_n[worst_d]} has your lowest average ({len(daily[worst_d])} sessions).")
+            insights_ar.append(f"يوم {days_n_ar[worst_d]} أقل متوسط عندك ({len(daily[worst_d])} جلسات).")
 
         # AI insight if local AI configured
         ai_insight = None
@@ -16356,6 +16373,8 @@ def compute_heatmap():
             "best_hour":    best_h,
             "worst_day":    days_n[worst_d] if worst_d is not None else None,
             "insights":     insights,
+            "insights_ar":  insights_ar,
+            "min_per_bucket": MIN_PER_BUCKET,
             "ai_insight":   ai_insight,
         })
     except Exception as e:

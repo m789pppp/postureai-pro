@@ -1205,11 +1205,16 @@ export function NotificationsHub({ orgId, profile, sessions=[], allUsers=[], lan
   const isAr = lang === "ar";
   const [tab, setTab] = useState("feed");
 
+  // The queue, team integrations and AI alert rules are company tools. A
+  // personal account gets its notifications and nothing else.
+  const isOrg = !!orgId;
   const TABS = [
     { id:"feed",         icon:"🔔", en:"Notifications",  ar:"الإشعارات"    },
-    { id:"queue",        icon:"📬", en:"Queue",           ar:"الطابور"      },
-    { id:"integrations", icon:"🔌", en:"Integrations",    ar:"التكاملات"    },
-    { id:"alerts",       icon:"🤖", en:"AI Alerts",       ar:"تنبيهات AI"  },
+    ...(isOrg ? [
+      { id:"queue",        icon:"📬", en:"Queue",           ar:"الطابور"      },
+      { id:"integrations", icon:"🔌", en:"Integrations",    ar:"التكاملات"    },
+      { id:"alerts",       icon:"🤖", en:"AI Alerts",       ar:"تنبيهات AI"  },
+    ] : []),
   ];
 
   const pending = Q.pending.length;
@@ -1242,26 +1247,26 @@ export function NotificationsHub({ orgId, profile, sessions=[], allUsers=[], lan
                   {isAr ? "مركز الإشعارات" : "Notifications Hub"}
                 </div>
                 <div style={{ fontSize:10, color:C.teal, fontWeight:600, marginTop:2 }}>
-                  {isAr
-                    ? "طابور ذكي · Slack · Teams · Jira · إشعارات حقيقية"
-                    : "Real-time Firestore · Smart Queue · Slack · Teams · Jira"}
+                  {isOrg
+                    ? (isAr ? "إشعارات الفريق · Slack · Teams · Jira" : "Team notifications · Slack · Teams · Jira")
+                    : (isAr ? "آخر التنبيهات بتاعتك" : "Your latest alerts")}
                 </div>
               </div>
             </div>
 
             <div style={{ display:"flex", gap:8, alignItems:"center" }}>
               {/* Live queue counter */}
-              <div style={{ display:"flex", alignItems:"center", gap:6,
+              {isOrg && <div style={{ display:"flex", alignItems:"center", gap:6,
                 background:"rgba(63,185,80,.07)", border:"1px solid rgba(63,185,80,.2)",
                 borderRadius:99, padding:"5px 13px" }}>
                 <StatusDot status={pending>0?"testing":"connected"}/>
                 <span style={{ fontSize:10, fontWeight:700, color:C.green }}>
                   {pending} {isAr?"في الطابور":"in queue"}
                 </span>
-              </div>
+              </div>}
 
               {/* Integration status row */}
-              {Object.values(INTEGRATIONS).slice(0,3).map(intg => (
+              {isOrg && Object.values(INTEGRATIONS).slice(0,3).map(intg => (
                 <div key={intg.id} style={{ display:"flex", alignItems:"center", gap:5,
                   background:"rgba(255,255,255,.04)", border:`0.5px solid ${C.border}`,
                   borderRadius:99, padding:"4px 11px" }}>

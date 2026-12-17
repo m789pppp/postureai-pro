@@ -84,7 +84,7 @@ def compute_xp(sessions_n, avg_score, streak, calibrated, referrals_n,
     did_early = any(2 <= h <= 7 for h in session_hours)
 
     for ach in ACHIEVEMENTS:
-        if ach["id"] in all_earned: continue
+        if ach["id"] in all_earned or ach.get("retired"): continue
         req, ok = ach["req"], False
         if "sessions"      in req and sessions_n  >= req["sessions"]:   ok = True
         if "avg_score"     in req and best_avg    >= req["avg_score"]:  ok = True
@@ -195,38 +195,29 @@ class TestXPIsMonotonic:
 class TestAchievementsAreReachable:
     def test_every_achievement_can_be_earned_by_some_input(self):
         """`perfect_week` had a requirement and no branch — unreachable for
-        every user since it shipped. Nothing in the list may be dead."""
+        every user since it shipped. Nothing listed may be dead."""
         _, earned, *_ = compute_xp(
             50, 90, streak=30, calibrated=True, referrals_n=5,
             session_hours=[23, 6], perfect_week=True)
-        missing = [a["id"] for a in ACHIEVEMENTS if a["id"] not in earned]
+        missing = [a["id"] for a in ACHIEVEMENTS if not a.get("retired") and a["id"] not in earned]
         assert missing == [], f"unreachable achievements: {missing}"
 
-    def test_night_owl_needs_a_late_SESSION_not_a_late_visit(self):
-        """Opening the panel at 23:00 with no sessions must earn nothing."""
-        _, earned, *_ = compute_xp(0, 0, 0, False, 0, session_hours=[])
-        assert "night_owl" not in earned
-        assert "early_bird" not in earned
-
-    def test_night_owl_and_early_bird_come_from_session_hours(self):
-        _, late, *_  = compute_xp(1, 70, 0, False, 0, session_hours=[23])
-        _, early, *_ = compute_xp(1, 70, 0, False, 0, session_hours=[6])
-        assert "night_owl" in late and "early_bird" not in late
-        assert "early_bird" in early and "night_owl" not in early
-
-    def test_no_single_session_hour_earns_both_badges(self):
-        """22:00-01:59 is late, 02:00-07:59 is early. Driven through the real
-        evaluation rather than by restating the condition."""
+    def test_no_badge_for_late_night_sessions(self):
+        """Night Owl / Early Bird rewarded sessions at 22:00-07:59. Retired:
+        no session hour earns a badge any more."""
         for h in range(24):
             _, earned, *_ = compute_xp(1, 70, 0, False, 0, session_hours=[h])
-            assert not ("night_owl" in earned and "early_bird" in earned), \
-                f"hour {h} earned both badges"
-        # and every hour of the day falls in at most one window, none in both
-        covered = set()
-        for h in range(24):
-            _, earned, *_ = compute_xp(1, 70, 0, False, 0, session_hours=[h])
-            if "night_owl" in earned or "early_bird" in earned: covered.add(h)
-        assert covered == {22, 23, 0, 1, 2, 3, 4, 5, 6, 7}
+            assert "night_owl" not in earned and "early_bird" not in earned, f"hour {h}"
+
+    def test_retired_badge_keeps_its_xp(self):
+        """Someone who already earned Night Owl keeps its XP: XP never falls."""
+        with_badge, *_ = compute_xp(1, 70, 0, False, 0, earned=["night_owl"])
+        without, *_    = compute_xp(1, 70, 0, False, 0)
+        assert with_badge == without + ACH_BY_ID["night_owl"]["xp"]
+
+    def test_retired_badges_are_not_listed(self):
+        src = open(_SRC, encoding="utf-8").read()
+        assert '"achievements_list": [a for a in ACHIEVEMENTS if not a.get("retired")]' in src
 
     def test_a_brand_new_account_earns_nothing(self):
         xp, earned, *_ = compute_xp(0, 0, 0, False, 0)

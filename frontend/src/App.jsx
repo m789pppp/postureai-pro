@@ -8,6 +8,7 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 }
+import { arDays } from "./lib/arDays.js";
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo, startTransition } from "react";
 import { withSessionStats, computeSessionStats, isScoredSession } from "./lib/sessionStats.js";
 import { API_BASE_URL } from "./config/api.js";
@@ -1665,7 +1666,7 @@ function NavAvatarDropdown({user,profile,cs,lang,isAr,isAdmin,isHRAdmin,onProfil
             {displayTier&&<div style={{display:"inline-block",marginTop:5,background:`${tierColor}18`,border:`0.5px solid ${tierColor}40`,borderRadius:99,padding:"1px 8px",fontSize:9,fontWeight:700,color:tierColor}}>{displayTier.toUpperCase()}{profile.is_trial?" ⏱":""}</div>}
             {profile?.is_trial&&trialDaysLeft!==null&&(
               <div style={{marginTop:4,fontSize:9.5,color:"#D6A24C",fontWeight:600}}>
-                {isAr?`${trialDaysLeft} يوم متبقي`:`${trialDaysLeft} days left`}
+                {isAr?`باقي ${arDays(trialDaysLeft)}`:`${trialDaysLeft} days left`}
               </div>
             )}
           </div>
@@ -2911,6 +2912,26 @@ export default function App(){
   const[showAdmin,setShowAdmin]=useState(false);
   const[showMRR,setShowMRR]=useState(false);
   const[showHelp,setShowHelp]=useState(false);
+  // Escape closes the panel on top, like a dialog anywhere else. Help, Progress
+  // and the other full-screen panels only had a close button.
+  useEffect(()=>{
+    const onKey=e=>{
+      if(e.key!=="Escape"||e.defaultPrevented) return;
+      const open=[
+        [showHelp,setShowHelp],[showGamification,setShowGamification],[showAIInsights,setShowAIInsights],
+        [showSymptomCorrelation,setShowSymptomCorrelation],[showPredictiveAI,setShowPredictiveAI],
+        [showAIReports,setShowAIReports],[showSessionComparison,setShowSessionComparison],
+        [showTrendChart,setShowTrendChart],[showNotificationsHub,setShowNotificationsHub],
+        [showOnboardingAnalytics,setShowOnboardingAnalytics],[showUpgrade,setShowUpgrade],
+        [showBilling,setShowBilling],[showCoach,setShowCoach],[showDashboard,setShowDashboard],
+      ].find(([on])=>on);
+      if(open){ open[1](false); e.preventDefault(); }
+    };
+    window.addEventListener("keydown",onKey);
+    return()=>window.removeEventListener("keydown",onKey);
+  },[showHelp,showGamification,showAIInsights,showSymptomCorrelation,showPredictiveAI,showAIReports,
+     showSessionComparison,showTrendChart,showNotificationsHub,showOnboardingAnalytics,showUpgrade,
+     showBilling,showCoach,showDashboard]);
   const[showChangelog,setShowChangelog]=useState(false);
   const { company } = useCompany(profile);
   // ── SW update banner ───────────────────────────────────────────
@@ -9542,7 +9563,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 against this app's near-white light background) — darker
                 variant for light mode, same pattern as the abox() fix above. */}
             <div style={{fontSize:13,fontWeight:700,color:darkMode?"#fcd34d":"#b45309",marginBottom:4}}>
-              {isAr?`سلسلة الـ ${profile?.streak_days} يوم بتاعتك في خطر!`:`Your ${profile?.streak_days}-day streak is at risk!`}
+              {isAr?`سلسلة الـ ${arDays(profile?.streak_days)} بتاعتك في خطر!`:`Your ${profile?.streak_days}-day streak is at risk!`}
             </div>
             <div style={{fontSize:11,color:cs.muted,marginBottom:10}}>
               {isAr?"وضعيتك وحشة أكتر من دقيقتين. خذ استراحة صغيرة؟":"Poor posture for 2+ min. Take a quick break to protect it?"}
