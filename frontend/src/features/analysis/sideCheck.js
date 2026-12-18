@@ -16,7 +16,7 @@ import { PL } from "./postureEngine.js";
 import { CSV_HEADER, csvText, csvNum } from "./clinicalMeasure.js";
 
 /** Bump when the angle, the automatic guess or the export can change for the same photo. */
-export const SIDE_CHECK_VERSION = "sidecheck-1.0";
+export const SIDE_CHECK_VERSION = "sidecheck-1.1";
 export const SIDE_METRIC = "cva_photo";
 
 /**
@@ -100,7 +100,7 @@ export function makeTrial({ participantId, rater, posture, trial, capturedAt, im
   return {
     version: SIDE_CHECK_VERSION, participantId, rater, posture, trial, capturedAt,
     image: { width: image.width, height: image.height }, photoId, pipeline, rollDeg,
-    auto: auto ? { tragus: auto.tragus, c7: auto.c7, cva: autoCva, ok: auto.ok !== false, checks: auto.checks || [] } : null,
+    auto: auto ? { tragus: auto.tragus, c7: auto.c7, cva: autoCva, ok: auto.ok !== false, checks: auto.checks || [], refined: !!auto.refined } : null,
     manual: { tragus: manual.tragus, c7: manual.c7, cva: manualCva },
     movedPx: auto ? { tragus: moved(auto.tragus, manual.tragus), c7: moved(auto.c7, manual.c7) } : null,
   };
@@ -117,7 +117,7 @@ export function sideTrialsToCsv(trials) {
   const rows = [CSV_HEADER.join(",")];
   for (const t of trials) {
     const notes = [`photo=${t.photoId}`, `roll_deg=${t.rollDeg == null ? "" : r1(t.rollDeg)}`,
-      `moved_tragus_px=${r1(t.movedPx?.tragus)}`, `moved_c7_px=${r1(t.movedPx?.c7)}`,
+      `moved_tragus_px=${r1(t.movedPx?.tragus)}`, `moved_c7_px=${r1(t.movedPx?.c7)}`, `refined=${t.auto?.refined ? 1 : 0}`,
       `image=${t.image.width}x${t.image.height}`].join(";");
     const line = (method, value, usable) => [
       csvText(t.participantId), csvNum(t.trial), csvText("side"), csvText(t.posture), csvText(t.rater),
