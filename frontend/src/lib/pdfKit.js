@@ -103,10 +103,13 @@ export function fileName(...parts) {
 }
 
 // ── Fonts and logo (loaded once) ────────────────────────────────────
-let _cairo = null, _logo = null;
+let _cairo = null, _logo = null, _inter = null;
 async function loadAssets(isAr) {
   if (isAr && !_cairo) {
     try { _cairo = (await import("../assets/cairoFont.js")).CAIRO_B64; } catch { _cairo = null; }
+  }
+  if (!isAr && !_inter) {
+    try { _inter = await import("../assets/interFont.js"); } catch { _inter = null; }
   }
   if (!_logo) {
     try { _logo = (await import("../assets/posmozLogo.js")).LOGO_SM_B64; } catch { _logo = null; }
@@ -115,16 +118,30 @@ async function loadAssets(isAr) {
 
 const PT = 0.3528; // mm per point
 
+/** Priority from a 0-100 score, on the app's bands: below 55 high, 55-69 medium, 70+ low. */
+export function priorityOf(s) {
+  if (!ok(s)) return null;
+  return s < 55 ? "high" : s < 70 ? "medium" : "low";
+}
+const PRI = {
+  high:   { en: "High",   ar: "عالية",   ink: [185, 28, 28], soft: [254, 226, 226] },
+  medium: { en: "Medium", ar: "متوسطة",  ink: [180, 83, 9],  soft: [254, 243, 199] },
+  low:    { en: "Low",    ar: "منخفضة",  ink: [21, 128, 61], soft: [220, 252, 231] },
+  na:     { en: "N/A",    ar: "غير مقاس", ink: [100, 116, 139], soft: [241, 245, 249] },
+};
+
 /**
  * One report. All positions are millimetres on A4 portrait.
  * @param {{lang:"en"|"ar", title:string, short?:string}} opts
+ *   title: the report name, e.g. "Session report". The last word is printed
+ *   in the brand colour on page 1, as in the Session 162 template.
  */
 export async function createReport({ lang = "en", title, short }) {
   const { jsPDF } = await import("jspdf");
   const isAr = lang === "ar";
   await loadAssets(isAr);
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  let hasCairo = false;
+  let hasCairo = false, hasInter = false;
   if (isAr && _cairo) {
     try {
       doc.addFileToVFS("Cairo-Regular.ttf", _cairo);
@@ -133,19 +150,30 @@ export async function createReport({ lang = "en", title, short }) {
       hasCairo = true;
     } catch { hasCairo = false; }
   }
+  if (!isAr && _inter) {
+    try {
+      doc.addFileToVFS("Inter-400.ttf", _inter.INTER_400); doc.addFont("Inter-400.ttf", "inter", "normal");
+      doc.addFileToVFS("Inter-600.ttf", _inter.INTER_600); doc.addFont("Inter-600.ttf", "inter", "bold");
+      doc.addFileToVFS("Inter-800.ttf", _inter.INTER_800); doc.addFont("Inter-800.ttf", "inter-heavy", "normal");
+      hasInter = true;
+    } catch { hasInter = false; }
+  }
   const ar = isAr && hasCairo; // Arabic layout only when the font is really there
 
-  const W = 210, H = 297, ml = 18, cw = W - 2 * ml;
-  const TOP = 30, BOTTOM = H - 22;
+  const W = 210, H = 297, ml = 15, cw = W - 2 * ml;
+  const TOP1 = 27, TOP = 26, BOTTOM = H - 18;
   const R = {
-    doc, isAr: ar, W, H, ml, cw, y: TOP, title, short: short || title,
-    sa: ar ? "right" : "left", ea: ar ? "left" : "right",
+    doc, isAr: ar, W, H, ml, cw, y: TOP1, title, short: short || title,
+    sa: ar ? "right" : "left", ea: ar ? "left" : "right", _sec: 0, meta: {},
   };
 
   // ── primitives ──
   R.clean = s => pdfSafeText(s, ar);
+  /** weight: false | true (semi-bold) | "heavy" */
   R.font = (size = 10, bold = false) => {
-    doc.setFont(ar ? "cairo" : "helvetica", ar ? "normal" : (bold ? "bold" : "normal"));
+    if (ar) doc.setFont("cairo", "normal");
+    else if (hasInter) bold === "heavy" ? doc.setFont("inter-heavy", "normal") : doc.setFont("inter", bold ? "bold" : "normal");
+    else doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.setFontSize(size);
     R._bold = !!bold;
   };
@@ -159,20 +187,25 @@ export async function createReport({ lang = "en", title, short }) {
   R.lh = size => size * PT * 1.45;
 
   /** Draw one line. align: "start" | "end" | "center"; x is the anchor in page mm. */
-  R.put = (str, x, y, { size = 10, bold = false, color = C.body, align = "start", maxW } = {}) => {
+  R.put = (str, x, y, { size = 10, bold = false, color = C.body, align = "start", maxW, caps = false, track = 0 } = {}) => {
     R.font(size, bold); R.color(color);
     let s = R.clean(str);
+    // Small capitals with tracking for labels, Latin only: spacing breaks Arabic joins.
+    if (caps && !ar) s = s.toUpperCase();
+    const cs = !ar && track ? track : 0;
+    if (cs) doc.setCharSpace(cs);
     if (maxW && s) s = R.fit(s, maxW);
-    if (!s) return;
+    if (!s) { if (cs) doc.setCharSpace(0); return; }
     const a = align === "start" ? R.sa : align === "end" ? R.ea : align; // "center" | "left" | "right" stay as given
     // Cairo has one weight; Arabic bold is drawn as fill plus a hairline stroke.
     if (ar && bold) {
-      doc.setLineWidth(0.12); R.stroke(color);
+      doc.setLineWidth(bold === "heavy" ? 0.22 : 0.12); R.stroke(color);
       doc.text(s, x, y, { align: a, renderingMode: "fillThenStroke" });
       doc.setLineWidth(0.2);
     } else {
       doc.text(s, x, y, { align: a });
     }
+    if (cs) doc.setCharSpace(0);
   };
   R.width = (str, size = 10, bold = false) => { R.font(size, bold); return doc.getTextWidth(R.clean(str)); };
   R.fit = (s, maxW) => {
@@ -187,12 +220,50 @@ export async function createReport({ lang = "en", title, short }) {
     if (!s) return [];
     return s.split("\n").flatMap(p => (p.trim() ? doc.splitTextToSize(p, maxW) : [""]));
   };
-  R.box = (x, y, w, h, fill, line = C.rule, r = 2) => {
+  R.box = (x, y, w, h, fill, line = C.rule, r = 2.5) => {
     if (fill) R.fill(fill);
     if (line) { R.stroke(line); doc.setLineWidth(0.25); }
     doc.roundedRect(x, y, w, h, r, r, fill && line ? "FD" : fill ? "F" : "S");
   };
-  R.hline = (y, color = C.rule, w = 0.25) => { R.stroke(color); doc.setLineWidth(w); doc.line(ml, y, W - ml, y); };
+  R.hline = (y, color = C.rule, w = 0.25, x0 = ml, x1 = W - ml) => { R.stroke(color); doc.setLineWidth(w); doc.line(x0, y, x1, y); };
+  /** A small rounded label. Returns its width. anchor is the start edge in reading direction. */
+  R.pill = (text, x, y, { ink = C.brand, soft = C.brandSoft, size = 7, align = "start" } = {}) => {
+    const t = R.clean(text); if (!t) return 0;
+    const w = R.width(t, size, true) + 5, h = 4.4;
+    const left = align === "end" ? (ar ? x : x - w) : (ar ? x - w : x);
+    R.fill(soft); doc.roundedRect(left, y - 3.2, w, h, 2.2, 2.2, "F");
+    R.put(t, left + w / 2, y, { size, bold: true, color: ink, align: "center" });
+    return w;
+  };
+  /** Priority pill for a score. */
+  R.priority = (score, x, y, opts = {}) => {
+    const p = PRI[priorityOf(score) || "na"];
+    return R.pill(ar ? p.ar : p.en, x, y, { ink: p.ink, soft: p.soft, ...opts });
+  };
+  R.priorityName = score => { const p = PRI[priorityOf(score) || "na"]; return ar ? p.ar : p.en; };
+  /** Track with a coloured fill and an optional marker dot. frac 0..1. */
+  R.track = (x, y, w, frac, { color, h = 2.2, marker = true, zones } = {}) => {
+    if (zones) {
+      let acc = 0;
+      zones.forEach(z => {
+        const zw = w * Math.max(0, Math.min(1, z.to) - acc);
+        R.fill(z.color); doc.rect(ar ? x + w - (acc * w) - zw : x + acc * w, y, zw, h, "F");
+        acc = Math.min(1, z.to);
+      });
+    } else {
+      R.fill([235, 239, 245]); doc.roundedRect(x, y, w, h, h / 2, h / 2, "F");
+      if (ok(frac) && frac > 0) {
+        R.fill(color || C.brand);
+        const fw = Math.max(w * Math.min(1, frac), h);
+        doc.roundedRect(ar ? x + w - fw : x, y, fw, h, h / 2, h / 2, "F");
+      }
+    }
+    if (marker && ok(frac)) {
+      const cx = ar ? x + w - w * Math.max(0, Math.min(1, frac)) : x + w * Math.max(0, Math.min(1, frac));
+      R.fill(C.white); doc.circle(cx, y + h / 2, 1.9, "F");
+      R.fill(color || C.ink); doc.circle(cx, y + h / 2, 1.35, "F");
+    }
+  };
 
   // ── flow ──
   R.page = () => { doc.addPage(); R.y = TOP; };
@@ -200,62 +271,110 @@ export async function createReport({ lang = "en", title, short }) {
   R.space = mm => { R.y += mm; };
   R.left = () => BOTTOM - R.y;
 
-  /** Page-1 title block. */
-  R.heading = (sub) => {
-    R.put(title, R.sx(0), R.y + 7, { size: 20, bold: true, color: C.ink, maxW: cw });
+  /**
+   * Page-1 title block, as in the template: title with the last word in the
+   * brand colour, a subtitle, an optional plan pill and report number, then a
+   * strip of facts between two rules.
+   * meta: [[label, value], ...]; pill: e.g. "Elite"; id: e.g. "PMZ-162".
+   */
+  R.heading = (sub, { meta = [], pill, id, footer } = {}) => {
+    if (footer) R.meta = { ...R.meta, ...footer };
+    const words = R.clean(title).split(" ");
+    const last = words.length > 1 ? words.pop() : null;
+    const first = words.join(" ");
+    const size = 23, y0 = R.y + 8;
+    R.put(first, R.sx(0), y0, { size, bold: "heavy", color: C.ink });
+    if (last) {
+      const w1 = R.width(first, size, "heavy") + R.width("a a", size, "heavy") - R.width("aa", size, "heavy");
+      R.put(last, R.sx(w1), y0, { size, bold: "heavy", color: C.brand });
+    }
+    if (pill) {
+      R.pill(pill, R.sx(cw), R.y + 4, { ink: C.white, soft: C.brand, size: 6.5, align: "end" });
+    }
+    if (id) R.put(id, R.sx(cw), R.y + 10, { size: 7.5, color: C.muted, align: "end" });
     R.y += 12;
     if (sub) {
-      R.wrap(sub, cw, 10).forEach(l => { R.put(l, R.sx(0), R.y + 3, { size: 10, color: C.muted }); R.y += R.lh(10); });
+      R.wrap(sub, cw - 40, 9).forEach(l => { R.put(l, R.sx(0), R.y + 2.5, { size: 9, color: C.muted }); R.y += R.lh(9); });
     }
-    R.y += 6;
-  };
-
-  /** Section heading with a rule under it. */
-  R.h2 = (text, sub, { keep = 34 } = {}) => {
-    R.need((sub ? 18 : 13) + keep);
     R.y += 4;
-    R.put(text, R.sx(0), R.y + 4.5, { size: 13, bold: true, color: C.ink, maxW: cw });
-    R.y += 7;
-    if (sub) {
-      R.wrap(sub, cw, 9).forEach(l => { R.put(l, R.sx(0), R.y + 2.5, { size: 9, color: C.muted }); R.y += R.lh(9); });
+    const list = meta.filter(m => m && m[1] != null && m[1] !== "");
+    if (list.length) {
+      R.hline(R.y, C.rule, 0.3);
+      const weights = list.map(m => Math.max(1, Math.min(2.2, R.width(String(m[1]), 9.5, true) / 22)));
+      const tot = weights.reduce((a, b) => a + b, 0);
+      let off = 0;
+      list.forEach(([k, v], i) => {
+        const w = (weights[i] / tot) * cw;
+        R.put(k, R.sx(off), R.y + 5, { size: 6.3, bold: true, color: C.muted, caps: true, track: 0.35, maxW: w - 3 });
+        R.put(v, R.sx(off), R.y + 10.3, { size: 9.5, bold: true, color: C.ink, maxW: w - 3 });
+        off += w;
+      });
+      R.y += 13.5;
+      R.hline(R.y, C.rule, 0.3);
+      R.y += 5;
     }
-    R.hline(R.y + 1.5);
-    R.y += 6;
   };
 
-  R.para = (text, { size = 10, color = C.body, indent = 0, gap = 2.5, bold = false } = {}) => {
+  /** Numbered section heading: "01  Summary ............ caption". */
+  R.h2 = (text, sub, { keep = 34 } = {}) => {
+    const subLines = sub ? R.wrap(sub, cw * 0.42, 7.5) : [];
+    const inline = subLines.length === 1;
+    R.need(12 + (inline || !sub ? 0 : subLines.length * 4) + keep);
+    R.y += 3;
+    R._sec += 1;
+    const num = String(R._sec).padStart(2, "0");
+    R.put(num, R.sx(0), R.y + 5, { size: 8.5, bold: true, color: C.brand });
+    R.put(text, R.sx(10), R.y + 5, { size: 13, bold: true, color: C.ink, maxW: inline ? cw * 0.55 : cw - 10 });
+    if (inline) R.put(subLines[0], R.sx(cw), R.y + 5, { size: 7.5, color: C.muted, align: "end" });
+    R.y += 8;
+    if (sub && !inline) {
+      R.wrap(sub, cw - 10, 8.5).forEach(l => { R.put(l, R.sx(10), R.y + 2.5, { size: 8.5, color: C.muted }); R.y += R.lh(8.5); });
+    }
+    R.y += 4;
+  };
+
+  /** Small capital label over a block, e.g. "KEY FINDINGS". */
+  R.label = (text, { color = C.muted, gap = 5 } = {}) => {
+    R.put(text, R.sx(0), R.y + 3, { size: 6.5, bold: true, color, caps: true, track: 0.45 });
+    R.y += gap;
+  };
+
+  R.para = (text, { size = 9.5, color = C.body, indent = 0, gap = 2.5, bold = false } = {}) => {
     const lines = R.wrap(text, cw - indent, size, bold);
     const lh = R.lh(size);
     for (const l of lines) { R.need(lh); R.put(l, R.sx(indent), R.y + lh * 0.72, { size, color, bold }); R.y += lh; }
     R.y += gap;
   };
 
-  /** Numbered or dotted list. */
-  R.list = (items, { numbered = false, size = 10, color = C.body } = {}) => {
+  /** Numbered list with filled number badges, or a dotted list. */
+  R.list = (items, { numbered = false, size = 9.5, color = C.body } = {}) => {
     const lh = R.lh(size);
     items.filter(Boolean).forEach((it, i) => {
-      const lines = R.wrap(it, cw - 7, size);
-      R.need(lh * Math.min(lines.length, 2));
-      if (numbered) R.put(`${i + 1}.`, R.sx(0), R.y + lh * 0.72, { size, bold: true, color: C.ink });
-      else { R.fill(C.brand); doc.circle(R.sx(1.6), R.y + lh * 0.5, 0.8, "F"); }
-      lines.forEach(l => { R.need(lh); R.put(l, R.sx(7), R.y + lh * 0.72, { size, color }); R.y += lh; });
-      R.y += 1.6;
+      const lines = R.wrap(it, cw - 9, size);
+      R.need(lh * Math.min(lines.length, 2) + 1);
+      if (numbered) {
+        R.fill(C.brand); doc.circle(R.sx(2.2), R.y + lh * 0.5, 2.2, "F");
+        R.put(String(i + 1), R.sx(2.2), R.y + lh * 0.5 + 1.05, { size: 7, bold: true, color: C.white, align: "center" });
+      } else { R.fill(C.brand); doc.circle(R.sx(1.6), R.y + lh * 0.5, 0.8, "F"); }
+      lines.forEach(l => { R.need(lh); R.put(l, R.sx(7.5), R.y + lh * 0.72, { size, color }); R.y += lh; });
+      R.y += 2;
     });
     R.y += 1.5;
   };
 
-  /** Row of 2 to 4 number tiles. tiles: [{value, label, color, note, noteColor}] */
+  /** One row of 2 to 4 numbers in a framed strip with dividers. tiles: [{value, label, color, note, noteColor}] */
   R.stats = tiles => {
-    const n = tiles.length, gap = 4, w = (cw - gap * (n - 1)) / n;
-    const h = tiles.some(t => t.note) ? 28 : 23;
+    const n = tiles.length, w = cw / n;
+    const h = tiles.some(t => t.note) ? 22 : 18;
     R.need(h + 4);
+    R.box(ml, R.y, cw, h, C.white, C.rule);
     tiles.forEach((t, i) => {
-      const x = R.bx(i * (w + gap), w);
-      R.box(x, R.y, w, h, C.panel);
-      const sx = ar ? x + w - 4 : x + 4;
-      R.put(String(t.value), sx, R.y + 10.5, { size: 18, bold: true, color: t.color || C.ink, maxW: w - 8 });
-      R.put(t.label, sx, R.y + 16.5, { size: 8.5, color: C.muted, maxW: w - 8 });
-      if (t.note) R.put(t.note, sx, R.y + 22.5, { size: 8, color: t.noteColor || C.muted, maxW: w - 8 });
+      const x = R.bx(i * w, w);
+      if (i) { R.stroke(C.rule); doc.setLineWidth(0.25); const lx = ar ? x + w : x; doc.line(lx, R.y + 3, lx, R.y + h - 3); }
+      const sx = ar ? x + w - 4.5 : x + 4.5;
+      R.put(String(t.value), sx, R.y + 9, { size: 14, bold: "heavy", color: t.color || C.ink, maxW: w - 8 });
+      R.put(t.label, sx, R.y + 14.2, { size: 7.5, color: C.muted, maxW: w - 8 });
+      if (t.note) R.put(t.note, sx, R.y + 18.6, { size: 7, color: t.noteColor || C.muted, maxW: w - 8 });
     });
     R.y += h + 5;
   };
@@ -263,12 +382,12 @@ export async function createReport({ lang = "en", title, short }) {
   /** Label/value grid. pairs: [[label, value], ...] */
   R.kv = (pairs, cols = 2) => {
     const list = pairs.filter(p => p && p[1] != null && p[1] !== "");
-    const colW = cw / cols, rowH = 11.5;
+    const colW = cw / cols, rowH = 11;
     for (let i = 0; i < list.length; i += cols) {
       R.need(rowH);
       list.slice(i, i + cols).forEach(([k, v], j) => {
-        R.put(k, R.sx(j * colW), R.y + 3, { size: 8.5, color: C.muted, maxW: colW - 4 });
-        R.put(v, R.sx(j * colW), R.y + 8.3, { size: 10, bold: true, color: C.ink, maxW: colW - 4 });
+        R.put(k, R.sx(j * colW), R.y + 3, { size: 6.5, bold: true, color: C.muted, caps: true, track: 0.3, maxW: colW - 4 });
+        R.put(v, R.sx(j * colW), R.y + 8.3, { size: 9.5, bold: true, color: C.ink, maxW: colW - 4 });
       });
       R.y += rowH;
     }
@@ -278,17 +397,18 @@ export async function createReport({ lang = "en", title, short }) {
   /**
    * Table. cols: [{label, w (share of width), align:"start"|"end"|"center"}].
    * rows: arrays of cells; a cell is a string/number or {text, color, bold}.
+   * A row {group: "Head & neck"} prints a band with that name.
    */
-  R.table = (cols, rows, { size = 9.5 } = {}) => {
+  R.table = (cols, rows, { size = 9 } = {}) => {
     const tot = cols.reduce((a, c) => a + c.w, 0);
     const ws = cols.map(c => (c.w / tot) * cw);
     const offs = ws.map((_, i) => ws.slice(0, i).reduce((a, b) => a + b, 0));
-    const pad = 2.5, hh = 8, rh = 7.8;
+    const pad = 2, hh = 7, rh = 7.4;
     const head = () => {
       R.need(hh + rh * Math.max(1, Math.min(3, rows.length)));
-      R.fill(C.panel); doc.rect(ml, R.y, cw, hh, "F");
-      cols.forEach((c, i) => cell(c.label, i, R.y + 5.4, { size: 8.5, bold: true, color: C.muted }));
+      cols.forEach((c, i) => cell(c.label, i, R.y + 4.6, { size: 6.3, bold: true, color: C.muted, caps: true, track: 0.3 }));
       R.y += hh;
+      R.hline(R.y, C.rule, 0.35);
     };
     const cell = (v, i, y, st) => {
       const c = cols[i], a = c.align || "start", wmax = ws[i] - pad * 2;
@@ -297,32 +417,32 @@ export async function createReport({ lang = "en", title, short }) {
     };
     head();
     rows.forEach(r => {
+      if (r && !Array.isArray(r) && r.group) {
+        if (R.y + 6 + rh > BOTTOM) { R.page(); head(); }
+        R.fill(C.panel); doc.rect(ml, R.y, cw, 6, "F");
+        R.put(r.group, R.sx(pad), R.y + 4.1, { size: 6.3, bold: true, color: C.muted, caps: true, track: 0.35 });
+        R.y += 6;
+        return;
+      }
       if (R.y + rh > BOTTOM) { R.page(); head(); }
       r.forEach((v, i) => {
         const o = v && typeof v === "object" ? v : { text: v };
-        cell(o.text ?? "-", i, R.y + 5.2, { size, bold: !!o.bold, color: o.color || C.body });
+        cell(o.text ?? "-", i, R.y + 4.9, { size, bold: !!o.bold, color: o.color || C.body });
       });
       R.y += rh;
-      R.stroke(C.rule); doc.setLineWidth(0.2); doc.line(ml, R.y, W - ml, R.y);
+      R.stroke([237, 241, 246]); doc.setLineWidth(0.2); doc.line(ml, R.y, W - ml, R.y);
     });
     R.y += 4;
   };
 
   /** Horizontal bars. rows: [{label, frac 0..1, value, color}] */
   R.bars = rows => {
-    const labW = cw * 0.34, valW = 22, barW = cw - labW - valW - 4, rh = 8.5;
+    const labW = cw * 0.34, valW = 22, barW = cw - labW - valW - 4, rh = 8.2;
     rows.forEach(r => {
       R.need(rh);
-      R.put(r.label, R.sx(0), R.y + 5.6, { size: 9.5, color: C.ink, maxW: labW - 2 });
-      const bx = R.bx(labW, barW);
-      R.fill(C.rule); doc.roundedRect(bx, R.y + 2.6, barW, 3.6, 1.2, 1.2, "F");
-      const f = Math.max(0, Math.min(1, r.frac || 0));
-      if (f > 0) {
-        R.fill(r.color || C.brand);
-        const fw = Math.max(barW * f, 2);
-        doc.roundedRect(ar ? bx + barW - fw : bx, R.y + 2.6, fw, 3.6, 1.2, 1.2, "F");
-      }
-      R.put(r.value, R.sx(cw), R.y + 5.6, { size: 9.5, bold: true, color: r.valueColor || C.ink, align: "end" });
+      R.put(r.label, R.sx(0), R.y + 5.4, { size: 9, bold: true, color: C.ink, maxW: labW - 2 });
+      R.track(R.bx(labW, barW), R.y + 3.1, barW, r.frac || 0, { color: r.color || C.brand, marker: false, h: 2.6 });
+      R.put(r.value, R.sx(cw), R.y + 5.4, { size: 9, bold: true, color: r.valueColor || C.ink, align: "end" });
       R.y += rh;
     });
     R.y += 3;
@@ -336,90 +456,114 @@ export async function createReport({ lang = "en", title, short }) {
     const seq = ar ? [...parts].reverse() : parts;
     seq.forEach(p => {
       const w = cw * (p.frac || 0) / tot;
-      if (w > 0.2) { R.fill(p.color); doc.rect(x, R.y, w, 5, "F"); x += w; }
+      if (w > 0.2) { R.fill(p.color); doc.rect(x, R.y, w, 4, "F"); x += w; }
     });
-    R.y += 10;
+    R.y += 9;
     const colW = cw / parts.length;
     parts.forEach((p, i) => {
       R.fill(p.color); doc.circle(ar ? R.sx(i * colW) - 1.3 : R.sx(i * colW) + 1.3, R.y - 1.2, 1.3, "F");
-      R.put(p.label, R.sx(i * colW + 4), R.y, { size: 9, color: C.body, maxW: colW - 6 });
+      R.put(p.label, R.sx(i * colW + 4), R.y, { size: 8.5, color: C.body, maxW: colW - 6 });
     });
     R.y += 6;
   };
 
   /**
-   * Line chart on a fixed 0-100 scale, so a small wobble does not look like a
-   * big swing. series: [{values, color, width, dots}]; marks: horizontal lines.
+   * Line chart on a fixed scale (0-100 by default), with the area under the
+   * line tinted. series: [{values, color, width, dots, fill}]; marks: lines.
+   * band: {from, label} shades the good zone; tag: text near the first point.
    */
-  R.chart = (series, { h = 52, marks = [55, 70], xLabels = [], yLabel } = {}) => {
+  R.chart = (series, { h = 48, marks = [55, 70], xLabels = [], yLabel, band, tag, yMin = 0 } = {}) => {
     R.need(h + 10);
-    const x0 = ml + 9, x1 = W - ml - 2, y0 = R.y + 3, y1 = R.y + h - 7;
-    const Y = v => y1 - (Math.max(0, Math.min(100, v)) / 100) * (y1 - y0);
+    const x0 = ml + 9, x1 = W - ml - 2, y0 = R.y + 4, y1 = R.y + h - 7;
+    const Y = v => y1 - ((Math.max(yMin, Math.min(100, v)) - yMin) / (100 - yMin)) * (y1 - y0);
     R.box(ml, R.y, cw, h, C.white, C.rule);
-    [0, 50, 100].forEach(v => R.put(String(v), x0 - 2, Y(v) + 1.2, { size: 8, color: C.faint, align: "end" }));
+    if (band) {
+      R.fill([240, 253, 244]); doc.rect(x0, Y(100), x1 - x0, Y(band.from) - Y(100), "F");
+      if (band.label) R.put(band.label, x1 - 1.5, Y(100) + 3.4, { size: 6.3, bold: true, color: C.good, caps: true, track: 0.3, align: "right" });
+    }
+    [yMin, Math.round((yMin + 100) / 2), 100].forEach(v => R.put(String(v), x0 - 2, Y(v) + 1.1, { size: 7, color: C.faint, align: "right" }));
     marks.forEach(v => {
       R.stroke(v >= 70 ? C.goodBar : C.fairBar); doc.setLineWidth(0.2);
       doc.setLineDashPattern([1, 1], 0); doc.line(x0, Y(v), x1, Y(v)); doc.setLineDashPattern([], 0);
-      R.put(String(v), x0 + 1, Y(v) - 1, { size: 8, color: v >= 70 ? C.good : C.fair, align: "left" });
     });
-    // `put` mirrors "start"; these labels are positioned in page space.
     const n = Math.max(...series.map(s => s.values.length), 1);
     const X = i => (n <= 1 ? (x0 + x1) / 2 : x0 + (i / (n - 1)) * (x1 - x0));
-    series.forEach(s => {
+    series.forEach((s, si) => {
       const pts = s.values.map((v, i) => (ok(v) ? [X(i), Y(v)] : null));
+      const real = pts.filter(Boolean);
+      if ((s.fill ?? si === 0) && real.length > 1) {
+        // Tinted area under the line, as one closed shape.
+        R.fill(s.fillColor || [224, 234, 255]);
+        let run = [];
+        const flush = () => {
+          if (run.length > 1) {
+            const segs = [];
+            for (let i = 1; i < run.length; i++) segs.push([run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]]);
+            const last = run[run.length - 1];
+            segs.push([0, y1 - last[1]], [run[0][0] - last[0], 0]);
+            doc.lines(segs, run[0][0], run[0][1], [1, 1], "F", true);
+          }
+          run = [];
+        };
+        pts.forEach(p => { if (p) run.push(p); else flush(); });
+        flush();
+      }
       R.stroke(s.color || C.brand); doc.setLineWidth(s.width || 0.7);
       for (let i = 1; i < pts.length; i++) if (pts[i] && pts[i - 1]) doc.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
-      if (s.dots || pts.filter(Boolean).length === 1) {
+      if (s.dots || real.length === 1) {
         pts.forEach(p => { if (p) { R.fill(s.color || C.brand); doc.circle(p[0], p[1], s.dotR || 0.9, "F"); } });
       }
     });
+    if (tag) R.put(tag.text, x0 + 2, Math.min(y1 - 1.5, Y(tag.at) + 4.5), { size: 7, bold: true, color: C.ink, align: "left" });
     if (xLabels.length) {
       const k = xLabels.length;
       xLabels.forEach((t, i) => {
         const x = k === 1 ? (x0 + x1) / 2 : x0 + (i / (k - 1)) * (x1 - x0);
-        doc.setFont(ar ? "cairo" : "helvetica", "normal"); doc.setFontSize(8); R.color(C.muted);
-        doc.text(R.clean(t), x, y1 + 4.6, { align: i === 0 ? "left" : i === k - 1 ? "right" : "center" });
+        R.put(t, x, y1 + 4.4, { size: 7, color: C.muted, align: i === 0 ? "left" : i === k - 1 ? "right" : "center" });
       });
     }
     R.y += h + 2;
-    if (yLabel) { R.put(yLabel, R.sx(0), R.y + 2, { size: 8, color: C.muted }); R.y += 5; }
+    if (yLabel) { R.put(yLabel, R.sx(0), R.y + 2, { size: 7.5, color: C.muted }); R.y += 5; }
     R.y += 2;
   };
 
   /** Columns, one per item, coloured by score. items: [{label, value}] */
-  R.columns = (items, { h = 46 } = {}) => {
+  R.columns = (items, { h = 44 } = {}) => {
     R.need(h + 6);
     R.box(ml, R.y, cw, h, C.white, C.rule);
-    const n = items.length, slot = (cw - 8) / n, bw = Math.min(12, slot * 0.55);
+    const n = items.length, slot = (cw - 8) / n, bw = Math.min(11, slot * 0.5);
     const base = R.y + h - 9, top = R.y + 8;
     const seq = ar ? [...items].reverse() : items;
     seq.forEach((it, i) => {
       const cx = ml + 4 + slot * i + slot / 2;
       if (ok(it.value)) {
         const bh = Math.max(1, (it.value / 100) * (base - top));
-        R.fill(scoreBar(it.value)); doc.rect(cx - bw / 2, base - bh, bw, bh, "F");
-        R.put(String(Math.round(it.value)), cx, base - bh - 1.5, { size: 8.5, bold: true, color: C.ink, align: "center" });
+        R.fill(scoreBar(it.value)); doc.roundedRect(cx - bw / 2, base - bh, bw, bh, 1.2, 1.2, "F");
+        R.put(String(Math.round(it.value)), cx, base - bh - 1.5, { size: 8, bold: true, color: C.ink, align: "center" });
       } else {
         R.put("-", cx, base - 2, { size: 9, color: C.faint, align: "center" });
       }
-      R.put(it.label, cx, base + 5, { size: 8.5, color: C.muted, align: "center", maxW: slot - 1 });
+      R.put(it.label, cx, base + 5, { size: 7.5, color: C.muted, align: "center", maxW: slot - 1 });
     });
     R.y += h + 5;
   };
 
-  /** Tinted box with an optional bold first line. tone: info | good | fair | low */
-  R.note = (text, { title: t, tone = "info" } = {}) => {
-    const fill = { info: C.brandSoft, good: C.goodSoft, fair: C.fairSoft, low: C.lowSoft }[tone] || C.brandSoft;
-    const bar  = { info: C.brand, good: C.goodBar, fair: C.fairBar, low: C.lowBar }[tone] || C.brand;
-    const lines = R.wrap(text, cw - 12, 9.5);
-    const lh = R.lh(9.5), h = 7 + (t ? 6 : 0) + lines.length * lh;
+  /**
+   * Tinted panel with an optional small-caps label and a bold title.
+   * tone: info | good | fair | low | focus (the warm "priority focus" panel).
+   */
+  R.note = (text, { title: t, tone = "info", label } = {}) => {
+    const fill = { info: C.brandSoft, good: C.goodSoft, fair: C.fairSoft, low: C.lowSoft, focus: [255, 247, 237] }[tone] || C.brandSoft;
+    const ink  = { info: C.brand, good: C.good, fair: C.fair, low: C.low, focus: [194, 65, 12] }[tone] || C.brand;
+    const lines = R.wrap(text, cw - 14, 9);
+    const lh = R.lh(9), h = 8 + (label ? 5 : 0) + (t ? 6.5 : 0) + lines.length * lh;
     R.need(h + 3);
-    R.box(ml, R.y, cw, h, fill, null);
-    R.fill(bar); doc.rect(ar ? W - ml - 1.4 : ml, R.y, 1.4, h, "F");
-    let yy = R.y + 6;
-    if (t) { R.put(t, R.sx(6), yy, { size: 10, bold: true, color: C.ink, maxW: cw - 12 }); yy += 6; }
-    lines.forEach(l => { R.put(l, R.sx(6), yy, { size: 9.5, color: C.body }); yy += lh; });
-    R.y += h + 4;
+    R.box(ml, R.y, cw, h, fill, null, 3);
+    let yy = R.y + 6.5;
+    if (label) { R.put(label, R.sx(7), yy, { size: 6.5, bold: true, color: ink, caps: true, track: 0.45 }); yy += 5; }
+    if (t) { R.put(t, R.sx(7), yy, { size: 11, bold: true, color: C.ink, maxW: cw - 14 }); yy += 6.5; }
+    lines.forEach(l => { R.put(l, R.sx(7), yy, { size: 9, color: C.body }); yy += lh; });
+    R.y += h + 5;
   };
 
   /** Pictures in a row with a caption under each. items: [{img, caption}] */
@@ -430,8 +574,8 @@ export async function createReport({ lang = "en", title, short }) {
       const x = R.bx(i * (w + gap), w);
       try { doc.addImage(it.img, "JPEG", x, R.y, w, h); }
       catch { R.box(x, R.y, w, h, C.panel); }
-      R.stroke(C.rule); doc.setLineWidth(0.25); doc.rect(x, R.y, w, h, "S");
-      R.put(it.caption, ar ? x + w : x, R.y + h + 5, { size: 9, color: C.body, maxW: w });
+      R.stroke(C.rule); doc.setLineWidth(0.25); doc.roundedRect(x, R.y, w, h, 2, 2, "S");
+      R.put(it.caption, ar ? x + w : x, R.y + h + 5, { size: 8.5, color: C.body, maxW: w });
     });
     R.y += h + 9;
   };
@@ -440,7 +584,7 @@ export async function createReport({ lang = "en", title, short }) {
   R.writeLines = (labels, { boxLabel } = {}) => {
     R.need(48);
     if (boxLabel) {
-      R.put(boxLabel, R.sx(0), R.y + 3, { size: 9, color: C.muted });
+      R.put(boxLabel, R.sx(0), R.y + 3, { size: 8.5, color: C.muted });
       R.y += 5;
       R.box(ml, R.y, cw, 24, C.white, C.rule);
       R.y += 30;
@@ -449,25 +593,374 @@ export async function createReport({ lang = "en", title, short }) {
     labels.forEach((l, i) => {
       const x = R.bx(i * (w + gap), w);
       R.stroke(C.faint); doc.setLineWidth(0.25); doc.line(x, R.y + 6, x + w, R.y + 6);
-      R.put(l, ar ? x + w : x, R.y + 10.5, { size: 8.5, color: C.muted });
+      R.put(l, ar ? x + w : x, R.y + 10.5, { size: 8, color: C.muted });
     });
     R.y += 16;
   };
 
+  // ── Template blocks ───────────────────────────────────────────────
+
+  /** Score ring. cx, cy centre; frac 0..1. */
+  R.ring = (cx, cy, r, frac, color) => {
+    doc.setLineWidth(2.4); R.stroke([226, 232, 240]); doc.circle(cx, cy, r, "S");
+    const f = Math.max(0, Math.min(1, ok(frac) ? frac : 0));
+    if (f > 0) {
+      R.stroke(color); doc.setLineCap && doc.setLineCap("round");
+      const steps = Math.max(8, Math.round(f * 90)), a0 = -Math.PI / 2;
+      let px = cx + r * Math.cos(a0), py = cy + r * Math.sin(a0);
+      for (let i = 1; i <= steps; i++) {
+        const a = a0 + (ar ? -1 : 1) * 2 * Math.PI * f * (i / steps);
+        const nx = cx + r * Math.cos(a), ny = cy + r * Math.sin(a);
+        doc.line(px, py, nx, ny); px = nx; py = ny;
+      }
+      doc.setLineCap && doc.setLineCap("butt");
+    }
+    doc.setLineWidth(0.2);
+  };
+
+  /**
+   * Summary row: score card on the start side, key findings on the other.
+   * card: {score, label, word, delta: {text, color}}
+   * findings: [{tone: "high"|"medium"|"low", lead, text}]
+   */
+  R.summary = (card, findings = []) => {
+    const cardW = cw * 0.36, gap = 7, fw = cw - cardW - gap;
+    const flines = findings.map(f => R.wrap(`${f.lead ? f.lead + " - " : ""}${f.text || ""}`, fw - 9, 8.8));
+    const fh = 7 + flines.reduce((a, l) => a + l.length * R.lh(8.8) + 3.2, 0);
+    const h = Math.max(46, fh);
+    R.need(h + 4);
+    const cx0 = R.bx(0, cardW);
+    R.box(cx0, R.y, cardW, h, C.panel, C.rule, 3);
+    const s = card.score;
+    const col = scoreInk(s);
+    const rcx = ar ? cx0 + cardW - 15 : cx0 + 15, rcy = R.y + h / 2 - 2;
+    R.ring(rcx, rcy, 9, ok(s) ? s / 100 : 0, scoreBar(s));
+    const tx = ar ? cx0 + cardW - 30 : cx0 + 30;
+    R.put(card.label || (ar ? "النتيجة العامة" : "Overall score"), tx, R.y + 10, { size: 6.3, bold: true, color: C.muted, caps: true, track: 0.4 });
+    R.put(ok(s) ? String(Math.round(s)) : "-", tx, R.y + 24, { size: 30, bold: "heavy", color: col });
+    const nw = R.width(ok(s) ? String(Math.round(s)) : "-", 30, "heavy");
+    R.put("/100", ar ? tx - nw - 1 : tx + nw + 1, R.y + 24, { size: 9, color: C.muted });
+    R.put(card.word || scoreWord(s, ar), tx, R.y + 30.5, { size: 10, bold: true, color: col });
+    if (card.delta?.text) R.wrap(card.delta.text, cardW - 33, 7.5).slice(0, 2).forEach((l, i) => R.put(l, tx, R.y + 36 + i * 3.6, { size: 7.5, color: card.delta.color || C.muted }));
+    // findings
+    const fx = cardW + gap;
+    R.put(ar ? "أهم النتائج" : "Key findings", R.sx(fx), R.y + 3.5, { size: 6.5, bold: true, color: C.muted, caps: true, track: 0.45 });
+    let yy = R.y + 9;
+    findings.forEach((f, i) => {
+      const tone = PRI[f.tone] || PRI.low;
+      const dot = f.tone === "high" ? C.lowBar : f.tone === "medium" ? C.fairBar : C.ink;
+      R.fill(dot); doc.circle(R.sx(fx + 2.3), yy + 0.6, 2.2, "F");
+      R.put(String(i + 1), R.sx(fx + 2.3), yy + 1.65, { size: 7, bold: true, color: C.white, align: "center" });
+      flines[i].forEach((l, j) => {
+        // the lead phrase is bold on the first line
+        if (j === 0 && f.lead) {
+          const lead = R.clean(f.lead);
+          const rest = l.startsWith(lead) ? l.slice(lead.length) : l;
+          if (l.startsWith(lead)) {
+            R.put(lead, R.sx(fx + 7), yy + 1.6, { size: 8.8, bold: true, color: C.ink });
+            const lw = R.width(lead, 8.8, true) + (R.width("a a", 8.8) - R.width("aa", 8.8));
+            R.put(rest, R.sx(fx + 7 + lw), yy + 1.6, { size: 8.8, color: C.body });
+          } else R.put(l, R.sx(fx + 7), yy + 1.6, { size: 8.8, color: C.body });
+        } else R.put(l, R.sx(fx + 7), yy + 1.6, { size: 8.8, color: C.body });
+        yy += R.lh(8.8);
+      });
+      void tone;
+      yy += 3.2;
+      if (i < findings.length - 1) R.hline(yy - 2.2, [237, 241, 246], 0.2, ar ? ml : ml + fx + 7, ar ? W - ml - fx - 7 : W - ml);
+    });
+    R.y += h + 5;
+  };
+
+  /**
+   * Results table as in the template: grouped rows with the measured value,
+   * the reference, a 0-100 track, the score and a priority pill.
+   * groups: [{name, rows: [{label, measured, ref, score}]}]; score null = not measured.
+   */
+  R.results = (groups, { footnote } = {}) => {
+    const c = { label: 0, meas: 0.27, ref: 0.385, bar: 0.6, score: 0.83, pri: 0.92 };
+    const xw = f => cw * f;
+    const rh = 7.6, hh = 7;
+    const head = () => {
+      R.need(hh + rh * 3);
+      const st = { size: 6, bold: true, color: C.muted, caps: true, track: 0.3 };
+      R.put(ar ? "القراءة" : "Metric", R.sx(2), R.y + 4.6, st);
+      R.put(ar ? "المقاس" : "Measured", R.sx(xw(c.ref) - 3), R.y + 4.6, { ...st, align: "end" });
+      R.put(ar ? "المرجع" : "Reference", R.sx(xw(c.ref)), R.y + 4.6, st);
+      const bw = xw(c.score) - xw(c.bar) - 4;
+      [0, 50, 100].forEach((v, i) => R.put(String(v), R.sx(xw(c.bar) + bw * (i / 2)), R.y + 4.6, { ...st, align: i === 0 ? "start" : i === 2 ? "end" : "center" }));
+      R.put(ar ? "النتيجة" : "Score", R.sx(xw(c.pri) - 2), R.y + 4.6, { ...st, align: "end" });
+      R.put(ar ? "الأولوية" : "Priority", R.sx(cw - 1), R.y + 4.6, { ...st, align: "end" });
+      R.y += hh; R.hline(R.y, C.rule, 0.35);
+    };
+    head();
+    groups.filter(g => g.rows.length).forEach(g => {
+      if (R.y + 6 + rh > BOTTOM) { R.page(); head(); }
+      R.put(g.name, R.sx(2), R.y + 4.4, { size: 6.3, bold: true, color: C.muted, caps: true, track: 0.4 });
+      R.y += 6.2;
+      g.rows.forEach(r => {
+        if (R.y + rh > BOTTOM) { R.page(); head(); }
+        const has = ok(r.score);
+        const ink = has ? C.ink : C.faint;
+        R.put(r.label, R.sx(2), R.y + 4.9, { size: 8.8, bold: true, color: ink, maxW: xw(c.meas) + 6 });
+        R.put(r.measured ?? "-", R.sx(xw(c.ref) - 3), R.y + 4.9, { size: 8.8, bold: true, color: ink, align: "end", maxW: xw(c.ref) - xw(c.meas) - 2 });
+        R.put(r.ref || "-", R.sx(xw(c.ref)), R.y + 4.9, { size: 7.5, color: C.muted, maxW: xw(c.bar) - xw(c.ref) - 3 });
+        const bw = xw(c.score) - xw(c.bar) - 4;
+        if (has) R.track(R.bx(xw(c.bar), bw), R.y + 3.3, bw, r.score / 100, { color: scoreBar(r.score), h: 2 });
+        else R.put(ar ? "لم يُقَس" : "Not measured", R.sx(xw(c.bar)), R.y + 4.9, { size: 7.5, color: C.faint });
+        if (has && ar) {
+          R.put(`${Math.round(r.score)}/100`, R.sx(xw(c.pri) - 2), R.y + 4.9, { size: 9, bold: "heavy", color: scoreInk(r.score), align: "end" });
+        } else if (has) {
+          const sv = String(Math.round(r.score));
+          R.put("/100", R.sx(xw(c.pri) - 2), R.y + 4.9, { size: 6.5, color: C.muted, align: "end" });
+          const w100 = R.width("/100", 6.5);
+          R.put(sv, R.sx(xw(c.pri) - 2 - w100 - 0.3), R.y + 4.9, { size: 9.5, bold: "heavy", color: scoreInk(r.score), align: "end" });
+        } else R.put("-", R.sx(xw(c.pri) - 2), R.y + 4.9, { size: 9, color: C.faint, align: "end" });
+        R.priority(has ? r.score : null, R.sx(cw - 1), R.y + 5, { align: "end", size: 6.3 });
+        R.y += rh;
+        R.stroke([237, 241, 246]); doc.setLineWidth(0.2); doc.line(ml, R.y, W - ml, R.y);
+      });
+    });
+    R.y += 2.5;
+    if (footnote) R.wrap(footnote, cw, 7).forEach(l => { R.put(l, R.sx(0), R.y + 2.5, { size: 7, color: C.muted }); R.y += R.lh(7); });
+    R.y += 4;
+  };
+
+  /**
+   * Metric cards. items: [{title, value, unit, score, text, scale: {min, mid, max, ok: [a,b]}}]
+   * cols 1 or 2. x/w let a caller place a column of cards beside a figure.
+   */
+  R.cards = (items, { cols = 1, x: off = 0, w: width = cw, startY } = {}) => {
+    const gap = 6, colW = (width - gap * (cols - 1)) / cols;
+    let y = startY ?? R.y;
+    const heights = items.map(it => 15 + (it.scale ? 8 : 4) + R.wrap(it.text || "", colW - 2, 8.5).length * R.lh(8.5) + 4);
+    for (let i = 0; i < items.length; i += cols) {
+      const rowH = Math.max(...heights.slice(i, i + cols));
+      if (startY == null) { R.need(rowH); y = R.y; }
+      items.slice(i, i + cols).forEach((it, j) => {
+        const o = off + j * (colW + gap);
+        const has = ok(it.score);
+        R.put(it.title, R.sx(o), y + 5, { size: 10.5, bold: true, color: has ? C.ink : C.faint, maxW: colW - 30 });
+        const v = it.value ?? "-";
+        R.put(it.unit || "", R.sx(o + colW), y + 5.5, { size: 7.5, color: C.muted, align: "end" });
+        const uw = it.unit ? R.width(it.unit, 7.5) + 0.6 : 0;
+        R.put(v, R.sx(o + colW - uw), y + 5.5, { size: 16, bold: "heavy", color: has ? scoreInk(it.score) : C.faint, align: "end" });
+        R.priority(has ? it.score : null, R.sx(o), y + 11, { size: 6.3 });
+        if (has) R.put(`${Math.round(it.score)}/100`, R.sx(o + colW), y + 11, { size: 7.5, bold: true, color: scoreInk(it.score), align: "end" });
+        let yy = y + 14.5;
+        const tw = colW;
+        if (it.scale) {
+          const { min = 0, max = 100, okTo, okFrom = min, value: sv } = it.scale;
+          const frac = ok(sv) ? (sv - min) / (max - min) : null;
+          const goodTo = ok(okTo) ? (okTo - min) / (max - min) : 1;
+          const goodFrom = (okFrom - min) / (max - min);
+          R.track(R.bx(o, tw), yy, tw, frac, {
+            color: has ? scoreBar(it.score) : C.faint, h: 1.8,
+            zones: [
+              ...(goodFrom > 0 ? [{ to: goodFrom, color: [254, 226, 226] }] : []),
+              { to: goodTo, color: [220, 252, 231] }, { to: 1, color: [254, 226, 226] }],
+          });
+          yy += 5;
+          [min, (min + max) / 2, max].forEach((t, k) => R.put(`${Math.round(t * 10) / 10}${it.scale.unit ?? ""}`, R.sx(o + tw * (k / 2)), yy, { size: 6.3, color: C.muted, align: k === 0 ? "start" : k === 2 ? "end" : "center" }));
+          yy += 3.5;
+        } else {
+          R.track(R.bx(o, tw), yy, tw, has ? it.score / 100 : null, { color: has ? scoreBar(it.score) : C.faint, h: 1.8 });
+          yy += 4.5;
+        }
+        R.wrap(it.text || "", colW - 2, 8.5).forEach(l => { R.put(l, R.sx(o), yy + 2.2, { size: 8.5, color: C.body }); yy += R.lh(8.5); });
+      });
+      y += rowH;
+      if (i + cols < items.length) R.hline(y - 1.5, [237, 241, 246], 0.2, ar ? W - ml - off - width : ml + off, ar ? W - ml - off : ml + off + width);
+      if (startY == null) R.y = y; 
+    }
+    return y;
+  };
+
+  /**
+   * Seated figure at a desk with the tracked points joined, drawn as vectors
+   * so it prints sharp and needs no photo. fhp: forward head in cm (moves the
+   * head), neck: neck lean in degrees. Labels show the measured values.
+   */
+  R.figure = (x, y, w, h, { fhp, neck, labels = [], caption } = {}) => {
+    R.box(x, y, w, h, [241, 245, 249], null, 3);
+    const capH = caption ? 13 : 0, dh = h - capH;
+    if (caption) { R.fill(C.white); doc.rect(x + 0.3, y + dh, w - 0.6, capH - 0.3, "F"); R.stroke(C.rule); doc.setLineWidth(0.25); doc.roundedRect(x, y, w, h, 3, 3, "S"); }
+    const flip = ar ? -1 : 1;              // Arabic: figure faces the other way
+    const X = v => (ar ? x + w - v * w : x + v * w), Yv = v => y + v * dh;
+    // desk and screen
+    R.fill([203, 213, 225]); doc.rect(Math.min(X(0.0), X(0.36)), Yv(0.62), Math.abs(X(0.36) - X(0.0)), 1.6, "F");
+    R.fill([51, 65, 85]); doc.roundedRect(Math.min(X(0.1), X(0.14)), Yv(0.38), Math.abs(X(0.14) - X(0.1)), Yv(0.6) - Yv(0.38), 0.6, 0.6, "F");
+    R.fill([148, 163, 184]); doc.rect(Math.min(X(0.12), X(0.2)), Yv(0.6), Math.abs(X(0.2) - X(0.12)), 0.8, "F");
+    // chair
+    R.fill([71, 85, 105]);
+    doc.roundedRect(Math.min(X(0.72), X(0.76)), Yv(0.42), Math.abs(X(0.76) - X(0.72)), Yv(0.68) - Yv(0.42), 1, 1, "F");
+    doc.rect(Math.min(X(0.44), X(0.76)), Yv(0.68), Math.abs(X(0.76) - X(0.44)), 2, "F");
+    R.stroke([71, 85, 105]); doc.setLineWidth(0.8);
+    doc.line(X(0.48), Yv(0.69), X(0.46), Yv(0.94)); doc.line(X(0.72), Yv(0.69), X(0.74), Yv(0.94));
+    // body: points in figure space
+    const lean = ok(fhp) ? Math.max(-3, Math.min(14, fhp)) / 100 * 1.6 : 0.04;   // head forward offset
+    const hip = [0.62, 0.66], sh = [0.6, 0.34], neckB = [0.6 - lean * 0.4, 0.27];
+    const ear = [0.58 - lean, 0.2], elbow = [0.5, 0.5], wrist = [0.3, 0.55], knee = [0.36, 0.67], ankle = [0.38, 0.92];
+    const P = p => [X(p[0]), Yv(p[1])];
+    // limbs (soft)
+    R.stroke([148, 163, 184]); doc.setLineWidth(3.2); doc.setLineCap && doc.setLineCap("round");
+    [[hip, knee], [knee, ankle]].forEach(([a, b]) => doc.line(...P(a), ...P(b)));
+    R.stroke([100, 116, 139]); doc.setLineWidth(4.2);
+    doc.line(...P(hip), ...P(sh));
+    R.stroke([148, 163, 184]); doc.setLineWidth(2.4);
+    [[sh, elbow], [elbow, wrist]].forEach(([a, b]) => doc.line(...P(a), ...P(b)));
+    R.stroke([100, 116, 139]); doc.setLineWidth(2.2); doc.line(...P(sh), ...P(neckB)); doc.line(...P(neckB), ...P([ear[0] + 0.01, ear[1] + 0.03]));
+    doc.setLineCap && doc.setLineCap("butt");
+    R.fill([100, 116, 139]); doc.circle(...P([ear[0] - 0.035, ear[1] - 0.03]), Math.min(w, h) * 0.085, "F");
+    // tracked points and links
+    const pts = [ear, neckB, sh, elbow, wrist];
+    R.stroke(C.white); doc.setLineWidth(0.7);
+    for (let i = 1; i < pts.length; i++) doc.line(...P(pts[i - 1]), ...P(pts[i]));
+    pts.forEach((p, i) => { R.fill(C.white); doc.circle(...P(p), 1.6, "F"); R.fill(i === 0 && ok(fhp) && fhp > 5 ? C.lowBar : C.brand); doc.circle(...P(p), 1.05, "F"); });
+    // vertical reference through the shoulder
+    R.stroke(C.lowBar); doc.setLineWidth(0.35); doc.setLineDashPattern([0.8, 0.8], 0);
+    doc.line(...P([sh[0], sh[1]]), ...P([sh[0], ear[1] - 0.04])); doc.setLineDashPattern([], 0);
+    // labels
+    labels.slice(0, 2).forEach((lb, i) => {
+      const lx = i === 0 ? 0.62 : 0.66, ly = i === 0 ? 0.06 : 0.27;
+      const bx = Math.min(X(lx), X(lx + 0.3)), bw = Math.abs(X(lx + 0.3) - X(lx));
+      R.fill(i === 0 ? C.lowBar : C.white); doc.roundedRect(bx, Yv(ly), bw, 8.5, 1.2, 1.2, "F");
+      const tc = i === 0 ? C.white : C.ink;
+      R.put(lb.value, ar ? bx + bw - 2 : bx + 2, Yv(ly) + 4.2, { size: 9.5, bold: "heavy", color: tc });
+      R.put(lb.label, ar ? bx + bw - 2 : bx + 2, Yv(ly) + 7.2, { size: 5.5, bold: true, color: tc, caps: true, track: 0.2, maxW: bw - 3 });
+    });
+    void flip;
+    if (caption) {
+      const lines = R.wrap(caption, w - 8, 7);
+      lines.slice(0, 3).forEach((l, i) => R.put(l, ar ? x + w - 4 : x + 4, y + dh + 4.5 + i * 3.2, { size: 7, color: C.muted }));
+    }
+  };
+
+  /**
+   * Spine map: a drawn column of vertebrae beside one row per region.
+   * zones: [{name, sub, score, text, tag}] in order neck, upper back, lower back.
+   */
+  R.spine = zones => {
+    const figW = 44, gap = 6, tx = figW + gap, tw = cw - tx;
+    const rows = zones.map(z => ({ ...z, lines: R.wrap(z.text || "", tw - 30, 8.3) }));
+    const rhs = rows.map(r => 13 + r.lines.length * R.lh(8.3) + 4);
+    const h = Math.max(70, rhs.reduce((a, b) => a + b, 0));
+    R.need(h + 4);
+    const fx = R.bx(0, figW);
+    R.box(fx, R.y, figW, h, C.panel, null, 3);
+    // vertebrae: 7 cervical, 12 thoracic, 5 lumbar
+    const counts = [7, 12, 5], top = R.y + 6, bot = R.y + h - 6, total = 24;
+    const step = (bot - top) / total;
+    let k = 0;
+    counts.forEach((n, zi) => {
+      const sc = zones[zi]?.score;
+      const col = ok(sc) ? scoreBar(sc) : [203, 213, 225];
+      const zTop = top + k * step;
+      for (let i = 0; i < n; i++, k++) {
+        const yy = top + k * step, bw = 9 + (k / total) * 7;
+        const cx = fx + figW * 0.62 + Math.sin(k / total * Math.PI * 2) * 2.4;
+        R.fill(col); doc.roundedRect(cx - bw / 2, yy + 0.4, bw, step - 1.1, 0.8, 0.8, "F");
+      }
+      const zMid = (zTop + top + k * step) / 2;
+      const lx = ar ? fx + figW - 4 : fx + 4;
+      R.put(ok(sc) ? `${Math.round(sc)}` : "-", lx, zMid, { size: 10, bold: "heavy", color: ok(sc) ? scoreInk(sc) : C.faint, align: ar ? "right" : "left" });
+      R.put(["C1-C7", "T1-T12", "L1-S1"][zi], lx, zMid + 3.6, { size: 6, color: C.muted, align: ar ? "right" : "left" });
+    });
+    let yy = R.y + 2;
+    rows.forEach((r, i) => {
+      const has = ok(r.score);
+      R.put(r.name, R.sx(tx), yy + 5, { size: 10, bold: true, color: has ? C.ink : C.faint, maxW: tw - 32 });
+      R.put(r.sub, R.sx(tx), yy + 9.5, { size: 7.3, color: C.muted, maxW: tw - 40 });
+      if (r.tag) R.pill(r.tag, R.sx(tx + R.width(r.sub, 7.3) + 3), yy + 9.6, { ink: [194, 65, 12], soft: [255, 237, 213], size: 6 });
+      R.put(has ? `${Math.round(r.score)}` : "-", R.sx(cw), yy + 7, { size: 17, bold: "heavy", color: has ? scoreInk(r.score) : C.faint, align: "end" });
+      R.put(has ? `${ar ? "من 100 · " : "/100 · "}${scoreWord(r.score, ar)}` : (ar ? "لم يُقَس" : "Not measured"), R.sx(cw), yy + 11, { size: 6.5, bold: true, color: C.muted, align: "end", caps: true, track: 0.2 });
+      let ly = yy + 14;
+      r.lines.forEach(l => { R.put(l, R.sx(tx), ly + 1.5, { size: 8.3, color: C.body }); ly += R.lh(8.3); });
+      yy += rhs[i];
+      if (i < rows.length - 1) R.hline(yy - 1.5, [237, 241, 246], 0.2, ar ? ml : ml + tx, ar ? W - ml - tx : W - ml);
+    });
+    R.y += h + 5;
+  };
+
+  /** Action plan: numbered steps with a dose on the end side. steps: [{title, text, dose, tone}] */
+  R.plan = steps => {
+    steps.filter(Boolean).forEach((s, i) => {
+      const lines = R.wrap(s.text || "", cw - 52, 8.5);
+      const h = 7 + lines.length * R.lh(8.5) + 3;
+      R.need(h);
+      const col = s.tone === "high" ? C.lowBar : C.brand;
+      R.fill(col); doc.roundedRect(R.bx(0, 6), R.y + 1, 6, 6, 1.3, 1.3, "F");
+      R.put(String(i + 1), R.sx(3), R.y + 5.2, { size: 8, bold: true, color: C.white, align: "center" });
+      R.put(s.title, R.sx(10), R.y + 4.6, { size: 9.8, bold: true, color: C.ink, maxW: cw - 52 });
+      if (s.dose) R.put(s.dose, R.sx(cw), R.y + 4.6, { size: 7.5, bold: true, color: C.brand, align: "end", maxW: 38 });
+      let yy = R.y + 8.6;
+      lines.forEach(l => { R.put(l, R.sx(10), yy + 1.2, { size: 8.5, color: C.body }); yy += R.lh(8.5); });
+      R.y += h + 1.5;
+    });
+    R.y += 2;
+  };
+
+  /** Grid of number tiles. items: [{value, label, color}] */
+  R.tiles = (items, { cols = 3 } = {}) => {
+    const w = cw / cols, h = 17;
+    const rows = Math.ceil(items.length / cols);
+    R.need(rows * h + 4);
+    R.box(ml, R.y, cw, rows * h, C.white, C.rule);
+    items.forEach((t, i) => {
+      const r = Math.floor(i / cols), c = i % cols;
+      const x = R.bx(c * w, w), y = R.y + r * h;
+      if (c) { R.stroke(C.rule); doc.setLineWidth(0.25); const lx = ar ? x + w : x; doc.line(lx, y + 2, lx, y + h - 2); }
+      if (r) { R.stroke(C.rule); doc.setLineWidth(0.25); doc.line(x + 2, y, x + w - 2, y); }
+      const sx = ar ? x + w - 4.5 : x + 4.5;
+      R.put(String(t.value), sx, y + 9, { size: 15, bold: "heavy", color: t.color || C.ink, maxW: w - 8 });
+      R.put(t.label, sx, y + 13.8, { size: 7.5, color: C.muted, maxW: w - 8 });
+    });
+    R.y += rows * h + 5;
+  };
+
+  /** Three short columns of small print, e.g. Method / Limitations / Disclaimer. cols: [{title, text}] */
+  R.smallPrint = cols => {
+    const n = cols.length, gap = 6, w = (cw - gap * (n - 1)) / n;
+    const lines = cols.map(c => R.wrap(c.text, w, 7.5));
+    const h = 6 + Math.max(...lines.map(l => l.length)) * R.lh(7.5);
+    R.need(h + 3);
+    cols.forEach((c, i) => {
+      const off = i * (w + gap);
+      R.put(c.title, R.sx(off), R.y + 3, { size: 8.5, bold: true, color: C.ink });
+      lines[i].forEach((l, j) => R.put(l, R.sx(off), R.y + 7.5 + j * R.lh(7.5), { size: 7.5, color: C.body }));
+    });
+    R.y += h + 4;
+  };
+
   /** Header and footer on every page, then save. Returns the file name. */
-  R.finish = async (name, { footerNote } = {}) => {
+  R.finish = async (name, { footerNote, footerCenter } = {}) => {
     const n = doc.getNumberOfPages();
     const made = fmtDate(new Date(), ar);
+    const center = footerCenter ?? R.meta.center ?? "";
     for (let p = 1; p <= n; p++) {
       doc.setPage(p);
+      // thin brand bar across the top edge, blue to violet
+      const steps = 40;
+      for (let i = 0; i < steps; i++) {
+        const t = i / (steps - 1);
+        R.fill([Math.round(37 + (124 - 37) * t), Math.round(99 + (58 - 99) * t), Math.round(235 + (237 - 235) * t)]);
+        doc.rect(i * (W / steps), 0, W / steps + 0.2, 1.3, "F");
+      }
       const lx = ar ? W - ml - 8 : ml;
-      if (_logo) { try { doc.addImage(_logo, "PNG", lx, 9, 8, 8); } catch { /* text only */ } }
-      R.put("Posmoz", ar ? W - ml - 10 : ml + 10, 14.6, { size: 11, bold: true, color: C.ink });
-      R.put(R.short, R.sx(cw), 14.6, { size: 9, color: C.muted, align: "end", maxW: cw - 40 });
-      R.hline(19.5);
-      R.hline(H - 15);
-      R.put(footerNote || (ar ? "Posmoz · ليس تشخيصاً طبياً" : "Posmoz · Not a medical diagnosis"), R.sx(0), H - 9.5, { size: 8, color: C.muted, maxW: cw - 45 });
-      R.put(ar ? `صفحة ${p} من ${n} · ${made}` : `Page ${p} of ${n} · ${made}`, R.sx(cw), H - 9.5, { size: 8, color: C.muted, align: "end" });
+      if (_logo) { try { doc.addImage(_logo, "PNG", lx, 7.5, 8, 8); } catch { /* text only */ } }
+      R.put("POSMOZ", ar ? W - ml - 10 : ml + 10, 11.8, { size: 10.5, bold: "heavy", color: C.ink, track: ar ? 0 : 0.9, align: ar ? "right" : "left" });
+      if (p === 1) {
+        R.put(ar ? "مدرب القوام بالذكاء الاصطناعي" : "AI posture coaching", ar ? W - ml - 10 : ml + 10, 15.4, { size: 5.6, bold: true, color: C.brand, caps: true, track: 0.7, align: ar ? "right" : "left" });
+      } else {
+        const right = [R.short, R.meta.center].filter(Boolean).join(" · ");
+        R.put(right, R.sx(cw), 13, { size: 7.5, color: C.muted, align: "end", maxW: cw - 45 });
+        R.hline(18.5, C.rule, 0.3);
+      }
+      R.hline(H - 12.5, C.rule, 0.25);
+      const fy = H - 8;
+      R.put(footerNote || (ar ? "Posmoz · سري · ليس تشخيصاً طبياً" : "Posmoz · Confidential · Not a medical diagnosis"), R.sx(0), fy, { size: 7, color: C.muted, maxW: cw * 0.42 });
+      if (center) R.put(center, W / 2 + (ar ? -12 : 12), fy, { size: 7, color: C.muted, align: "center", maxW: cw * 0.3 });
+      R.put(`${p} / ${n}`, R.sx(cw), fy, { size: 7, color: C.muted, align: "end" });
+      void made;
     }
     await doc.save(name, { returnPromise: true });
     return name;

@@ -15,7 +15,7 @@
  *    says plainly that the setups differ.
  */
 import { tierAtLeast } from "./tierQuality.js";
-import { isScoredSession } from "./sessionStats.js";
+import { isScoredSession, computeSessionStats } from "./sessionStats.js";
 import { ZONE_METRICS, NON_POSTURAL_METRICS } from "./clinicalMetrics.js";
 import { METRIC_LABELS, METRIC_LABELS_AR, ZONE_NAMES, FIX, BREAK_TIP } from "./postureText.js";
 import {
@@ -70,14 +70,17 @@ function _zoneScores(metrics) {
   return out;
 }
 
-const _label = (k, ar) => (ar ? METRIC_LABELS_AR[k] : METRIC_LABELS[k]) || k.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+// Sentence case in English ("Forward head posture"), keeping acronyms such as RULA and ISO.
+const _sentence = t => String(t).split(" ").map((w, i) => (/^[A-Z0-9]{2,}$/.test(w) ? w : i ? w.toLowerCase() : w)).join(" ");
+const _fallbackLabel = k => k.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+const _label = (k, ar) => (ar ? METRIC_LABELS_AR[k] || _fallbackLabel(k) : _sentence(METRIC_LABELS[k] || _fallbackLabel(k)));
 const _isMetric = (metrics, k) => !k.startsWith("_") && !META_METRIC_KEYS.has(k) && metrics?.[k] != null;
 
 function _reading(v) {
   const val = v && typeof v === "object" ? v.value : null;
   if (typeof val !== "number" || !Number.isFinite(val)) return "-";
-  const unit = v.unit === "depth" ? "" : (v.unit === "deg" ? "°" : (v.unit || ""));
-  return `${Math.round(val * 10) / 10}${unit}`;
+  const unit = v.unit === "depth" || v.unit === "pts" ? "" : (v.unit === "deg" ? "°" : (v.unit || ""));
+  return `${Math.round(val * 10) / 10}${unit === "cm" ? " cm" : unit}`;
 }
 
 /** Measured readings, worst first, and the names of those that were not measured. */
@@ -219,79 +222,346 @@ function _planSection(R, plan) {
 }
 
 // ══════════════════════════════════════════════════════════════════════
+// SHARED BLOCKS (Session 162 template)
+// ══════════════════════════════════════════════════════════════════════
+// Reference range for each reading, with its source. ISO 11226 (static
+// working postures) gives the neutral zones for head and trunk; OSHA's
+// computer workstation eTool gives the desk numbers. Forward head has no
+// validated cut-off in centimetres, so it is graded by score only.
+const REFS = {
+  fhp_index:          { en: "No validated cm cut-off ¹",  ar: "لا يوجد حد معتمد بالسنتيمتر ¹" },
+  neck_lean:          { en: "0-25° · ISO 11226",          ar: "0-25° · ISO 11226" },
+  head_tilt:          { en: "±10° · ISO 11226",           ar: "±10° · ISO 11226" },
+  spine_lean:         { en: "0-20° · ISO 11226",          ar: "0-20° · ISO 11226" },
+  monitor_height:     { en: "At or below eye level · OSHA", ar: "عند مستوى العين أو أسفله · OSHA" },
+  screen_distance:    { en: "50-100 cm · OSHA",           ar: "50-100 سم · OSHA" },
+  elbow_angle:        { en: "90-120° · OSHA",             ar: "90-120° · OSHA" },
+};
+const GROUPS = [
+  { id: "head",    en: "Head & neck",  ar: "الرأس والرقبة", keys: ["fhp_index", "neck_lean", "head_tilt", "head_yaw", "yaw"] },
+  { id: "shoulders", en: "Shoulders",  ar: "الكتفان",       keys: ["shoulder_level", "shoulder_elevation", "rounded_shoulders"] },
+  { id: "trunk",   en: "Trunk",        ar: "الجذع",         keys: ["spine_lean", "torso_flexion", "trunk_rotation"] },
+  { id: "desk",    en: "Workstation",  ar: "مكان العمل",    keys: ["monitor_height", "screen_distance", "elbow_angle"] },
+];
+const REF_NOTE = {
+  en: "References: ISO 11226 neutral zones for head and trunk; OSHA computer workstation guidance for the desk. ¹ Forward head is graded clinically by the craniovertebral angle from a side photo (Side check in the app); a distance in cm from the front camera has no validated cut-off, so it is graded by score.",
+  ar: "المراجع: مناطق الوضع المريح في ISO 11226 للرأس والجذع، وإرشادات OSHA لمكان العمل. ¹ يُقاس تقدم الرأس طبياً بزاوية CVA من صورة جانبية (Side check في التطبيق)؛ المسافة بالسنتيمتر من الكاميرا الأمامية ليس لها حد معتمد، لذلك تُقيَّم بالنتيجة فقط.",
+};
+
+function _num(v) { return v && typeof v === "object" && Number.isFinite(v.value) ? v.value : null; }
+function _unit(v, ar) {
+  const u = v && typeof v === "object" ? v.unit : "";
+  if (u === "deg") return "°";
+  if (u === "cm") return ar ? "سم" : "cm";
+  if (u === "depth" || u === "pts") return "";
+  return u || "";
+}
+
+/** Readings grouped as in the template's Results table. Not-measured rows stay, greyed. */
+function _resultGroups(metrics, ar) {
+  const seen = new Set();
+  return GROUPS.map(g => ({
+    id: g.id, name: ar ? g.ar : g.en,
+    rows: g.keys.filter(k => metrics?.[k] != null && !seen.has(k === "yaw" ? "head_yaw" : k)).map(k => {
+      seen.add(k === "yaw" ? "head_yaw" : k);
+      const sc = _metricScore(metrics, k);
+      return { k, label: _label(k, ar), measured: sc === null ? "-" : _reading(metrics[k]), ref: (REFS[k] || {})[ar ? "ar" : "en"] || "-", score: sc === null ? null : Math.round(sc) };
+    }),
+  }));
+}
+
+/** Up to three plain findings, most important first. */
+function _findings(groups, ar) {
+  const rows = groups.flatMap(g => g.rows.map(r => ({ ...r, g: g.id }))).filter(r => r.score != null);
+  const out = [];
+  if (!rows.length) return [{ tone: "medium", lead: ar ? "لم تُقَس أي قراءة" : "No reading was measured", text: ar ? "راجع وضع الكاميرا والإضاءة ثم أعد الجلسة." : "check the camera framing and the light, then run the session again." }];
+  const sorted = [...rows].sort((a, b) => a.score - b.score);
+  const high = sorted.filter(r => r.score < 55), med = sorted.filter(r => r.score >= 55 && r.score < 70);
+  const w = sorted[0];
+  if (high.length) {
+    out.push({ tone: "high", lead: `${w.label}${w.measured !== "-" ? (ar ? " " : " of ") + w.measured : ""}`,
+      text: high.length === 1
+        ? (ar ? "القراءة الوحيدة بأولوية عالية، والسبب الرئيسي لانخفاض النتيجة." : "the only high-priority result, and the main reason the score dropped.")
+        : (ar ? `أضعف ${high.length} قراءات بأولوية عالية.` : `the weakest of ${high.length} high-priority results.`) });
+  } else if (med.length) {
+    out.push({ tone: "medium", lead: `${w.label}${w.measured !== "-" ? (ar ? " " : " of ") + w.measured : ""}`,
+      text: ar ? "أضعف قراءة، بأولوية متوسطة. لا توجد قراءة بأولوية عالية." : "the weakest reading, medium priority. Nothing is high priority." });
+  } else {
+    out.push({ tone: "low", lead: ar ? "كل القراءات المقاسة في النطاق الجيد" : "Every measured reading is in the good range", text: ar ? "لا شيء يحتاج تغييراً عاجلاً." : "nothing needs an urgent change." });
+  }
+  const okBody = rows.filter(r => (r.g === "head" || r.g === "shoulders") && r.score >= 70 && r !== w).slice(0, 3);
+  if (okBody.length) out.push({ tone: "low", lead: ar ? "محاذاة الرأس والكتفين مقبولة" : "Head and shoulder alignment is acceptable",
+    text: okBody.map(r => `${ar ? r.label : r.label.toLowerCase()} ${r.measured}`).join(ar ? "، " : ", ") + "." });
+  const desk = rows.filter(r => r.g === "desk");
+  if (desk.length) {
+    const idx = Math.round(_avg(desk.map(r => r.score)));
+    const bad = desk.filter(r => r.score < 70);
+    out.push(bad.length
+      ? { tone: priorityOfLocal(Math.min(...bad.map(r => r.score))), lead: ar ? "مكان العمل يحتاج تعديلاً" : "The workstation needs a change", text: bad.map(r => r.label).join(ar ? " و" : " and ") + (ar ? ` خارج المدى. مؤشر مكان العمل ${idx}/100.` : ` out of range; ergonomic index ${idx}/100.`) }
+      : { tone: "low", lead: ar ? "مكان العمل مطابق للمعايير" : "The workstation meets the standard", text: ar ? `مؤشر مكان العمل ${idx}/100.` : `ergonomic index ${idx}/100.` });
+  }
+  return out.slice(0, 3);
+}
+const priorityOfLocal = s => (s < 55 ? "high" : s < 70 ? "medium" : "low");
+
+const _CARD_TEXT = {
+  fhp_index: (r, ar) => ar ? `الأذن أمام خط الكتف بمقدار ${r.measured}. تُقيَّم بالنتيجة لأن السنتيمتر من الكاميرا الأمامية ليس له حد معتمد.` : `The ear sits ${r.measured} ahead of the shoulder line. Graded by score, as a front-camera distance has no validated cut-off.`,
+  neck_lean: (r, ar) => r.score >= 70 ? (ar ? `${r.measured} داخل منطقة الوضع المريح في ISO 11226 لثني الرقبة (0-25°).` : `${r.measured} sits inside the ISO 11226 neutral zone for neck flexion (0-25°).`) : (ar ? `${r.measured} خارج منطقة الوضع المريح (0-25°). ارفع الشاشة أو قرّبها.` : `${r.measured} is outside the neutral zone (0-25°). Raise or bring the screen closer.`),
+  head_tilt: (r, ar) => r.score >= 70 ? (ar ? `ميل جانبي ${r.measured} داخل المدى المقبول (±10°).` : `A ${r.measured} side bend is inside the acceptable range (±10°).`) : (ar ? `ميل جانبي ${r.measured}. أبقِ الرأس مستوياً والشاشة أمامك.` : `A ${r.measured} side bend. Keep the head level and the screen straight ahead.`),
+  head_yaw: (r, ar) => r.score >= 70 ? (ar ? "الرأس يواجه الشاشة مباشرة." : "The head faces the screen squarely.") : (ar ? "الرأس ملتفت عن الشاشة. وجّه الشاشة والكرسي أمامك." : "The head is turned away from the screen. Turn the screen and chair to face it."),
+  shoulder_level: (r, ar) => r.score >= 70 ? (ar ? "فرق صغير بين الكتفين، مقبول. تابعه." : "A small left-right difference. Acceptable; keep an eye on it.") : (ar ? "كتف أعلى من الآخر. راجع مسندي الذراعين." : "One shoulder sits higher. Check that the armrests are level."),
+  shoulder_elevation: (r, ar) => r.score >= 70 ? (ar ? "لا يوجد رفع للكتفين." : "No shrugging or raised shoulders detected.") : (ar ? "الكتفان مرفوعان. أرخهما للأسفل." : "The shoulders are raised. Let them drop and relax."),
+  rounded_shoulders: (r, ar) => r.score >= 70 ? (ar ? "الكتفان في وضع جيد." : "The shoulders sit back well.") : (ar ? "الكتفان مائلان للأمام. اترك لوحي الكتف يرجعان للخلف." : "The shoulders roll forward. Let the shoulder blades settle back."),
+  spine_lean: (r, ar) => r.score >= 70 ? (ar ? "الجذع داخل المدى المريح (0-20°)." : "The trunk is inside the neutral zone (0-20°).") : (ar ? "الجذع مائل. اجلس للخلف في الكرسي." : "The trunk leans. Sit back fully in the chair."),
+  torso_flexion: (r, ar) => r.score >= 70 ? (ar ? "لا يوجد انحناء ملحوظ للأمام." : "No clear forward slouch.") : (ar ? "انحناء للأمام. اسند ظهرك على الكرسي." : "A forward slouch. Let the backrest support you."),
+  trunk_rotation: (r, ar) => r.score >= 70 ? (ar ? "الجذع يواجه الشاشة." : "The trunk faces the screen.") : (ar ? "الجذع ملتف. وجّه الكرسي نحو الشاشة." : "The trunk is turned. Face the chair to the screen."),
+};
+const _SCALES = {
+  neck_lean: { min: 0, max: 45, okTo: 25, unit: "°" },
+  head_tilt: { min: 0, max: 20, okTo: 10, unit: "°" },
+  spine_lean: { min: 0, max: 40, okTo: 20, unit: "°" },
+};
+function _cardsFor(rows, ar) {
+  return rows.map(r => {
+    const m = r.measured && r.measured !== "-" ? r.measured.match(/^(-?[\d.]+)(.*)$/) : null;
+    const sc = _SCALES[r.k];
+    return {
+      title: r.label, value: m ? m[1] : "-", unit: m ? m[2] : "", score: r.score,
+      text: r.score == null ? (ar ? "لم تُقَس في وضع الكاميرا هذا." : "Not measured at this camera framing.") : (_CARD_TEXT[r.k] ? _CARD_TEXT[r.k](r, ar) : ""),
+      scale: sc && m ? { ...sc, value: Math.abs(Number(m[1])) } : null,
+    };
+  });
+}
+
+const DOSE = {
+  chin:    { en: ["Chin tucks", "Glide the head straight back until the ears sit over the shoulders; hold 5 s.", "10 reps · 3x daily"], ar: ["سحب الذقن", "اسحب الرأس للخلف بشكل مستقيم حتى تصبح الأذنان فوق الكتفين، وثبّت 5 ثوانٍ.", "10 مرات · 3 مرات يومياً"] },
+  chest:   { en: ["Doorway chest stretch", "Forearms on the door frame, step through until the chest feels a stretch.", "30 s · 3x"], ar: ["إطالة الصدر عند الباب", "الساعدان على إطار الباب، وتقدّم خطوة حتى تشعر بشد في الصدر.", "30 ثانية · 3 مرات"] },
+  thor:    { en: ["Upper-back extension", "Hands behind the head, lean back gently over the top of the backrest.", "10 reps · 2x"], ar: ["مد أعلى الظهر", "اليدان خلف الرأس، ومِل للخلف برفق فوق حافة ظهر الكرسي.", "10 مرات · مرتان"] },
+  pelvic:  { en: ["Pelvic tilt", "Lying on the back, flatten the lower back gently into the floor.", "10 reps · 3x"], ar: ["إمالة الحوض", "مستلقياً على ظهرك، اضغط أسفل الظهر برفق نحو الأرض.", "10 مرات · 3 مرات"] },
+  breaks:  { en: ["Movement breaks", "Stand, roll the shoulders back, and look 6 m away for 20 s.", "Every 30 min"], ar: ["فواصل حركة", "قف، وأرجع الكتفين للخلف، وانظر إلى شيء على بعد 6 أمتار لمدة 20 ثانية.", "كل 30 دقيقة"] },
+  rescan:  { en: ["Check again with Posmoz", "Run a session in the same desk setup to see if the weak reading improves.", "Within 7 days"], ar: ["أعد القياس مع Posmoz", "شغّل جلسة بنفس إعداد المكتب لترى هل تحسنت القراءة الأضعف.", "خلال 7 أيام"] },
+};
+/** Action plan: desk fixes for weak readings first, then movements for the weakest region, then breaks. */
+function _actionSteps(groups, zones, ar) {
+  const L = ar ? "ar" : "en";
+  const rows = groups.flatMap(g => g.rows).filter(r => r.score != null).sort((a, b) => a.score - b.score);
+  const steps = [];
+  const weakest = Object.entries(zones).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1])[0];
+  const zoneMoves = { cervical: ["chin", "chest"], thoracic: ["thor", "chest"], lumbar: ["pelvic"] };
+  if (weakest && weakest[1] < 70) zoneMoves[weakest[0]].forEach(k => steps.push({ title: DOSE[k][L][0], text: DOSE[k][L][1], dose: DOSE[k][L][2], tone: weakest[1] < 55 ? "high" : "medium" }));
+  rows.filter(r => r.score < 70 && FIX[r.k]).slice(0, 2).forEach(r => steps.push({ title: r.label, text: FIX[r.k][L], dose: ar ? "الآن" : "Now" }));
+  steps.push({ title: DOSE.breaks[L][0], text: DOSE.breaks[L][1], dose: DOSE.breaks[L][2] });
+  steps.push({ title: DOSE.rescan[L][0], text: DOSE.rescan[L][1], dose: DOSE.rescan[L][2] });
+  return steps.slice(0, 5);
+}
+
+const ZONE_TEXT = {
+  cervical: { en: ["Cervical spine · neck", "C1-C7", "Neck lean, forward head and head rotation. The readings that move most when the screen is too low or too far."],
+              ar: ["الفقرات العنقية · الرقبة", "C1-C7", "ميل الرقبة وتقدم الرأس ودوران الرأس. أكثر ما يتغير عندما تكون الشاشة منخفضة أو بعيدة."] },
+  thoracic: { en: ["Thoracic spine · upper back", "T1-T12", "Shoulder level, raised and rounded shoulders."],
+              ar: ["الفقرات الصدرية · أعلى الظهر", "T1-T12", "مستوى الكتفين، ورفعهما وتقوّسهما للأمام."] },
+  lumbar:   { en: ["Lumbar spine · lower back", "L1-S1", "Trunk lean, forward slouch and trunk rotation."],
+              ar: ["الفقرات القطنية · أسفل الظهر", "L1-S1", "ميل الجذع والانحناء للأمام ودوران الجذع."] },
+};
+/** Spine map plus the priority focus panel. Scores, not risk percentages: no study links these readings to a risk %. */
+function _spineSection(R, zones, groups) {
+  const ar = R.isAr, L = ar ? "ar" : "en";
+  const measured = Object.entries(zones).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);
+  const focus = measured[0];
+  R.h2(ar ? "خريطة مناطق العمود الفقري" : "Spinal zone map", ar ? "نتيجة كل منطقة من قراءات هذه الجلسة" : "Each region scored from this session's readings", { keep: 70 });
+  R.spine(["cervical", "thoracic", "lumbar"].map(z => ({
+    name: ZONE_TEXT[z][L][0], sub: zones[z] == null ? `${ZONE_TEXT[z][L][1]} · ${ar ? "لم تُقَس" : "Not measured"}` : ZONE_TEXT[z][L][1],
+    score: zones[z], text: zones[z] == null ? (ar ? "لا تظهر هذه المنطقة للكاميرا في هذه الجلسة." : "Not visible to the camera in this session.") : ZONE_TEXT[z][L][2],
+    tag: focus && focus[0] === z && focus[1] < 85 ? (ar ? "منطقة الأولوية" : "Priority zone") : null,
+  })));
+  if (focus && focus[1] < 85) {
+    const zr = groups.flatMap(g => g.rows).filter(r => r.score != null && ZONE_METRICS[focus[0]].includes(r.k)).sort((a, b) => a.score - b.score)[0];
+    R.note(zr
+      ? (ar ? `ابدأ من هنا لأسرع تحسن في النتيجة العامة. ${zr.label} (${zr.measured}، ${zr.score}/100) هي القراءة الأضعف في هذه المنطقة.`
+            : `Start here for the fastest overall improvement. ${zr.label} (${zr.measured}, ${zr.score}/100) is the weakest reading in this region.`)
+      : (ar ? "ابدأ من هنا لأسرع تحسن في النتيجة العامة." : "Start here for the fastest overall improvement."),
+    { tone: "focus", label: ar ? "منطقة التركيز" : "Priority focus zone", title: `${ZONE_TEXT[focus[0]][L][0]} · ${focus[1]}/100` });
+  }
+}
+
+/** Progress tiles over the whole history. */
+function _progressSection(R, all) {
+  const ar = R.isAr;
+  const st = computeSessionStats(all);
+  if (!st.count) return;
+  const weeks = Math.max(1, (Date.now() - Math.min(...st.sorted.map(s => _ms(s)).filter(Boolean))) / (7 * 86400000));
+  R.h2(ar ? "التقدم والانتظام" : "Progress & consistency", ar ? `عبر كل الجلسات (${st.count})` : `Across all ${st.count} sessions`, { keep: 40 });
+  R.tiles([
+    { value: st.count, label: ar ? "إجمالي الجلسات" : "Total sessions", color: C.brand },
+    { value: st.best ?? "-", label: ar ? "أفضل نتيجة" : "Best score", color: scoreInk(st.best) },
+    { value: ar ? `${st.streak} يوم` : `${st.streak} day${st.streak === 1 ? "" : "s"}`, label: ar ? "الأيام المتتالية الحالية" : "Current streak", color: st.streak ? C.fair : C.ink },
+    { value: st.avg ?? "-", label: ar ? "المتوسط العام" : "All-time average", color: C.ink },
+    { value: (st.count / weeks).toFixed(1), label: ar ? "جلسات في الأسبوع" : "Sessions per week", color: [124, 58, 237] },
+    { value: st.activeDays, label: ar ? "أيام نشطة" : "Active days", color: C.ink },
+  ]);
+}
+
+/** Method, limitations and disclaimer, small print at the end of a personal report. */
+function _smallPrint(R, { camera = "front" } = {}) {
+  const ar = R.isAr;
+  R.smallPrint(ar ? [
+    { title: "الطريقة", text: camera === "side" ? "يقدّر Posmoz نقاط الجسم من صورة جانبية ويحسب زاوية الرقبة منها." : "يقدّر Posmoz نقاط الجسم من فيديو الكاميرا أثناء الجلوس، ويحسب كل قراءة منها، ثم يحوّلها إلى نتيجة من 0 إلى 100." },
+    { title: "الحدود", text: "النتائج تتأثر بزاوية الكاميرا والإضاءة والملابس. القراءات المكتوب عليها \"لم تُقَس\" لم تظهر للكاميرا. أرقام الكاميرا الأمامية للوقاية؛ لقياس دقيق استخدم Side check." },
+    { title: "تنبيه", text: "هذا التقرير أداة تدريب على القوام وليس تشخيصاً طبياً. إذا كان لديك ألم مستمر أو تنميل أو ضعف فراجع أخصائي علاج طبيعي أو طبيباً." },
+  ] : [
+    { title: "Method", text: camera === "side" ? "Posmoz estimates body landmarks from a side photo and measures the neck angle from them." : "Posmoz estimates body landmarks from a webcam recording of the seated user, derives each metric from their positions over the session, and scores it 0-100." },
+    { title: "Limitations", text: "Results depend on camera angle, lighting and clothing. Readings marked \"Not measured\" were not visible to the camera. Front-camera numbers are for prevention; for an accurate neck angle use Side check." },
+    { title: "Disclaimer", text: "This report is a posture-coaching aid, not a medical diagnosis. Persistent pain, numbness or weakness should be assessed by a physiotherapist or physician." },
+  ]);
+}
+
+/** Facts strip for a personal report header. */
+function _meta(R, { name, uid, sessionNo, when, dur }) {
+  const ar = R.isAr;
+  return [
+    [ar ? "العميل" : "Client", name],
+    uid ? [ar ? "رقم العميل" : "Client ID", String(uid).slice(0, 14)] : null,
+    sessionNo != null ? [ar ? "الجلسة" : "Session", `#${sessionNo}`] : null,
+    when ? [ar ? "التاريخ · الوقت" : "Date · time", `${fmtDate(when, ar)} · ${fmtTime(when, ar)}`] : null,
+    dur != null ? [ar ? "المدة" : "Duration", fmtDur(dur, ar)] : null,
+  ];
+}
+const _planName = (tier, ar) => {
+  const t = _tierOf(tier);
+  if (t === "elite") return ar ? "Elite" : "Elite";
+  if (t === "professional") return "Pro";
+  return null;
+};
+
+// ══════════════════════════════════════════════════════════════════════
 // SESSION REPORT
 // ══════════════════════════════════════════════════════════════════════
 export async function generateSessionPDF({ session, profile, user, lang = "en", sessionIndex, allSessions = [], aiSummary = "" }) {
   if (!session) throw new Error(lang === "ar" ? "لا توجد بيانات جلسة لهذا التقرير." : "No session data available for this report.");
-  const R = await createReport({ lang, title: lang === "ar" ? "تقرير الجلسة" : "Session report" });
+  const R = await createReport({ lang, title: lang === "ar" ? "تقرير تحليل القوام" : "Posture Analysis Report", short: lang === "ar" ? "تقرير تحليل القوام" : "Posture Analysis Report" });
   const ar = R.isAr;
   const all = Array.isArray(allSessions) ? allSessions : [];
-  const isElite = tierAtLeast(_tierOf(profile?.tier || session?.tier), "elite");
+  const tier = profile?.tier || session?.tier;
+  const isElite = tierAtLeast(_tierOf(tier), "elite");
 
   const avg = Math.round(session.avg_score || 0);
   const num = _sessionNumber(session, all, sessionIndex);
   const when = session.created_at || new Date();
-  const { rows, missing } = _readings(session.metrics || {}, ar);
+  const metrics = session.metrics || {};
+  const groups = _resultGroups(metrics, ar);
+  const { rows } = _readings(metrics, ar);
   const hist = _downsample(session.score_history || []);
   const dur = _dur(session);
+  const name = _nameOf(profile, user, ar);
+  const zones = _zoneScores(metrics);
+  const front = session.camera_view !== "side";
 
-  R.heading(_nameOf(profile, user, ar));
+  R.heading(ar ? `جلوس على المكتب · ${front ? "تقدير من الكاميرا الأمامية" : "كاميرا جانبية"} · ${setupLabel(session.setup_type, ar)}`
+               : `Seated desk posture · ${front ? "webcam landmark estimate" : "side camera"} · ${setupLabel(session.setup_type, ar)}`, {
+    meta: _meta(R, { name, uid: user?.uid || profile?.uid, sessionNo: num, when, dur }),
+    pill: _planName(tier, ar), id: `${ar ? "تقرير" : "Report"} PMZ-${num}`,
+    footer: { center: `${name} · ${ar ? "جلسة" : "Session"} #${num}` },
+  });
 
-  // Score against the session before this one in time.
+  // 01 Summary
   const at = all.findIndex(s => _sid(s) && _sid(s) === _sid(session));
   const prev = all.slice(at >= 0 ? at + 1 : 0).find(s => _sid(s) !== _sid(session) && isScoredSession(s));
-  const d = prev ? avg - Math.round(prev.avg_score || 0) : null;
+  const prevScore = prev ? Math.round(prev.avg_score || 0) : null;
+  const d = prevScore != null ? avg - prevScore : null;
+  const scoredAll = all.filter(isScoredSession);
+  const allAvg = scoredAll.length ? Math.round(_avg(scoredAll.map(s => s.avg_score))) : null;
+  R.h2(ar ? "الملخص" : "Summary", ar ? "الجلسة في لمحة" : "This session at a glance", { keep: 70 });
+  R.summary({
+    score: avg,
+    delta: d == null ? null : { text: ar ? `${d > 0 ? "+" : ""}${d} عن الجلسة السابقة (${prevScore})` : `${d > 0 ? "+" : ""}${d} vs previous session (${prevScore})`, color: d >= 0 ? C.good : C.low },
+  }, _findings(groups, ar));
+  const measured = groups.flatMap(g => g.rows).filter(r => r.score != null);
+  const flagged = measured.filter(r => r.score < 55).length;
+  const vsAll = allAvg != null ? avg - allAvg : null;
   R.stats([
-    { value: avg, label: ar ? "النتيجة من 100" : "Score out of 100", color: scoreInk(avg),
-      note: d == null ? scoreWord(avg, ar) : `${scoreWord(avg, ar)} · ${d > 0 ? "+" : ""}${d} ${ar ? "عن السابقة" : "vs previous"}`,
-      noteColor: scoreInk(avg) },
-    { value: `${Math.round(session.good_pct || 0)}%`, label: ar ? "وقت الجلوس الجيد" : "Time in good posture", color: C.ink },
-    { value: session.alerts_count || 0, label: ar ? "التنبيهات" : "Alerts", color: C.ink },
-    { value: fmtDur(dur, ar), label: ar ? "المدة" : "Duration", color: C.ink },
-  ]);
-  R.kv([
-    [ar ? "التاريخ" : "Date", `${fmtDateLong(when, ar)}${ar ? "، " : ", "}${fmtTime(when, ar)}`],
-    [ar ? "رقم الجلسة" : "Session number", String(num)],
-    [ar ? "إعداد المكتب" : "Desk setup", setupLabel(session.setup_type, ar)],
-    [ar ? "الكاميرا" : "Camera", session.camera_view === "side" ? (ar ? "جانبية" : "Side") : (ar ? "أمامية، للوقاية" : "Front, for prevention")],
+    { value: `${Math.round(session.good_pct || 0)}%`, label: ar ? "وقت الجلوس الجيد" : "Time in good posture", color: scoreInk(session.good_pct) },
+    { value: session.alerts_count || 0, label: ar ? "تنبيهات القوام" : "Posture alerts", color: C.ink },
+    { value: ar ? `${flagged}/${measured.length}` : `${flagged} of ${measured.length}`, label: ar ? "بأولوية عالية" : "Flagged high priority", color: flagged ? C.low : C.good },
+    vsAll != null ? { value: `${vsAll > 0 ? "+" : ""}${vsAll}`, label: ar ? `مقارنة بمتوسطك (${allAvg})` : `vs all-time average (${allAvg})`, color: vsAll >= 0 ? C.good : C.low }
+                  : { value: fmtDur(dur, ar), label: ar ? "المدة" : "Duration", color: C.ink },
   ]);
 
-  R.h2(ar ? "النتيجة خلال الجلسة" : "Score during the session",
-    ar ? "الخط المتقطع عند 70 هو بداية النطاق الجيد، وعند 55 بداية النطاق المقبول." : "The dashed line at 70 is where the good range starts; the one at 55 is where fair starts.", { keep: 62 });
-  if (hist.length > 1) R.chart([{ values: hist, color: C.brand, width: 0.8 }], { xLabels: ["0:00", _mmss(dur / 2), _mmss(dur)] });
-  else R.para(ar ? "لم تُسجَّل قراءات كافية لرسم الخط في هذه الجلسة." : "Not enough readings were recorded to draw this session.", { color: C.muted });
+  // 02 Results
+  R.h2(ar ? "النتائج" : "Results", ar ? "النتيجة من 0 إلى 100 · الأعلى أفضل" : "Score 0-100 · higher is better", { keep: 60 });
+  if (measured.length) R.results(groups, { footnote: REF_NOTE[ar ? "ar" : "en"] });
+  else R.para(ar ? "لم تُقَس أي قراءة في هذه الجلسة." : "No reading was measured in this session.", { color: C.muted });
 
+  // 03 Head & neck
+  const head = groups.find(g => g.id === "head").rows;
+  if (head.length) {
+    R.need(120);
+    R.h2(ar ? "تحليل الرأس والرقبة" : "Head & neck analysis", ar ? "أين فُقدت النقاط" : "Where the score was lost", { keep: 90 });
+    const figW = R.cw * 0.42, gap = 7, top = R.y;
+    const fhp = head.find(r => r.k === "fhp_index"), nl = head.find(r => r.k === "neck_lean");
+    const labels = [fhp?.score != null && { value: fhp.measured, label: ar ? "تقدم الرأس" : "Forward head" }, nl?.score != null && { value: nl.measured, label: ar ? "ميل الرقبة" : "Neck lean" }].filter(Boolean);
+    R.figure(R.bx(0, figW), top, figW, 98, {
+      fhp: _num(metrics.fhp_index), neck: _num(metrics.neck_lean), labels,
+      caption: ar ? "نقاط Posmoz (الأذن · الرقبة · الكتف · الكوع · الرسغ) مع قيمك المقاسة. رسم توضيحي وليس صورة من الجلسة."
+                  : "Posmoz landmark tracking (ear · neck · shoulder · elbow · wrist) with your measured values. A drawing, not a session frame.",
+    });
+    const endY = R.cards(_cardsFor(head, ar), { x: figW + gap, w: R.cw - figW - gap, startY: top });
+    R.y = Math.max(top + 98, endY) + 6;
+  }
+
+  // 04 Shoulders & trunk
+  const body = [...groups.find(g => g.id === "shoulders").rows, ...groups.find(g => g.id === "trunk").rows];
+  if (body.length) {
+    R.h2(ar ? "الكتفان والجذع" : "Shoulders & trunk", ar ? "التماثل والارتفاع" : "Symmetry and elevation", { keep: 40 });
+    R.cards(_cardsFor(body, ar), { cols: 2 });
+    R.space(2);
+  }
+
+  // 05 Score during the session
+  R.h2(ar ? "النتيجة خلال الجلسة" : "Score during the session", `0-${_mmss(dur)}`, { keep: 56 });
+  if (hist.length > 1) {
+    R.chart([{ values: hist, color: C.brand, width: 0.8 }], {
+      xLabels: ["0:00", _mmss(dur / 4), _mmss(dur / 2), _mmss(3 * dur / 4), _mmss(dur)], marks: [],
+      band: { from: 70, label: ar ? "النطاق الجيد 70+" : "Good zone 70+" }, tag: { text: ar ? `نتيجة الجلسة ${avg}` : `Session score ${avg}`, at: avg },
+    });
+  } else R.para(ar ? "لم تُسجَّل قراءات كافية لرسم الخط في هذه الجلسة." : "Not enough readings were recorded to draw this session.", { color: C.muted });
   const v2 = session.v2;
   if (v2?.zone_share) {
     const zs = v2.zone_share, tot = Math.max(1e-6, (zs.green || 0) + (zs.yellow || 0) + (zs.red || 0));
     const pct = k => Math.round((100 * (zs[k] || 0)) / tot);
-    R.h2(ar ? "وضع الرأس خلال الجلسة" : "Head position during the session",
-      ar ? "مناطق ISO 11226 لميل الرأس" : "Head-angle zones from ISO 11226");
+    R.label(ar ? "وضع الرأس خلال الجلسة · مناطق ISO 11226" : "Head position during the session · ISO 11226 zones");
     R.splitBar([
       { frac: zs.green || 0, color: C.goodBar, label: `${ar ? "مريح" : "Neutral"} ${pct("green")}%` },
       { frac: zs.yellow || 0, color: C.fairBar, label: `${ar ? "مقبول لفترة قصيرة" : "Fine for a while"} ${pct("yellow")}%` },
       { frac: zs.red || 0, color: C.lowBar, label: `${ar ? "مُجهِد" : "Strained"} ${pct("red")}%` },
     ]);
-    R.kv([
-      [ar ? "أطول مدة خارج الوضع المريح" : "Longest time out of neutral", _mmss(v2.longest_hold_s)],
-      [ar ? "الجزء الذي أمكن قياسه" : "Share of the session measured", `${Math.round((v2.valid_share || 0) * 100)}%`],
+  }
+
+  // 06 Spinal zone map
+  if (Object.values(zones).some(v => v != null)) _spineSection(R, zones, groups);
+
+  // 07 Action plan
+  R.h2(ar ? "خطة العمل" : "Your action plan", ar ? "تبدأ بمنطقة الأولوية" : "Targeted at the priority zone", { keep: 50 });
+  R.plan(_actionSteps(groups, zones, ar));
+
+  // 08 Workstation
+  const desk = groups.find(g => g.id === "desk").rows;
+  const deskMeasured = desk.filter(r => r.score != null);
+  if (deskMeasured.length) {
+    const idx = Math.round(_avg(deskMeasured.map(r => r.score)));
+    R.h2(ar ? "بيئة مكان العمل" : "Workstation ergonomics", ar ? "إعدادك مقارنةً بمعايير مكان العمل" : "Your set-up vs desk-ergonomics standards", { keep: 40 });
+    R.stats([
+      { value: `${idx}/100`, label: ar ? "مؤشر مكان العمل" : "Ergonomic index", color: scoreInk(idx), note: ar ? `${deskMeasured.length} من ${desk.length} قراءات مقاسة` : `${deskMeasured.length} of ${desk.length} checks measured` },
+      { value: setupLabel(session.setup_type, ar), label: ar ? "إعداد المكتب" : "Desk setup", color: C.ink },
     ]);
-  }
-
-  R.h2(ar ? "القراءات" : "Readings", ar ? "تقديرات الكاميرا الأمامية، الأضعف أولاً" : "Front-camera estimates, weakest first");
-  if (rows.length) {
     R.table(
-      [{ label: ar ? "القراءة" : "Reading", w: 3.2 }, { label: ar ? "القيمة" : "Value", w: 1.4, align: "end" },
-       { label: ar ? "النتيجة" : "Score", w: 1.2, align: "end" }, { label: ar ? "الحالة" : "Status", w: 1.6, align: "end" }],
-      rows.map(r => [r.label, r.reading, { text: r.score, bold: true, color: scoreInk(r.score) }, { text: scoreWord(r.score, ar), color: scoreInk(r.score) }]));
-  } else {
-    R.para(ar ? "لم تُقَس أي قراءة في هذه الجلسة." : "No reading was measured in this session.", { color: C.muted });
+      [{ label: ar ? "الفحص" : "Check", w: 2.4 }, { label: ar ? "المقاس" : "Measured", w: 1.2, align: "end" }, { label: ar ? "المعيار" : "Standard", w: 3 },
+       { label: ar ? "النتيجة" : "Score", w: 1.1, align: "end" }, { label: ar ? "الحكم" : "Result", w: 1.7, align: "end" }],
+      desk.map(r => [{ text: r.label, bold: true, color: r.score == null ? C.faint : C.ink }, r.measured, r.ref,
+        { text: r.score == null ? "-" : `${r.score}/100`, bold: true, color: scoreInk(r.score) },
+        { text: r.score == null ? (ar ? "لم تُقَس" : "Not measured") : r.score >= 70 ? (ar ? "مطابق" : "Meets standard") : (ar ? "يحتاج تعديلاً" : "Change needed"), color: r.score == null ? C.faint : r.score >= 70 ? C.good : C.low }]));
   }
-  if (missing.length) R.para(`${ar ? "لم تُقَس في هذا الوضع للكاميرا: " : "Not measured at this camera framing: "}${missing.join(ar ? "، " : ", ")}`, { size: 9, color: C.muted });
 
-  R.h2(ar ? "ما الذي تغيّره" : "What to change");
-  R.list(_fixes(rows, ar), { numbered: true });
-
+  // Coach note
   const coach = pdfSafeText(session.ai_tip || session.ai_insight || session.claude_analysis || aiSummary || "", ar);
   if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician"); R.para(coach); }
 
@@ -307,7 +577,9 @@ export async function generateSessionPDF({ session, profile, user, lang = "en", 
     if (plan?.days?.length) _planSection(R, plan);
   }
 
-  _closing(R);
+  // 09 Progress
+  _progressSection(R, all.length ? all : [session]);
+  _smallPrint(R, { camera: front ? "front" : "side" });
   return R.finish(fileName("Session Report"));
 }
 

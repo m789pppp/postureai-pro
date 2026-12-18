@@ -129,6 +129,8 @@ for (const [label, fn] of cases) {
       throw new Error(`output doesn't look like a real PDF (valid header=${isValidPdf}, size=${buf.length}b)`);
     }
     console.log(`✅ ${label} — "${filename}" — ${buf.length.toLocaleString()} bytes, ${Date.now() - t0}ms`);
+    // Keep every case's file: several cases share a file name (EN and AR).
+    fs.renameSync(filePath, path.join(outDir, `${label.replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()}.pdf`));
     pass++;
   } catch (e) {
     console.error(`❌ ${label} — ${e?.message || e}`);
