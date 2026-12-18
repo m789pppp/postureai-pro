@@ -30,6 +30,7 @@ import { captureSignature, loadReferenceSignature, cameraChange } from "./camera
 import { createPostureStateMachine } from "./postureState.js";
 import { applyCorrection } from "./correction.js";
 import { pitchCheckUsable } from "./faceCard.js";
+import { correctPitchRel } from "./headPitchGain.js";
 import { createDistanceGate } from "./distanceGate.js";
 
 // COCO-WholeBody-133 → MediaPipe-33 (same table as backend/ai/ensemble_pose.py)
@@ -270,8 +271,12 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
   // every head-pitch reading: it is this person's own measured correction, not a guess.
   const cardGain = () => {
     const c = calib?.head_check?.pitch;
-    return (headCardGain || !calib?.camera_mismatch) && pitchCheckUsable(c) ? c.gain : 1;
+    return (headCardGain || !calib?.camera_mismatch) && pitchCheckUsable(c) ? c.gain : null;
   };
+  // A bench correction for head flexion already maps the raw reading; the BIWI default gain
+  // (headPitchGain.js) is only for sessions with neither that nor a face-card gain.
+  const benchFlex = () => !!calib?.correction?.targets?.head_flexion_deg;
+  const correctRel = rel => (benchFlex() && cardGain() == null ? rel : correctPitchRel(rel, cardGain()));
   const postureSM = createPostureStateMachine();
   // camera-moved-since-calibration check (background signature, on-device only)
   const bg = {}; let refSig, drift = null, driftN = 0;
@@ -422,7 +427,7 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
       let pitchRel = faceFresh && head && neutral != null ? HEAD_PITCH_SIGN * (head.pitch - neutral) : null;
       // experiment "headcard": the card held on the face measured how MediaPipe's pitch reads
       // against the real head angle (gain, sign). Divide it out when that check was clean.
-      if (pitchRel != null) pitchRel /= cardGain();
+      if (pitchRel != null) pitchRel = correctRel(pitchRel);
       // bench-learned correction (calib.correction = correction.json) when one exists for this target
       const flexCorr = pitchRel == null ? null : applyCorrection(calib?.correction, "head_flexion_deg", { pitch_rel: pitchRel });
       const headFlexion = pitchRel == null ? null : Math.round((flexCorr ?? pitchRel) * 10) / 10;
@@ -470,9 +475,9 @@ export function createLiveEnhancer(initialCalib = null, { rtmw: rtmwOpts = {}, f
       const n = neutralPitch();                    // the same neutral the HUD and the exposure timer use
       const raw = HEAD_PITCH_SIGN * head.pitch;
       if (n == null) return { pitchDeg: raw, neutralDeg: null, gain: 1 };
-      const neutralDeg = HEAD_PITCH_SIGN * n, gain = cardGain();
-      // the engine subtracts the neutral itself, so the card's gain is applied around it
-      return { pitchDeg: neutralDeg + (raw - neutralDeg) / gain, neutralDeg, gain };
+      const neutralDeg = HEAD_PITCH_SIGN * n, rel = raw - neutralDeg, cor = correctRel(rel);
+      // the engine subtracts the neutral itself, so the gain is applied around it
+      return { pitchDeg: neutralDeg + cor, neutralDeg, gain: rel !== 0 ? rel / cor : 1 };
     },
     resetExposure() { exposure.reset(); },
     /** Preview only: run the face model on this frame and return the raw head pitch, or null. */

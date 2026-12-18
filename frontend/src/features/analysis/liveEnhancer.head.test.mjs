@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createLiveEnhancer } from "./liveEnhancer.js";
+import { BIWI_PITCH_GAIN } from "./headPitchGain.js";
 
 const DEG = Math.PI / 180;
 /** Column-major 4×4 face matrix rotated `deg` about x (pitch), translated 50 cm away. */
@@ -36,7 +37,8 @@ test("the shared face model is used and is not closed with the session", async (
   const enh = createLiveEnhancer({ head_pose_neutral: { pitch: 5 } }, { rtmw: false, faceTask: Promise.resolve(f) });
   const { hp } = await read(enh, f, 25);
   assert.ok(f.calls > 0, "face model was called");
-  assert.ok(Math.abs(hp.pitchDeg - 25) < 0.5 && hp.neutralDeg === 5, JSON.stringify(hp));
+  // 20° from neutral as MediaPipe reads it; without a card check the BIWI default gain applies
+  assert.ok(Math.abs(hp.pitchDeg - (5 + 20 / BIWI_PITCH_GAIN.flexion)) < 0.6 && hp.neutralDeg === 5, JSON.stringify(hp));
   enh.close();
   assert.equal(f.closed, false);
 });
@@ -51,12 +53,12 @@ test("a clean card-on-face check corrects the head angle around the neutral", as
   assert.ok(Math.abs(prec.headFlexion - 20) < 0.6, `HUD gets ${prec.headFlexion}°`);
 });
 
-test("a weak card check (r below 0.9) changes nothing", async () => {
+test("a weak card check (r below 0.9) is ignored: the default gain applies", async () => {
   const f = face();
   const calib = { head_pose_neutral: { pitch: 5 }, head_check: { pitch: { gain: 0.8, r: 0.7, range: 30, n: 40 } } };
   const enh = createLiveEnhancer(calib, { rtmw: false, faceTask: Promise.resolve(f) });
   const { hp } = await read(enh, f, 21);
-  assert.ok(Math.abs(hp.pitchDeg - hp.neutralDeg - 16) < 0.6, `${hp.pitchDeg - hp.neutralDeg}`);
+  assert.ok(Math.abs(hp.pitchDeg - hp.neutralDeg - 16 / BIWI_PITCH_GAIN.flexion) < 0.6, `${hp.pitchDeg - hp.neutralDeg}`);
 });
 
 test("on another camera the calibrated neutral is not used", async () => {
@@ -84,4 +86,12 @@ test("a neutral measured at the session entry is used without calibration, and s
   assert.ok(Math.abs(Math.abs(rel) - 15) < 0.8, `relative ${rel}°`);
   enh.seedNeutral(null);
   assert.equal(enh.hasMeasuredNeutral(), false);
+});
+
+test("a bench correction for head flexion is not doubled by the default gain", async () => {
+  const f = face();
+  const calib = { head_pose_neutral: { pitch: 5 }, correction: { targets: { head_flexion_deg: { intercept: 0, features: ["pitch_rel"], weights: [1] } } } };
+  const enh = createLiveEnhancer(calib, { rtmw: false, faceTask: Promise.resolve(f) });
+  const { hp } = await read(enh, f, 21);
+  assert.ok(Math.abs(hp.pitchDeg - hp.neutralDeg - 16) < 0.6, `${hp.pitchDeg - hp.neutralDeg}`);
 });
