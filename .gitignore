@@ -46,3 +46,4 @@ validation/camp/
 validation/opensim/training.json
 validation/opensim/*.osim
 validation/opensim/__pycache__/
+frontend/pdf-preview-output/
