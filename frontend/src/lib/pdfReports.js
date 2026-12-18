@@ -109,6 +109,20 @@ function _fixes(rows, ar, max = 4) {
   return out;
 }
 
+/** Desk changes as plan steps: one per weak reading, then the break tip. */
+function _fixSteps(rows, ar, max = 4) {
+  const seen = new Set(), out = [];
+  for (const r of rows) {
+    if (r.score >= 70 || !FIX[r.k]) continue;
+    const t = FIX[r.k][ar ? "ar" : "en"];
+    if (seen.has(t)) continue;
+    seen.add(t); out.push({ title: r.label, text: t, dose: ar ? "الآن" : "Now", tone: r.score < 55 ? "high" : undefined });
+    if (out.length >= max) break;
+  }
+  out.push({ title: ar ? "فواصل حركة" : "Movement breaks", text: BREAK_TIP[ar ? "ar" : "en"], dose: ar ? "كل 30 دقيقة" : "Every 30 min" });
+  return out;
+}
+
 // ── Small helpers ────────────────────────────────────────────────────
 const _ms = s => toDate(s?.created_at)?.getTime() || 0;
 const _dur = s => Number(s?.duration_s ?? s?.duration_sec ?? s?.duration ?? 0) || 0;
@@ -143,15 +157,6 @@ function _rolling(vals, w = 5) {
   return vals.map((_, i) => _avg(vals.slice(Math.max(0, i - w + 1), i + 1)));
 }
 const _mmss = sec => { const v = Math.max(0, Math.round(sec || 0)); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`; };
-
-/** The short note every personal report ends with. */
-function _closing(R) {
-  const ar = R.isAr;
-  R.note(ar
-    ? "أرقام الكاميرا الأمامية تقديرية وهدفها الوقاية، وليست قياساً طبياً. لقياس دقيق لزاوية الرقبة استخدم Side check داخل التطبيق. هذا التقرير ليس تشخيصاً؛ إذا كان لديك ألم أو تنميل أو ضعف فراجع أخصائي علاج طبيعي أو طبيباً."
-    : "Front-camera numbers are estimates for prevention, not a medical measurement. For an accurate neck angle, use Side check in the app. This report is not a diagnosis; if you have pain, numbness or weakness, see a physiotherapist or doctor.",
-  { title: ar ? "عن هذه الأرقام" : "About these numbers" });
-}
 
 // Weekly goal and exercise plan (Elite) — mirrors EliteGoals.jsx / ExercisePlan.jsx.
 function _exWeekKey(d = new Date()) {
@@ -364,11 +369,11 @@ const ZONE_TEXT = {
               ar: ["الفقرات القطنية · أسفل الظهر", "L1-S1", "ميل الجذع والانحناء للأمام ودوران الجذع."] },
 };
 /** Spine map plus the priority focus panel. Scores, not risk percentages: no study links these readings to a risk %. */
-function _spineSection(R, zones, groups) {
+function _spineSection(R, zones, groups, sub) {
   const ar = R.isAr, L = ar ? "ar" : "en";
   const measured = Object.entries(zones).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);
   const focus = measured[0];
-  R.h2(ar ? "خريطة مناطق العمود الفقري" : "Spinal zone map", ar ? "نتيجة كل منطقة من قراءات هذه الجلسة" : "Each region scored from this session's readings", { keep: 70 });
+  R.h2(ar ? "خريطة مناطق العمود الفقري" : "Spinal zone map", sub || (ar ? "نتيجة كل منطقة من قراءات هذه الجلسة" : "Each region scored from this session's readings"), { keep: 70 });
   R.spine(["cervical", "thoracic", "lumbar"].map(z => ({
     name: ZONE_TEXT[z][L][0], sub: zones[z] == null ? `${ZONE_TEXT[z][L][1]} · ${ar ? "لم تُقَس" : "Not measured"}` : ZONE_TEXT[z][L][1],
     score: zones[z], text: zones[z] == null ? (ar ? "لا تظهر هذه المنطقة للكاميرا في هذه الجلسة." : "Not visible to the camera in this session.") : ZONE_TEXT[z][L][2],
@@ -607,88 +612,83 @@ const MOVES = {
 
 export async function generateClinicalPDF({ session, profile, user, lang = "en", sessionIndex, allSessions = [], aiSummary = "" }) {
   if (!session) throw new Error(lang === "ar" ? "لا توجد بيانات جلسة لهذا التقرير." : "No session data available for this report.");
-  const R = await createReport({ lang, title: lang === "ar" ? "تقرير الوضعية للأخصائي" : "Posture report for a physiotherapist",
-    short: lang === "ar" ? "تقرير للأخصائي" : "Report for a physiotherapist" });
+  const R = await createReport({ lang, title: lang === "ar" ? "تقرير أخصائي العلاج الطبيعي" : "Physiotherapist Report",
+    short: lang === "ar" ? "تقرير للأخصائي" : "Physiotherapist Report" });
   const ar = R.isAr;
   const avg = Math.round(session.avg_score || 0);
   const when = session.created_at || new Date();
   const metrics = session.metrics || {};
-  const { rows, missing } = _readings(metrics, ar);
+  const { rows } = _readings(metrics, ar);
+  const groups = _resultGroups(metrics, ar);
   const zones = _zoneScores(metrics);
   const hist = _downsample(session.score_history || []);
   const dur = _dur(session);
+  const name = _nameOf(profile, user, ar);
+  const num = _sessionNumber(session, allSessions, sessionIndex);
 
-  R.heading(ar ? "ملخص جلسة واحدة لمشاركته مع أخصائي العلاج الطبيعي" : "A one-session summary to share with a physiotherapist");
-  R.kv([
-    [ar ? "الاسم" : "Name", _nameOf(profile, user, ar)],
-    [ar ? "تاريخ الميلاد" : "Date of birth", profile?.dob || null],
-    [ar ? "تاريخ الجلسة" : "Session date", `${fmtDateLong(when, ar)} ${fmtTime(when, ar)}`],
-    [ar ? "رقم الجلسة" : "Session number", String(_sessionNumber(session, allSessions, sessionIndex))],
-    [ar ? "المدة" : "Duration", fmtDur(dur, ar)],
-    [ar ? "إعداد المكتب" : "Desk setup", setupLabel(session.setup_type, ar)],
-    [ar ? "طريقة القياس" : "Method", ar ? "كاميرا أمامية، تقديرات للوقاية" : "Front camera, estimates for prevention"],
-  ]);
+  R.heading(ar ? `جلسة واحدة لمشاركتها مع أخصائي العلاج الطبيعي · تقدير من الكاميرا الأمامية · ${setupLabel(session.setup_type, ar)}`
+               : `One session to share with a physiotherapist · webcam landmark estimate · ${setupLabel(session.setup_type, ar)}`, {
+    meta: [
+      [ar ? "العميل" : "Client", name],
+      profile?.dob ? [ar ? "تاريخ الميلاد" : "Date of birth", profile.dob] : null,
+      [ar ? "الجلسة" : "Session", `#${num}`],
+      [ar ? "التاريخ · الوقت" : "Date · time", `${fmtDate(when, ar)} · ${fmtTime(when, ar)}`],
+      [ar ? "المدة" : "Duration", fmtDur(dur, ar)],
+    ],
+    id: `${ar ? "تقرير" : "Report"} PMZ-${num}-PT`,
+    footer: { center: `${name} · ${ar ? "جلسة" : "Session"} #${num}` },
+  });
 
-  R.h2(ar ? "الملخص" : "Summary");
+  R.h2(ar ? "الملخص" : "Summary", ar ? "الجلسة في لمحة" : "This session at a glance", { keep: 70 });
+  R.summary({ score: avg }, _findings(groups, ar));
+  const measured = groups.flatMap(g => g.rows).filter(r => r.score != null);
+  const flagged = measured.filter(r => r.score < 55).length;
   R.stats([
-    { value: avg, label: ar ? "النتيجة من 100" : "Score out of 100", color: scoreInk(avg), note: scoreWord(avg, ar), noteColor: scoreInk(avg) },
-    { value: `${Math.round(session.good_pct || 0)}%`, label: ar ? "وقت الجلوس الجيد" : "Time in good posture", color: C.ink },
-    { value: session.alerts_count || 0, label: ar ? "التنبيهات" : "Alerts", color: C.ink },
+    { value: `${Math.round(session.good_pct || 0)}%`, label: ar ? "وقت الجلوس الجيد" : "Time in good posture", color: scoreInk(session.good_pct) },
+    { value: session.alerts_count || 0, label: ar ? "التنبيهات" : "Posture alerts", color: C.ink },
+    { value: ar ? `${flagged}/${measured.length}` : `${flagged} of ${measured.length}`, label: ar ? "بأولوية عالية" : "Flagged high priority", color: flagged ? C.low : C.good },
+    { value: fmtDur(dur, ar), label: ar ? "المدة" : "Duration", color: C.ink },
   ]);
-  R.para(avg >= 70
-    ? (ar ? "بقيت الوضعية في النطاق الجيد معظم الجلسة." : "Posture stayed in the good range for most of the session.")
-    : avg >= 55
-      ? (ar ? "خرجت الوضعية عن النطاق الجيد في أجزاء من الجلسة، والقراءات أدناه تبيّن أين." : "Posture left the good range for parts of the session; the readings below show where.")
-      : (ar ? "كانت الوضعية خارج النطاق الجيد في معظم الجلسة، والقراءات أدناه تبيّن أين." : "Posture was outside the good range for much of the session; the readings below show where."));
+
+  R.h2(ar ? "النتائج" : "Results", ar ? "كل قراءة قيست · النتيجة من 0 إلى 100" : "Every reading measured · score 0-100", { keep: 60 });
+  if (measured.length) R.results(groups, { footnote: REF_NOTE[ar ? "ar" : "en"] });
+  else R.para(ar ? "لم تُقَس أي قراءة في هذه الجلسة." : "No reading was measured in this session.", { color: C.muted });
 
   if (hist.length > 1) {
-    R.h2(ar ? "النتيجة خلال الجلسة" : "Score during the session", null, { keep: 62 });
-    R.chart([{ values: hist, color: C.brand, width: 0.8 }], { xLabels: ["0:00", _mmss(dur / 2), _mmss(dur)] });
+    R.h2(ar ? "النتيجة خلال الجلسة" : "Score during the session", `0-${_mmss(dur)}`, { keep: 56 });
+    R.chart([{ values: hist, color: C.brand, width: 0.8 }], {
+      xLabels: ["0:00", _mmss(dur / 2), _mmss(dur)], marks: [],
+      band: { from: 70, label: ar ? "النطاق الجيد 70+" : "Good zone 70+" }, tag: { text: ar ? `نتيجة الجلسة ${avg}` : `Session score ${avg}`, at: avg },
+    });
   }
 
-  R.h2(ar ? "القراءات" : "Readings", ar ? "كل قراءة قيست في هذه الجلسة، الأضعف أولاً" : "Every reading measured in this session, weakest first");
-  if (rows.length) {
-    R.table(
-      [{ label: ar ? "القراءة" : "Reading", w: 3.2 }, { label: ar ? "القيمة" : "Value", w: 1.4, align: "end" },
-       { label: ar ? "النتيجة" : "Score", w: 1.2, align: "end" }, { label: ar ? "الحالة" : "Status", w: 1.6, align: "end" }],
-      rows.map(r => [r.label, r.reading, { text: r.score, bold: true, color: scoreInk(r.score) }, { text: scoreWord(r.score, ar), color: scoreInk(r.score) }]));
-  }
-  if (missing.length) R.para(`${ar ? "لم تُقَس في هذا الوضع للكاميرا: " : "Not measured at this camera framing: "}${missing.join(ar ? "، " : ", ")}`, { size: 9, color: C.muted });
-
-  R.h2(ar ? "حسب منطقة الجسم" : "By body region",
-    ar ? "نتيجة المنطقة هي متوسط قراءاتها، وليست مقياساً لخطر الإصابة." : "A region's score is the average of its readings, not a measure of injury risk.");
-  R.table(
-    [{ label: ar ? "المنطقة" : "Region", w: 3 }, { label: ar ? "النتيجة" : "Score", w: 1.2, align: "end" }, { label: ar ? "الحالة" : "Status", w: 1.8, align: "end" }],
-    Object.keys(ZONE_NAMES).map(k => [ZONE_NAMES[k][ar ? "ar" : "en"],
-      { text: zones[k] ?? "-", bold: true, color: scoreInk(zones[k]) }, { text: scoreWord(zones[k], ar), color: scoreInk(zones[k]) }]));
+  if (Object.values(zones).some(v => v != null)) _spineSection(R, zones, groups);
 
   const low = Object.keys(MOVES).filter(k => zones[k] != null && zones[k] < 70);
   if (low.length) {
     R.h2(ar ? "تمارين شائعة للمناطق الأضعف" : "Common movements for the weaker regions",
-      ar ? "يقرر الأخصائي ما يناسب المريض؛ هذه ليست خطة علاج." : "The physiotherapist decides what suits the patient; this is not a treatment plan.");
-    R.table(
-      [{ label: ar ? "التمرين" : "Movement", w: 2.4 }, { label: ar ? "العدد" : "Dose", w: 1.6 }, { label: ar ? "الطريقة" : "How", w: 4.6 }],
-      low.flatMap(k => MOVES[k].map(m => m[ar ? "ar" : "en"])));
+      ar ? "يقرر الأخصائي ما يناسب المريض؛ هذه ليست خطة علاج." : "The physiotherapist decides what suits the patient; this is not a treatment plan.", { keep: 30 });
+    R.plan(low.flatMap(k => MOVES[k].map(m => { const [t, dose, how] = m[ar ? "ar" : "en"]; return { title: t, text: how, dose, tone: zones[k] < 55 ? "high" : "medium" }; })));
   }
 
-  R.h2(ar ? "تعديلات مكان العمل" : "Workstation changes");
-  R.list(_fixes(rows, ar, 5), { numbered: true });
+  R.h2(ar ? "تعديلات مكان العمل" : "Workstation changes", ar ? "من إرشادات OSHA وCCOHS" : "From OSHA and CCOHS guidance", { keep: 24 });
+  R.plan(_fixSteps(rows, ar, 4));
 
-  R.h2(ar ? "متى تُعاد المتابعة" : "When to check again");
+  R.h2(ar ? "متى تُعاد المتابعة" : "When to check again", null, { keep: 28 });
   R.table(
     [{ label: ar ? "بعد" : "After", w: 1.3 }, { label: ar ? "الخطوة" : "Step", w: 6 }],
-    [[ar ? "أسبوعين" : "2 weeks", ar ? "عدة جلسات بعد التعديلات أعلاه، على نفس إعداد المكتب، ثم المقارنة." : "A few sessions after the changes above, on the same desk setup, then compare."],
-     [ar ? "6 أسابيع" : "6 weeks", ar ? "مراجعة الاتجاه، وقياس زاوية الرقبة بدقة باستخدام Side check." : "Look at the trend, and measure the neck angle accurately with Side check."],
-     [ar ? "12 أسبوعاً" : "12 weeks", ar ? "مراجعة أخصائي العلاج الطبيعي إذا بقي ألم أو تيبس." : "See a physiotherapist if any pain or stiffness remains."]]);
+    [[{ text: ar ? "أسبوعين" : "2 weeks", bold: true, color: C.ink }, ar ? "عدة جلسات بعد التعديلات أعلاه، على نفس إعداد المكتب، ثم المقارنة." : "A few sessions after the changes above, on the same desk setup, then compare."],
+     [{ text: ar ? "6 أسابيع" : "6 weeks", bold: true, color: C.ink }, ar ? "مراجعة الاتجاه، وقياس زاوية الرقبة بدقة باستخدام Side check." : "Look at the trend, and measure the neck angle accurately with Side check."],
+     [{ text: ar ? "12 أسبوعاً" : "12 weeks", bold: true, color: C.ink }, ar ? "مراجعة أخصائي العلاج الطبيعي إذا بقي ألم أو تيبس." : "See a physiotherapist if any pain or stiffness remains."]]);
 
   const coach = pdfSafeText(aiSummary || "", ar);
   if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician"); R.para(coach); }
 
-  R.h2(ar ? "للأخصائي" : "For the physiotherapist");
+  R.h2(ar ? "للأخصائي" : "For the physiotherapist", null, { keep: 50 });
   R.writeLines([ar ? "الاسم / العيادة" : "Name / clinic", ar ? "التوقيع" : "Signature", ar ? "التاريخ" : "Date"],
     { boxLabel: ar ? "ملاحظات" : "Notes" });
 
-  _closing(R);
+  _smallPrint(R);
   return R.finish(fileName("Physiotherapist Report"));
 }
 
@@ -702,39 +702,58 @@ export async function generateComparisonPDF({ session1, session2, sessions = [],
   // Older session first, so "change" always reads as later minus earlier.
   if (_ms(session1) > _ms(session2)) [session1, session2] = [session2, session1];
 
-  const R = await createReport({ lang, title: lang === "ar" ? "مقارنة جلستين" : "Session comparison" });
+  const R = await createReport({ lang, title: lang === "ar" ? "تقرير مقارنة الجلسات" : "Session Comparison Report", short: lang === "ar" ? "مقارنة الجلسات" : "Session Comparison" });
   const ar = R.isAr;
   const n1 = _sessionNumber(session1, all), n2 = _sessionNumber(session2, all);
   const a1 = Math.round(session1.avg_score || 0), a2 = Math.round(session2.avg_score || 0), delta = a2 - a1;
   const same = n1 === n2;
   const A = same ? (ar ? "الجلسة الأقدم" : "Earlier session") : (ar ? `الجلسة ${n1}` : `Session ${n1}`);
   const B = same ? (ar ? "الجلسة الأحدث" : "Later session") : (ar ? `الجلسة ${n2}` : `Session ${n2}`);
+  const name = _nameOf(profile, user, ar);
 
-  R.heading(_nameOf(profile, user, ar));
-  R.kv([[A, fmtDateLong(session1.created_at, ar)], [B, fmtDateLong(session2.created_at, ar)]]);
-
-  if ((session1.setup_type || session2.setup_type) && session1.setup_type !== session2.setup_type) {
-    R.note(ar
-      ? `الجلستان على إعدادين مختلفين للمكتب (${setupLabel(session1.setup_type, ar)} و${setupLabel(session2.setup_type, ar)})، لذلك قد يأتي الفرق من الإعداد وليس من الوضعية.`
-      : `These sessions used different desk setups (${setupLabel(session1.setup_type, ar)} and ${setupLabel(session2.setup_type, ar)}), so the difference may come from the setup rather than your posture.`,
-    { tone: "fair", title: ar ? "إعدادان مختلفان" : "Different setups" });
-  }
+  R.heading(ar ? "جلستان جنباً إلى جنب · تقدير من الكاميرا الأمامية" : "Two sessions side by side · webcam landmark estimate", {
+    meta: [
+      [ar ? "العميل" : "Client", name],
+      [A, fmtDate(session1.created_at, ar)],
+      [B, fmtDate(session2.created_at, ar)],
+      [ar ? "الفرق" : "Change", `${delta > 0 ? "+" : ""}${delta}`],
+    ],
+    footer: { center: `${name} · ${A} / ${B}` },
+  });
 
   const dc = delta > 0 ? C.good : delta < 0 ? C.low : C.ink;
+  const m1 = session1.metrics || {}, m2 = session2.metrics || {};
+  const keys = [...new Set([...Object.keys(m1), ...Object.keys(m2)])].filter(k => _isMetric({ ...m1, ...m2 }, k));
+  const both = [], one = [];
+  for (const k of keys) {
+    const s1 = _metricScore(m1, k), s2 = _metricScore(m2, k);
+    if (s1 != null && s2 != null) both.push({ k, s1: Math.round(s1), s2: Math.round(s2), d: Math.round(s2 - s1) });
+    else if (s1 != null || s2 != null) one.push(_label(k, ar));
+  }
+  both.sort((x, y) => x.d - y.d);
+
+  R.h2(ar ? "الملخص" : "Summary", ar ? "ما الذي تغيّر" : "What changed", { keep: 70 });
+  const findings = [];
+  const worst = both[0], best = both[both.length - 1];
+  if (best && best.d > 2) findings.push({ tone: "low", lead: ar ? `أكبر تحسن: ${_label(best.k, ar)}` : `Biggest gain: ${_label(best.k, ar).toLowerCase()}`, text: ar ? `من ${best.s1} إلى ${best.s2}.` : `from ${best.s1} to ${best.s2}.` });
+  if (worst && worst.d < -2) findings.push({ tone: worst.s2 < 55 ? "high" : "medium", lead: ar ? `أكبر تراجع: ${_label(worst.k, ar)}` : `Biggest drop: ${_label(worst.k, ar).toLowerCase()}`, text: ar ? `من ${worst.s1} إلى ${worst.s2}.` : `from ${worst.s1} to ${worst.s2}.` });
+  if ((session1.setup_type || session2.setup_type) && session1.setup_type !== session2.setup_type) {
+    findings.push({ tone: "medium", lead: ar ? "إعدادان مختلفان للمكتب" : "Different desk setups",
+      text: ar ? `(${setupLabel(session1.setup_type, ar)} و${setupLabel(session2.setup_type, ar)})، لذلك قد يأتي الفرق من الإعداد وليس من الوضعية.`
+               : `(${setupLabel(session1.setup_type, ar)} and ${setupLabel(session2.setup_type, ar)}), so part of the difference may come from the setup.` });
+  }
+  if (!findings.length) findings.push({ tone: "low", lead: ar ? "لا تغيير كبير" : "No large change", text: ar ? "القراءات متقاربة في الجلستين." : "the readings are close in both sessions." });
+  R.summary({ score: a2, label: ar ? `نتيجة ${B}` : `${B} score`,
+    delta: { text: ar ? `${delta > 0 ? "+" : ""}${delta} عن ${A} (${a1})` : `${delta > 0 ? "+" : ""}${delta} vs ${A.toLowerCase()} (${a1})`, color: dc } }, findings.slice(0, 3));
   R.stats([
     { value: a1, label: A, color: scoreInk(a1), note: scoreWord(a1, ar), noteColor: scoreInk(a1) },
     { value: a2, label: B, color: scoreInk(a2), note: scoreWord(a2, ar), noteColor: scoreInk(a2) },
     { value: `${delta > 0 ? "+" : ""}${delta}`, label: ar ? "الفرق" : "Change", color: dc },
   ]);
-  R.para(delta > 2
-    ? (ar ? `تحسنت النتيجة ${delta} نقطة بين الجلستين.` : `Your score rose by ${delta} points between the two sessions.`)
-    : delta < -2
-      ? (ar ? `انخفضت النتيجة ${-delta} نقطة. القراءات أدناه تبيّن أين.` : `Your score fell by ${-delta} points. The readings below show where.`)
-      : (ar ? "النتيجة شبه ثابتة بين الجلستين." : "Your score is about the same in both sessions."));
 
   const sign = v => (v == null ? "-" : `${v > 0 ? "+" : ""}${v}`);
   const col = v => (v == null || v === 0 ? C.body : v > 0 ? C.good : C.low);
-  R.h2(ar ? "الجلسة" : "The sessions");
+  R.h2(ar ? "الجلستان" : "The sessions", null, { keep: 40 });
   const gp1 = Math.round(session1.good_pct || 0), gp2 = Math.round(session2.good_pct || 0);
   const al1 = session1.alerts_count || 0, al2 = session2.alerts_count || 0;
   R.table(
@@ -745,15 +764,6 @@ export async function generateComparisonPDF({ session1, session2, sessions = [],
      [ar ? "المدة" : "Duration", fmtDur(_dur(session1), ar), fmtDur(_dur(session2), ar), ""],
      [ar ? "إعداد المكتب" : "Desk setup", setupLabel(session1.setup_type, ar), setupLabel(session2.setup_type, ar), ""]]);
 
-  const m1 = session1.metrics || {}, m2 = session2.metrics || {};
-  const keys = [...new Set([...Object.keys(m1), ...Object.keys(m2)])].filter(k => _isMetric({ ...m1, ...m2 }, k));
-  const both = [], one = [];
-  for (const k of keys) {
-    const s1 = _metricScore(m1, k), s2 = _metricScore(m2, k);
-    if (s1 != null && s2 != null) both.push({ k, s1: Math.round(s1), s2: Math.round(s2), d: Math.round(s2 - s1) });
-    else if (s1 != null || s2 != null) one.push(_label(k, ar));
-  }
-  both.sort((x, y) => x.d - y.d);
   R.h2(ar ? "القراءات" : "Readings", ar ? "القراءات التي قيست في الجلستين، الأكثر تراجعاً أولاً" : "Readings measured in both sessions, biggest drop first");
   if (both.length) {
     R.table(
@@ -774,8 +784,8 @@ export async function generateComparisonPDF({ session1, session2, sessions = [],
     }));
 
   const coach = pdfSafeText(aiSummary || "", ar);
-  if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note"); R.para(coach); }
-  _closing(R);
+  if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician"); R.para(coach); }
+  _smallPrint(R);
   return R.finish(fileName("Session Comparison"));
 }
 
@@ -805,7 +815,7 @@ function _teamRecs(total, below, top, ar) {
 }
 
 export async function generateTeamPDF({ users = [], company = "", dateRange = 30, profile, lang = "en", aiSummary = "" }) {
-  const R = await createReport({ lang, title: lang === "ar" ? "تقرير الوضعية للفريق" : "Team posture report" });
+  const R = await createReport({ lang, title: lang === "ar" ? "تقرير قوام الفريق" : "Team Posture Report", short: lang === "ar" ? "تقرير الفريق" : "Team Posture Report" });
   const ar = R.isAr;
   const active = users.filter(u => u.avg_score != null && (u.avg_score || 0) > 0);
   const total = active.length;
@@ -813,8 +823,19 @@ export async function generateTeamPDF({ users = [], company = "", dateRange = 30
   const bands = _bandCounts(active);
   const below = bands[3].list.length, top = bands[0].list.length;
 
-  R.heading(company || profile?.company || (ar ? "المؤسسة" : "Organisation"));
-  R.kv([[ar ? "الفترة" : "Period", ar ? `آخر ${dateRange} يوماً` : `Last ${dateRange} days`], [ar ? "تاريخ التقرير" : "Report date", fmtDateLong(new Date(), ar)]]);
+  const org = company || profile?.company || (ar ? "المؤسسة" : "Organisation");
+  R.heading(ar ? "تقرير المؤسسة · تقديرات الكاميرا الأمامية للوقاية" : "Organisation report · front-camera estimates for prevention", {
+    meta: [[ar ? "المؤسسة" : "Organisation", org], [ar ? "الفترة" : "Period", ar ? `آخر ${dateRange} يوماً` : `Last ${dateRange} days`],
+      [ar ? "الأعضاء" : "Members", String(total)], [ar ? "تاريخ التقرير" : "Report date", fmtDate(new Date(), ar)]],
+    footer: { center: org },
+  });
+  R.h2(ar ? "الملخص" : "Summary", ar ? "الفريق في لمحة" : "The team at a glance", { keep: 70 });
+  R.summary({ score: teamAvg, label: ar ? "متوسط الفريق" : "Team average" }, [
+    below ? { tone: "high", lead: ar ? `${below} من ${total} أقل من 55` : `${below} of ${total} members below 55`, text: ar ? "ابدأ بمراجعة مكاتبهم." : "start desk reviews with them." }
+          : { tone: "low", lead: ar ? "لا أحد أقل من 55" : "Nobody is below 55", text: ar ? "لا يحتاج أحد مراجعة عاجلة." : "no one needs an urgent review." },
+    { tone: "low", lead: ar ? `${bands[0].list.length + bands[1].list.length} عضواً عند 70 أو أعلى` : `${bands[0].list.length + bands[1].list.length} members at 70 or above`, text: ar ? "في النطاق الجيد." : "in the good range." },
+    { tone: "low", lead: ar ? "أرقام للوقاية" : "Numbers for prevention", text: ar ? "استخدمها لمراجعة المكاتب، لا لتقييم الأفراد." : "use them for desk reviews, not to judge individuals." },
+  ]);
   R.stats([
     { value: teamAvg ?? "-", label: ar ? "متوسط الفريق" : "Team average", color: scoreInk(teamAvg), note: teamAvg != null ? scoreWord(teamAvg, ar) : "", noteColor: scoreInk(teamAvg) },
     { value: total, label: ar ? "أعضاء لديهم جلسات" : "Members with sessions", color: C.ink },
@@ -838,10 +859,10 @@ export async function generateTeamPDF({ users = [], company = "", dateRange = 30
     R.para(ar ? "لا توجد جلسات مسجلة بعد." : "No sessions are recorded yet.", { color: C.muted });
   }
 
-  R.h2(ar ? "الخطوات التالية" : "Next steps");
+  R.h2(ar ? "الخطوات التالية" : "Next steps", null, { keep: 24 });
   R.list(_teamRecs(total, below, top, ar), { numbered: true });
   const coach = pdfSafeText(aiSummary || "", ar);
-  if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note"); R.para(coach); }
+  if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician"); R.para(coach); }
 
   R.note(ar
     ? "النتائج تقديرات من الكاميرا الأمامية هدفها الوقاية. استخدمها لتوجيه مراجعة المكاتب، لا للحكم على الأفراد أو تقييم أدائهم."
@@ -855,7 +876,7 @@ export async function generateTeamPDF({ users = [], company = "", dateRange = 30
 // ══════════════════════════════════════════════════════════════════════
 export async function generateLongitudinalPDF({ sessions = [], profile, user, lang = "en", aiSummary = "", reportKind = "longitudinal" }) {
   if (!sessions.length) throw new Error(lang === "ar" ? "لا توجد جلسات لهذا التقرير." : "No sessions available for this report.");
-  const R = await createReport({ lang, title: lang === "ar" ? "تقرير التقدم" : "Progress report" });
+  const R = await createReport({ lang, title: lang === "ar" ? "تقرير التقدم" : "Progress Report", short: lang === "ar" ? "تقرير التقدم" : "Progress Report" });
   const ar = R.isAr;
   const scored = sessions.filter(s => (s.avg_score || 0) > 0);
   const sorted = [...scored].sort((a, b) => _ms(a) - _ms(b));
@@ -869,9 +890,28 @@ export async function generateLongitudinalPDF({ sessions = [], profile, user, la
   const first = sorted[0], last = sorted[sorted.length - 1];
   const weeks = first ? Math.max(1, Math.ceil((Date.now() - _ms(first)) / (7 * 86400000))) : 1;
 
-  R.heading(_nameOf(profile, user, ar));
-  R.kv([[ar ? "عدد الجلسات" : "Sessions", String(sessions.length)],
-    [ar ? "الفترة" : "Period", first ? (ar ? `من ${fmtDate(first.created_at, ar)} إلى ${fmtDate(last.created_at, ar)}` : `${fmtDate(first.created_at, ar)} to ${fmtDate(last.created_at, ar)}`) : "-"]]);
+  const name = _nameOf(profile, user, ar);
+  R.heading(ar ? "كل الجلسات عبر الزمن · تقدير من الكاميرا الأمامية" : "All sessions over time · webcam landmark estimate", {
+    meta: [[ar ? "العميل" : "Client", name], [ar ? "الجلسات" : "Sessions", String(sessions.length)],
+      [ar ? "من" : "From", first ? fmtDate(first.created_at, ar) : "-"], [ar ? "إلى" : "To", last ? fmtDate(last.created_at, ar) : "-"]],
+    pill: _planName(profile?.tier, ar),
+    footer: { center: name },
+  });
+  const zsAll = sorted.filter(s => s.metrics).map(s => _zoneScores(s.metrics));
+  const zAvg = k => { const v = zsAll.map(z => z[k]).filter(x => x != null); return v.length ? Math.round(_avg(v)) : null; };
+  const zoneAvg = { cervical: zAvg("cervical"), thoracic: zAvg("thoracic"), lumbar: zAvg("lumbar") };
+  const weakZone = Object.entries(zoneAvg).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1])[0];
+  R.h2(ar ? "الملخص" : "Summary", ar ? "التقدم في لمحة" : "Your progress at a glance", { keep: 70 });
+  const pf = [];
+  if (change != null) pf.push(change > 2
+    ? { tone: "low", lead: ar ? `تحسن ${change} نقطة` : `Up ${change} points`, text: ar ? "آخر ثلث من جلساتك أعلى من أول ثلث." : "your last third of sessions averages higher than your first third." }
+    : change < -2
+      ? { tone: "high", lead: ar ? `تراجع ${-change} نقطة` : `Down ${-change} points`, text: ar ? "آخر ثلث من جلساتك أقل من أول ثلث." : "your last third of sessions averages lower than your first third." }
+      : { tone: "low", lead: ar ? "نتيجة ثابتة" : "A steady score", text: ar ? "متوسطك ثابت تقريباً من البداية." : "your average has stayed about the same since the start." });
+  if (weakZone) pf.push({ tone: priorityOfLocal(weakZone[1]), lead: ar ? `المنطقة الأضعف: ${ZONE_NAMES[weakZone[0]].ar}` : `Weakest region: ${ZONE_NAMES[weakZone[0]].en.toLowerCase()}`, text: ar ? `بمتوسط ${weakZone[1]}/100.` : `averaging ${weakZone[1]}/100.` });
+  pf.push({ tone: "low", lead: ar ? `${(sessions.length / weeks).toFixed(1)} جلسة في الأسبوع` : `${(sessions.length / weeks).toFixed(1)} sessions a week`, text: ar ? `على مدى ${weeks} أسبوعاً.` : `over ${weeks} week${weeks === 1 ? "" : "s"}.` });
+  R.summary({ score: avgAll, label: ar ? "المتوسط العام" : "Overall average",
+    delta: avg90 != null ? { text: ar ? `آخر 90 يوماً: ${avg90}` : `Last 90 days: ${avg90}`, color: C.muted } : null }, pf);
   R.stats([
     { value: avgAll ?? "-", label: ar ? "المتوسط العام" : "Overall average", color: scoreInk(avgAll), note: avgAll != null ? scoreWord(avgAll, ar) : "", noteColor: scoreInk(avgAll) },
     { value: avg90 ?? "-", label: ar ? "آخر 90 يوماً" : "Last 90 days", color: scoreInk(avg90) },
@@ -879,13 +919,6 @@ export async function generateLongitudinalPDF({ sessions = [], profile, user, la
       color: change == null ? C.ink : change > 2 ? C.good : change < -2 ? C.low : C.ink },
     { value: (sessions.length / weeks).toFixed(1), label: ar ? "جلسة في الأسبوع" : "Sessions a week", color: C.ink },
   ]);
-  if (change != null) {
-    R.para(change > 2
-      ? (ar ? `متوسط آخر ثلث من جلساتك أعلى بـ ${change} نقطة من أول ثلث.` : `Your last third of sessions averages ${change} points higher than your first third.`)
-      : change < -2
-        ? (ar ? `متوسط آخر ثلث من جلساتك أقل بـ ${-change} نقطة من أول ثلث.` : `Your last third of sessions averages ${-change} points lower than your first third.`)
-        : (ar ? "متوسط جلساتك ثابت تقريباً من البداية." : "Your average has stayed about the same since the start."));
-  }
 
   const aiText = pdfSafeText(aiSummary || "", ar);
   if (aiText) {
@@ -897,7 +930,7 @@ export async function generateLongitudinalPDF({ sessions = [], profile, user, la
     ar ? "كل نقطة جلسة، والخط الأزرق متوسط آخر 5 جلسات." : "Each dot is a session; the blue line is the average of the last 5.", { keep: 62 });
   if (scores.length > 1) {
     R.chart([{ values: scores, color: C.faint, width: 0.2, dots: true, dotR: 0.8 }, { values: _rolling(scores, 5), color: C.brand, width: 0.9 }],
-      { xLabels: [fmtDate(first.created_at, ar), fmtDate(last.created_at, ar)] });
+      { xLabels: [fmtDate(first.created_at, ar), fmtDate(last.created_at, ar)], marks: [], band: { from: 70, label: ar ? "النطاق الجيد 70+" : "Good zone 70+" } });
   } else {
     R.para(ar ? "جلسة واحدة فقط حتى الآن." : "Only one session so far.", { color: C.muted });
   }
@@ -930,25 +963,21 @@ export async function generateLongitudinalPDF({ sessions = [], profile, user, la
   }
 
   // Regions over all sessions
-  const zs = sorted.filter(s => s.metrics).map(s => _zoneScores(s.metrics));
-  const zAvg = k => { const v = zs.map(z => z[k]).filter(x => x != null); return v.length ? Math.round(_avg(v)) : null; };
-  R.h2(ar ? "حسب منطقة الجسم" : "By body region", ar ? "متوسط كل الجلسات التي قيست فيها المنطقة" : "Average over the sessions that measured each region");
-  R.table(
-    [{ label: ar ? "المنطقة" : "Region", w: 3 }, { label: ar ? "المتوسط" : "Average", w: 1.3, align: "end" }, { label: ar ? "الحالة" : "Status", w: 1.8, align: "end" }],
-    Object.keys(ZONE_NAMES).map(k => { const v = zAvg(k); return [ZONE_NAMES[k][ar ? "ar" : "en"], { text: v ?? "-", bold: true, color: scoreInk(v) }, { text: scoreWord(v, ar), color: scoreInk(v) }]; }));
+  if (Object.values(zoneAvg).some(v => v != null)) _spineSection(R, zoneAvg, [], ar ? "متوسط كل الجلسات التي قيست فيها المنطقة" : "Average over the sessions that measured each region");
 
   const isElite = tierAtLeast(_tierOf(profile?.tier), "elite");
   const goal = Number(profile?.goal_score) || null;
   if (isElite && goal) _goalSection(R, goal, sessions);
 
-  R.h2(ar ? "آخر الجلسات" : "Recent sessions");
+  R.h2(ar ? "آخر الجلسات" : "Recent sessions", ar ? "أحدث 15 جلسة" : "The latest 15", { keep: 40 });
   R.table(
     [{ label: ar ? "التاريخ" : "Date", w: 2 }, { label: ar ? "النتيجة" : "Score", w: 1.1, align: "end" }, { label: ar ? "الجلوس الجيد" : "Good posture", w: 1.5, align: "end" },
      { label: ar ? "المدة" : "Duration", w: 1.5, align: "end" }, { label: ar ? "الإعداد" : "Setup", w: 2.6, align: "end" }],
     [...sorted].reverse().slice(0, 15).map(s => { const sc = Math.round(s.avg_score); return [fmtDate(s.created_at, ar), { text: sc, bold: true, color: scoreInk(sc) },
       `${Math.round(s.good_pct || 0)}%`, fmtDur(_dur(s), ar), setupLabel(s.setup_type, ar)]; }));
 
-  _closing(R);
+  _progressSection(R, sessions);
+  _smallPrint(R);
   return R.finish(fileName(reportKind === "ai" ? "Progress Report with Coach Summary" : "Progress Report"));
 }
 
@@ -961,7 +990,7 @@ export async function generateAIPDF({ sessions = [], profile, aiSummary = "", la
 // QUARTERLY REPORT (organisation)
 // ══════════════════════════════════════════════════════════════════════
 export async function generateQuarterlyWellnessReport({ users = [], company = "", quarter = "", lang = "en", profile, org = null, aiExecutiveSummary = "" }) {
-  const R = await createReport({ lang, title: lang === "ar" ? "تقرير الوضعية الربع سنوي" : "Quarterly posture report" });
+  const R = await createReport({ lang, title: lang === "ar" ? "تقرير القوام الربع سنوي" : "Quarterly Posture Report", short: lang === "ar" ? "التقرير الربع سنوي" : "Quarterly Posture Report" });
   const ar = R.isAr;
   const active = users.filter(u => (u.avg_score || 0) > 0);
   const total = active.length;
@@ -982,8 +1011,18 @@ export async function generateQuarterlyWellnessReport({ users = [], company = ""
   const B2B_FLAT_EGP_MONTHLY = { b2b_starter: 2499, b2b_growth: 6999 };
   const cost = Math.round((B2B_FLAT_EGP_MONTHLY[profile?.tier] || B2B_FLAT_EGP_MONTHLY.b2b_starter) * 3);
 
-  R.heading(company || (ar ? "المؤسسة" : "Organisation"));
-  R.kv([[ar ? "الربع" : "Quarter", quarter || "-"], [ar ? "تاريخ التقرير" : "Report date", fmtDateLong(new Date(), ar)]]);
+  const orgName = company || (ar ? "المؤسسة" : "Organisation");
+  R.heading(ar ? "تقرير المؤسسة الربع سنوي · تقديرات الكاميرا الأمامية للوقاية" : "Quarterly organisation report · front-camera estimates for prevention", {
+    meta: [[ar ? "المؤسسة" : "Organisation", orgName], [ar ? "الربع" : "Quarter", quarter || "-"], [ar ? "الموظفون" : "Employees", String(total)], [ar ? "تاريخ التقرير" : "Report date", fmtDate(new Date(), ar)]],
+    footer: { center: `${orgName}${quarter ? ` · ${quarter}` : ""}` },
+  });
+  R.h2(ar ? "الملخص" : "Summary", ar ? "الربع في لمحة" : "The quarter at a glance", { keep: 70 });
+  R.summary({ score: teamAvg, label: ar ? "متوسط المؤسسة" : "Organisation average" }, [
+    below.length ? { tone: "high", lead: ar ? `${below.length} من ${total} أقل من 55` : `${below.length} of ${total} employees below 55`, text: ar ? "ابدأ بمراجعة مكاتبهم." : "start desk reviews with them." }
+                 : { tone: "low", lead: ar ? "لا أحد أقل من 55" : "Nobody is below 55", text: ar ? "لا يحتاج أحد مراجعة عاجلة." : "no one needs an urgent review." },
+    { tone: "low", lead: ar ? `${bands[0].list.length + bands[1].list.length} موظفاً عند 70 أو أعلى` : `${bands[0].list.length + bands[1].list.length} employees at 70 or above`, text: ar ? "في النطاق الجيد." : "in the good range." },
+    { tone: "low", lead: ar ? "أرقام للوقاية" : "Numbers for prevention", text: ar ? "استخدمها لمراجعة المكاتب، لا لتقييم الأفراد." : "use them for desk reviews, not to judge individuals." },
+  ]);
   R.stats([
     { value: total, label: ar ? "موظفون لديهم جلسات" : "Employees with sessions", color: C.ink },
     { value: teamAvg ?? "-", label: ar ? "المتوسط" : "Average", color: scoreInk(teamAvg), note: teamAvg != null ? scoreWord(teamAvg, ar) : "", noteColor: scoreInk(teamAvg) },
@@ -994,21 +1033,21 @@ export async function generateQuarterlyWellnessReport({ users = [], company = ""
   const coach = pdfSafeText(aiExecutiveSummary || "", ar);
   if (coach) { R.h2(ar ? "ملخص المدرب" : "Coach summary", ar ? "من Posmoz Coach، مساعد آلي" : "From Posmoz Coach, an AI assistant"); R.para(coach); }
 
-  R.h2(ar ? "التوزيع" : "Distribution");
+  R.h2(ar ? "التوزيع" : "Distribution", ar ? "عدد الموظفين في كل نطاق" : "How many employees fall in each range", { keep: 40 });
   R.bars(bands.map(b => ({ label: ar ? b.ar : b.en, frac: total ? b.list.length / total : 0, color: b.color, value: `${b.list.length}` })));
 
   const depts = {};
   active.forEach(u => { const d = u.department || (ar ? "غير محدد" : "Not set"); (depts[d] ||= []).push(u); });
   const deptList = Object.entries(depts).sort((a, b) => b[1].length - a[1].length).slice(0, 10);
   if (deptList.length > 1) {
-    R.h2(ar ? "حسب القسم" : "By department");
+    R.h2(ar ? "حسب القسم" : "By department", null, { keep: 30 });
     R.table(
       [{ label: ar ? "القسم" : "Department", w: 3.2 }, { label: ar ? "الموظفون" : "Employees", w: 1.3, align: "end" }, { label: ar ? "المتوسط" : "Average", w: 1.3, align: "end" }, { label: ar ? "أقل من 55" : "Below 55", w: 1.3, align: "end" }],
       deptList.map(([d, list]) => { const a = Math.round(_avg(list.map(u => u.avg_score))); const lo = list.filter(u => u.avg_score < 55).length;
         return [d, list.length, { text: a, bold: true, color: scoreInk(a) }, { text: lo, color: lo ? C.low : C.body }]; }));
   }
 
-  R.h2(ar ? "الموظفون الأقل من 55" : "Employees below 55");
+  R.h2(ar ? "الموظفون الأقل من 55" : "Employees below 55", null, { keep: 20 });
   if (!below.length) {
     R.para(ar ? "لا يوجد موظف متوسطه أقل من 55 في هذا الربع." : "No employee averaged below 55 this quarter.");
   } else if (org?.aggregate_only === false) {
@@ -1021,7 +1060,7 @@ export async function generateQuarterlyWellnessReport({ users = [], company = ""
       : `${below.length} employees, not named: this organisation uses aggregate reporting, so each person sees only their own score.`);
   }
 
-  R.h2(ar ? "التأثير المالي" : "Financial impact");
+  R.h2(ar ? "التأثير المالي" : "Financial impact", ar ? "من أرقام مؤسستكم فقط" : "From your organisation's own figures only", { keep: 30 });
   if (!roiReady) {
     R.note(ar
       ? "لا يحتوي هذا التقرير على توقع مالي. التوقع يحتاج أرقام مؤسستكم: متوسط الراتب الشهري، وأيام المرض الإضافية للموظف الأقل من 55، ونسبة خسارة الإنتاجية. بدونها يكون أي رقم افتراضاً منا لا من بياناتكم."
@@ -1043,7 +1082,7 @@ export async function generateQuarterlyWellnessReport({ users = [], company = ""
     { size: 9, color: C.muted });
   }
 
-  R.h2(ar ? "الخطوات التالية" : "Next steps");
+  R.h2(ar ? "الخطوات التالية" : "Next steps", null, { keep: 24 });
   R.list(_teamRecs(total, below.length, bands[0].list.length, ar), { numbered: true });
   R.note(ar
     ? "النتائج تقديرات من الكاميرا الأمامية هدفها الوقاية. استخدمها لتوجيه مراجعة المكاتب، لا للحكم على الأفراد."
@@ -1071,11 +1110,16 @@ const DNA_COPY = {
 };
 
 export async function generatePostureDNAReport({ sessions = [], profile, user, profession = "other", lang = "en" }) {
-  const R = await createReport({ lang, title: lang === "ar" ? "تقرير بصمة الوضعية" : "Posture DNA report" });
+  const R = await createReport({ lang, title: lang === "ar" ? "تقرير بصمة القوام" : "Posture DNA Report", short: lang === "ar" ? "بصمة القوام" : "Posture DNA Report" });
   const ar = R.isAr;
   const A = _dnaAnalyze(sessions);
-  R.heading(_nameOf(profile, user, ar));
-  R.kv([[ar ? "الفترة" : "Period", ar ? "آخر 90 يوماً" : "Last 90 days"], [ar ? "تاريخ التقرير" : "Report date", fmtDateLong(new Date(), ar)]]);
+  const name = _nameOf(profile, user, ar);
+  R.heading(ar ? "أنماط جلساتك في آخر 90 يوماً · تقدير من الكاميرا الأمامية" : "Patterns across your last 90 days · webcam landmark estimate", {
+    meta: [[ar ? "العميل" : "Client", name], [ar ? "الفترة" : "Period", ar ? "آخر 90 يوماً" : "Last 90 days"],
+      [ar ? "الجلسات" : "Sessions", String(A.sessionCount)], [ar ? "تاريخ التقرير" : "Report date", fmtDate(new Date(), ar)]],
+    pill: _planName(profile?.tier, ar),
+    footer: { center: name },
+  });
 
   if (A.sessionCount < 5 || A.daySpan < 7) {
     R.note(ar
@@ -1086,6 +1130,14 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
   }
 
   const narrative = await _dnaAINarrative(A, ar);
+  const pc = DNA_COPY[A.profileType][ar ? "ar" : "en"];
+  R.h2(ar ? "الملخص" : "Summary", ar ? "النمط في لمحة" : "The pattern at a glance", { keep: 70 });
+  const tc = A.topConcerns[0];
+  R.summary({ score: Math.round(A.overallAvg || 0), label: ar ? "المتوسط" : "Average" }, [
+    { tone: A.profileType === "structural" ? "medium" : "low", lead: pc[0], text: ar ? "انظر القسم 03." : "see section 03." },
+    tc ? { tone: priorityOfLocal(tc.avgScore), lead: ar ? `أكثر قراءة تكراراً كمشكلة: ${_label(tc.key, ar)}` : `Most frequent weak reading: ${_label(tc.key, ar).toLowerCase()}`, text: ar ? `بمتوسط ${Math.round(tc.avgScore)}/100.` : `averaging ${Math.round(tc.avgScore)}/100.` } : null,
+    { tone: "low", lead: ar ? `${A.sessionCount} جلسة على مدى ${A.daySpan} يوماً` : `${A.sessionCount} sessions over ${A.daySpan} days`, text: ar ? `${Math.round(A.totalMinutes)} دقيقة متابعة.` : `${Math.round(A.totalMinutes)} minutes tracked.` },
+  ].filter(Boolean));
   R.stats([
     { value: Math.round(A.overallAvg || 0), label: ar ? "المتوسط" : "Average", color: scoreInk(A.overallAvg), note: scoreWord(A.overallAvg, ar), noteColor: scoreInk(A.overallAvg) },
     { value: A.sessionCount, label: ar ? "الجلسات" : "Sessions", color: C.ink },
@@ -1100,8 +1152,7 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
      { label: ar ? "الجلسات القصيرة" : "Short sessions", w: 1.6, align: "end" }, { label: ar ? "الجلسات الطويلة" : "Long sessions", w: 1.6, align: "end" }],
     A.topConcerns.map(m => { const v = Math.round(m.avgScore); return [_label(m.key, ar), { text: v, bold: true, color: scoreInk(v) }, m.n, _round(m.shortAvg) ?? "-", _round(m.longAvg) ?? "-"]; }));
 
-  const pc = DNA_COPY[A.profileType][ar ? "ar" : "en"];
-  R.h2(ar ? "ما الذي يشير إليه النمط" : "What the pattern suggests");
+  R.h2(ar ? "ما الذي يشير إليه النمط" : "What the pattern suggests", null, { keep: 30 });
   R.note(pc[1], { title: pc[0] });
   R.para(ar ? "هذا تصنيف استكشافي من أنماط الجلسات، وليس تشخيصاً." : "This is an exploratory reading of session patterns, not a diagnosis.", { size: 9, color: C.muted });
 
@@ -1110,7 +1161,7 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
     R.para(narrative);
   }
 
-  R.h2(ar ? "الخطوات التالية" : "Next steps");
+  R.h2(ar ? "الخطوات التالية" : "Next steps", null, { keep: 24 });
   R.list(A.profileType === "behavioral"
     ? [ar ? "خذ استراحة دقيقتين أو ثلاث كل 25 إلى 30 دقيقة جلوس." : "Take a 2 to 3 minute break every 25 to 30 minutes of sitting.",
        ar ? "شغّل التذكيرات في الجلسات الطويلة تحديداً." : "Turn reminders on for longer sessions in particular.",
@@ -1122,7 +1173,7 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
       : [ar ? "أكمل الجلسات بضعة أسابيع أخرى لصورة أوضح." : "Keep logging sessions for a few more weeks for a clearer picture.",
          ar ? "راجع إعداد المكتب كخطوة أولى." : "Review the desk setup as a first step."], { numbered: true });
 
-  _closing(R);
+  _smallPrint(R);
   return R.finish(fileName("Posture DNA Report"));
 }
 
