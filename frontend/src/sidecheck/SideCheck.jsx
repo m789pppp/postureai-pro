@@ -5,6 +5,10 @@
  * drags them, with a magnifier and one-pixel nudges, the way points are placed in
  * Kinovea. The angle after the assessor's check is the measurement of record.
  * Photos and results stay on this device; the CSV goes to validation/analyze.mjs.
+ *
+ * For sitting photos the starting points are then moved by c7Refine.js, trained on
+ * physiotherapist-marked seated profile photos (MMD-MSD). Standing photos keep the plain
+ * guess: the training photos are all seated.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadVision, createTask, MP_SOURCES } from "../features/analysis/mediapipeLoader.js";
@@ -12,6 +16,7 @@ import { pipelineId } from "../features/analysis/pipelineInfo.js";
 import {
   cvaDeg, roundDeg, initialPoints, makeTrial, sideTrialsToCsv, nextTrialNo, photoName, tiltDeg, SIDE_CHECK_VERSION,
 } from "../features/analysis/sideCheck.js";
+import { loadRefineModel, refinePoints, toGray, REFINE_VERSION } from "../features/analysis/c7Refine.js";
 import { putPhoto, getPhoto, deletePhoto } from "./photoStore.js";
 
 const LS_KEY = "posmoz_sidecheck_trials_v1";
@@ -115,7 +120,7 @@ async function toWorkingImage(blob) {
  * Model starting points. Some devices cannot hand a canvas to the model (no WebGL), so
  * the pixels are passed as ImageData on a second try.
  */
-function detectPoints(lm, img) {
+function detectPoints(lm, img, refiner = null) {
   let res;
   try { res = lm.detect(img.canvas); }
   catch { res = lm.detect(img.canvas.getContext("2d").getImageData(0, 0, img.width, img.height)); }
@@ -126,7 +131,15 @@ function detectPoints(lm, img) {
     catch { mask = null; }                    // C7 keeps its geometric guess
     m.close?.();
   }
-  return initialPoints(res.landmarks?.[0], img.width, img.height, mask);
+  const lms = res.landmarks?.[0];
+  const guess = initialPoints(lms, img.width, img.height, mask);
+  if (!guess || !refiner) return guess;
+  try {
+    const rgba = img.canvas.getContext("2d").getImageData(0, 0, img.width, img.height).data;
+    const r = refinePoints(toGray(rgba, img.width, img.height), img.width, img.height, lms, guess, refiner);
+    if (r) return { ...guess, tragus: r.tragus, c7: r.c7, refined: true, plain: { tragus: guess.tragus, c7: guess.c7 } };
+  } catch { /* the plain guess stays */ }
+  return guess;
 }
 
 function download(name, blob) {
@@ -156,7 +169,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
   const [hide, setHide] = useState(false);
   const [armed, setArmed] = useState(null);
   const boxRef = useRef(null), canvasRef = useRef(null), videoRef = useRef(null), fileRef = useRef(null);
-  const drag = useRef(null), landmarker = useRef(null);
+  const drag = useRef(null), landmarker = useRef(null), refiner = useRef(null);
   const [boxW, setBoxW] = useState(360);
 
   useEffect(() => { localStorage.setItem(LS_KEY, JSON.stringify(trials)); }, [trials]);
@@ -171,7 +184,10 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
           { runningMode: "IMAGE", numPoses: 1, outputSegmentationMasks: true });
         if (dead) { made.task.close?.(); return; }
         landmarker.current = made.task;
-        setModel({ status: "ready", pipeline: `${pipelineId({ vision: { mode: "main", delegate: made.delegate } })}+${SIDE_CHECK_VERSION}` });
+        refiner.current = await loadRefineModel();
+        if (dead) return;
+        const ref = refiner.current ? `+${REFINE_VERSION}` : "";
+        setModel({ status: "ready", pipeline: `${pipelineId({ vision: { mode: "main", delegate: made.delegate } })}+${SIDE_CHECK_VERSION}${ref}` });
       } catch { if (!dead) setModel({ status: "error", pipeline: `manual-only+${SIDE_CHECK_VERSION}` }); }
     })();
     return () => { dead = true; landmarker.current?.close?.(); };
@@ -191,7 +207,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
       const img = await toWorkingImage(blob);
       let guess = null, modelFailed = !landmarker.current;
       if (landmarker.current) {
-        try { guess = detectPoints(landmarker.current, img); }
+        try { guess = detectPoints(landmarker.current, img, posture === "sitting" ? refiner.current : null); }
         catch { modelFailed = true; }          // e.g. no WebGL: the assessor places both points
       }
       const start = guess
@@ -203,7 +219,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
     } catch (e) {
       setNote(`${t.readErr} (${e?.message || e})`);
     } finally { setBusy(false); }
-  }, [t]);
+  }, [t, posture]);
 
   const ready = () => {
     if (!participantId.trim() || !rater.trim()) { setNote(t.needId); return false; }
@@ -359,7 +375,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
       participantId: participantId.trim(), rater: rater.trim(), posture,
       trial: nextTrialNo(trials, participantId.trim(), posture), capturedAt: new Date().toISOString(),
       image: photo, photoId: photo.photoId, rollDeg: photo.rollDeg, pipeline: model.pipeline || "",
-      auto: auto ? { tragus: auto.tragus, c7: auto.c7, ok: auto.ok, checks: auto.checks } : null, manual: pts,
+      auto: auto ? { tragus: auto.tragus, c7: auto.c7, ok: auto.ok, checks: auto.checks, refined: !!auto.refined } : null, manual: pts,
     });
     if (keepPhoto) { try { await putPhoto(photo.photoId, photo.blob); } catch { /* the measurement still saves */ } }
     setTrials(ts => [...ts, trial]);
