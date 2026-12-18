@@ -50,8 +50,8 @@ export const ZONE_NAMES = {
 // workstation guidance and CCOHS: top of the screen at or slightly below eye
 // level, about an arm's length away, elbows near 90 degrees.
 export const FIX = {
-  monitor_height:   { en: "Set the screen so its top edge is at or slightly below eye level.", ar: "اضبط الشاشة بحيث تكون حافتها العليا عند مستوى العين أو أسفله قليلاً." },
-  screen_distance:  { en: "Sit about an arm's length (50 to 70 cm) from the screen, and enlarge the text instead of leaning in.", ar: "اجلس على بعد ذراع تقريباً (50 إلى 70 سم) من الشاشة، وكبّر الخط بدلاً من الميل للأمام." },
+  monitor_height:   { en: "Set the screen so its top edge is at or slightly below eye level (OSHA).", ar: "اضبط الشاشة بحيث تكون حافتها العليا عند مستوى العين أو أسفله قليلاً (OSHA)." },
+  screen_distance:  { en: "Keep the screen 50 to 100 cm from your eyes (OSHA), and enlarge the text instead of leaning in.", ar: "أبقِ الشاشة على بعد 50 إلى 100 سم من عينيك (OSHA)، وكبّر الخط بدلاً من الميل للأمام." },
   neck_lean:        { en: "Bring the head back over the shoulders so the ears line up with them.", ar: "أرجع الرأس فوق الكتفين بحيث تكون الأذنان على خط الكتفين." },
   fhp_index:        { en: "Draw the chin back a little so the head sits over the shoulders, not in front of them.", ar: "أرجع الذقن قليلاً للخلف حتى يستقر الرأس فوق الكتفين لا أمامهما." },
   head_tilt:        { en: "Keep the head level and the screen straight in front of you.", ar: "أبقِ الرأس مستوياً والشاشة أمامك مباشرة." },
@@ -59,7 +59,7 @@ export const FIX = {
   yaw:              { en: "Turn the screen and the chair so you face the screen straight on.", ar: "وجّه الشاشة والكرسي بحيث تواجه الشاشة مباشرة." },
   shoulder_level:   { en: "Let both shoulders drop and relax, and check that the armrests are level.", ar: "أرخِ الكتفين للأسفل، وتأكد أن مسندي الذراعين على نفس الارتفاع." },
   rounded_shoulders:{ en: "Let the shoulder blades settle back and keep the elbows close to the body.", ar: "اترك لوحي الكتف يرجعان للخلف، وأبقِ المرفقين قريبين من الجسم." },
-  elbow_angle:      { en: "Set the chair or desk height so the elbows rest at about 90 to 110 degrees.", ar: "اضبط ارتفاع الكرسي أو المكتب بحيث تكون زاوية المرفق بين 90 و110 درجات تقريباً." },
+  elbow_angle:      { en: "Set the chair or desk height so the elbows stay close to the body, bent between 90 and 120 degrees (OSHA).", ar: "اضبط ارتفاع الكرسي أو المكتب بحيث يبقى المرفقان قرب الجسم بزاوية بين 90 و120 درجة (OSHA)." },
   spine_lean:       { en: "Sit back fully in the chair so the backrest supports the lower back.", ar: "اجلس للخلف تماماً في الكرسي ليسند ظهر الكرسي أسفل ظهرك." },
   trunk_lean:       { en: "Sit back fully in the chair so the backrest supports the lower back.", ar: "اجلس للخلف تماماً في الكرسي ليسند ظهر الكرسي أسفل ظهرك." },
   torso_flexion:    { en: "Sit back fully in the chair so the backrest supports the lower back.", ar: "اجلس للخلف تماماً في الكرسي ليسند ظهر الكرسي أسفل ظهرك." },

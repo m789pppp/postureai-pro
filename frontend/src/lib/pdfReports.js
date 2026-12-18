@@ -249,8 +249,8 @@ const GROUPS = [
   { id: "desk",    en: "Workstation",  ar: "مكان العمل",    keys: ["monitor_height", "screen_distance", "elbow_angle"] },
 ];
 const REF_NOTE = {
-  en: "References: ISO 11226 neutral zones for head and trunk; OSHA computer workstation guidance for the desk. ¹ Forward head is graded clinically by the craniovertebral angle from a side photo (Side check in the app); a distance in cm from the front camera has no validated cut-off, so it is graded by score.",
-  ar: "المراجع: مناطق الوضع المريح في ISO 11226 للرأس والجذع، وإرشادات OSHA لمكان العمل. ¹ يُقاس تقدم الرأس طبياً بزاوية CVA من صورة جانبية (Side check في التطبيق)؛ المسافة بالسنتيمتر من الكاميرا الأمامية ليس لها حد معتمد، لذلك تُقيَّم بالنتيجة فقط.",
+  en: "References: ISO 11226 acceptable zones for head and trunk; OSHA computer workstation eTool for the desk. The 0-100 scores and the priority bands (High below 55, Medium 55-69, Low 70+) are Posmoz's own scale, not clinical cut-offs. ¹ Forward head is graded clinically by the craniovertebral angle from a side photo (Side check in the app); a distance in cm from the front camera has no validated cut-off, so it is graded by score.",
+  ar: "المراجع: المناطق المقبولة في ISO 11226 للرأس والجذع، ودليل OSHA لمكان العمل بالكمبيوتر. النتائج من 0 إلى 100 ودرجات الأولوية (عالية تحت 55، متوسطة 55-69، منخفضة 70+) مقياس خاص بـ Posmoz وليست حدوداً طبية. ¹ يُقاس تقدم الرأس طبياً بزاوية CVA من صورة جانبية (Side check في التطبيق)؛ المسافة بالسنتيمتر من الكاميرا الأمامية ليس لها حد معتمد، لذلك تُقيَّم بالنتيجة فقط.",
 };
 
 function _num(v) { return v && typeof v === "object" && Number.isFinite(v.value) ? v.value : null; }
@@ -311,13 +311,13 @@ const priorityOfLocal = s => (s < 55 ? "high" : s < 70 ? "medium" : "low");
 
 const _CARD_TEXT = {
   fhp_index: (r, ar) => ar ? `الأذن أمام خط الكتف بمقدار ${r.measured}. تُقيَّم بالنتيجة لأن السنتيمتر من الكاميرا الأمامية ليس له حد معتمد.` : `The ear sits ${r.measured} ahead of the shoulder line. Graded by score, as a front-camera distance has no validated cut-off.`,
-  neck_lean: (r, ar) => r.score >= 70 ? (ar ? `${r.measured} داخل منطقة الوضع المريح في ISO 11226 لثني الرقبة (0-25°).` : `${r.measured} sits inside the ISO 11226 neutral zone for neck flexion (0-25°).`) : (ar ? `${r.measured} خارج منطقة الوضع المريح (0-25°). ارفع الشاشة أو قرّبها.` : `${r.measured} is outside the neutral zone (0-25°). Raise or bring the screen closer.`),
-  head_tilt: (r, ar) => r.score >= 70 ? (ar ? `ميل جانبي ${r.measured} داخل المدى المقبول (±10°).` : `A ${r.measured} side bend is inside the acceptable range (±10°).`) : (ar ? `ميل جانبي ${r.measured}. أبقِ الرأس مستوياً والشاشة أمامك.` : `A ${r.measured} side bend. Keep the head level and the screen straight ahead.`),
+  neck_lean: (r, ar) => r.score >= 70 ? (ar ? `${r.measured} داخل المنطقة المقبولة في ISO 11226 (0-25°).` : `${r.measured} sits inside the ISO 11226 acceptable zone (0-25°).`) : (ar ? `${r.measured} خارج المنطقة المقبولة في ISO 11226 (0-25°). ارفع الشاشة حتى تصبح حافتها العليا عند مستوى العين.` : `${r.measured} is outside the ISO 11226 acceptable zone (0-25°). Raise the screen so its top edge is at eye level.`),
+  head_tilt: (r, ar) => r.score >= 70 ? (ar ? `ميل جانبي ${r.measured} داخل المدى المقبول في ISO 11226 (±10°).` : `A ${r.measured} side bend is inside the ISO 11226 acceptable range (±10°).`) : (ar ? `ميل جانبي ${r.measured}. أبقِ الرأس مستوياً والشاشة أمامك.` : `A ${r.measured} side bend. Keep the head level and the screen straight ahead.`),
   head_yaw: (r, ar) => r.score >= 70 ? (ar ? "الرأس يواجه الشاشة مباشرة." : "The head faces the screen squarely.") : (ar ? "الرأس ملتفت عن الشاشة. وجّه الشاشة والكرسي أمامك." : "The head is turned away from the screen. Turn the screen and chair to face it."),
   shoulder_level: (r, ar) => r.score >= 70 ? (ar ? "فرق صغير بين الكتفين، مقبول. تابعه." : "A small left-right difference. Acceptable; keep an eye on it.") : (ar ? "كتف أعلى من الآخر. راجع مسندي الذراعين." : "One shoulder sits higher. Check that the armrests are level."),
   shoulder_elevation: (r, ar) => r.score >= 70 ? (ar ? "لا يوجد رفع للكتفين." : "No shrugging or raised shoulders detected.") : (ar ? "الكتفان مرفوعان. أرخهما للأسفل." : "The shoulders are raised. Let them drop and relax."),
   rounded_shoulders: (r, ar) => r.score >= 70 ? (ar ? "الكتفان في وضع جيد." : "The shoulders sit back well.") : (ar ? "الكتفان مائلان للأمام. اترك لوحي الكتف يرجعان للخلف." : "The shoulders roll forward. Let the shoulder blades settle back."),
-  spine_lean: (r, ar) => r.score >= 70 ? (ar ? "الجذع داخل المدى المريح (0-20°)." : "The trunk is inside the neutral zone (0-20°).") : (ar ? "الجذع مائل. اجلس للخلف في الكرسي." : "The trunk leans. Sit back fully in the chair."),
+  spine_lean: (r, ar) => r.score >= 70 ? (ar ? "الجذع داخل المنطقة المقبولة في ISO 11226 (0-20°)." : "The trunk is inside the ISO 11226 acceptable zone (0-20°).") : (ar ? "الجذع مائل. اجلس للخلف في الكرسي." : "The trunk leans. Sit back fully in the chair."),
   torso_flexion: (r, ar) => r.score >= 70 ? (ar ? "لا يوجد انحناء ملحوظ للأمام." : "No clear forward slouch.") : (ar ? "انحناء للأمام. اسند ظهرك على الكرسي." : "A forward slouch. Let the backrest support you."),
   trunk_rotation: (r, ar) => r.score >= 70 ? (ar ? "الجذع يواجه الشاشة." : "The trunk faces the screen.") : (ar ? "الجذع ملتف. وجّه الكرسي نحو الشاشة." : "The trunk is turned. Face the chair to the screen."),
 };
@@ -338,12 +338,19 @@ function _cardsFor(rows, ar) {
   });
 }
 
+// Exercise for forward head: 7 RCTs (627 people) showed a large gain in craniovertebral
+// angle (Sheikhhoseini et al. 2018, doi 10.1016/j.jmpt.2018.02.002). The doses and the
+// 30-minute break interval are Posmoz's starting points, not taken from one trial.
+const PLAN_NOTE = {
+  en: "Exercise improved the neck angle in people with forward head posture across 7 trials (Sheikhhoseini et al. 2018, doi 10.1016/j.jmpt.2018.02.002). The doses and the 30-minute break are Posmoz's suggested starting points, not a prescription; a physiotherapist can change them. Desk changes follow OSHA.",
+  ar: "أظهرت التمارين تحسناً في زاوية الرقبة عند من لديهم تقدم الرأس في 7 تجارب (Sheikhhoseini et al. 2018, doi 10.1016/j.jmpt.2018.02.002). الجرعات وفاصل الـ 30 دقيقة نقطة بداية يقترحها Posmoz وليست وصفة علاجية، ويمكن لأخصائي العلاج الطبيعي تغييرها. تعديلات المكتب من إرشادات OSHA.",
+};
 const DOSE = {
   chin:    { en: ["Chin tucks", "Glide the head straight back until the ears sit over the shoulders; hold 5 s.", "10 reps · 3x daily"], ar: ["سحب الذقن", "اسحب الرأس للخلف بشكل مستقيم حتى تصبح الأذنان فوق الكتفين، وثبّت 5 ثوانٍ.", "10 مرات · 3 مرات يومياً"] },
   chest:   { en: ["Doorway chest stretch", "Forearms on the door frame, step through until the chest feels a stretch.", "30 s · 3x"], ar: ["إطالة الصدر عند الباب", "الساعدان على إطار الباب، وتقدّم خطوة حتى تشعر بشد في الصدر.", "30 ثانية · 3 مرات"] },
   thor:    { en: ["Upper-back extension", "Hands behind the head, lean back gently over the top of the backrest.", "10 reps · 2x"], ar: ["مد أعلى الظهر", "اليدان خلف الرأس، ومِل للخلف برفق فوق حافة ظهر الكرسي.", "10 مرات · مرتان"] },
   pelvic:  { en: ["Pelvic tilt", "Lying on the back, flatten the lower back gently into the floor.", "10 reps · 3x"], ar: ["إمالة الحوض", "مستلقياً على ظهرك، اضغط أسفل الظهر برفق نحو الأرض.", "10 مرات · 3 مرات"] },
-  breaks:  { en: ["Movement breaks", "Stand, roll the shoulders back, and look 6 m away for 20 s.", "Every 30 min"], ar: ["فواصل حركة", "قف، وأرجع الكتفين للخلف، وانظر إلى شيء على بعد 6 أمتار لمدة 20 ثانية.", "كل 30 دقيقة"] },
+  breaks:  { en: ["Movement breaks", "Stand up and move for a minute or two, then look at something about 6 m away for 20 s.", "Every 30 min"], ar: ["فواصل حركة", "قف وتحرك دقيقة أو دقيقتين، ثم انظر إلى شيء على بعد 6 أمتار تقريباً لمدة 20 ثانية.", "كل 30 دقيقة"] },
   rescan:  { en: ["Check again with Posmoz", "Run a session in the same desk setup to see if the weak reading improves.", "Within 7 days"], ar: ["أعد القياس مع Posmoz", "شغّل جلسة بنفس إعداد المكتب لترى هل تحسنت القراءة الأضعف.", "خلال 7 أيام"] },
 };
 /** Action plan: desk fixes for weak readings first, then movements for the weakest region, then breaks. */
@@ -361,8 +368,8 @@ function _actionSteps(groups, zones, ar) {
 }
 
 const ZONE_TEXT = {
-  cervical: { en: ["Cervical spine · neck", "C1-C7", "Neck lean, forward head and head rotation. The readings that move most when the screen is too low or too far."],
-              ar: ["الفقرات العنقية · الرقبة", "C1-C7", "ميل الرقبة وتقدم الرأس ودوران الرأس. أكثر ما يتغير عندما تكون الشاشة منخفضة أو بعيدة."] },
+  cervical: { en: ["Cervical spine · neck", "C1-C7", "Neck lean, forward head and head rotation."],
+              ar: ["الفقرات العنقية · الرقبة", "C1-C7", "ميل الرقبة وتقدم الرأس ودوران الرأس."] },
   thoracic: { en: ["Thoracic spine · upper back", "T1-T12", "Shoulder level, raised and rounded shoulders."],
               ar: ["الفقرات الصدرية · أعلى الظهر", "T1-T12", "مستوى الكتفين، ورفعهما وتقوّسهما للأمام."] },
   lumbar:   { en: ["Lumbar spine · lower back", "L1-S1", "Trunk lean, forward slouch and trunk rotation."],
@@ -373,7 +380,7 @@ function _spineSection(R, zones, groups, sub) {
   const ar = R.isAr, L = ar ? "ar" : "en";
   const measured = Object.entries(zones).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);
   const focus = measured[0];
-  R.h2(ar ? "خريطة مناطق العمود الفقري" : "Spinal zone map", sub || (ar ? "نتيجة كل منطقة من قراءات هذه الجلسة" : "Each region scored from this session's readings"), { keep: 70 });
+  R.h2(ar ? "خريطة مناطق العمود الفقري" : "Spinal zone map", sub || (ar ? "تقدير Posmoz: متوسط قراءات كل منطقة في هذه الجلسة" : "Posmoz estimate: the average of each region's readings this session"), { keep: 70 });
   R.spine(["cervical", "thoracic", "lumbar"].map(z => ({
     name: ZONE_TEXT[z][L][0], sub: zones[z] == null ? `${ZONE_TEXT[z][L][1]} · ${ar ? "لم تُقَس" : "Not measured"}` : ZONE_TEXT[z][L][1],
     score: zones[z], text: zones[z] == null ? (ar ? "لا تظهر هذه المنطقة للكاميرا في هذه الجلسة." : "Not visible to the camera in this session.") : ZONE_TEXT[z][L][2],
@@ -382,9 +389,9 @@ function _spineSection(R, zones, groups, sub) {
   if (focus && focus[1] < 85) {
     const zr = groups.flatMap(g => g.rows).filter(r => r.score != null && ZONE_METRICS[focus[0]].includes(r.k)).sort((a, b) => a.score - b.score)[0];
     R.note(zr
-      ? (ar ? `ابدأ من هنا لأسرع تحسن في النتيجة العامة. ${zr.label} (${zr.measured}، ${zr.score}/100) هي القراءة الأضعف في هذه المنطقة.`
-            : `Start here for the fastest overall improvement. ${zr.label} (${zr.measured}, ${zr.score}/100) is the weakest reading in this region.`)
-      : (ar ? "ابدأ من هنا لأسرع تحسن في النتيجة العامة." : "Start here for the fastest overall improvement."),
+      ? (ar ? `أقل منطقة في النتيجة، لذلك فيها أكبر مساحة للتحسن. ${zr.label} (${zr.measured}، ${zr.score}/100) هي القراءة الأضعف فيها.`
+            : `The lowest-scoring region, so it has the most room to improve. ${zr.label} (${zr.measured}, ${zr.score}/100) is its weakest reading.`)
+      : (ar ? "أقل منطقة في النتيجة، لذلك فيها أكبر مساحة للتحسن." : "The lowest-scoring region, so it has the most room to improve."),
     { tone: "focus", label: ar ? "منطقة التركيز" : "Priority focus zone", title: `${ZONE_TEXT[focus[0]][L][0]} · ${focus[1]}/100` });
   }
 }
@@ -533,11 +540,11 @@ export async function generateSessionPDF({ session, profile, user, lang = "en", 
   if (v2?.zone_share) {
     const zs = v2.zone_share, tot = Math.max(1e-6, (zs.green || 0) + (zs.yellow || 0) + (zs.red || 0));
     const pct = k => Math.round((100 * (zs[k] || 0)) / tot);
-    R.label(ar ? "وضع الرأس خلال الجلسة · مناطق ISO 11226" : "Head position during the session · ISO 11226 zones");
+    R.label(ar ? "وضع الرأس خلال الجلسة · مناطق ISO 11226 (تقدير من الكاميرا الأمامية)" : "Head position during the session · ISO 11226 zones (front-camera estimate)");
     R.splitBar([
-      { frac: zs.green || 0, color: C.goodBar, label: `${ar ? "مريح" : "Neutral"} ${pct("green")}%` },
-      { frac: zs.yellow || 0, color: C.fairBar, label: `${ar ? "مقبول لفترة قصيرة" : "Fine for a while"} ${pct("yellow")}%` },
-      { frac: zs.red || 0, color: C.lowBar, label: `${ar ? "مُجهِد" : "Strained"} ${pct("red")}%` },
+      { frac: zs.green || 0, color: C.goodBar, label: `${ar ? "مقبول" : "Acceptable"} ${pct("green")}%` },
+      { frac: zs.yellow || 0, color: C.fairBar, label: `${ar ? "لوقت محدود" : "Limited time"} ${pct("yellow")}%` },
+      { frac: zs.red || 0, color: C.lowBar, label: `${ar ? "غير موصى به" : "Not recommended"} ${pct("red")}%` },
     ]);
   }
 
@@ -545,8 +552,9 @@ export async function generateSessionPDF({ session, profile, user, lang = "en", 
   if (Object.values(zones).some(v => v != null)) _spineSection(R, zones, groups);
 
   // 07 Action plan
-  R.h2(ar ? "خطة العمل" : "Your action plan", ar ? "تبدأ بمنطقة الأولوية" : "Targeted at the priority zone", { keep: 50 });
+  R.h2(ar ? "خطة العمل" : "Your action plan", ar ? "اقتراح من Posmoz يبدأ بمنطقة الأولوية" : "A Posmoz suggestion, starting with the priority zone", { keep: 50 });
   R.plan(_actionSteps(groups, zones, ar));
+  R.para(PLAN_NOTE[ar ? "ar" : "en"], { size: 8, color: C.muted });
 
   // 08 Workstation
   const desk = groups.find(g => g.id === "desk").rows;
@@ -667,14 +675,15 @@ export async function generateClinicalPDF({ session, profile, user, lang = "en",
   const low = Object.keys(MOVES).filter(k => zones[k] != null && zones[k] < 70);
   if (low.length) {
     R.h2(ar ? "تمارين شائعة للمناطق الأضعف" : "Common movements for the weaker regions",
-      ar ? "يقرر الأخصائي ما يناسب المريض؛ هذه ليست خطة علاج." : "The physiotherapist decides what suits the patient; this is not a treatment plan.", { keep: 30 });
+      ar ? "اقتراح Posmoz؛ يقرر الأخصائي ما يناسب المريض، وهذه ليست خطة علاج." : "A Posmoz suggestion; the physiotherapist decides what suits the patient. This is not a treatment plan.", { keep: 30 });
     R.plan(low.flatMap(k => MOVES[k].map(m => { const [t, dose, how] = m[ar ? "ar" : "en"]; return { title: t, text: how, dose, tone: zones[k] < 55 ? "high" : "medium" }; })));
   }
 
-  R.h2(ar ? "تعديلات مكان العمل" : "Workstation changes", ar ? "من إرشادات OSHA وCCOHS" : "From OSHA and CCOHS guidance", { keep: 24 });
+  R.h2(ar ? "تعديلات مكان العمل" : "Workstation changes", ar ? "الأرقام من إرشادات OSHA" : "Numbers from OSHA guidance", { keep: 24 });
   R.plan(_fixSteps(rows, ar, 4));
+  R.para(PLAN_NOTE[ar ? "ar" : "en"], { size: 8, color: C.muted });
 
-  R.h2(ar ? "متى تُعاد المتابعة" : "When to check again", null, { keep: 28 });
+  R.h2(ar ? "متى تُعاد المتابعة" : "When to check again", ar ? "اقتراح من Posmoz" : "A Posmoz suggestion", { keep: 28 });
   R.table(
     [{ label: ar ? "بعد" : "After", w: 1.3 }, { label: ar ? "الخطوة" : "Step", w: 6 }],
     [[{ text: ar ? "أسبوعين" : "2 weeks", bold: true, color: C.ink }, ar ? "عدة جلسات بعد التعديلات أعلاه، على نفس إعداد المكتب، ثم المقارنة." : "A few sessions after the changes above, on the same desk setup, then compare."],
@@ -1096,12 +1105,12 @@ export async function generateQuarterlyWellnessReport({ users = [], company = ""
 // ══════════════════════════════════════════════════════════════════════
 const DNA_COPY = {
   behavioral: {
-    en: ["Gets worse in longer sessions", "Your weakest readings drop as a session goes on. That usually points to tiredness and habit through the day, which reminders and short breaks help with."],
-    ar: ["تسوء في الجلسات الأطول", "قراءاتك الأضعف تنخفض كلما طالت الجلسة. هذا يشير عادة إلى التعب والعادة خلال اليوم، وتساعد فيه التذكيرات والاستراحات القصيرة."],
+    en: ["Gets worse in longer sessions", "Your weakest readings drop as a session goes on. Posmoz reads this as tiredness or habit (an estimate from your sessions, not a test), so reminders and short breaks are the first things to try."],
+    ar: ["تسوء في الجلسات الأطول", "قراءاتك الأضعف تنخفض كلما طالت الجلسة. يقدّر Posmoz أن السبب تعب أو عادة (تقدير من جلساتك وليس اختباراً)، لذلك التذكيرات والاستراحات القصيرة أول ما تجربه."],
   },
   structural: {
-    en: ["About the same in short and long sessions", "Your weakest readings stay similar whether you sit for 5 minutes or 50. That can come from the desk setup or from how your body sits, and is worth mentioning to a physiotherapist."],
-    ar: ["متقاربة في الجلسات القصيرة والطويلة", "قراءاتك الأضعف متقاربة سواء جلست 5 دقائق أو 50. قد يأتي ذلك من إعداد المكتب أو من طريقة جلوس جسمك، ويستحق أن تذكره لأخصائي العلاج الطبيعي."],
+    en: ["About the same in short and long sessions", "Your weakest readings stay similar whether you sit for 5 minutes or 50. Posmoz reads this as something fixed, such as the desk setup or how you sit (an estimate, not a test). It is worth mentioning to a physiotherapist."],
+    ar: ["متقاربة في الجلسات القصيرة والطويلة", "قراءاتك الأضعف متقاربة سواء جلست 5 دقائق أو 50. يقدّر Posmoz أن السبب شيء ثابت مثل إعداد المكتب أو طريقة جلوسك (تقدير وليس اختباراً). يستحق أن تذكره لأخصائي العلاج الطبيعي."],
   },
   mixed: {
     en: ["No clear pattern yet", "The data does not lean either way yet. More sessions over the coming weeks will make it clearer."],
@@ -1163,7 +1172,7 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
 
   R.h2(ar ? "الخطوات التالية" : "Next steps", null, { keep: 24 });
   R.list(A.profileType === "behavioral"
-    ? [ar ? "خذ استراحة دقيقتين أو ثلاث كل 25 إلى 30 دقيقة جلوس." : "Take a 2 to 3 minute break every 25 to 30 minutes of sitting.",
+    ? [ar ? "قف وتحرك دقيقة أو دقيقتين كل 30 دقيقة من الجلوس." : "Stand up and move for a minute or two every 30 minutes of sitting.",
        ar ? "شغّل التذكيرات في الجلسات الطويلة تحديداً." : "Turn reminders on for longer sessions in particular.",
        ar ? "جرّب إطالات قصيرة في منتصف يوم العمل." : "Try short stretches in the middle of the working day."]
     : A.profileType === "structural"
