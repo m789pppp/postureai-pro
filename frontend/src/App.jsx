@@ -2193,6 +2193,11 @@ export default function App(){
   const[previewFrame,setPreviewFrame]=useState(null);
   // One read of the entry state for both the overlay on the video and the panel beside it.
   const entry=useEntryState(previewFrame,setupType);
+  // After a pause the person may have moved, slumped or shifted the laptop, so
+  // the session runs the same framing checks again and relearns the head-pitch
+  // neutral before it scores another frame (see finishResume below).
+  const[recheck,setRecheck]=useState(false);
+  const recheckRef=useRef(false); recheckRef.current=recheck;
   // Head pitch while every framing check is green: the person's own neutral for this
   // session, so looking UP is read by the face model against how they actually sat.
   const entryReadyRef=useRef(false); entryReadyRef.current=entry.ready;
@@ -2690,7 +2695,7 @@ export default function App(){
     if(!seen) setShowSetupGuide(true);
   },[previewPhase]);
   useEffect(()=>{
-    if(previewPhase!=="preview"){ setPreviewFrame(null); return; }
+    if(previewPhase!=="preview" && !recheck){ setPreviewFrame(null); return; }
     entryPitchRef.current=[];
     let stop=false, busy=false, wasLow=false;
     const dists=[];
@@ -2728,7 +2733,7 @@ export default function App(){
     tick();
     return ()=>{ stop=true; clearInterval(iv); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[previewPhase]);
+  },[previewPhase,recheck]);
   const closeSetupGuide=()=>{ setShowSetupGuide(false); try{ localStorage.setItem(SETUP_GUIDE_KEY,"1"); }catch{ /* not stored: shown again next time */ } };
   const setupGuideEl = showSetupGuide && (
     <SetupGuide isAr={isAr} cs={cs} onDone={closeSetupGuide} onClose={closeSetupGuide}/>
@@ -3178,7 +3183,8 @@ export default function App(){
   const calibState = useMemo(() => deriveCalibrationState({
     wizardStep: calibStep.step, wizardError: calibStep.error, calib: effCalib, setupChanged: !!setupChanged, nowMs: Date.now(),
   }), [calibStep, effCalib, setupChanged]);
-  const resumeRef = useRef(null);                       // latest resumeSession
+  const resumeRef = useRef(null);
+  const finishResumeRef = useRef(null);                       // latest resumeSession
   const [quickCalib, setQuickCalib] = useState(null);   // { reasons } when it is the 5-second re-check
   function openCalibration(quick=null){
     if(camActive){ if(!isPaused) pauseSession(); resumeAfterCalibRef.current=true; }
@@ -4961,6 +4967,7 @@ export default function App(){
       // re-open a camera that is already open.
       setIsPaused(false);
       pausedAtRef.current = null;
+      setRecheck(false);
       camSuspendedRef.current = false; resumingCamRef.current = false;
       setCamSuspended(false); setResumingCam(false);
       noBodyStreakRef.current = null; personAbsentShownRef.current = false; setPersonAbsent(false);
@@ -5210,6 +5217,7 @@ export default function App(){
       sessRef.current += (Date.now() - pausedAtRef.current);
     }
     pausedAtRef.current=null;
+    setRecheck(false);
     setPreviewPhase(null);
     // NOTE: the "Saving…" flag is cleared where the write actually settles
     // (the saveSession .then/.catch below), not on a timer. This 1500ms
@@ -5752,6 +5760,8 @@ export default function App(){
   },[page,isPaused]);
 
   resumeRef.current = resumeSession;
+  // Continue by itself once every check has held green for a moment.
+  useEffect(()=>{ if(recheck && entry.steady) finishResumeRef.current?.(); },[recheck,entry.steady]);
   async function resumeSession(){
     // Reentrancy guard: isPaused is React state, so a genuine double-click
     // can fire this twice with both invocations still reading the same
@@ -5789,6 +5799,33 @@ export default function App(){
         return;
       }
     }
+    // Before scoring again, check the picture and relearn the neutral: the
+    // person may have moved during the pause. The video plays so the checks
+    // can read it; the timer and the analysis loop stay stopped until
+    // finishResume(), and the time spent here counts as paused.
+    try{ vidRef.current?.play?.().catch(()=>{}); }catch{}
+    setRecheck(true);
+  }
+
+  finishResumeRef.current = finishResume;
+  function finishResume(){
+    if(!recheckRef.current || !camActive || !pausedAtRef.current) return;
+    recheckRef.current = false;
+    setRecheck(false);
+    // A fresh neutral from the seconds the checks were green, or the one from
+    // the start of the session when the face was not read during the check.
+    {
+      const a=[...entryPitchRef.current].sort((x,y)=>x-y);
+      const n=a.length>=6?a[Math.floor(a.length/2)]:null;
+      if(n!=null) entryNeutralRef.current=n;
+      enhancerRef.current?.resetSession?.();
+      enhancerRef.current?.seedNeutral?.(entryNeutralRef.current);
+    }
+    // Smoothed values from before the pause would blend the old posture into
+    // the first seconds after it.
+    lmSmootherRef.current?.reset();
+    frameBufferRef.current?.clear();
+    distSmootherRef.current?.reset();
     // Shift the session's start timestamp forward by however long the
     // pause lasted, so sessionTime keeps counting from where it left off
     // instead of jumping ahead by the paused duration.
@@ -8604,8 +8641,31 @@ async function downloadPDF(sessionOverride, isClinical=false){
           )}
 
 
-          {previewPhase==="preview" && (
+          {(previewPhase==="preview" || (recheck && camActive)) && (
             <SessionEntryOverlay frame={previewFrame} entry={entry} isAr={isAr} fit={isFs?"contain":"cover"}/>
+          )}
+
+          {/* After a pause: the same checks as the start, then the session goes
+              on by itself. "Continue now" is there for a picture the checks
+              cannot read (a dim room, a chair the model does not like). */}
+          {recheck && camActive && (
+            <div style={{position:"absolute",left:12,right:12,bottom:12,zIndex:6,display:"flex",alignItems:"center",
+              gap:12,flexWrap:"wrap",justifyContent:"space-between",padding:"10px 14px",borderRadius:14,
+              background:"rgba(15,23,42,.82)",backdropFilter:"blur(6px)",direction:isAr?"rtl":"ltr"}}>
+              <div style={{minWidth:0}}>
+                <div style={{fontSize:13.5,fontWeight:800,color:"#fff"}}>
+                  {isAr?"نراجع قعدتك قبل ما نكمّل":"Checking your position before we continue"}
+                </div>
+                <div style={{fontSize:12,color:"rgba(226,232,240,.8)",marginTop:2}}>
+                  {isAr?"اقعد زي أول الجلسة. الجلسة هتكمّل لوحدها لما كل حاجة تبقى خضرا."
+                       :"Sit as you did at the start. The session carries on by itself once every check is green."}
+                </div>
+              </div>
+              <LiveBtn size="md" variant="ghost" cs={{muted:"#fff",border:"rgba(255,255,255,.3)"}}
+                onClick={()=>finishResumeRef.current?.()}>
+                {isAr?"كمّل دلوقتي":"Continue now"}
+              </LiveBtn>
+            </div>
           )}
 
           {leaveAsk && camActive && (
@@ -8638,7 +8698,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               action) takes priority while it's showing; this overlay
               reappears as soon as backendDown clears, since isPaused is
               untouched either way. */}
-          {camActive && isPaused && !backendDown && mpStatus!=="fallback" && (
+          {camActive && isPaused && !recheck && !backendDown && mpStatus!=="fallback" && (
             <CameraOverlay align="center">
               <div style={{width:52,height:52,borderRadius:"50%",background:"rgba(255,255,255,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}>
                 <Icon name={resumingCam?"camera":"pause"} size={22} color="#fff"/>
