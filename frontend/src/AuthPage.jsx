@@ -32,7 +32,7 @@ function getErr(err, isAr) {
     "user-not-found":        {en:"Incorrect email or password",ar:"البريد أو كلمة المرور غير صحيحة"},
     "email-already-in-use":  {en:"An account with this email already exists",ar:"البريد مسجّل بالفعل"},
     "weak-password":         {en:"Password must be at least 6 characters",ar:"كلمة المرور 6 أحرف على الأقل"},
-    "too-many-requests":     {en:"Too many attempts. Try again in a few minutes.",ar:"محاولات كثيرة. انتظر دقائق."},
+    "too-many-requests":     {en:"Too many attempts. Try again in a few minutes.",ar:"محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى."},
     "network-request-failed":{en:"Connection error. Check your internet.",ar:"خطأ في الاتصال. تحقق من الإنترنت."},
     "invalid-email":         {en:"Please enter a valid email address",ar:"أدخل بريداً إلكترونياً صحيحاً"},
     "popup-closed-by-user":  {en:"Sign-in was cancelled",ar:"تم إلغاء تسجيل الدخول"},
@@ -388,7 +388,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
 
   // ── Social auth ─────────────────────────────────────────────────────
   const withSocial = async (key, fn) => {
-    if (!rateOk()) { setErr(isAr?"انتظر دقيقة":"Too many attempts — wait"); return; }
+    if (!rateOk()) { setErr(isAr?"محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى":"Too many attempts. Wait a minute and try again."); return; }
     setErr(""); setSocial(key);
     try {
       const r = await fn();
@@ -420,7 +420,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
         &&companyValid&&inviteValid&&teamSizeValid;
       if (!valid) { doShake(); return; }
     }
-    if (!rateOk()) { setErr(isAr?"انتظر دقيقة":"Too many attempts"); return; }
+    if (!rateOk()) { setErr(isAr?"محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى":"Too many attempts. Wait a minute and try again."); return; }
     setErr(""); setLoading(true);
     try {
       if (view==="login") {
@@ -515,7 +515,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     e.preventDefault();
     setTouched({email:true});
     if (!emailValid) { doShake(); return; }
-    if (!rateOk()) { setErr(isAr?"انتظر دقيقة":"Too many attempts"); return; }
+    if (!rateOk()) { setErr(isAr?"محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى":"Too many attempts. Wait a minute and try again."); return; }
     setErr(""); setLoading(true);
     try {
       await resetPassword(email.trim());
@@ -587,7 +587,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
           background:t.pillBg,border:`1px solid ${t.pillBd}`,
           borderRadius:8,padding:"5px 11px",fontSize:12,fontWeight:500,
           color:t.textSub,cursor:"pointer",fontFamily:"inherit",backdropFilter:"blur(8px)",
-        }}>{isAr?"🇬🇧 English":"🇪🇬 عربي"}</button>
+        }}>{isAr?"English":"عربي"}</button>
         <button onClick={()=>setDarkMode(!dark)} style={{
           background:t.pillBg,border:`1px solid ${t.pillBd}`,
           borderRadius:8,padding:"5px 10px",fontSize:14,cursor:"pointer",backdropFilter:"blur(8px)",
@@ -690,7 +690,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
             {/* Title */}
             <div style={{textAlign:"center",marginBottom:view==="signup"?10:18}}>
               <h1 style={{fontSize:20,fontWeight:800,color:t.text,letterSpacing:"-.02em",margin:"0 0 8px"}}>
-                {view==="signup"?(isAr?"ابدأ مجاناً":"Start for free"):(isAr?"أهلاً بعودتك":"Welcome back")}
+                {view==="signup"?(isAr?"ابدأ تجربتك المجانية":"Start your free trial"):(isAr?"أهلاً بعودتك":"Welcome back")}
               </h1>
               {view==="signup"
                 ? <div style={{display:"inline-flex",alignItems:"center",gap:6,
