@@ -52,6 +52,7 @@ import { geminiAnalysis as _aiAnalysis } from "./gemini.js";
 import { getLocalAIStatus, onLocalAIStatus } from "./localAI.js";
 import { useToasts, useOnline } from "./hooks/index.js";
 import { Toasts, EmptyState, Btn, BarChart, OfflineBanner, ModalPortal } from "./ui/index.jsx";
+import { BackButton } from "./ui/BackButton.jsx";
 import { LT, Icon, Btn as LiveBtn, SectionCard, StatTile, LiveHeader, ScoreGauge, AICoachCard, CameraOverlay, StartingRing, CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha, Switch, SettingsRow, SettingsDivider } from "./LiveUI.jsx";
 import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions, estimateDistanceCm } from "./features/analysis/postureEngine.js";
 import { createEscalation, loudText } from "./lib/alertEscalation.js";
@@ -2103,8 +2104,10 @@ export default function App(){
     try { window.scrollTo(0, 0); } catch {}
   };
   // Listen for browser back/forward
+  const panelBackRef = useRef(null); // closes the panel on top; see "one way back" below
   useEffect(() => {
     const onPop = () => {
+      if (panelBackRef.current?.()) return;
       const newPage = hashToPage(window.location.hash);
       // Physical/mobile back button used to just swap the page underneath an
       // active camera session: stream kept running, camera indicator light
@@ -2945,26 +2948,6 @@ export default function App(){
   const[showAdmin,setShowAdmin]=useState(false);
   const[showMRR,setShowMRR]=useState(false);
   const[showHelp,setShowHelp]=useState(false);
-  // Escape closes the panel on top, like a dialog anywhere else. Help, Progress
-  // and the other full-screen panels only had a close button.
-  useEffect(()=>{
-    const onKey=e=>{
-      if(e.key!=="Escape"||e.defaultPrevented) return;
-      const open=[
-        [showHelp,setShowHelp],[showGamification,setShowGamification],[showAIInsights,setShowAIInsights],
-        [showSymptomCorrelation,setShowSymptomCorrelation],[showPredictiveAI,setShowPredictiveAI],
-        [showAIReports,setShowAIReports],[showSessionComparison,setShowSessionComparison],
-        [showTrendChart,setShowTrendChart],[showNotificationsHub,setShowNotificationsHub],
-        [showOnboardingAnalytics,setShowOnboardingAnalytics],[showUpgrade,setShowUpgrade],
-        [showBilling,setShowBilling],[showCoach,setShowCoach],[showDashboard,setShowDashboard],
-      ].find(([on])=>on);
-      if(open){ open[1](false); e.preventDefault(); }
-    };
-    window.addEventListener("keydown",onKey);
-    return()=>window.removeEventListener("keydown",onKey);
-  },[showHelp,showGamification,showAIInsights,showSymptomCorrelation,showPredictiveAI,showAIReports,
-     showSessionComparison,showTrendChart,showNotificationsHub,showOnboardingAnalytics,showUpgrade,
-     showBilling,showCoach,showDashboard]);
   const[showChangelog,setShowChangelog]=useState(false);
   const { company } = useCompany(profile);
   // ── SW update banner ───────────────────────────────────────────
@@ -6160,6 +6143,61 @@ async function downloadPDF(sessionOverride, isClinical=false){
   // Shared props
   const shared={cs,t,darkMode,setDarkMode,lang,setLang,addToast};
 
+  // ── Full-screen panels: one way back ─────────────────────────────
+  // Every panel opened over the dashboard gets the same Back button in the
+  // same corner (BackButton), and the phone's back gesture, the browser's
+  // Back and Escape close the panel on top instead of leaving the page. Each
+  // panel pushes one history entry when it opens; closing it from its own
+  // button takes that entry back off, so Back never needs two presses.
+  const PANELS=[["showAIInsights",showAIInsights,setShowAIInsights],["showAIReports",showAIReports,setShowAIReports],["showAPIMarketplace",showAPIMarketplace,setShowAPIMarketplace],["showAccountActivity",showAccountActivity,setShowAccountActivity],["showAuditSystem",showAuditSystem,setShowAuditSystem],["showBilling",showBilling,setShowBilling],["showBillingDashboard",showBillingDashboard,setShowBillingDashboard],["showCalibWizard",showCalibWizard,setShowCalibWizard],["showCertModal",showCertModal,setShowCertModal],["showChangePw",showChangePw,setShowChangePw],["showChurnPrediction",showChurnPrediction,setShowChurnPrediction],["showClinical",showClinical,setShowClinical],["showCoach",showCoach,setShowCoach],["showCustomAlertRules",showCustomAlertRules,setShowCustomAlertRules],["showCustomerSuccess",showCustomerSuccess,setShowCustomerSuccess],["showDashboard",showDashboard,setShowDashboard],["showDevPortal",showDevPortal,setShowDevPortal],["showEnterpriseRBAC",showEnterpriseRBAC,setShowEnterpriseRBAC],["showGamification",showGamification,setShowGamification],["showGrowthHub",showGrowthHub,setShowGrowthHub],["showHelp",showHelp,setShowHelp],["showInsuranceModal",showInsuranceModal,setShowInsuranceModal],["showIntegrationsHub",showIntegrationsHub,setShowIntegrationsHub],["showMFASetup",showMFASetup,setShowMFASetup],["showMultiTenant",showMultiTenant,setShowMultiTenant],["showNotificationsHub",showNotificationsHub,setShowNotificationsHub],["showOnboardingAnalytics",showOnboardingAnalytics,setShowOnboardingAnalytics],["showPredictiveAI",showPredictiveAI,setShowPredictiveAI],["showQATest",showQATest,setShowQATest],["showQuarterlyReport",showQuarterlyReport,setShowQuarterlyReport],["showReferralProgram",showReferralProgram,setShowReferralProgram],["showSchoolsModal",showSchoolsModal,setShowSchoolsModal],["showSecurityCenter",showSecurityCenter,setShowSecurityCenter],["showSessionComparison",showSessionComparison,setShowSessionComparison],["showSymptomCorrelation",showSymptomCorrelation,setShowSymptomCorrelation],["showTrendChart",showTrendChart,setShowTrendChart],["showUpgrade",showUpgrade,setShowUpgrade],["showWhiteLabel",showWhiteLabel,setShowWhiteLabel],["showWorkforceAnalytics",showWorkforceAnalytics,setShowWorkforceAnalytics]];
+  const openPanelNames=PANELS.filter(p=>p[1]).map(p=>p[0]);
+  const panelOrderRef=useRef([]);
+  {
+    const now=new Set(openPanelNames);
+    const kept=panelOrderRef.current.filter(n=>now.has(n));
+    openPanelNames.forEach(n=>{ if(!kept.includes(n)) kept.push(n); });
+    panelOrderRef.current=kept;
+  }
+  const topPanel=panelOrderRef.current[panelOrderRef.current.length-1]||null;
+  const panelSetterRef=useRef({});
+  panelSetterRef.current=Object.fromEntries(PANELS.map(p=>[p[0],p[2]]));
+  const closeTopPanel=()=>{
+    const top=panelOrderRef.current[panelOrderRef.current.length-1];
+    if(!top) return false;
+    panelSetterRef.current[top]?.(false);
+    return true;
+  };
+  const panelPopRef=useRef(false);      // a panel is closing because of Back
+  const ignorePopRef=useRef(false);     // our own history.back() after a button close
+  const prevPanelCountRef=useRef(0);
+  panelBackRef.current=()=>{
+    if(ignorePopRef.current){ ignorePopRef.current=false; return true; }
+    if(!panelOrderRef.current.length) return false;
+    panelPopRef.current=true;
+    closeTopPanel();
+    return true;
+  };
+  useEffect(()=>{
+    const n=openPanelNames.length, prev=prevPanelCountRef.current;
+    prevPanelCountRef.current=n;
+    if(n>prev){
+      for(let i=prev;i<n;i++){ try{ window.history.pushState({posmozPanel:i+1},"",window.location.hash||"#home"); }catch{ /* no history: Back just leaves */ } }
+    } else if(n<prev){
+      if(panelPopRef.current){ panelPopRef.current=false; return; }
+      // Closed from inside the panel: drop the entry it added, if it is still on top.
+      if(window.history.state?.posmozPanel){ ignorePopRef.current=true; try{ window.history.back(); }catch{ ignorePopRef.current=false; } }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[openPanelNames.join("|")]);
+  useEffect(()=>{
+    const onKey=e=>{
+      if(e.key!=="Escape"||e.defaultPrevented) return;
+      if(closeTopPanel()) e.preventDefault();
+    };
+    window.addEventListener("keydown",onKey);
+    return()=>window.removeEventListener("keydown",onKey);
+  });
+
   // ── ROUTING ───────────────────────────────────────────────────────
   if(!authChecked)return(
     <div style={{
@@ -6927,6 +6965,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
         resumePendingStart();
       }} onSkip={()=>{setShowCalibWizard(false);resumePendingStart();}}/></ErrorBoundary>}
+      {topPanel && <BackButton floating isAr={isAr} dark={!!darkMode} onClick={closeTopPanel}/>}
       {showDashboard&&<ErrorBoundary key="dashboard"><Suspense fallback={null}><AnalyticsDashboard uid={profile?.uid} profile={profile} sessions={userSessions} cs={cs} lang={lang} onBack={()=>setShowDashboard(false)}/></Suspense></ErrorBoundary>}
       {showCoach&&<ErrorBoundary key="aicoach"><AICoach profile={profile} sessions={userSessions} calibration={calibData} cs={cs} lang={lang} effectiveTier={effectiveTier} onClose={()=>setShowCoach(false)}/></ErrorBoundary>}
       {showGamification&&<ErrorBoundary key="gamification"><Suspense fallback={null}><GamificationPanel profile={profile} sessions={userSessions} calibration={calibData} employees={allUsers} cs={cs} lang={lang} tier={effectiveTier} addToast={addToast} onAchievementsUpdate={(achievements)=>setProfile(p=>p?({...p,achievements}):p)} onClose={()=>setShowGamification(false)}/></Suspense></ErrorBoundary>}

@@ -3310,6 +3310,25 @@ function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
 
 // SIDEBAR (desktop)
 // ══════════════════════════════════════════════════════════════════
+/**
+ * Menu entries kept out of the sidebar and the mobile tools drawer for now.
+ * Each one either works but gives a person nothing to act on, repeats a page
+ * that is already in the menu, or claims more than Posmoz can back:
+ *   t-symptoms  Symptom Log: a daily pain check-in nobody is asked to fill in,
+ *               and its correlation needs weeks of entries to say anything.
+ *   t-progress  Progress: XP and levels; the dashboard already shows the streak
+ *               and the habit score.
+ *   t-trend     Trend: the same 30-day line as the Analytics page.
+ *   t-insights  AI Insights: a second AI summary beside Posmoz Coach.
+ *   t-predict   Predictive AI / Burnout AI: no validated model behind a
+ *               prediction of pain or burnout.
+ *   t-audit, t-api, t-wl  Audit log, API market, white-label: not live for
+ *               companies yet (company sign-up is closed).
+ * The panels themselves are untouched; taking an id off this list brings the
+ * entry back.
+ */
+export const HIDDEN_TOOLS = new Set(["t-symptoms", "t-progress", "t-trend", "t-insights", "t-predict", "t-audit", "t-api", "t-wl"]);
+
 function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamera, setShowAdmin,
   logOut, setUser, setProfile, isAdmin, darkMode, setDarkMode, setLang, lang, tier, atRisk,
   user, userSessions, setUserSessions, getAllUsers, setAllUsers,
@@ -3341,8 +3360,10 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
       { id:"coach",    icon:"🤖", ico:"sparkle", en:"AI Coach",   ar:"مدرب AI" },
     ];
     return [
-      { id:"home",     icon:"⊞", ico:"grid",  en:"Dashboard",  ar:"الرئيسية" },
-      { id:"sessions", icon:"📋", ico:"list", en:"Sessions",   ar:"جلساتي" },
+      { id:"home",      icon:"⊞", ico:"grid",  en:"Dashboard",  ar:"الرئيسية" },
+      { id:"sessions",  icon:"📋", ico:"list", en:"Sessions",   ar:"جلساتي" },
+      // Opens the analytics page (the 30-day trend lives there now).
+      { id:"analytics", icon:"📊", ico:"barChart", en:"Analytics", ar:"تحليلات" },
     ];
   })();
 
@@ -3534,7 +3555,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
         {/* Grouped tool sections — each with its own header, instead of one
             flat undifferentiated list mixing free/Pro/Elite and admin-only
             items together */}
-        {toolGroups.map(group=>(
+        {toolGroups.map(g=>({ ...g, items:g.items.filter(t=>!HIDDEN_TOOLS.has(t.id)) })).filter(g=>g.items.length).map(group=>(
           <div key={group.id}>
             <div style={{ borderTop:`1px solid ${cs.border}`, margin:"0 8px", padding:"8px 3px 4px" }}>
               <div style={{ fontSize:12, fontWeight:600, color:cs.muted, paddingInlineStart:8 }}>
@@ -3731,7 +3752,7 @@ function MobileNav({ userRole, tab, setTab, setPage, startCamera, isAr, cs, atRi
               {isAr ? "الأدوات" : "Tools"}
             </div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:8 }}>
-              {(tools||[]).map(t=>(
+              {(tools||[]).filter(t=>!HIDDEN_TOOLS.has(t.id)).map(t=>(
                 <button key={t.id} aria-label={`${isAr?t.ar:t.en}${t.locked?` — ${t.lockLabel||"PRO"}`:""}`}
                   onClick={()=>{
                     setShowMore(false);
