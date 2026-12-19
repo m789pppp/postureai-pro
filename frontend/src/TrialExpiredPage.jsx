@@ -3,6 +3,7 @@
  * Blocks access to app until user subscribes
  */
 import { useState } from "react";
+import { PLAN_PRICES, planHighlights } from "./lib/plans.js";
 import { ONLINE_PAYMENT_LIVE, whatsappRequestLink, activationPromise, SALES_WHATSAPP_DISPLAY } from "./lib/salesWhatsapp.js";
 
 export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, onLogout, cs }) {
@@ -38,17 +39,17 @@ export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, o
     onUpgrade(plan.id);
   };
 
-  const plans = isAr ? [
-    { id:"professional", name:"احترافي", price:"399 جنيه", period:"/شهر", color:"#0ea5e9",
-      features:["✓ AI Coach بدون حدود","✓ تقارير PDF كاملة","✓ تحليل وضعية متقدم","✓ إحصائيات تفصيلية"] },
-    { id:"elite", name:"إيليت", price:"699 جنيه", period:"/شهر", color:"#10b981", badge:"الأفضل",
-      features:["✓ كل مميزات الاحترافي","✓ AI بالذكاء الاصطناعي العميق","✓ تنبيهات الإجهاد المبكرة","✓ دعم أولوية 24/7"] },
-  ] : [
-    { id:"professional", name:"Professional", price:"$19.99", period:"/mo", color:"#0ea5e9",
-      features:["✓ Unlimited AI Coach","✓ Full PDF Reports","✓ Advanced Analysis","✓ Detailed Stats"] },
-    { id:"elite", name:"Elite", price:"$39.99", period:"/mo", color:"#10b981", badge:"Best Value",
-      features:["✓ Everything in Pro","✓ Deep AI Insights","✓ Pain Onset Prediction","✓ Priority Support 24/7"] },
-  ];
+  // Prices and lists from lib/plans.js, so this page can never show another price.
+  const plans = ["professional", "elite"].map(id => {
+    const pr = PLAN_PRICES[id];
+    return {
+      id, name: id === "professional" ? "Pro" : "Elite", color: id === "professional" ? "#2563eb" : "#10b981",
+      badge: id === "professional" ? (isAr ? "ننصح بها" : "Recommended") : undefined,
+      price: isAr ? `${pr.egp_monthly} جنيه` : `$${pr.usd_monthly}`, period: isAr ? "/شهر" : "/mo",
+      features: [isAr ? (id === "professional" ? "كل مزايا Basic" : "كل مزايا Pro") : (id === "professional" ? "Everything in Basic" : "Everything in Pro"),
+        ...planHighlights(id, isAr).slice(0, 4)].map(f => `✓ ${f}`),
+    };
+  });
 
   return (
     <div style={{

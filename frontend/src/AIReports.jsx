@@ -13,6 +13,7 @@ import { geminiAnalysis, localFallbackAnalysis } from "./gemini.js";
 import { getCached, setCache, getCachedAsync, setFirestoreCache } from "./aiPreloader.js";
 import { getLocalAIStatus } from "./localAI.js";
 import { qualityFor } from "./lib/tierQuality.js";
+import { canUse } from "./lib/plans.js";
 import { exportPDFReport } from "./lib/pdfReports.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import { weekKey } from "./lib/exercisePlanLib.js";
@@ -353,7 +354,7 @@ This user score: ${avgScore}/100
     { id: "session",      icon: "📋", en: "Session Report",  ar: "تقرير جلسة",      elite: false },
     { id: "clinical",     icon: "⚕️",  en: "Clinical",        ar: "سريري",           elite: false },
     { id: "comparison",   icon: "📊", en: "Comparison",      ar: "مقارنة",          elite: false },
-    { id: "longitudinal", icon: "📈", en: "Longitudinal",    ar: "اتجاه طويل",      elite: true  },
+    { id: "longitudinal", icon: "📈", en: "Progress",        ar: "التقدم",          elite: false },
   ];
 
   const exportPDF = async (type = pdfType) => {
@@ -363,9 +364,9 @@ This user score: ${avgScore}/100
         : "PDF export is only available on Professional and Elite plans. Please upgrade your plan.");
       return;
     }
-    // Longitudinal is Elite-only
-    if (type === "longitudinal" && pdfDetail !== "full") {
-      setError(isAr ? "تقرير الاتجاه الطويل متاح فقط لخطة Elite." : "Longitudinal report is available on Elite plan only.");
+    // The progress report is Pro and up (lib/plans.js).
+    if (type === "longitudinal" && !canUse(_tier, "progress_pdf")) {
+      setError(isAr ? "تقرير التقدم متاح من خطة Pro." : "The progress report is on the Pro plan and up.");
       return;
     }
     setShowPdfMenu(false);

@@ -1,76 +1,18 @@
 import React, { useState } from "react";
+import { PLANS, FEATURES, planHas, planHighlights } from "./lib/plans.js";
+import { BackButton } from "./ui/BackButton.jsx";
 import { ONLINE_PAYMENT_LIVE, SALES_WHATSAPP_DISPLAY, whatsappActivationLink, activationPromise, activateLabel, openWhatsapp } from "./lib/salesWhatsapp.js";
 
 
 // ═══════════════════════════════════════════════════════════════════
 // PricingPage.jsx — SINGLE SOURCE OF TRUTH for B2C + B2B pricing
-// B2C: basic/professional/elite (199/399/699 EGP | $9.99/$19.99/$39.99)
+// B2C: basic/professional/elite, prices and features from lib/plans.js
 // B2B: b2b_starter/b2b_growth/b2b_enterprise — FLAT-RATE platform fee
 //      (2,499/6,999 EGP | $79/$199), NOT per-seat. Enterprise = Custom from $499/mo.
 // Egypt: Kashier EGP | Gulf/Global: Stripe USD
 // !! DO NOT change prices here without updating App.jsx TIERS/B2B_TIERS and
 //    Billing.jsx PLANS/B2B_PLANS and backend _KASHIER_PRICES/_STRIPE_PRICES !!
 // ═══════════════════════════════════════════════════════════════════
-
-const PAID_PLANS = [
-  {
-    id: "basic",
-    name:    { en: "Basic",       ar: "أساسي" },
-    tagline: { en: "Start your posture journey", ar: "ابدأ رحلة وضعيتك" },
-    color:   "#3b82f6",
-    badge:   null,
-    price: {
-      egp_monthly: 199,   egp_yearly: 1590,
-      usd_monthly: 9.99,  usd_yearly: 79.99,
-    },
-    features: {
-      en: ["Unlimited sessions", "Daily Check-in", "Weekly Challenge",
-           "Posture Strain Card", "Streak Freeze", "Posture Habit Score",
-           "AI Coach (10 msgs/mo)"],
-      ar: ["جلسات غير محدودة", "تسجيل يومي", "تحدي أسبوعي",
-           "بطاقة إجهاد الوضعية", "تجميد الـ Streak", "درجة عادة الوضعية",
-           "مدرب AI (10 رسائل/شهر)"],
-    },
-  },
-  {
-    id: "professional",
-    name:    { en: "Pro",          ar: "احترافي" },
-    tagline: { en: "For serious posture improvement", ar: "لتحسين الوضعية بجدية" },
-    color:   "#8b5cf6",
-    badge:   { en: "Most Popular", ar: "الأكثر طلباً" },
-    price: {
-      egp_monthly: 399,   egp_yearly: 3190,
-      usd_monthly: 19.99, usd_yearly: 159.99,
-    },
-    features: {
-      en: ["Everything in Basic", "AI Coach (30 msgs/mo)", "Weekly Intelligence Report",
-           "Shareable PDF Report", "Body Heatmap", "Focus Mode Integration",
-           "Custom Alert Rules", "Family/Partner Mode (+1)"],
-      ar: ["كل Basic", "مدرب AI (30 رسائل/شهر)", "تقرير ذكاء أسبوعي",
-           "تقرير PDF قابل للمشاركة", "خريطة حرارة الجسم", "تكامل وضع التركيز",
-           "قواعد تنبيه مخصصة", "وضع الأسرة (+1)"],
-    },
-  },
-  {
-    id: "elite",
-    name:    { en: "Elite",       ar: "إيليت" },
-    tagline: { en: "Maximum AI for your health", ar: "أقصى قوة AI لصحتك" },
-    color:   "#f59e0b",
-    badge:   { en: "Best Value",  ar: "أفضل قيمة" },
-    price: {
-      egp_monthly: 699,   egp_yearly: 5590,
-      usd_monthly: 39.99, usd_yearly: 299.99,
-    },
-    features: {
-      en: ["Everything in Pro", "AI Coach (Unlimited)", "Predictive AI (detailed)",
-           "Voice Coach (Arabic)",
-           "Posture DNA Report (quarterly)", "Priority WhatsApp Support", "Elite Early Access"],
-      ar: ["كل Pro", "مدرب AI غير محدود", "ذكاء اصطناعي تنبؤي تفصيلي",
-           "مدرب صوتي عربي",
-           "تقرير Posture DNA (ربع سنوي)", "دعم واتساب أولوية", "وصول مبكر Elite"],
-    },
-  },
-];
 
 const B2B_PAID_PLANS = [
   {
@@ -88,7 +30,7 @@ const B2B_PAID_PLANS = [
     id: "b2b_growth",
     name:    { en: "Growth",     ar: "جروث" },
     tagline: { en: "For growing teams that need deeper insight", ar: "للفرق المتنامية التي تحتاج رؤى أعمق" },
-    color:   "#1a56db", badge: { en: "Most Popular", ar: "الأكثر طلباً" },
+    color:   "#1a56db", badge: { en: "Recommended", ar: "ننصح بها" },
     price: { egp_monthly: 6999, egp_yearly: 67190, usd_monthly: 199, usd_yearly: 1910 },
     features: {
       en: ["Up to 100 employees", "Everything in Starter", "Custom alert rules", "Detailed PDF reports", "Advanced HR analytics", "Priority support"],
@@ -260,155 +202,216 @@ function PlanCard({ plan, billing, region, onSelect, currentPlan, highlighted, l
   );
 }
 
-export function PricingPage({ lang = "en", darkMode, currentPlan, onSelect, onSelectPlan, cs: csProp, defaultSeg, defaultBilling, highlightPlanId }) {
-  // defaultBilling/highlightPlanId let a caller pre-select the billing cycle
-  // and visually point at a specific plan when the visitor arrived via a
-  // ?plan=&billing= deep link (App.jsx passes these from deepPlan/
-  // deepBilling) — previously ignored, so a link like
-  // "/auth?mode=signup&plan=elite&billing=yearly" always landed on this
-  // page's hardcoded monthly/B2C default regardless of what was clicked.
-  const [billing, setBilling] = useState(defaultBilling || "monthly");
-  const [region,  setRegion]  = useState("gulf");
-  const [seg,     setSeg]     = useState(defaultSeg || "b2c");  // "b2c" | "b2b"
-  const isAr   = lang === "ar";
-  const isB2B  = seg === "b2b";
-  const plans  = isB2B ? B2B_PAID_PLANS : PAID_PLANS;
+const fmtMoney = (v, egp) => egp ? `${Number(v).toLocaleString("en-US")}` : `$${v}`;
 
-  const D = { bg:"#020d1f", card:"#05101f", border:"rgba(148,163,184,.1)", text:"#f0f6ff", muted:"#64748b" };
-  const L = { bg:"#f8fafc", card:"#ffffff", border:"rgba(0,0,0,.08)", text:"#0f172a", muted:"#64748b" };
-  const cs = csProp || (darkMode ? D : L);
+/** A plan card for individuals: who it is for, the price, one button, and what it adds. */
+function IndividualPlanCard({ plan, prev, billing, egp, isAr, onSelect, current, highlighted, cs, dark }) {
+  const p = plan.price;
+  const monthly = egp ? p.egp_monthly : p.usd_monthly;
+  const yearly  = egp ? p.egp_yearly : p.usd_yearly;
+  const shown   = billing === "yearly" ? (egp ? Math.round(yearly / 12) : (yearly / 12).toFixed(2)) : monthly;
+  const brand = "#2563eb";
+  const ring = plan.recommended || highlighted;
+  const isCurr = current === plan.id;
+  return (
+    <div style={{ position: "relative", flex: "1 1 280px", maxWidth: 360, minWidth: 260, display: "flex", flexDirection: "column",
+      background: cs.card, borderRadius: 20, padding: "26px 24px 24px",
+      border: ring ? `2px solid ${brand}` : `1px solid ${cs.border}`,
+      boxShadow: ring ? "0 18px 40px rgba(37,99,235,.16)" : (dark ? "none" : "0 6px 20px rgba(15,23,42,.05)") }}>
+      {plan.recommended && (
+        <div style={{ position: "absolute", top: -13, insetInlineStart: 24, background: brand, color: "#fff",
+          fontSize: 12, fontWeight: 700, padding: "4px 12px", borderRadius: 999 }}>
+          {isAr ? "ننصح بها" : "Recommended"}
+        </div>
+      )}
+      <div style={{ fontSize: 20, fontWeight: 800, color: cs.text }}>{isAr ? plan.name.ar : plan.name.en}</div>
+      <div style={{ fontSize: 13.5, color: cs.muted, marginTop: 4, minHeight: 38 }}>{isAr ? plan.forWho.ar : plan.forWho.en}</div>
+
+      <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 18, direction: "ltr", justifyContent: isAr ? "flex-end" : "flex-start" }}>
+        <span style={{ fontSize: 42, fontWeight: 900, color: cs.text, letterSpacing: "-.02em" }}>{fmtMoney(shown, egp)}</span>
+        <span style={{ fontSize: 14, color: cs.muted, fontWeight: 600 }}>{egp ? (isAr ? "جنيه / شهر" : "EGP / month") : (isAr ? "/ شهر" : "/ month")}</span>
+      </div>
+      <div style={{ fontSize: 12.5, color: billing === "yearly" ? "#059669" : cs.muted, marginTop: 4, minHeight: 18 }}>
+        {billing === "yearly"
+          ? (isAr ? `${fmtMoney(yearly, egp)}${egp ? " جنيه" : ""} في السنة، شهران مجاناً` : `${fmtMoney(yearly, egp)}${egp ? " EGP" : ""} a year, two months free`)
+          : (isAr ? "يتجدد شهرياً، ويمكن الإلغاء في أي وقت" : "Renews monthly, cancel any time")}
+      </div>
+
+      <button type="button" disabled={isCurr} onClick={() => onSelect(plan.id)}
+        style={{ marginTop: 18, width: "100%", padding: "13px 0", borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: isCurr ? "default" : "pointer",
+          fontFamily: "inherit", border: ring ? "none" : `1.5px solid ${brand}`,
+          background: isCurr ? cs.border : ring ? brand : "transparent", color: isCurr ? cs.muted : ring ? "#fff" : brand }}>
+        {isCurr ? (isAr ? "خطتك الحالية" : "Your current plan") : (isAr ? `اختر ${plan.name.ar}` : `Choose ${plan.name.en}`)}
+      </button>
+
+      <div style={{ height: 1, background: cs.border, margin: "22px 0 16px" }} />
+      <div style={{ fontSize: 12.5, fontWeight: 700, color: cs.muted, marginBottom: 10 }}>
+        {prev ? (isAr ? `كل مزايا ${prev.name.ar}، بالإضافة إلى:` : `Everything in ${prev.name.en}, plus:`) : (isAr ? "يشمل:" : "Includes:")}
+      </div>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+        {planHighlights(plan.id, isAr).map((f, i) => (
+          <li key={i} style={{ display: "flex", gap: 10, fontSize: 14, color: cs.text, lineHeight: 1.45 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
+              <circle cx="12" cy="12" r="11" fill={ring ? "rgba(37,99,235,.12)" : "rgba(16,185,129,.12)"} />
+              <path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke={ring ? brand : "#059669"} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+
+      {!ONLINE_PAYMENT_LIVE && !isCurr && (
+        <a href={whatsappActivationLink({ planName: isAr ? plan.name.ar : plan.name.en, billing,
+             price: billing === "yearly" ? yearly : monthly, currency: egp ? "EGP" : "USD", isAr })}
+           target="_blank" rel="noopener noreferrer"
+           style={{ marginTop: "auto", paddingTop: 18, fontSize: 13, fontWeight: 700, color: "#16a34a", textDecoration: "none", textAlign: "center" }}>
+          {isAr ? `الدفع والتفعيل على واتساب` : `Pay and activate on WhatsApp`}
+        </a>
+      )}
+    </div>
+  );
+}
+
+/** Every feature against every plan, for people who compare line by line. */
+function CompareTable({ isAr, cs }) {
+  const L = isAr ? "ar" : "en";
+  const cell = { padding: "13px 12px", borderBottom: `1px solid ${cs.border}`, fontSize: 14, color: cs.text, textAlign: "center" };
+  return (
+    <div style={{ marginTop: 56, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 20, overflow: "hidden" }}>
+      <div style={{ padding: "22px 22px 8px", fontSize: 20, fontWeight: 800, color: cs.text }}>{isAr ? "قارن بين الخطط" : "Compare the plans"}</div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
+          <thead>
+            <tr>
+              <th style={{ ...cell, textAlign: "start", color: cs.muted, fontWeight: 600, fontSize: 13 }}>{isAr ? "الميزة" : "Feature"}</th>
+              {PLANS.map(p => (
+                <th key={p.id} style={{ ...cell, fontWeight: 800, color: p.recommended ? "#2563eb" : cs.text, width: "18%" }}>{p.name[L]}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {FEATURES.map(f => (
+              <tr key={f.id}>
+                <td style={{ ...cell, textAlign: "start" }}>
+                  <div style={{ fontWeight: 600 }}>{f[L]}</div>
+                  {f[isAr ? "noteAr" : "noteEn"] && <div style={{ fontSize: 12.5, color: cs.muted, marginTop: 3 }}>{f[isAr ? "noteAr" : "noteEn"]}</div>}
+                </td>
+                {PLANS.map(p => (
+                  <td key={p.id} style={cell}>
+                    {f.value?.[p.id] ? <span style={{ fontSize: 13 }}>{f.value[p.id][L]}</span>
+                      : planHas(p.id, f)
+                        ? <svg width="20" height="20" viewBox="0 0 24 24" aria-label={isAr ? "متاحة" : "Included"}><path d="M6 12.5l4 4L18 8" fill="none" stroke="#059669" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        : <span aria-label={isAr ? "غير متاحة" : "Not included"} style={{ color: cs.muted }}>—</span>}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Segmented({ options, value, onChange, cs }) {
+  return (
+    <div role="tablist" style={{ display: "inline-flex", padding: 4, borderRadius: 999, background: cs.chip, border: `1px solid ${cs.border}` }}>
+      {options.map(o => (
+        <button key={o.id} type="button" role="tab" aria-selected={value === o.id} onClick={() => onChange(o.id)}
+          style={{ padding: "8px 16px", borderRadius: 999, border: "none", cursor: "pointer", fontFamily: "inherit",
+            fontSize: 13.5, fontWeight: 700, background: value === o.id ? cs.card : "transparent",
+            color: value === o.id ? cs.text : cs.muted, boxShadow: value === o.id ? "0 2px 8px rgba(15,23,42,.10)" : "none" }}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Egypt pays in EGP. Default to it for Arabic and for a Cairo clock. */
+function guessRegion(isAr) {
+  try { if (Intl.DateTimeFormat().resolvedOptions().timeZone === "Africa/Cairo") return "egypt"; } catch { /* no Intl */ }
+  return isAr ? "egypt" : "gulf";
+}
+
+export function PricingPage({ lang = "en", darkMode, currentPlan, onSelect, onSelectPlan, onBack, cs: csProp, defaultSeg, defaultBilling, highlightPlanId }) {
+  // defaultBilling/highlightPlanId come from a ?plan=&billing= deep link (App.jsx).
+  const isAr = lang === "ar";
+  const [billing, setBilling] = useState(defaultBilling || "monthly");
+  const [region,  setRegion]  = useState(() => guessRegion(isAr));
+  const [seg,     setSeg]     = useState(defaultSeg || "b2c");  // "b2c" | "b2b"
+  const isB2B = seg === "b2b";
+  const egp = region === "egypt";
+
+  const D = { bg:"#020d1f", card:"#0b1730", border:"rgba(148,163,184,.16)", text:"#f0f6ff", muted:"#94a3b8", chip:"rgba(255,255,255,.04)" };
+  const Lc = { bg:"#f8fafc", card:"#ffffff", border:"rgba(15,23,42,.09)", text:"#0f172a", muted:"#64748b", chip:"#eef2f7" };
+  const cs = { ...(darkMode ? D : Lc), ...(csProp || {}), chip: (csProp && csProp.chip) || (darkMode ? D.chip : Lc.chip) };
 
   const handleSelect = (planId) => {
     if (onSelectPlan) onSelectPlan(planId, billing, region);
     else if (onSelect) onSelect(planId);
   };
 
-  // Same "hardcoded 20%" bug as PlanCard above, at the toggle-button level —
-  // B2C is really ~33% off, B2B really is ~20% off. Derived from the first
-  // priced plan in whichever segment is active.
-  const _refPlan = plans.find(p => p.price);
-  const segDiscountPct = _refPlan
-    ? Math.round((1 - _refPlan.price.usd_yearly/(_refPlan.price.usd_monthly*12)) * 100)
-    : 20;
-
   return (
-    <div style={{ fontFamily: "Inter,sans-serif", padding: "40px 20px", maxWidth: 1100, margin: "0 auto" }}>
+    <div dir={isAr ? "rtl" : "ltr"} style={{ fontFamily: isAr ? "'IBM Plex Sans Arabic',Inter,sans-serif" : "Inter,sans-serif", padding: "24px 20px 56px", maxWidth: 1140, margin: "0 auto" }}>
+      {onBack && <div style={{ marginBottom: 12 }}><BackButton isAr={isAr} dark={!!darkMode} onClick={onBack} /></div>}
 
-      {/* Header */}
-      <div style={{ textAlign: "center", marginBottom: 40 }}>
-        <div style={{ fontSize: 32, fontWeight: 900, color: cs.text, marginBottom: 8 }}>
-          {isAr ? "اختر خطتك" : "Choose Your Plan"}
+      <div style={{ textAlign: "center", marginBottom: 28 }}>
+        <h1 style={{ fontSize: 34, fontWeight: 900, color: cs.text, margin: "8px 0 8px", letterSpacing: "-.02em" }}>
+          {isAr ? "خطط Posmoz" : "Posmoz plans"}
+        </h1>
+        <div style={{ fontSize: 15.5, color: cs.muted, maxWidth: 560, margin: "0 auto", lineHeight: 1.6 }}>
+          {isB2B
+            ? (isAr ? "خطة واحدة للفريق كله بسعر ثابت." : "One flat price for the whole team.")
+            : (isAr ? "جرّب مزايا Pro مجاناً لمدة 7 أيام. بعدها اختر الخطة المناسبة، ويمكن الإلغاء في أي وقت." : "Try every Pro feature free for 7 days. Then pick the plan that fits, and cancel any time.")}
         </div>
-        <div style={{ fontSize: 14, color: cs.muted }}>
-          {isAr ? "بدون عقود — ألغِ في أي وقت" : "No contracts — cancel anytime"}
-        </div>
       </div>
 
-      {/* B2C / B2B toggle */}
-      <div style={{ display:"flex", justifyContent:"center", gap:8, marginBottom:20 }}>
-        {[
-          { id:"b2c", label:isAr?"👤 أفراد":"👤 Individuals" },
-          { id:"b2b", label:isAr?"🏢 شركات":"🏢 Companies" },
-        ].map(s=>(
-          <button key={s.id} onClick={()=>setSeg(s.id)} style={{
-            padding:"8px 28px", borderRadius:10,
-            background: seg===s.id ? "#6366f1" : "rgba(255,255,255,.05)",
-            border:`1px solid ${seg===s.id ? "#6366f1":"rgba(255,255,255,.1)"}`,
-            color: seg===s.id ? "#fff" : "#64748b",
-            fontWeight:700, fontSize:14, cursor:"pointer",
-          }}>{s.label}</button>
-        ))}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", marginBottom: 36 }}>
+        <Segmented cs={cs} value={seg} onChange={setSeg}
+          options={[{ id: "b2c", label: isAr ? "أفراد" : "Individuals" }, { id: "b2b", label: isAr ? "شركات" : "Companies" }]} />
+        <Segmented cs={cs} value={region} onChange={setRegion}
+          options={[{ id: "egypt", label: isAr ? "مصر · جنيه" : "Egypt · EGP" }, { id: "gulf", label: isAr ? "خارج مصر · دولار" : "Outside Egypt · USD" }]} />
+        <Segmented cs={cs} value={billing} onChange={setBilling}
+          options={[{ id: "monthly", label: isAr ? "شهري" : "Monthly" }, { id: "yearly", label: isAr ? "سنوي · شهران مجاناً" : "Yearly · 2 months free" }]} />
       </div>
 
-      {/* Region toggle */}
-      <div style={{ display: "flex", justifyContent: "center", gap: 8, marginBottom: 20 }}>
-        {[
-          { id: "egypt", label: "🇪🇬 مصر", sub: "EGP" },
-          { id: "gulf",  label: "🇸🇦🇦🇪 الخليج", sub: "USD" },
-        ].map(r => (
-          <button key={r.id} onClick={() => setRegion(r.id)} style={{
-            padding: "8px 20px", borderRadius: 10,
-            background: region === r.id ? "#6366f1" : "rgba(255,255,255,.05)",
-            border: `1px solid ${region === r.id ? "#6366f1" : "rgba(255,255,255,.1)"}`,
-            color: region === r.id ? "#fff" : cs.muted,
-            fontWeight: 600, fontSize: 13, cursor: "pointer",
-          }}>
-            {r.label} <span style={{ fontSize: 10, opacity: .7 }}>{r.sub}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Billing toggle */}
-      <div style={{ display: "flex", justifyContent: "center", gap: 8, marginBottom: 40 }}>
-        {["monthly", "yearly"].map(b => (
-          <button key={b} onClick={() => setBilling(b)} style={{
-            padding: "7px 22px", borderRadius: 20,
-            background: billing === b ? "#6366f1" : "transparent",
-            border: `1px solid ${billing === b ? "#6366f1" : "rgba(255,255,255,.15)"}`,
-            color: billing === b ? "#fff" : cs.muted,
-            fontWeight: 600, fontSize: 13, cursor: "pointer",
-          }}>
-            {b === "monthly"
-              ? (isAr ? "شهري" : "Monthly")
-              : (isAr ? `سنوي — وفّر ${segDiscountPct}%` : `Yearly — Save ${segDiscountPct}%`)}
-          </button>
-        ))}
-      </div>
-
-      {/* Plan cards */}
-      <div style={{ display: "flex", gap: 20, justifyContent: "center", flexWrap: "wrap" }}>
-        {plans.map(plan => (
-          <PlanCard
-            key={plan.id}
-            plan={plan}
-            billing={billing}
-            region={region}
-            onSelect={handleSelect}
-            currentPlan={currentPlan}
-            highlighted={highlightPlanId === plan.id}
-            lang={lang}
-            cs={cs}
-          />
-        ))}
-      </div>
-
-      {/* Online payment is not live yet, and it is better to say so here than
-          to let someone pick a plan, press the button and find out. The
-          activation route with the plan carried in the message lives in
-          BillingModal, which this page's button opens. */}
-      {!ONLINE_PAYMENT_LIVE && (
-        <div style={{ maxWidth: 640, margin: "28px auto 0", padding: "14px 18px", borderRadius: 12,
-          background: "rgba(37,211,102,.06)", border: "1px solid rgba(37,211,102,.22)",
-          textAlign: "center", fontSize: 12.5, color: cs.text, lineHeight: 1.8 }}>
-          <div style={{ fontWeight: 700 }}>
-            {isAr
-              ? "الدفع والتفعيل على واتساب — ابعتلنا الباقة اللي عايزها ونفعّل حسابك"
-              : "Payment and activation are on WhatsApp — send us the plan you want and we activate your account"}
+      {!isB2B ? (
+        <>
+          <div style={{ display: "flex", gap: 20, justifyContent: "center", flexWrap: "wrap", alignItems: "stretch" }}>
+            {PLANS.map((plan, i) => (
+              <IndividualPlanCard key={plan.id} plan={plan} prev={PLANS[i - 1]} billing={billing} egp={egp} isAr={isAr}
+                onSelect={handleSelect} current={currentPlan} highlighted={highlightPlanId === plan.id} cs={cs} dark={!!darkMode} />
+            ))}
           </div>
-          <a href={whatsappActivationLink({ isAr })} target="_blank" rel="noopener noreferrer"
-                 style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:9,
-                   width:"100%", maxWidth:340, margin:"10px auto 0", boxSizing:"border-box",
-                   background:"#25D366", border:"none", borderRadius:12,
-                   padding:"13px 18px", fontSize:14.5, fontWeight:800, color:"#06281a",
-                   textDecoration:"none", direction:"ltr", cursor:"pointer",
-                   boxShadow:"0 4px 16px rgba(37,211,102,.28)", transition:"transform .18s, box-shadow .18s" }}
-                 onMouseEnter={e=>{ e.currentTarget.style.transform="translateY(-2px)"; e.currentTarget.style.boxShadow="0 8px 22px rgba(37,211,102,.36)"; }}
-                 onMouseLeave={e=>{ e.currentTarget.style.transform="none"; e.currentTarget.style.boxShadow="0 4px 16px rgba(37,211,102,.28)"; }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ flexShrink:0 }}><path d="M17.47 14.38c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.25-.46-2.38-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.01-1.04 2.470 0 1.46 1.06 2.87 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.75-.72 2-1.41.25-.69.25-1.28.17-1.41-.07-.13-.27-.2-.57-.35z"/><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.87 9.87 0 0 0 4.79 1.22h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 18.02h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.19 8.19 0 0 1-1.26-4.37c0-4.54 3.7-8.23 8.25-8.23 2.2 0 4.27.86 5.83 2.42a8.18 8.18 0 0 1 2.41 5.82c0 4.54-3.7 8.22-8.24 8.22z"/></svg>
-                <span>{activateLabel(isAr)}</span>
-                <span style={{ opacity:.72, fontWeight:700 }}>· {SALES_WHATSAPP_DISPLAY}</span>
-              </a>
-          <div style={{ color: cs.muted, marginTop: 8, fontSize: 11.5 }}>
-            {activationPromise(isAr)}
-          </div>
+          <CompareTable isAr={isAr} cs={cs} />
+        </>
+      ) : (
+        <div style={{ display: "flex", gap: 20, justifyContent: "center", flexWrap: "wrap" }}>
+          {B2B_PAID_PLANS.map(plan => (
+            <PlanCard key={plan.id} plan={plan} billing={billing} region={region} onSelect={handleSelect}
+              currentPlan={currentPlan} highlighted={highlightPlanId === plan.id} lang={lang} cs={cs} />
+          ))}
         </div>
       )}
 
-      {/* Footer note */}
-      <div style={{ textAlign: "center", marginTop: 32, fontSize: 11, color: cs.muted }}>
-        {isAr
-          ? "الأسعار بالجنيه المصري (مصر) أو الدولار الأمريكي (الخليج) — مفيش رسوم خفية"
-          : "Prices in EGP (Egypt) or USD (Gulf/Global) — no hidden fees"}
+      {!ONLINE_PAYMENT_LIVE && (
+        <div style={{ maxWidth: 640, margin: "36px auto 0", padding: "16px 18px", borderRadius: 14,
+          background: "rgba(37,211,102,.06)", border: "1px solid rgba(37,211,102,.22)", textAlign: "center", fontSize: 13.5, color: cs.text, lineHeight: 1.7 }}>
+          <div style={{ fontWeight: 700 }}>
+            {isAr ? "الدفع والتفعيل على واتساب: أرسل لنا الخطة التي تريدها ونفعّل حسابك." : "Payment and activation are on WhatsApp: send us the plan you want and we activate your account."}
+          </div>
+          <a href={whatsappActivationLink({ isAr })} target="_blank" rel="noopener noreferrer"
+            style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 10, padding: "11px 18px", borderRadius: 12,
+              background: "#25D366", color: "#06281a", fontWeight: 800, textDecoration: "none", direction: "ltr" }}>
+            <span>{activateLabel(isAr)}</span><span style={{ opacity: .72 }}>· {SALES_WHATSAPP_DISPLAY}</span>
+          </a>
+          <div style={{ color: cs.muted, marginTop: 8, fontSize: 12.5 }}>{activationPromise(isAr)}</div>
+        </div>
+      )}
+
+      <div style={{ textAlign: "center", marginTop: 28, fontSize: 12.5, color: cs.muted }}>
+        {isAr ? "الأسعار بالجنيه المصري داخل مصر وبالدولار خارجها، بلا رسوم إضافية." : "Prices in EGP in Egypt and in USD elsewhere, with no extra fees."}
       </div>
     </div>
   );

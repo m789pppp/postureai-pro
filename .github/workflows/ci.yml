@@ -86,7 +86,7 @@ jobs:
       # (src/lib/sessionStats.js); these keep every screen on the same numbers.
       - name: Stats, claims and PDF logic
         working-directory: frontend
-        run: npm run -s test:clinical && npm run -s test:claims && npm run -s test:pdf
+        run: npm run -s test:clinical && npm run -s test:claims && npm run -s test:pdf && npm run -s test:tiers
 
       - name: Build
         working-directory: frontend
