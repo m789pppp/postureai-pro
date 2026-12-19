@@ -43,6 +43,8 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.pk-in,.pk-stagger>*{animation:none!important}.pk-btn{transition:none}}
 `;
 let injected = false;
+/** Adds the shared animations and focus styles once; safe to call on every render. */
+export function usePanelKitCSS() { injectCSS(); }
 function injectCSS() {
   if (injected || typeof document === "undefined") return;
   const el = document.createElement("style");
