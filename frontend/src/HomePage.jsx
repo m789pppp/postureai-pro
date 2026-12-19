@@ -1538,8 +1538,10 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
   // round trip is the difference between a product that is loading and one
   // that has lost their data.
   if(sessionsLoading && !userSessions.length) return (
-    <div style={{ padding:"48px 20px", textAlign:"center", color:cs.muted, fontSize:13 }}>
-      {isAr?"جاري تحميل جلساتك…":"Loading your sessions…"}
+    <div aria-label={isAr?"جلساتك بتتحمل":"Loading your sessions"} style={{ display:"flex", flexDirection:"column", gap:10 }}>
+      {[92, 74, 74, 74].map((h,i)=>(
+        <div key={i} style={{ height:h, borderRadius:12, background:cs.card, border:`1px solid ${cs.border}`, opacity:1-i*0.15 }}/>
+      ))}
     </div>
   );
 
@@ -1576,7 +1578,6 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
   // physiotherapist report from Pro up. (isProTier kept its name: it now
   // means "can download a session PDF".)
   const isProTier   = canUse(tier, "session_pdf");
-  const isEliteTier = isElite(tier); // handles b2b_enterprise + trial tiers
   const canPhysio   = canUse(tier, "physio_pdf");
 
   // `keyOverride` lets the toolbar buttons own a loading key that can't collide
@@ -1597,6 +1598,14 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
     }
   }
 
+  // Runs one report action with its own busy key and a toast on failure.
+  async function runKey(key, fn, failMsg) {
+    setPdfLoading(key);
+    try { await fn(); }
+    catch(e) { console.error("[Report]", key, e); addToast?.(failMsg, "error"); }
+    finally { setPdfLoading(null); }
+  }
+
   async function handleDelete(s) {
     if(!window.confirm(isAr?"هل تريد حذف هذه الجلسة نهائياً؟":"Delete this session permanently?")) return;
     setDeleting(s.id);
@@ -1610,271 +1619,163 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
     }
   }
 
+  // One report action: an icon, a name, what it holds, and the plan gate.
+  const reports = [
+    isProTier
+      ? { key:"toolbar", ico:"fileText", t:isAr?"تقرير آخر جلسة":"Last session report", d:isAr?"PDF فيه النتيجة وكل قراءة والنصايح":"PDF with the score, every reading and the fixes",
+          run:()=>handlePDF(userSessions[0], totalSessions, false, "toolbar") }
+      : { key:"lock", ico:"lock", t:isAr?"تقرير PDF":"PDF report", d:isAr?"متاح في الباقات المدفوعة":"In the paid plans", run:()=>handlePDF(null, 0) },
+    canPhysio && { key:"toolbar_c", ico:"stethoscope", t:isAr?"تقرير لأخصائي العلاج الطبيعي":"Physiotherapist report", d:isAr?"نسخة بالأرقام والمراجع تديها للأخصائي":"Numbers and references to hand to your physiotherapist",
+      run:()=>handlePDF(userSessions[0], totalSessions, true, "toolbar_c") },
+    isProTier && userSessions.length>=2 && { key:"compare", ico:"compare", t:isAr?"مقارنة آخر جلستين":"Compare the last two", d:isAr?"PDF بالفرق في كل قراءة":"PDF with the change in each reading",
+      run:()=>runKey("compare", ()=>onComparisonPDF?.(userSessions[1], userSessions[0]), isAr?"ماقدرناش نعمل تقرير المقارنة":"The comparison report failed") },
+    onTrend && totalSessions>=3 && { key:"trend", ico:"trend", t:isAr?"نتيجتك مع الوقت":"Score over time", d:isAr?"صفحة التحليلات":"The analytics page", run:onTrend },
+    canUse(tier,"progress_pdf") && userSessions.length>=5 && { key:"longitudinal", ico:"barChart", t:isAr?"تقرير التقدم":"Progress report", d:isAr?"PDF لكل جلساتك من الأول":"PDF across all your sessions",
+      run:()=>runKey("longitudinal", ()=>onLongitudinalPDF?.(), isAr?"ماقدرناش نعمل تقرير التقدم":"The progress report failed") },
+    canUse(tier,"dna_report") && { key:"dna", ico:"target", t:isAr?"بصمة القعدة":"Posture DNA", d:isAr?"تحليل آخر 90 يوم":"Your last 90 days in one report",
+      run:()=>runKey("dna", ()=>onPostureDNA?.(), isAr?"ماقدرناش نعمل التقرير":"The report failed") },
+    canUse(tier,"share_link") && userSessions.length>=1 && { key:"share", ico:"share", t:isAr?"شارك آخر جلسة":"Share the last session", d:isAr?"لينك تبعته لحد":"A link you can send",
+      run:()=>runKey("share", ()=>onShareReport?.(userSessions[0]), isAr?"ماقدرناش نشارك الجلسة":"Sharing failed") },
+    isHRAdmin && { key:"team", ico:"users", t:isAr?"تقرير الفريق":"Team report", d:isAr?"PDF للفريق كله":"PDF for the whole team",
+      run:()=>runKey("team", ()=>onTeamPDF?.(), isAr?"ماقدرناش نعمل تقرير الفريق":"The team report failed") },
+  ].filter(Boolean);
+
+  // Group rows by calendar day: Today, Yesterday, then the date.
+  const dayLabel = (d) => {
+    const t0 = new Date(); t0.setHours(0,0,0,0);
+    const d0 = new Date(d); d0.setHours(0,0,0,0);
+    const diff = Math.round((t0 - d0) / 864e5);
+    if (diff === 0) return isAr ? "النهارده" : "Today";
+    if (diff === 1) return isAr ? "امبارح" : "Yesterday";
+    return d.toLocaleDateString(isAr?"ar-EG-u-nu-latn":"en-GB", { weekday:"long", day:"numeric", month:"long" });
+  };
+  const groups = [];
+  userSessions.forEach((s,i)=>{
+    const d = s.created_at?.toDate?.() ?? new Date(s.created_at||0);
+    const label = dayLabel(d);
+    if (!groups.length || groups[groups.length-1].label !== label) groups.push({ label, rows: [] });
+    groups[groups.length-1].rows.push({ s, i, d });
+  });
+
+  const tile = { background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"14px 16px", minWidth:0 };
+  const iconBtn = (danger) => ({ width:36, height:36, borderRadius:9, display:"inline-flex", alignItems:"center", justifyContent:"center",
+    background:cs.inp, border:`1px solid ${cs.border}`, color: danger ? "#ef4444" : cs.text, cursor:"pointer", flexShrink:0, padding:0 });
+  const spinner = <span aria-hidden="true" style={{ width:14, height:14, borderRadius:"50%", border:`2px solid ${cs.border}`, borderTopColor:cs.text, animation:"ps-spin .8s linear infinite" }}/>;
+
   return (
-    <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-      {/* Summary stats */}
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:8 }}>
+    <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
+      <style>{`@keyframes ps-spin{to{transform:rotate(360deg)}}@keyframes ps-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+        .ps-row{animation:ps-in .22s ease both}.ps-row:hover{border-color:${cs.inpB||cs.border}!important}
+        .ps-act{transition:border-color .15s ease}.ps-act:hover:not(:disabled){border-color:#0f766e!important}
+        @media (prefers-reduced-motion:reduce){.ps-row{animation:none}}`}</style>
+
+      {/* Summary */}
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))", gap:10 }}>
         {[
-          { label:isAr?"الجلسات":"Sessions",   val:totalSessions,    col:"#a855f7" },
-          { label:isAr?"المتوسط":"Avg Score",  val:avgScore||"—",    col:"#3b82f6" },
-          { label:(isAr?"الأفضل":"Best")+(spanNote?` (${spanNote})`:""),        val:bestScore||"—",   col:"#10b981" },
-          { label:(isAr?"الدقائق":"Total Mins")+(spanNote?` (${spanNote})`:""), val:(totalMins||0)+"m", col:"#f59e0b" },
+          { label:isAr?"عدد الجلسات":"Sessions", val:totalSessions },
+          { label:isAr?"متوسط النتيجة":"Average score", val:avgScore, color: stats.avg!=null ? bandColor(stats.avg) : null, note: stats.avg!=null ? bandLabel(stats.avg,isAr) : null },
+          { label:isAr?"أحسن نتيجة":"Best score", val:bestScore, color: stats.best!=null ? bandColor(stats.best) : null, note: spanNote },
+          { label:isAr?"وقت الجلسات":"Time tracked", val: isAr ? `${totalMins||0} د` : `${totalMins||0} min`, note: spanNote },
         ].map(m=>(
-          <div key={m.label} style={{ background:cs.card, border:`1px solid ${cs.border}`,
-            borderRadius:10, padding:"10px 12px", textAlign:"center" }}>
-            <div style={{ fontSize:18, fontWeight:800, color:m.col,
-              textShadow: m.val!=="—" ? `0 0 14px ${m.col}50` : "none" }}>{m.val}</div>
-            <div style={{ fontSize:10, color:cs.muted, marginTop:2 }}>{m.label}</div>
+          <div key={m.label} style={tile}>
+            <div style={{ fontSize:12.5, color:cs.muted, fontWeight:600 }}>{m.label}</div>
+            <div style={{ fontSize:26, fontWeight:800, color:m.color||cs.text, lineHeight:1.15, marginTop:6 }}><bdi>{m.val}</bdi></div>
+            {m.note && <div style={{ fontSize:12, color:cs.muted, marginTop:3 }}>{m.note}</div>}
           </div>
         ))}
       </div>
 
-      {/* Action buttons row */}
-      <SectionHead title={isAr?"التقارير والتصدير":"Reports & Export"} cs={cs}/>
-      <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginTop:-6 }}>
-        {isProTier ? (
-          <button onClick={()=>handlePDF(userSessions[0], totalSessions, false, "toolbar")}
-            disabled={pdfLoading==="toolbar"}
-            style={{ padding:"9px 14px", opacity: pdfLoading==="toolbar" ? .5 : 1,
-              background: isEliteTier?"rgba(16,185,129,.12)":"rgba(26,86,219,.12)",
-              border: `1px solid ${isEliteTier?"rgba(16,185,129,.3)":"rgba(26,86,219,.3)"}`,
-              borderRadius:9,
-              color: isEliteTier?"#6ee7b7":"#60a5fa",
-              fontSize:12, fontWeight:600, cursor:"pointer",
-              display:"flex", alignItems:"center", gap:6 }}>
-            📄 {isEliteTier?(isAr?"تنزيل PDF — إيليت":"Download Elite PDF"):(isAr?"تنزيل PDF":"Download PDF")}
-          </button>
-        ) : (
-          <button onClick={()=>handlePDF(null, 0)}
-            style={{ padding:"9px 14px", background:"rgba(99,102,241,.1)",
-              border:"1px solid rgba(99,102,241,.25)", borderRadius:9,
-              color:"#a5b4fc", fontSize:12, fontWeight:600, cursor:"pointer",
-              display:"flex", alignItems:"center", gap:6 }}>
-            🔒 {isAr?"PDF — في الخطط المدفوعة":"PDF — paid plans"}
-          </button>
-        )}
-        {canPhysio && (
-          <button onClick={()=>handlePDF(userSessions[0], totalSessions, true, "toolbar_c")}
-            disabled={pdfLoading==="toolbar_c"}
-            style={{ padding:"9px 14px", opacity: pdfLoading==="toolbar_c" ? .5 : 1, background:"rgba(14,165,233,.1)",
-              border:"1px solid rgba(14,165,233,.25)", borderRadius:9,
-              color:"#38bdf8", fontSize:12, fontWeight:600, cursor:"pointer",
-              display:"flex", alignItems:"center", gap:6 }}>
-            🩺 {isAr?"PDF الفيزيوثيرابيست":"Clinical PDF"}
-          </button>
-        )}
-        {onTrend && totalSessions>=3 && (
-          <button onClick={onTrend}
-            style={{ padding:"9px 14px", background:"rgba(168,85,247,.12)",
-              border:"1px solid rgba(168,85,247,.3)", borderRadius:9,
-              color:"#c084fc", fontSize:12, fontWeight:600, cursor:"pointer",
-              display:"flex", alignItems:"center", gap:6 }}>
-            📈 {isAr?"رسم الاتجاه":"Trend Chart"}
-          </button>
-        )}
-        {/* Comparison PDF — Pro+ with 2+ sessions */}
-        {isProTier && userSessions.length >= 2 && (
-          <button onClick={async ()=>{
-              setPdfLoading("compare");
-              try {
-                // Compare latest vs previous session (most meaningful comparison)
-                const s1 = userSessions[1]; // previous (older)
-                const s2 = userSessions[0]; // latest (newer)
-                await onComparisonPDF?.(s1, s2);
-              } catch(e) {
-                console.error("[Comparison PDF]", e);
-                addToast?.(isAr?"فشل إنشاء تقرير المقارنة":"Comparison report failed", "error");
-              } finally {
-                setPdfLoading(null);
-              }
-            }}
-            disabled={pdfLoading==="compare"}
-            style={{ padding:"9px 14px", background:"rgba(139,92,246,.1)",
-              border:"1px solid rgba(139,92,246,.25)", borderRadius:9,
-              color: pdfLoading==="compare"?"#94a3b8":"#c4b5fd",
-              fontSize:12, fontWeight:600, cursor: pdfLoading==="compare"?"wait":"pointer",
-              display:"flex", alignItems:"center", gap:6 }}
-            title={isAr?"مقارنة آخر جلستين":"Compare last 2 sessions"}>
-            {pdfLoading==="compare" ? "⏳" : "📊"} {isAr?"مقارنة الجلستين":"Compare Sessions"}
-          </button>
-        )}
-        {/* Longitudinal PDF — Elite + 5+ sessions */}
-        {isEliteTier && userSessions.length >= 5 && (
-          <button onClick={async ()=>{
-              setPdfLoading("longitudinal");
-              try {
-                await onLongitudinalPDF?.();
-              } catch(e) {
-                console.error("[Longitudinal PDF]", e);
-                addToast?.(isAr?"فشل إنشاء التقرير الطولي":"Longitudinal report failed", "error");
-              } finally {
-                setPdfLoading(null);
-              }
-            }}
-            disabled={pdfLoading==="longitudinal"}
-            style={{ padding:"9px 14px", background:"rgba(245,158,11,.1)",
-              border:"1px solid rgba(245,158,11,.25)", borderRadius:9,
-              color: pdfLoading==="longitudinal"?"#94a3b8":"#fcd34d",
-              fontSize:12, fontWeight:600, cursor: pdfLoading==="longitudinal"?"wait":"pointer",
-              display:"flex", alignItems:"center", gap:6 }}>
-            {pdfLoading==="longitudinal" ? "⏳" : "📅"} {isAr?"التقرير الطولي":"Longitudinal PDF"}
-          </button>
-        )}
-        {/* Posture DNA Report — Elite, quarterly comprehensive report */}
-        {isEliteTier && (
-          <button onClick={async ()=>{
-              try {
-                setPdfLoading("dna");
-                await onPostureDNA?.();
-              } catch(e) {
-                console.error("[Posture DNA]", e);
-              } finally {
-                setPdfLoading(null);
-              }
-            }}
-            disabled={pdfLoading==="dna"}
-            style={{ padding:"9px 14px", background:"rgba(212,175,55,.1)",
-              border:"1px solid rgba(212,175,55,.3)", borderRadius:9,
-              color: pdfLoading==="dna"?"#94a3b8":"#d4af37",
-              fontSize:12, fontWeight:600, cursor: pdfLoading==="dna"?"wait":"pointer",
-              display:"flex", alignItems:"center", gap:6 }}
-            title={isAr?"تحليل شامل لآخر 90 يوم + مقارنة بمهنتك":"Comprehensive analysis of your last 90 days + profession benchmark"}>
-            {pdfLoading==="dna" ? "⏳" : "🧬"} {isAr?"بصمة الوضعية":"Posture DNA"}
-          </button>
-        )}
-        {/* Share Report — Elite + last session */}
-        {isEliteTier && userSessions.length >= 1 && (
-          <button onClick={async ()=>{
-              setPdfLoading("share");
-              try {
-                await onShareReport?.(userSessions[0]);
-              } catch(e) {
-                console.error("[Share Report]", e);
-                addToast?.(isAr?"فشلت مشاركة الجلسة":"Failed to share session", "error");
-              } finally {
-                setPdfLoading(null);
-              }
-            }}
-            disabled={pdfLoading==="share"}
-            style={{ padding:"9px 14px", background:"rgba(99,102,241,.1)",
-              border:"1px solid rgba(99,102,241,.25)", borderRadius:9,
-              color: pdfLoading==="share"?"#94a3b8":"#a5b4fc",
-              fontSize:12, fontWeight:600, cursor: pdfLoading==="share"?"wait":"pointer",
-              display:"flex", alignItems:"center", gap:6 }}>
-            {pdfLoading==="share" ? "⏳" : "🔗"} {isAr?"شارك الجلسة":"Share Session"}
-          </button>
-        )}
-        {isHRAdmin && (
-          <button onClick={async ()=>{
-              setPdfLoading("team");
-              try {
-                await onTeamPDF?.();
-              } catch(e) {
-                console.error("[Team PDF]", e);
-                addToast?.(isAr?"فشل إنشاء تقرير الفريق":"Team report failed", "error");
-              } finally {
-                setPdfLoading(null);
-              }
-            }}
-            disabled={pdfLoading==="team"}
-            style={{ padding:"9px 14px", background:"rgba(16,185,129,.1)",
-              border:"1px solid rgba(16,185,129,.25)", borderRadius:9,
-              color: pdfLoading==="team"?"#94a3b8":"#6ee7b7",
-              fontSize:12, fontWeight:600, cursor: pdfLoading==="team"?"wait":"pointer",
-              display:"flex", alignItems:"center", gap:6 }}>
-            {pdfLoading==="team" ? "⏳" : "🏢"} {isAr?"تقرير الفريق":"Team Report PDF"}
-          </button>
-        )}
-      </div>
+      {/* Reports */}
+      <section>
+        <SectionHead title={isAr?"التقارير":"Reports"} cs={cs}/>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))", gap:10 }}>
+          {reports.map(r=>{
+            const busy = pdfLoading===r.key;
+            return (
+              <button key={r.key} type="button" className="ps-act" onClick={r.run} disabled={busy}
+                style={{ ...tile, display:"flex", alignItems:"center", gap:12, textAlign:"start", cursor:busy?"wait":"pointer", fontFamily:"inherit", color:cs.text }}>
+                <span style={{ width:38, height:38, borderRadius:10, background:cs.inp, display:"inline-flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                  {busy ? spinner : <NavIcon name={r.ico} size={19} color={r.key==="lock"?cs.muted:"#0f766e"}/>}
+                </span>
+                <span style={{ minWidth:0 }}>
+                  <span style={{ display:"block", fontSize:13.5, fontWeight:700 }}>{r.t}</span>
+                  <span style={{ display:"block", fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.45 }}>{r.d}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-      {/* Sessions list */}
-      <SectionHead title={isAr?"كل الجلسات":"All Sessions"} cs={cs}/>
-      <div style={{ display:"flex", flexDirection:"column", gap:6, marginTop:-6 }}>
-        {userSessions.map((s,i)=>{
-          const d   = s.created_at?.toDate?.() ?? new Date(s.created_at||0);
-          const sc  = s.avg_score||0;
-          const col = gradeColor(sc);
-          const dur = s.duration_s || s.duration_sec || 0;
-          const durStr = dur>=60 ? (Math.floor(dur/60)+"m "+(dur%60)+"s") : dur>0 ? (dur+"s") : "";
-          const isLoadingPDF = pdfLoading === (s.id||i);
-          const isLoadingDel = deleting  === s.id;
-          return (
-            <div key={s.id||i} style={{ background:cs.card, border:`1px solid ${cs.border}`,
-              borderRadius:10, padding:"13px 16px", display:"flex", gap:12, alignItems:"center",
-              opacity: isLoadingDel ? 0.4 : 1, transition:"opacity .2s" }}>
-              {/* Score circle */}
-              <div style={{ width:44, height:44, borderRadius:8, flexShrink:0,
-                background:`${col}18`, display:"flex", alignItems:"center",
-                justifyContent:"center", fontSize:16, fontWeight:800, color:col,
-                textShadow: sc ? `0 0 12px ${col}60` : "none" }}>
-                {sc||"—"}
-              </div>
-              {/* Info */}
-              <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ fontSize:13, fontWeight:600, color:cs.text, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                  {isAr ? `جلسة #${ordinals.get(s.id)??(totalSessions-i)}` : `Session #${ordinals.get(s.id)??(totalSessions-i)}`}
-                  {s.mode && <span style={{ fontSize:10, color:cs.muted,
-                    background:cs.inp, padding:"1px 7px", borderRadius:99 }}>
-                    {s.mode}
-                  </span>}
-                </div>
-                <div style={{ fontSize:11, color:cs.muted, marginTop:3, display:"flex", gap:8, flexWrap:"wrap" }}>
-                  <span>{d.toLocaleDateString(isAr?"ar-EG":"en-US",{weekday:"short",month:"short",day:"numeric"})}</span>
-                  <span>{d.toLocaleTimeString(isAr?"ar-EG":"en-US",{hour:"2-digit",minute:"2-digit"})}</span>
-                  {durStr && <span>· {durStr}</span>}
-                  {s.good_pct>0 && <span style={{color:"#10b981"}}>· {s.good_pct}%{isAr?" جيدة":""}</span>}
-                </div>
-              </div>
-              {/* Actions */}
-              <div style={{ display:"flex", gap:6, alignItems:"center", flexShrink:0 }}>
-                <span style={{ fontSize:11, fontWeight:700, padding:"4px 10px", borderRadius:99,
-                  background:`${col}18`, color:col }}>{grade(sc,isAr)}</span>
-                {/* PDF button — Pro+ only */}
-                {/* isLoadingPDF is already the boolean `pdfLoading === (s.id||i)` from
-                    above — this button used to compare it AGAIN to (s.id||i), i.e. a
-                    boolean === string/number, which is always false, so it never
-                    actually disabled itself and rapid double-clicks could fire
-                    handlePDF twice. */}
-                <button onClick={()=>handlePDF(s, totalSessions-i)}
-                  disabled={isLoadingPDF}
-                  title={isProTier?(isAr?"تنزيل PDF":"Download PDF"):(isAr?"PDF — في الخطط المدفوعة":"PDF — paid plans")}
-                  style={{ padding:"6px 10px",
-                    background: isProTier?(isEliteTier?"rgba(16,185,129,.1)":"rgba(26,86,219,.12)"):"rgba(99,102,241,.08)",
-                    border:`1px solid ${isProTier?(isEliteTier?"rgba(16,185,129,.25)":"rgba(26,86,219,.25)"):"rgba(99,102,241,.2)"}`,
-                    borderRadius:7,
-                    color: pdfLoading===((s.id||i))?"#94a3b8":(isProTier?(isEliteTier?"#6ee7b7":"#60a5fa"):"#a5b4fc"),
-                    fontSize:13, fontWeight:600,
-                    cursor: pdfLoading===((s.id||i))?"wait":"pointer", transition:"all .2s" }}>
-                  {pdfLoading===((s.id||i)) ? "⏳" : isProTier ? "📄" : "🔒"}
-                </button>
-                {/* Physiotherapist PDF — Pro and up */}
-                {canPhysio && (
-                  <button onClick={()=>handlePDF(s, totalSessions-i, true)}
-                    disabled={pdfLoading===((s.id||i)+"_c")}
-                    title={isAr?"تقرير الفيزيوثيرابيست":"Clinical PDF"}
-                    style={{ padding:"6px 10px", background:"rgba(14,165,233,.08)",
-                      border:"1px solid rgba(14,165,233,.2)", borderRadius:7,
-                      color: pdfLoading===((s.id||i)+"_c")?"#94a3b8":"#38bdf8",
-                      fontSize:13, fontWeight:600,
-                      cursor: pdfLoading===((s.id||i)+"_c")?"wait":"pointer", transition:"all .2s" }}>
-                    {pdfLoading===((s.id||i)+"_c") ? "⏳" : "🩺"}
-                  </button>
-                )}
-                {/* Delete button */}
-                <button onClick={()=>handleDelete(s)}
-                  disabled={isLoadingDel}
-                  title={isAr?"حذف الجلسة":"Delete session"}
-                  style={{ padding:"6px 10px", background:"rgba(239,68,68,.1)",
-                    border:"1px solid rgba(239,68,68,.2)", borderRadius:7,
-                    color: isLoadingDel?"#94a3b8":"#f87171", fontSize:13, fontWeight:600,
-                    cursor: isLoadingDel?"wait":"pointer", transition:"all .2s" }}>
-                  {isLoadingDel ? "⏳" : "🗑️"}
-                </button>
+      {/* Sessions, grouped by day */}
+      <section>
+        <SectionHead title={isAr?"كل الجلسات":"All sessions"} cs={cs}/>
+        <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+          {groups.map(g=>(
+            <div key={g.label}>
+              <div style={{ fontSize:12.5, fontWeight:700, color:cs.muted, margin:"0 2px 8px" }}>{g.label}</div>
+              <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                {g.rows.map(({ s, i, d })=>{
+                  const scored = isScoredSession(s);
+                  const sc  = scored ? Math.round(Number(s.avg_score)) : null;
+                  const col = sc!=null ? gradeColor(sc) : cs.muted;
+                  const dur = sessionDurationS(s);
+                  const mins = Math.floor(dur/60), secs = Math.round(dur%60);
+                  const durStr = dur<=0 ? "" : mins>0 ? (isAr?`${mins} د ${secs} ث`:`${mins} min ${secs} s`) : (isAr?`${secs} ث`:`${secs} s`);
+                  const keyPdf = (s.id||i), keyC = (s.id||i)+"_c";
+                  const isLoadingDel = deleting===s.id;
+                  const n = ordinals.get(s.id)??(totalSessions-i);
+                  return (
+                    <div key={s.id||i} className="ps-row" style={{ ...tile, padding:"12px 14px", display:"flex", gap:12, alignItems:"center",
+                      opacity:isLoadingDel?0.45:1, transition:"opacity .2s, border-color .15s", animationDelay:`${Math.min(i,8)*0.03}s` }}>
+                      <div style={{ width:48, height:48, borderRadius:12, flexShrink:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
+                        border:`1.5px solid ${col}`, color:col }}>
+                        <span style={{ fontSize:17, fontWeight:800, lineHeight:1 }}><bdi>{sc ?? "—"}</bdi></span>
+                      </div>
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <div style={{ fontSize:14, fontWeight:700, color:cs.text, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                          <span>{isAr?`جلسة ${n}`:`Session ${n}`}</span>
+                          <span style={{ fontSize:12, fontWeight:600, color:scored?col:cs.muted }}>
+                            {scored ? grade(sc,isAr) : (isAr?"أقل من دقيقة، مش محسوبة":"Under a minute, not counted")}
+                          </span>
+                        </div>
+                        <div style={{ fontSize:12.5, color:cs.muted, marginTop:3, display:"flex", gap:10, flexWrap:"wrap" }}>
+                          <bdi>{d.toLocaleTimeString(isAr?"ar-EG-u-nu-latn":"en-GB",{hour:"2-digit",minute:"2-digit"})}</bdi>
+                          {durStr && <bdi>{durStr}</bdi>}
+                          {scored && Number(s.good_pct)>0 && <bdi>{isAr?`قعدة كويسة ${Math.round(s.good_pct)}%`:`${Math.round(s.good_pct)}% good`}</bdi>}
+                        </div>
+                      </div>
+                      <div style={{ display:"flex", gap:6, alignItems:"center", flexShrink:0 }}>
+                        <button type="button" className="ps-act" onClick={()=>handlePDF(s, totalSessions-i)} disabled={pdfLoading===keyPdf}
+                          aria-label={isProTier?(isAr?"تنزيل تقرير الجلسة":"Download session report"):(isAr?"التقرير في الباقات المدفوعة":"Report is in the paid plans")}
+                          title={isProTier?(isAr?"تنزيل تقرير الجلسة":"Download session report"):(isAr?"التقرير في الباقات المدفوعة":"Report is in the paid plans")}
+                          style={iconBtn(false)}>
+                          {pdfLoading===keyPdf ? spinner : <NavIcon name={isProTier?"download":"lock"} size={17} color={isProTier?cs.text:cs.muted}/>}
+                        </button>
+                        {canPhysio && (
+                          <button type="button" className="ps-act" onClick={()=>handlePDF(s, totalSessions-i, true)} disabled={pdfLoading===keyC}
+                            aria-label={isAr?"تقرير لأخصائي العلاج الطبيعي":"Physiotherapist report"} title={isAr?"تقرير لأخصائي العلاج الطبيعي":"Physiotherapist report"}
+                            style={iconBtn(false)}>
+                            {pdfLoading===keyC ? spinner : <NavIcon name="stethoscope" size={17} color={cs.text}/>}
+                          </button>
+                        )}
+                        <button type="button" className="ps-act" onClick={()=>handleDelete(s)} disabled={isLoadingDel}
+                          aria-label={isAr?"امسح الجلسة":"Delete session"} title={isAr?"امسح الجلسة":"Delete session"} style={iconBtn(true)}>
+                          {isLoadingDel ? spinner : (
+                            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>
+                            </svg>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -3312,6 +3213,9 @@ function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
  * that is already in the menu, or claims more than Posmoz can back:
  *   t-progress  Progress: XP and levels; the dashboard already shows the streak
  *               and the habit score.
+ *   t-aireports AI Reports (individual): every PDF it exports is on My sessions,
+ *               and its weekly AI text repeats Posmoz Coach. HR keeps
+ *               t-reports (Team Reports).
  *   t-trend     Trend: the same 30-day line as the Analytics page.
  *   t-insights  AI Insights: a second AI summary beside Posmoz Coach.
  *   t-predict   Predictive AI / Burnout AI: no validated model behind a
@@ -3324,7 +3228,7 @@ function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
  * The panels themselves are untouched; taking an id off this list brings the
  * entry back.
  */
-export const HIDDEN_TOOLS = new Set(["t-progress", "t-trend", "t-insights", "t-predict", "t-audit", "t-api", "t-wl"]);
+export const HIDDEN_TOOLS = new Set(["t-aireports", "t-progress", "t-trend", "t-insights", "t-predict", "t-audit", "t-api", "t-wl"]);
 
 function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamera, setShowAdmin,
   logOut, setUser, setProfile, isAdmin, darkMode, setDarkMode, setLang, lang, tier, atRisk,
@@ -3426,7 +3330,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
       items: [
         { id:"t-coach",    icon:"🤖", ico:"sparkle", en:"AI Coach",      ar:"مدرب الوضعية",
           onClick:()=>{ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowCoach?.(true); }},
-        { id:"t-reports",  icon:"📋", ico:"fileText", en:"AI Reports",    ar:"تقارير AI",
+        { id:"t-aireports", icon:"📋", ico:"fileText", en:"AI Reports",    ar:"تقارير AI",
           locked:!pro, lockLabel:"PRO",
           onClick:()=>{ if(pro){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIReports?.(true); } else setShowBilling?.(true); }},
         { id:"t-compare",  icon:"📊", ico:"compare", en:"Compare",       ar:"مقارنة الجلسات",
@@ -3931,7 +3835,8 @@ export default function HomePage({
     setUserSessions(p=>p.filter(s=>s.id!==id));
   },[setUserSessions]);
 
-  const handleTrend = useCallback(()=>setShowTrendChart?.(true),[setShowTrendChart]);
+  // "Score over time" lives on the Analytics page now (the Trend panel is hidden).
+  const handleTrend = openAnalytics;
 
   // ── Tools (for sidebar + mobile nav) ─────────────────────────────
   const isPro_   = tierAtLeast(tier, "professional");
@@ -3948,7 +3853,7 @@ export default function HomePage({
       onClick:()=>setShowCalibWizard?.(true) },
     { id:"t-break",    icon:"🧘", ico:"leaf", en:"Movement Break", ar:"استراحة حركة",
       onClick:()=>goToBreak?.() },
-    { id:"t-reports",  icon:"📋", ico:"fileText", en:"AI Reports",  ar:"تقارير AI",
+    { id:"t-aireports", icon:"📋", ico:"fileText", en:"AI Reports",  ar:"تقارير AI",
       locked:!isPro_, lockLabel:"PRO",
       onClick:()=>isPro_&&setShowAIReports?.(true) },
     { id:"t-security", icon:"🔒", ico:"lock", en:"Security",    ar:"الأمان",
