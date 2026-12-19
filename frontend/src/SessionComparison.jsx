@@ -40,6 +40,9 @@ export function pickComparable(sessions = []) {
   return { setup, list: (setup ? scored.filter((s) => s.setup_type === setup) : scored).slice(0, 3) };
 }
 
+// Arabic counted noun for points: 1 and 2 have their own forms, 3-10 plural.
+const arPts = (n) => (n === 1 ? "نقطة واحدة" : n === 2 ? "نقطتين" : n >= 3 && n <= 10 ? `${n} نقاط` : `${n} نقطة`);
+
 const fmtDur = (sec, isAr) => {
   const m = Math.round((Number(sec) || 0) / 60);
   return isAr ? `${m} د` : `${m} min`;
@@ -86,7 +89,7 @@ export default function SessionComparison({ sessions = [], cs: csIn, lang, onClo
   return (
     <PanelShell cs={cs} isAr={isAr} onBack={onClose} width={760}
       title={isAr ? "مقارنة الجلسات" : "Compare sessions"}
-      subtitle={setup
+      subtitle={setup && setupLabel(setup, false) !== "Not recorded"
         ? (isAr ? `آخر جلساتك على نفس التجهيز: ${setupLabel(setup, true)}` : `Your latest sessions on the same setup: ${setupLabel(setup, false)}`)
         : (isAr ? "المقارنة تصح بس لو الجلسات في نفس المكان ونفس التجهيز" : "This only holds if the sessions were in the same place and setup")}>
 
@@ -129,11 +132,11 @@ export default function SessionComparison({ sessions = [], cs: csIn, lang, onClo
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
               {best && (
                 <Card cs={cs} pad="14px 16px" title={isAr ? "أكتر حاجة اتحسنت" : "Improved the most"}
-                  sub={isAr ? `${best.m.ar}: نتيجتها زادت ${best.d} نقطة عن الجلسة اللي قبلها` : `${best.m.en}: its score rose ${best.d} points from the session before`} />
+                  sub={isAr ? `${best.m.ar}: نتيجتها زادت ${arPts(best.d)} عن الجلسة اللي قبلها` : `${best.m.en}: its score rose ${best.d} points from the session before`} />
               )}
               {worst && (
                 <Card cs={cs} pad="14px 16px" title={isAr ? "محتاجة انتباه" : "Needs attention"}
-                  sub={isAr ? `${worst.m.ar}: نتيجتها قلت ${Math.abs(worst.d)} نقطة عن الجلسة اللي قبلها` : `${worst.m.en}: its score fell ${Math.abs(worst.d)} points from the session before`} />
+                  sub={isAr ? `${worst.m.ar}: نتيجتها قلت ${arPts(Math.abs(worst.d))} عن الجلسة اللي قبلها` : `${worst.m.en}: its score fell ${Math.abs(worst.d)} points from the session before`} />
               )}
             </div>
           )}

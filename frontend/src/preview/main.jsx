@@ -31,7 +31,7 @@ const sessions = [0, 1, 2, 3, 4, 5, 8].map((d, i) => ({
   avg_score: i === 2 ? 0 : [68, 64, 0, 61, 66, 58, 55][i],
   good_pct: [73, 66, 0, 59, 69, 52, 48][i],
   alerts_count: [3, 5, 0, 7, 4, 9, 11][i],
-  setup_type: "laptop",
+  setup_type: "laptop_desk",
   metrics: {
     neck_lean: m(14 + i, 70 - i * 3), head_tilt: m(4 + i % 3, 82 - i), head_yaw: m(6, 78),
     shoulder_level: m(3 + i % 2, 75), spine_lean: m(0, 0, false), screen_distance: m(58 - i, 72 - i * 2),

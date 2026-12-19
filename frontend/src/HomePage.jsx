@@ -1721,7 +1721,7 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
                   const col = sc!=null ? gradeColor(sc) : cs.muted;
                   const dur = sessionDurationS(s);
                   const mins = Math.floor(dur/60), secs = Math.round(dur%60);
-                  const durStr = dur<=0 ? "" : mins>0 ? (isAr?`${mins} د ${secs} ث`:`${mins} min ${secs} s`) : (isAr?`${secs} ث`:`${secs} s`);
+                  const durStr = dur<=0 ? "" : mins>0 ? (secs>0 ? (isAr?`${mins} د ${secs} ث`:`${mins} min ${secs} s`) : (isAr?`${mins} د`:`${mins} min`)) : (isAr?`${secs} ث`:`${secs} s`);
                   const keyPdf = (s.id||i), keyC = (s.id||i)+"_c";
                   const isLoadingDel = deleting===s.id;
                   const n = ordinals.get(s.id)??(totalSessions-i);
@@ -1752,7 +1752,7 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
                           style={iconBtn(false)}>
                           {pdfLoading===keyPdf ? spinner : <NavIcon name={isProTier?"download":"lock"} size={17} color={isProTier?cs.text:cs.muted}/>}
                         </button>
-                        {canPhysio && (
+                        {canPhysio && scored && (
                           <button type="button" className="ps-act" onClick={()=>handlePDF(s, totalSessions-i, true)} disabled={pdfLoading===keyC}
                             aria-label={isAr?"تقرير لأخصائي العلاج الطبيعي":"Physiotherapist report"} title={isAr?"تقرير لأخصائي العلاج الطبيعي":"Physiotherapist report"}
                             style={iconBtn(false)}>
