@@ -4,6 +4,7 @@
  * Tabs: Overview · Usage · Invoices · Plan Change · Analytics (admin)
  */
 import { useState, useEffect, useCallback } from "react";
+import { BackButton } from "./ui/BackButton.jsx";
 import { BillingAPI } from "./services/api.js";
 import { ONLINE_PAYMENT_LIVE, openWhatsapp, activationPromise, SALES_WHATSAPP_DISPLAY } from "./lib/salesWhatsapp.js";
 import { COLORS as C, SPACE as SP, RADIUS as R, GLOBAL_CSS } from "./DesignSystem.js";
@@ -384,7 +385,7 @@ export function BillingDashboard({ profile, user, payments:initialPayments=[], i
         background:"rgba(7,11,18,.95)", borderBottom:`1px solid ${TOKENS.border}` }}>
         <div style={{ padding:`${SP[4]}px ${SP[5]}px`,
           display:"flex", alignItems:"center", gap:12 }}>
-          <Btn variant="ghost" size="sm" onClick={onClose}>← {isAr_?"رجوع":"Back"}</Btn>
+          <BackButton onClick={onClose} isAr={isAr_} dark style={{ boxShadow:"none" }}/>
           <div style={{ flex:1 }}>
             <div style={{ fontSize:16, fontWeight:800, color:TOKENS.text, letterSpacing:"-.02em" }}>
               {isAr_?"لوحة الفوترة":"Billing Dashboard"}

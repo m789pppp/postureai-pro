@@ -3217,18 +3217,17 @@ function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
  *               and its weekly AI text repeats Posmoz Coach. HR keeps
  *               t-reports (Team Reports).
  *   t-trend     Trend: the same 30-day line as the Analytics page.
- *   t-insights  AI Insights: a second AI summary beside Posmoz Coach.
- *   t-predict   Predictive AI / Burnout AI: no validated model behind a
- *               prediction of pain or burnout.
  *   t-audit, t-api, t-wl  Audit log, API market, white-label: not live for
  *               companies yet (company sign-up is closed).
+ * AI analysis (t-insights) and AI forecast (t-predict) are back on his ask
+ * (Dec 2026), as full pages that say a forecast is not a diagnosis.
  * Symptom log is back in the menu (Dec 2026): the check-in saves to Firestore
  * through the backend and the comparison with session scores works after 3
  * logged days per symptom.
  * The panels themselves are untouched; taking an id off this list brings the
  * entry back.
  */
-export const HIDDEN_TOOLS = new Set(["t-aireports", "t-progress", "t-trend", "t-insights", "t-predict", "t-audit", "t-api", "t-wl"]);
+export const HIDDEN_TOOLS = new Set(["t-aireports", "t-progress", "t-trend", "t-audit", "t-api", "t-wl"]);
 
 function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamera, setShowAdmin,
   logOut, setUser, setProfile, isAdmin, darkMode, setDarkMode, setLang, lang, tier, atRisk,
@@ -3288,10 +3287,10 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
         { id:"t-reports",   icon:"📋", ico:"fileText", en:"Team Reports",   ar:"تقارير الفريق",
           locked:!pro, lockLabel:"PRO",
           onClick:()=>{ if(pro){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIReports?.(true); } else setShowBilling?.(true); }},
-        { id:"t-insights",  icon:"🧠", ico:"brain", en:"AI Insights",    ar:"رؤى AI",
+        { id:"t-insights",  icon:"🧠", ico:"brain", en:"AI analysis",    ar:"تحليل AI",
           locked:!elite, lockLabel:"ELITE",
           onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIInsights?.(true); } else setShowBilling?.(true); }},
-        { id:"t-predict",   icon:"🔮", ico:"crystal", en:"Burnout AI",     ar:"AI إرهاق",
+        { id:"t-predict",   icon:"🔮", ico:"crystal", en:"AI forecast",    ar:"توقعات AI",
           locked:!elite, lockLabel:"ELITE",
           onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowPredictiveAI?.(true); } else setShowBilling?.(true); }},
       ],
@@ -3337,10 +3336,10 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
           onClick:()=>{ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowSessionComparison?.(true); }},
         { id:"t-trend",    icon:"📈", ico:"trend", en:"Trend",         ar:"مسار التحسن",
           onClick:()=>{ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowTrendChart?.(true); }},
-        { id:"t-insights", icon:"🧠", ico:"brain", en:"AI Insights",   ar:"رؤى AI",
+        { id:"t-insights", icon:"🧠", ico:"brain", en:"AI analysis",   ar:"تحليل AI",
           locked:!elite, lockLabel:"ELITE",
           onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIInsights?.(true); } else setShowBilling?.(true); }},
-        { id:"t-predict",  icon:"🔮", ico:"crystal", en:"Predictive AI", ar:"AI تنبؤي",
+        { id:"t-predict",  icon:"🔮", ico:"crystal", en:"AI forecast", ar:"توقعات AI",
           locked:!elite, lockLabel:"ELITE",
           onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowPredictiveAI?.(true); } else setShowBilling?.(true); }},
       ],
@@ -3370,7 +3369,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
         below) — only this outer shell was left behind when the rest of the
         file's light-mode/RTL passes landed, so the persistent nav rail
         stayed pinned black-and-left-edge even in light mode / Arabic. */}
-    <aside style={{ width:248, flexShrink:0, height:"100dvh", position:"fixed", top:0,
+    <aside className="pm-fullh" style={{ width:248, flexShrink:0, height:"100dvh", position:"fixed", top:0,
       left:isAr?"auto":0, right:isAr?0:"auto",
       background:cs.card, borderRight:isAr?"none":`1px solid ${cs.border}`,
       borderLeft:isAr?`1px solid ${cs.border}`:"none", zIndex:50,
@@ -3847,8 +3846,10 @@ export default function HomePage({
       onClick:()=>setShowGrowthHub?.(true) }] : []),
     { id:"t-coach",    icon:"🤖", ico:"sparkle", en:"AI Coach",    ar:"AI Coach",
       onClick:()=>setShowCoach?.(true) },
-    { id:"t-insights", icon:"📊", ico:"brain", en:"AI Insights", ar:"تحليلات ذكية",
+    { id:"t-insights", icon:"📊", ico:"brain", en:"AI analysis", ar:"تحليل AI",
       onClick:()=>setShowAIInsights?.(true) },
+    { id:"t-predict",  icon:"🔮", ico:"crystal", en:"AI forecast", ar:"توقعات AI",
+      onClick:()=>setShowPredictiveAI?.(true) },
     { id:"t-calib",    icon:"🎯", ico:"target", en:"Calibrate",   ar:"معايرة",
       onClick:()=>setShowCalibWizard?.(true) },
     { id:"t-break",    icon:"🧘", ico:"leaf", en:"Movement Break", ar:"استراحة حركة",
@@ -4037,9 +4038,15 @@ export default function HomePage({
   },[tab, userRole, user, profile, userSessions, allUsers, tier, isAr, cs, atRisk, isHRAdmin, isAdmin, downloadPDF, handleDeleteSession, handleTrend, openCoach, openBilling, openAnalytics, openCalib, openReports, currency, setCurrency]);
 
   return (
-    <div dir={dir} style={{ display:"flex", minHeight:"100dvh",
+    <div dir={dir} className="pm-home" style={{ display:"flex", minHeight:"100dvh",
       background:cs.bg||"#0d1a2e", color:cs.text||"#f0f6ff",
       fontFamily:"'IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',sans-serif" }}>
+      {/* Compact desktop density: on laptop and desktop screens the whole home
+          screen (sidebar, top bar, dashboard) draws at 90%, the size he picked
+          by zooming the browser out. Heights that fill the screen are divided
+          by the same factor so the sidebar still reaches the bottom. Phones
+          keep full size. Panels and the live page are outside this element. */}
+      <style>{`@media (min-width:1100px){.pm-home{zoom:.9;min-height:calc(100dvh / .9)!important}.pm-home .pm-fullh{height:calc(100dvh / .9)!important}}`}</style>
 
       {!mobile && <Sidebar userRole={userRole} tab={tab} setTab={setTab} profile={profile} setShowAdmin={setShowAdmin}
           isAr={isAr} cs={cs} setPage={setPage} startCamera={startCamera}

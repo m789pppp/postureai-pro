@@ -12,6 +12,7 @@ import { getCached, setCache } from "./aiPreloader.js";
 import { SymptomAPI } from "./services/api.js";
 import { updateUserProfile } from "./firebase.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
+import { BackButton } from "./ui/BackButton.jsx";
 import { tierAtLeast } from "./lib/tierQuality.js";
 import { weekKey } from "./lib/exercisePlanLib.js";
 
@@ -1030,18 +1031,17 @@ Max 180 words. Start immediately.`,
   const trendColor = forecastTrend === "improving" ? "#10b981" : forecastTrend === "declining" ? "#ef4444" : "#60a5fa";
 
   return (
-    <div style={{
-      position: "fixed", inset: 0,
-      background: "rgba(2,8,20,.55)", zIndex: 9100,
-      display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
+    <div role="dialog" aria-modal="true" aria-label={isAr ? "توقعات AI" : "AI forecast"} style={{
+      position: "fixed", inset: 0, background: "#030b14", zIndex: 2000,
+      display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)",
+      animation: "pfade 180ms ease both",
     }}>
+      <style>{"@keyframes pfade{from{opacity:0}to{opacity:1}}"}</style>
       <div style={{
-        background: "#0b1525", border: `1px solid ${TOKENS.border}`,
-        borderRadius: 20, width: "min(660px,96vw)", height: "min(740px,94dvh)",
-        display: "flex", flexDirection: "column", overflow: "hidden",
+        width: "100%", maxWidth: 860, margin: "0 auto", flex: 1, minHeight: 0,
+        display: "flex", flexDirection: "column",
         direction: isAr ? "rtl" : "ltr",
-        boxShadow: "0 32px 80px rgba(0,0,0,.7)",
-        animation: "slideUp 320ms cubic-bezier(0.16,1,0.3,1) both",
+        fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif",
       }}>
 
         {/* ── Header ─────────────────────────────────────────────── */}
@@ -1050,28 +1050,17 @@ Max 180 words. Start immediately.`,
           borderBottom: `1px solid ${TOKENS.border}`,
         }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: TOKENS.sp4 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp3 }}>
-              <div style={{
-                width: 38, height: 38, borderRadius: 11, flexShrink: 0,
-                background: "linear-gradient(135deg,#7c3aed,#1a56db)",
-                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18,
-              }}>🔮</div>
+            <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp3, flexWrap: "wrap" }}>
+              <BackButton onClick={onClose} isAr={isAr} dark style={{ boxShadow: "none" }} />
               <div>
-                <div style={{ fontSize: TOKENS.md, fontWeight: TOKENS.black, color: TOKENS.text,
-                  letterSpacing: "-.02em", fontFamily: "Syne,sans-serif" }}>
-                  {isAr ? "الذكاء التنبؤي" : "Predictive AI Engine"}
-                </div>
-                <div style={{ fontSize: TOKENS.xs, color: TOKENS.accentL, fontWeight: TOKENS.semibold, marginTop: 2 }}>
-                  {isAr ? "توقعات مبنية على أنماط بياناتك" : "Pattern detection & performance forecasting"}
+                <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: TOKENS.text }}>
+                  {isAr ? "توقعات AI" : "AI forecast"}
+                </h1>
+                <div style={{ fontSize: 12.5, color: TOKENS.textSub, marginTop: 2 }}>
+                  {isAr ? "اتجاه نتيجتك الجاية والأنماط اللي بتتكرر في جلساتك. توقع من بياناتك، مش تشخيص." : "Where your score is heading and the patterns that repeat in your sessions. A forecast from your data, not a diagnosis."}
                 </div>
               </div>
             </div>
-            <button onClick={onClose} style={{
-              width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-              background: TOKENS.surfaceL, border: `1px solid ${TOKENS.border}`,
-              color: TOKENS.textSub, cursor: "pointer", fontSize: 15,
-              display: "flex", alignItems: "center", justifyContent: "center",
-            }} aria-label="Close">✕</button>
           </div>
 
           {/* Metric chips */}
@@ -1079,7 +1068,7 @@ Max 180 words. Start immediately.`,
             <MetricChip label={isAr ? "تراجع الجلسة" : "Session decline"}
               value={fatigueDecline == null ? (isAr ? "مش متقاس" : "—") : `${fatigueDecline}${isAr ? " نقطة" : " pts"}`} raw
               color={fatigueDecline == null ? TOKENS.textMuted : riskColor(Math.min(100, fatigueDecline * 4))} />
-            <MetricChip label={isAr ? "مؤشر الخطر" : "Risk index"}
+            <MetricChip label={isAr ? "المؤشر المركّب" : "Composite index"}
               value={riskScore == null ? (isAr ? "مش متاح" : "—") : `${riskScore}/100`} raw
               color={riskScore == null ? TOKENS.textMuted : riskColor(riskScore)} />
             <MetricChip label={isAr ? "الاتجاه" : "Trend"}
@@ -1102,12 +1091,12 @@ Max 180 words. Start immediately.`,
               background: "none", border: "none",
               borderBottom: `2px solid ${tab === t.id ? TOKENS.accent : "transparent"}`,
               color: tab === t.id ? TOKENS.accentL : TOKENS.textMuted,
-              fontSize: TOKENS.sm, fontWeight: tab === t.id ? TOKENS.bold : TOKENS.medium,
+              fontSize: 13, fontWeight: tab === t.id ? TOKENS.bold : TOKENS.medium, fontFamily: "inherit",
               cursor: "pointer", display: "flex", flexDirection: "column",
               alignItems: "center", gap: TOKENS.sp1, transition: "color 150ms",
               minWidth: 72,
             }}>
-              <span style={{ fontSize: 17 }}>{t.icon}</span>
+
               <span>{isAr ? t.ar : t.en}</span>
             </button>
           ))}

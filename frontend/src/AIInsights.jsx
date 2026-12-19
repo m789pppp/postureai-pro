@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { geminiAnalysis } from "./gemini.js";
 import { getCached, setCache, getCachedAsync, setFirestoreCache } from "./aiPreloader.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
+import { BackButton } from "./ui/BackButton.jsx";
 import { tierAtLeast } from "./lib/tierQuality.js";
 import {
   metricScore, cervicalLoadKg, neckFlexionDeg, sessionFatigue,
@@ -750,35 +751,32 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
   };
 
   return (
-    <div style={{ position:"fixed", inset:0, background:"rgba(2,8,20,.55)", zIndex:9100, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+    <div role="dialog" aria-modal="true" aria-label={isAr ? "تحليل AI" : "AI analysis"}
+      style={{ position:"fixed", inset:0, background:"#030b14", zIndex:2000, display:"flex", flexDirection:"column",
+        paddingTop:"env(safe-area-inset-top)", animation:"fadeIn 180ms ease both" }}>
+      <style>{"@keyframes fadeIn{from{opacity:0}to{opacity:1}}"}</style>
       <div style={{
-        background:"#0a1628", border:`1px solid ${D.c.border}`,
-        borderRadius:20, width:"min(640px,96vw)", height:"min(720px,94dvh)",
-        display:"flex", flexDirection:"column", overflow:"hidden",
+        width:"100%", maxWidth:860, margin:"0 auto", flex:1, minHeight:0,
+        display:"flex", flexDirection:"column",
         direction: isAr ? "rtl" : "ltr",
         fontFamily: D.bodyFont,
-        boxShadow:"0 24px 80px rgba(0,0,0,.6)",
-        animation:"slideUp 350ms cubic-bezier(0.16,1,0.3,1) both",
       }}>
 
         {/* ═══ HEADER ═══════════════════════════════════════════════ */}
         <div style={{ padding:"18px 22px 14px", borderBottom:`1px solid ${D.c.border}`, flexShrink:0 }}>
           {/* Title row */}
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
-            <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-              <div style={{ width:38, height:38, borderRadius:11, background:"linear-gradient(135deg,#1a56db,#0891b2)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, flexShrink:0, boxShadow:"0 6px 20px rgba(26,86,219,.35)" }}>🧠</div>
+            <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+              <BackButton onClick={onClose} isAr={isAr} dark style={{ boxShadow:"none" }}/>
               <div>
-                <div style={{ ...D.t.h1, color:D.c.text }}>
-                  {isAr ? "طبقة الذكاء الاصطناعي" : "AI Intelligence Layer"}
-                </div>
-                <div style={{ ...D.t.small, color:D.c.cyan, marginTop:2 }}>
-                  {isAr ? "تحليل متقدم — Posmoz AI" : "Advanced Analytics — Posmoz AI"}
+                <h1 style={{ margin:0, fontSize:18, fontWeight:800, color:D.c.text }}>
+                  {isAr ? "تحليل AI" : "AI analysis"}
+                </h1>
+                <div style={{ fontSize:12.5, color:D.c.sub, marginTop:2 }}>
+                  {isAr ? "ملخص لجلساتك، اتجاهك، والتعب جوه الجلسة، مع خطوات تعملها" : "A summary of your sessions, your trend, tiring within a session, and steps to take"}
                 </div>
               </div>
             </div>
-            <button onClick={onClose} style={{ width:32, height:32, borderRadius:9, background:"rgba(255,255,255,.05)", border:`1px solid ${D.c.border}`, color:D.c.muted, cursor:"pointer", fontSize:15, display:"flex", alignItems:"center", justifyContent:"center", transition:"background .15s" }}
-              onMouseEnter={e=>e.currentTarget.style.background="rgba(255,255,255,.09)"}
-              onMouseLeave={e=>e.currentTarget.style.background="rgba(255,255,255,.05)"}>✕</button>
           </div>
 
           {/* KPI strip */}
@@ -811,7 +809,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
         <div style={{ display:"flex", borderBottom:`1px solid ${D.c.border}`, flexShrink:0, overflowX:"auto" }}>
           {TABS.map(t=>(
             <button key={t.id} onClick={()=>setTab(t.id)} style={{
-              flex:1, padding:"11px 8px",
+              flex:1, padding:"13px 8px", fontFamily:"inherit",
               background:"none", border:"none",
               borderBottom:`2px solid ${tab===t.id?D.c.accent:"transparent"}`,
               color:tab===t.id?"#60a5fa":D.c.muted,
@@ -819,8 +817,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               display:"flex", flexDirection:"column", alignItems:"center", gap:4,
               transition:"color .15s",
             }}>
-              <span style={{ fontSize:15 }}>{t.icon}</span>
-              <span style={{ ...D.t.label, letterSpacing:"0.04em", textTransform:"none", fontSize:10 }}>{isAr?t.ar:t.en}</span>
+              <span style={{ fontSize:13, fontWeight:700 }}>{isAr?t.ar:t.en}</span>
             </button>
           ))}
         </div>
