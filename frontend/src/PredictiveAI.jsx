@@ -12,6 +12,7 @@ import { getCached, setCache } from "./aiPreloader.js";
 import { SymptomAPI } from "./services/api.js";
 import { updateUserProfile } from "./firebase.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
+import { BackButton } from "./ui/BackButton.jsx";
 import { tierAtLeast } from "./lib/tierQuality.js";
 import { weekKey } from "./lib/exercisePlanLib.js";
 
@@ -416,9 +417,8 @@ function RiskCard({ title, score, icon, color, desc, unit = "/100", isAr = false
       borderRadius: 14, padding: TOKENS.sp4, display: "flex", flexDirection: "column", gap: TOKENS.sp3,
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp2 }}>
-        <span style={{ fontSize: 18 }}>{icon}</span>
-        <span style={{ fontSize: TOKENS.sm, fontWeight: TOKENS.bold, color: TOKENS.textSub,
-          textTransform: "uppercase", letterSpacing: ".06em" }}>
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: color, flexShrink: 0 }} />
+        <span style={{ fontSize: 13, fontWeight: TOKENS.bold, color: TOKENS.textSub }}>
           {title}
         </span>
       </div>
@@ -462,9 +462,9 @@ function AnomalyRow({ anomaly, isAr }) {
       <div style={{
         width: 38, height: 38, borderRadius: 10, flexShrink: 0,
         background: `${color}18`, border: `1px solid ${color}30`,
-        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18,
-      }}>
-        {isHigh ? "📈" : "📉"}
+        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color,
+      }} aria-hidden="true">
+        {isHigh ? "▲" : "▼"}
       </div>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: TOKENS.base, fontWeight: TOKENS.semibold, color: TOKENS.text, lineHeight: 1.3 }}>
@@ -655,13 +655,8 @@ function AIBlock({ loading, data, error, onRetry, isAr }) {
     }}>
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp2, marginBottom: TOKENS.sp3 }}>
-        <div style={{
-          width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-          background: "linear-gradient(135deg,#7c3aed,#1a56db)",
-          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13,
-        }}>🧠</div>
-        <span style={{ fontSize: TOKENS.sm, fontWeight: TOKENS.bold, color: TOKENS.accentL,
-          letterSpacing: ".05em", textTransform: "uppercase" }}>
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: "#0f766e", flexShrink: 0 }} />
+        <span style={{ fontSize: 13, fontWeight: TOKENS.bold, color: TOKENS.accentL }}>
           {isAr ? "تحليل الذكاء التنبؤي" : "Predictive AI Analysis"}
         </span>
         {loading && (
@@ -1030,18 +1025,17 @@ Max 180 words. Start immediately.`,
   const trendColor = forecastTrend === "improving" ? "#10b981" : forecastTrend === "declining" ? "#ef4444" : "#60a5fa";
 
   return (
-    <div style={{
-      position: "fixed", inset: 0,
-      background: "rgba(2,8,20,.55)", zIndex: 9100,
-      display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
+    <div role="dialog" aria-modal="true" aria-label={isAr ? "توقعات AI" : "AI forecast"} style={{
+      position: "fixed", inset: 0, background: "#030b14", zIndex: 2000,
+      display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)",
+      animation: "pfade 180ms ease both",
     }}>
+      <style>{"@keyframes pfade{from{opacity:0}to{opacity:1}}"}</style>
       <div style={{
-        background: "#0b1525", border: `1px solid ${TOKENS.border}`,
-        borderRadius: 20, width: "min(660px,96vw)", height: "min(740px,94dvh)",
-        display: "flex", flexDirection: "column", overflow: "hidden",
+        width: "100%", maxWidth: 860, margin: "0 auto", flex: 1, minHeight: 0,
+        display: "flex", flexDirection: "column",
         direction: isAr ? "rtl" : "ltr",
-        boxShadow: "0 32px 80px rgba(0,0,0,.7)",
-        animation: "slideUp 320ms cubic-bezier(0.16,1,0.3,1) both",
+        fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif",
       }}>
 
         {/* ── Header ─────────────────────────────────────────────── */}
@@ -1050,28 +1044,17 @@ Max 180 words. Start immediately.`,
           borderBottom: `1px solid ${TOKENS.border}`,
         }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: TOKENS.sp4 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp3 }}>
-              <div style={{
-                width: 38, height: 38, borderRadius: 11, flexShrink: 0,
-                background: "linear-gradient(135deg,#7c3aed,#1a56db)",
-                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18,
-              }}>🔮</div>
+            <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp3, flexWrap: "wrap" }}>
+              <BackButton onClick={onClose} isAr={isAr} dark style={{ boxShadow: "none" }} />
               <div>
-                <div style={{ fontSize: TOKENS.md, fontWeight: TOKENS.black, color: TOKENS.text,
-                  letterSpacing: "-.02em", fontFamily: "Syne,sans-serif" }}>
-                  {isAr ? "الذكاء التنبؤي" : "Predictive AI Engine"}
-                </div>
-                <div style={{ fontSize: TOKENS.xs, color: TOKENS.accentL, fontWeight: TOKENS.semibold, marginTop: 2 }}>
-                  {isAr ? "توقعات مبنية على أنماط بياناتك" : "Pattern detection & performance forecasting"}
+                <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: TOKENS.text }}>
+                  {isAr ? "توقعات AI" : "AI forecast"}
+                </h1>
+                <div style={{ fontSize: 12.5, color: TOKENS.textSub, marginTop: 2 }}>
+                  {isAr ? "اتجاه نتيجتك الجاية والأنماط اللي بتتكرر في جلساتك. توقع من بياناتك، مش تشخيص." : "Where your score is heading and the patterns that repeat in your sessions. A forecast from your data, not a diagnosis."}
                 </div>
               </div>
             </div>
-            <button onClick={onClose} style={{
-              width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-              background: TOKENS.surfaceL, border: `1px solid ${TOKENS.border}`,
-              color: TOKENS.textSub, cursor: "pointer", fontSize: 15,
-              display: "flex", alignItems: "center", justifyContent: "center",
-            }} aria-label="Close">✕</button>
           </div>
 
           {/* Metric chips */}
@@ -1079,7 +1062,7 @@ Max 180 words. Start immediately.`,
             <MetricChip label={isAr ? "تراجع الجلسة" : "Session decline"}
               value={fatigueDecline == null ? (isAr ? "مش متقاس" : "—") : `${fatigueDecline}${isAr ? " نقطة" : " pts"}`} raw
               color={fatigueDecline == null ? TOKENS.textMuted : riskColor(Math.min(100, fatigueDecline * 4))} />
-            <MetricChip label={isAr ? "مؤشر الخطر" : "Risk index"}
+            <MetricChip label={isAr ? "المؤشر المركّب" : "Composite index"}
               value={riskScore == null ? (isAr ? "مش متاح" : "—") : `${riskScore}/100`} raw
               color={riskScore == null ? TOKENS.textMuted : riskColor(riskScore)} />
             <MetricChip label={isAr ? "الاتجاه" : "Trend"}
@@ -1102,12 +1085,12 @@ Max 180 words. Start immediately.`,
               background: "none", border: "none",
               borderBottom: `2px solid ${tab === t.id ? TOKENS.accent : "transparent"}`,
               color: tab === t.id ? TOKENS.accentL : TOKENS.textMuted,
-              fontSize: TOKENS.sm, fontWeight: tab === t.id ? TOKENS.bold : TOKENS.medium,
+              fontSize: 13, fontWeight: tab === t.id ? TOKENS.bold : TOKENS.medium, fontFamily: "inherit",
               cursor: "pointer", display: "flex", flexDirection: "column",
               alignItems: "center", gap: TOKENS.sp1, transition: "color 150ms",
               minWidth: 72,
             }}>
-              <span style={{ fontSize: 17 }}>{t.icon}</span>
+
               <span>{isAr ? t.ar : t.en}</span>
             </button>
           ))}
@@ -1119,7 +1102,6 @@ Max 180 words. Start immediately.`,
           {/* Empty state */}
           {sessions.length === 0 && (
             <div style={{ textAlign: "center", padding: "60px 20px" }}>
-              <div style={{ fontSize: 52, marginBottom: TOKENS.sp4 }}>🔮</div>
               <div style={{ fontSize: TOKENS.md, fontWeight: TOKENS.black, color: TOKENS.text,
                 marginBottom: TOKENS.sp2, fontFamily: "Syne,sans-serif" }}>
                 {isAr ? "لا توجد بيانات للتنبؤ" : "No data for predictions"}
@@ -1193,7 +1175,7 @@ Max 180 words. Start immediately.`,
                           ran — the outlier test needs ANOMALY_MIN_N sessions. */}
                       {!anomalyReady
                         ? (isAr ? `محتاجين ${ANOMALY_MIN_N} جلسات على الأقل عشان نقدر نكتشف الشواذ — عندك ${scoredSessions.length}` : `Outlier detection needs at least ${ANOMALY_MIN_N} scored sessions — you have ${scoredSessions.length}`)
-                        : (isAr ? "✅ لا توجد شذوذات في بياناتك" : "✅ No anomalies detected in your data")}
+                        : (isAr ? "مفيش شذوذات في بياناتك" : "No anomalies in your data")}
                     </div>
                   : anomalies.slice(0, 5).map((a, i) =>
                       <AnomalyRow key={i} anomaly={a} isAr={isAr} />)
@@ -1287,7 +1269,6 @@ Max 180 words. Start immediately.`,
             <div style={{ display: "flex", flexDirection: "column", gap: TOKENS.sp4 }}>
               {!weeklyForecast?.ready ? (
                 <div style={{ textAlign: "center", padding: "50px 20px" }}>
-                  <div style={{ fontSize: 32, marginBottom: 12 }}>🗓️</div>
                   <div style={{ fontSize: TOKENS.base, color: TOKENS.textSub, marginBottom: 6 }}>
                     {weeklyForecast?.reason === "not_enough_weeks"
                       ? (isAr ? "محتاجين بيانات موزعة على 3 أسابيع على الأقل عشان نطلع نمط أسبوعي موثوق" : "Need data spread across at least 3 weeks for a reliable weekly pattern")

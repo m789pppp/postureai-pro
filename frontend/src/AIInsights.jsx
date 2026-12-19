@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { geminiAnalysis } from "./gemini.js";
 import { getCached, setCache, getCachedAsync, setFirestoreCache } from "./aiPreloader.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
+import { BackButton } from "./ui/BackButton.jsx";
 import { tierAtLeast } from "./lib/tierQuality.js";
 import {
   metricScore, cervicalLoadKg, neckFlexionDeg, sessionFatigue,
@@ -267,7 +268,7 @@ function AITextSection({ loading, data, error, onRetry, isAr, D }) {
   return (
     <div style={{ background:"linear-gradient(135deg,rgba(26,86,219,.06),rgba(8,145,178,.04))", border:"1px solid rgba(26,86,219,.15)", borderRadius:14, padding:"16px 18px" }}>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
-        <div style={{ width:26, height:26, borderRadius:8, background:"linear-gradient(135deg,#1a56db,#0891b2)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12 }}>🧠</div>
+        <div aria-hidden="true" style={{ width:8, height:8, borderRadius:2, background:"#0891b2" }}/>
         <span style={{ ...T.label, color:"#60a5fa", fontSize:10 }}>{isAr?"تحليل Posmoz AI":"Posmoz AI Analysis"}</span>
         {loading && <span style={{ marginLeft:"auto" }}><LoadingDots/></span>}
       </div>
@@ -730,7 +731,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
       h3:      { fontSize:12, fontWeight:600, letterSpacing:"0",       lineHeight:1.4  },
       body:    { fontSize:13, fontWeight:400,                          lineHeight:1.65 },
       small:   { fontSize:11, fontWeight:400,                          lineHeight:1.55 },
-      label:   { fontSize:9,  fontWeight:700, letterSpacing:"0.07em",  lineHeight:1,   textTransform:"uppercase" },
+      label:   { fontSize:11.5, fontWeight:600, letterSpacing:"0",   lineHeight:1.2 },
       num:     { fontSize:24, fontWeight:800, letterSpacing:"-0.04em", lineHeight:1,   fontFamily:"'Syne','DM Sans',system-ui" },
       numSm:   { fontSize:15, fontWeight:700, letterSpacing:"-0.02em", lineHeight:1    },
     },
@@ -750,35 +751,32 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
   };
 
   return (
-    <div style={{ position:"fixed", inset:0, background:"rgba(2,8,20,.55)", zIndex:9100, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+    <div role="dialog" aria-modal="true" aria-label={isAr ? "تحليل AI" : "AI analysis"}
+      style={{ position:"fixed", inset:0, background:"#030b14", zIndex:2000, display:"flex", flexDirection:"column",
+        paddingTop:"env(safe-area-inset-top)", animation:"fadeIn 180ms ease both" }}>
+      <style>{"@keyframes fadeIn{from{opacity:0}to{opacity:1}}"}</style>
       <div style={{
-        background:"#0a1628", border:`1px solid ${D.c.border}`,
-        borderRadius:20, width:"min(640px,96vw)", height:"min(720px,94dvh)",
-        display:"flex", flexDirection:"column", overflow:"hidden",
+        width:"100%", maxWidth:860, margin:"0 auto", flex:1, minHeight:0,
+        display:"flex", flexDirection:"column",
         direction: isAr ? "rtl" : "ltr",
         fontFamily: D.bodyFont,
-        boxShadow:"0 24px 80px rgba(0,0,0,.6)",
-        animation:"slideUp 350ms cubic-bezier(0.16,1,0.3,1) both",
       }}>
 
         {/* ═══ HEADER ═══════════════════════════════════════════════ */}
         <div style={{ padding:"18px 22px 14px", borderBottom:`1px solid ${D.c.border}`, flexShrink:0 }}>
           {/* Title row */}
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
-            <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-              <div style={{ width:38, height:38, borderRadius:11, background:"linear-gradient(135deg,#1a56db,#0891b2)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, flexShrink:0, boxShadow:"0 6px 20px rgba(26,86,219,.35)" }}>🧠</div>
+            <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+              <BackButton onClick={onClose} isAr={isAr} dark style={{ boxShadow:"none" }}/>
               <div>
-                <div style={{ ...D.t.h1, color:D.c.text }}>
-                  {isAr ? "طبقة الذكاء الاصطناعي" : "AI Intelligence Layer"}
-                </div>
-                <div style={{ ...D.t.small, color:D.c.cyan, marginTop:2 }}>
-                  {isAr ? "تحليل متقدم — Posmoz AI" : "Advanced Analytics — Posmoz AI"}
+                <h1 style={{ margin:0, fontSize:18, fontWeight:800, color:D.c.text }}>
+                  {isAr ? "تحليل AI" : "AI analysis"}
+                </h1>
+                <div style={{ fontSize:12.5, color:D.c.sub, marginTop:2 }}>
+                  {isAr ? "ملخص لجلساتك، اتجاهك، والتعب جوه الجلسة، مع خطوات تعملها" : "A summary of your sessions, your trend, tiring within a session, and steps to take"}
                 </div>
               </div>
             </div>
-            <button onClick={onClose} style={{ width:32, height:32, borderRadius:9, background:"rgba(255,255,255,.05)", border:`1px solid ${D.c.border}`, color:D.c.muted, cursor:"pointer", fontSize:15, display:"flex", alignItems:"center", justifyContent:"center", transition:"background .15s" }}
-              onMouseEnter={e=>e.currentTarget.style.background="rgba(255,255,255,.09)"}
-              onMouseLeave={e=>e.currentTarget.style.background="rgba(255,255,255,.05)"}>✕</button>
           </div>
 
           {/* KPI strip */}
@@ -799,7 +797,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               <div key={i} style={{ background:"rgba(255,255,255,.04)", border:`1px solid ${D.c.border}`, borderRadius:10, padding:"8px 10px" }}>
                 <div style={{ ...D.t.label, color:D.c.muted, marginBottom:5 }}>{m.lbl}</div>
                 <div style={{ display:"flex", alignItems:"baseline", gap:2 }}>
-                  <span style={{ ...D.t.numSm, color:m.col }}>{m.val}</span>
+                  <span dir="ltr" style={{ ...D.t.numSm, color:m.col, unicodeBidi:"isolate" }}>{m.val}</span>
                   {m.unit && <span style={{ ...D.t.small, color:D.c.muted }}>{m.unit}</span>}
                 </div>
               </div>
@@ -811,7 +809,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
         <div style={{ display:"flex", borderBottom:`1px solid ${D.c.border}`, flexShrink:0, overflowX:"auto" }}>
           {TABS.map(t=>(
             <button key={t.id} onClick={()=>setTab(t.id)} style={{
-              flex:1, padding:"11px 8px",
+              flex:1, padding:"13px 8px", fontFamily:"inherit",
               background:"none", border:"none",
               borderBottom:`2px solid ${tab===t.id?D.c.accent:"transparent"}`,
               color:tab===t.id?"#60a5fa":D.c.muted,
@@ -819,8 +817,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               display:"flex", flexDirection:"column", alignItems:"center", gap:4,
               transition:"color .15s",
             }}>
-              <span style={{ fontSize:15 }}>{t.icon}</span>
-              <span style={{ ...D.t.label, letterSpacing:"0.04em", textTransform:"none", fontSize:10 }}>{isAr?t.ar:t.en}</span>
+              <span style={{ fontSize:13, fontWeight:700 }}>{isAr?t.ar:t.en}</span>
             </button>
           ))}
         </div>
@@ -855,9 +852,9 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                     <div key={i} style={{ background:D.c.card, border:`1px solid ${D.c.border}`, borderRadius:14, padding:"14px 16px" }}>
                       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
                         <div style={{ ...D.t.label, color:D.c.muted }}>{m.lbl}</div>
-                        <span style={{ fontSize:16 }}>{m.icon}</span>
+                        
                       </div>
-                      <div style={{ ...D.t.num, color:m.col, marginBottom:4 }}>{m.val}</div>
+                      <div style={{ ...D.t.num, color:m.col, marginBottom:4 }}><bdi dir="ltr">{m.val}</bdi></div>
                       <div style={{ ...D.t.small, color:D.c.sub }}>{m.sub}</div>
                     </div>
                   ))}
@@ -867,7 +864,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               {/* 30-day sparkline */}
               {last30Scores.length>1 && (
                 <div>
-                  <div style={{ ...D.t.label, color:D.c.muted, marginBottom:12 }}>{isAr?`آخر ${last30Scores.length} جلسة`:`Last ${last30Scores.length} sessions`}</div>
+                  <div style={{ ...D.t.label, color:D.c.muted, marginBottom:12 }}>{isAr?(n=>n===1?"آخر جلسة":n===2?"آخر جلستين":`آخر ${n} ${n%100>=3&&n%100<=10?"جلسات":"جلسة"}`)(last30Scores.length):`Last ${last30Scores.length} sessions`}</div>
                   <div style={{ background:D.c.card, border:`1px solid ${D.c.border}`, borderRadius:14, padding:"16px 18px" }}>
                     <Sparkline scores={last30Scores} color={D.c.accent} h={52}/>
                     <div style={{ display:"flex", justifyContent:"space-between", marginTop:10 }}>
@@ -903,7 +900,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                   ].map((m,i)=>(
                     <div key={i} style={{ background:D.c.card, border:`1px solid ${D.c.border}`, borderRadius:12, padding:"12px 14px", textAlign:"center" }}>
                       <div style={{ ...D.t.label, color:D.c.muted, marginBottom:8 }}>{m.lbl}</div>
-                      <div style={{ ...D.t.numSm, color:m.col }}>{m.val}</div>
+                      <div style={{ ...D.t.numSm, color:m.col }}><bdi dir="ltr">{m.val}</bdi></div>
                     </div>
                   ))}
                 </div>

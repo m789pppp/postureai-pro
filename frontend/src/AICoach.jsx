@@ -722,10 +722,10 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
       ? {label:isAr?`متوسط آخر ${context.recent_n}: ${context.recent_avg}`:`Last ${context.recent_n} avg: ${context.recent_avg}`,
          color:context.recent_avg>=70?T.green:context.recent_avg>=55?"#d97706":"#dc2626"}
       : null,
-    {label:isAr?`${context.sessions_exact?context.sessions_count:`${context.sessions_count}+`} جلسة`:`${context.sessions_exact?context.sessions_count:`${context.sessions_count}+`} sessions`,color:T.subtle},
+    {label:isAr?(n=>n===1?"جلسة واحدة":n===2?"جلستين":n>=3&&n<=10?`${n} جلسات`:`${n} جلسة`)(context.sessions_count)+(context.sessions_exact?"":"+"):`${context.sessions_exact?context.sessions_count:`${context.sessions_count}+`} sessions`,color:T.subtle},
     {label:coachLimit===-1?(isAr?"رسايل مفتوحة":"Unlimited messages")
       :limitReached?(isAr?"خلصت رسايل الشهر":"Monthly messages used")
-      :(isAr?`فاضل ${coachLimit-msgCount} رسالة`:`${coachLimit-msgCount} messages left`),
+      :(isAr?(n=>n===1?"فاضل رسالة واحدة":n===2?"فاضل رسالتين":n>=3&&n<=10?`فاضل ${n} رسايل`:`فاضل ${n} رسالة`)(coachLimit-msgCount):`${coachLimit-msgCount} messages left`),
      color:limitReached?"#dc2626":T.subtle},
   ].filter(Boolean);
 

@@ -15,6 +15,7 @@ import { scoreColor, scoreLabel } from "./lib/sessionStats.js";
 import { metricLabel, ZONE_NAMES, FIX, BREAK_TIP, setupLabel } from "./lib/postureText.js";
 import { isScoredSession } from "./lib/clinicalMetrics.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
+import { BackButton } from "./ui/BackButton.jsx";
 
 const FALLBACK = { bg: "#030b14", card: "#05101f", border: "rgba(148,163,184,.14)", text: "#f0f4f8", muted: "#8b9ab3", inp: "rgba(148,163,184,.08)", blue: "#1a56db" };
 const LOC = (ar) => (ar ? "ar-EG-u-nu-latn" : "en-GB");
@@ -250,7 +251,7 @@ export function AnalyticsDashboard({ uid, profile, cs: csIn, lang = "en", onBack
 
       <header style={{ position: "sticky", top: 0, zIndex: 5, background: cs.bg, borderBottom: `1px solid ${cs.border}` }}>
         <div style={{ maxWidth: 1040, margin: "0 auto", padding: "12px 20px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <button type="button" onClick={onBack} style={btn}>{isAr ? "رجوع" : "Back"}</button>
+          <BackButton onClick={onBack} isAr={isAr} dark={!/^#(f|e)/i.test(String(cs.bg))} style={{ boxShadow: "none" }} />
           <div style={{ flex: 1, minWidth: 160 }}>
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: cs.text }}>{isAr ? "تحليلاتك" : "Your analytics"}</h1>
             {profile?.name && <div style={{ fontSize: 12.5, color: cs.muted, marginTop: 2 }}>{profile.name}</div>}
