@@ -40,7 +40,11 @@ export default defineConfig({
       // can be used on real phones and laptops from the deployed site; bench.html was
       // left out and only worked under `npm run dev`. sidecheck.html measures CVA from a
       // side photo with assessor-placed points (see VALIDATION_PROTOCOL.md).
-      input: { main: 'index.html', perf: 'perf.html', bench: 'bench.html', sidecheck: 'sidecheck.html' },
+      input: {
+        main: 'index.html', perf: 'perf.html', bench: 'bench.html', sidecheck: 'sidecheck.html',
+        // Sample-data preview of the sidebar tools, in Vercel preview builds only.
+        ...(process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production' ? { panels: 'panels-preview.html' } : {}),
+      },
       output: {
         entryFileNames: 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
