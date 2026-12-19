@@ -11,7 +11,7 @@
  * Built on ui/PanelKit.jsx like the other sidebar tools.
  */
 import { useMemo } from "react";
-import { tierAtLeast } from "./lib/tierQuality.js";
+import { canUse } from "./lib/plans.js";
 import { isScoredSession, scoreColor, scoreLabel } from "./lib/sessionStats.js";
 import { sessionTimeMs } from "./lib/analyticsSummary.js";
 import { setupLabel } from "./lib/postureText.js";
@@ -66,7 +66,7 @@ export default function SessionComparison({ sessions = [], cs: csIn, lang, onClo
   const cs = themeOf(csIn);
   const isAr = lang === "ar";
   const { setup, list } = useMemo(() => pickComparable(sessions), [sessions]);
-  const allowed = tierAtLeast(effectiveTier, "professional");
+  const allowed = canUse(effectiveTier, "compare");
 
   const names = list.map((s, i) => ({
     tag: i === 0 ? (isAr ? "الأخيرة" : "Latest") : i === 1 ? (isAr ? "اللي قبلها" : "Before") : (isAr ? "الأقدم" : "Earlier"),

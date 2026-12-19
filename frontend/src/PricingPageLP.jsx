@@ -2,6 +2,10 @@ import React, { useState, useEffect } from "react";
 import { tr } from "./lib/marketingCopy.js";
 import { ONLINE_PAYMENT_LIVE, SALES_WHATSAPP_DISPLAY, whatsappActivationLink, activationPromise, activateLabel } from "./lib/salesWhatsapp.js";
 import { PageShell } from "./StandaloneLayout.jsx";
+import { PLANS, FEATURES } from "./lib/plans.js";
+
+/** A label from plans.js ({en, ar}) or a string the marketing dictionary translates. */
+const L = (x, ar) => (x && typeof x === "object" ? (ar ? x.ar : x.en) : tr(x, ar));
 
 // Pricing page, redesigned Dec 2026. Every price, plan and feature below is
 // the same as before; what changed is how they are shown:
@@ -28,68 +32,24 @@ const NUM = { fontVariantNumeric:"tabular-nums", direction:"ltr", unicodeBidi:"i
 const numStyle = (text) => (/[\u0600-\u06FF]/.test(text) ? { fontVariantNumeric:"tabular-nums" } : NUM);
 
 // ── Individual Plans ──────────────────────────────────────────────
-
-const IND_PLANS = [
-  {
-    name:"Free", color:"#8896ac", popular:false,
-    price:{ egp:0, usd:0 }, period:"forever",
-    desc:"Try Posmoz with no commitment.",
-    features:[
-      { t:"Sessions / month",      v:"5" },
-      { t:"Posture Score",         v:true },
-      { t:"Pain Self-Report",      v:true },
-      { t:"Weekly Email Report",   v:true },
-      { t:"AI Coach",              v:false },
-    ],
-    cta:"Get started free", href:"/auth?mode=signup&plan=standard",
-  },
-  {
-    name:"Basic", color:"#94a3b8", popular:false,
-    price:{ egp:199, usd:9.99 }, priceYearly:{ egp:1590, usd:79.99 }, period:"month",
-    desc:"For individuals building better posture habits.",
-    features:[
-      { t:"Sessions / month",      v:"Unlimited" },
-      { t:"Daily Check-in",        v:true },
-      { t:"Weekly Challenge",      v:true },
-      { t:"Posture Strain Card",  v:true },
-      { t:"Streak Freeze",         v:true },
-      { t:"Posture Habit Score",   v:true },
-      { t:"AI Coach messages",     v:"10 / month" },
-    ],
-    cta:"Start 7-day trial", href:"/auth?mode=signup&plan=basic",
-  },
-  {
-    name:"Pro", color:"#4f7cf9", popular:true,
-    price:{ egp:399, usd:19.99 }, priceYearly:{ egp:3190, usd:159.99 }, period:"month",
-    desc:"For individuals serious about posture health.",
-    features:[
-      { t:"Everything in Basic",          v:true },
-      { t:"AI Coach messages",            v:"30 / month" },
-      { t:"Weekly Intelligence Report",   v:true },
-      { t:"Shareable PDF Report",         v:true },
-      { t:"Body Heatmap",                 v:true },
-      { t:"Focus Mode Integration",       v:true },
-      { t:"Custom Alert Rules",           v:true },
-      { t:"Family / Partner Mode (+1)",   v:true },
-    ],
-    cta:"Start 7-day trial", href:"/auth?mode=signup&plan=professional",
-  },
-  {
-    name:"Elite", color:"#10d9a0", popular:false,
-    price:{ egp:699, usd:39.99 }, priceYearly:{ egp:5590, usd:299.99 }, period:"month",
-    desc:"For power users and health professionals.",
-    features:[
-      { t:"Everything in Pro",              v:true },
-      { t:"AI Coach messages",              v:"Unlimited" },
-      { t:"Predictive AI (detailed)",       v:true },
-      { t:"Voice Coach (Arabic)",           v:true },
-      { t:"Posture DNA Report (quarterly)", v:true },
-      { t:"Priority WhatsApp Support",      v:true },
-      { t:"Elite Early Access",             v:true },
-    ],
-    cta:"Start 7-day trial", href:"/auth?mode=signup&plan=elite",
-  },
-];
+// From lib/plans.js, the same source as the in-app pricing page, Billing and
+// the payment handlers, so the price and the list here cannot drift again.
+// There is no free plan: a new account gets 7 days of Pro, then picks a plan.
+const IND_PLANS = PLANS.map(pl => {
+  const below = { professional: "basic", elite: "professional" }[pl.id];
+  const feats = FEATURES.filter(f => f.plan === pl.id || (f.value && f.value[pl.id] && f.plan !== pl.id))
+    .map(f => ({ t: { en: f.en, ar: f.ar }, v: f.value?.[pl.id] ? { en: f.value[pl.id].en, ar: f.value[pl.id].ar } : true }));
+  if (below) feats.unshift({ t: { en: `Everything in ${PLANS.find(x => x.id === below).name.en}`, ar: `كل مزايا ${PLANS.find(x => x.id === below).name.ar}` }, v: true });
+  return {
+    id: pl.id, name: pl.name, color: { basic: "#94a3b8", professional: "#4f7cf9", elite: "#10d9a0" }[pl.id],
+    popular: !!pl.recommended,
+    price: { egp: pl.price.egp_monthly, usd: pl.price.usd_monthly },
+    priceYearly: { egp: pl.price.egp_yearly, usd: pl.price.usd_yearly }, period: "month",
+    desc: pl.forWho, features: feats,
+    cta: { en: "Start 7-day trial", ar: "ابدأ تجربة 7 أيام" },
+    href: `/auth?mode=signup&plan=${pl.id}`,
+  };
+});
 
 // ── Company Plans ─────────────────────────────────────────────────
 // Was a per-seat model ("$5-8/user/mo", "Team"/"Business" names, ids that
@@ -150,40 +110,13 @@ const CO_PLANS = [
   },
 ];
 
-// ── Compare table data (all 26 features) ─────────────────────────
+// ── Compare table: every feature in lib/plans.js, one column per plan ──
+const ORDER = { basic: 1, professional: 2, elite: 3 };
 const COMPARE = [
-  { cat:"Core", rows:[
-    ["Sessions / month",       "5",  "Unlimited","Unlimited","Unlimited"],
-    ["Posture Score",          "✓",  "✓",        "✓",        "✓"],
-    ["Demo Session",           "✓",  "—",        "—",        "—"],
-    ["Sessions Countdown",     "✓",  "—",        "—",        "—"],
-    ["Pain Self-Report",       "✓",  "✓",        "✓",        "✓"],
-    ["First Session Badge",    "✓",  "✓",        "✓",        "✓"],
-    ["Weekly Email Report",    "✓",  "✓",        "✓",        "✓"],
-  ]},
-  { cat:"Basic Habits", rows:[
-    ["Daily Check-in",         "—",  "✓",        "✓",        "✓"],
-    ["Weekly Challenge",       "—",  "✓",        "✓",        "✓"],
-    ["Posture Strain Card",   "—",  "✓",        "✓",        "✓"],
-    ["Streak Freeze",          "—",  "✓",        "✓",        "✓"],
-    ["Posture Habit Score",    "—",  "✓",        "✓",        "✓"],
-    ["AI Coach",               "—",  "10/mo",    "30/mo",    "Unlimited"],
-  ]},
-  { cat:"Pro Intelligence", rows:[
-    ["Weekly Intelligence Report",  "—","—",     "✓",        "✓"],
-    ["Shareable PDF Report",        "—","—",     "✓",        "✓"],
-    ["Body Heatmap",                "—","—",     "✓",        "✓"],
-    ["Focus Mode Integration",      "—","—",     "✓",        "✓"],
-    ["Custom Alert Rules",          "—","—",     "✓",        "✓"],
-    ["Family / Partner Mode (+1)",  "—","—",     "✓",        "✓"],
-  ]},
-  { cat:"Elite Exclusive", rows:[
-    ["Predictive AI (detailed)",         "—","—","—",        "✓"],
-    ["Voice Coach (Arabic)",             "—","—","—",        "✓"],
-    ["Posture DNA Report (quarterly)",   "—","—","—",        "✓"],
-    ["Priority WhatsApp Support",        "—","—","—",        "✓"],
-    ["Elite Early Access",               "—","—","—",        "✓"],
-  ]},
+  { cat: { en: "What each plan includes", ar: "اللي في كل باقة" },
+    rows: FEATURES.map(f => [{ en: f.en, ar: f.ar },
+      ...PLANS.map(pl => ORDER[pl.id] < ORDER[f.plan] ? "—"
+        : f.value?.[pl.id] ? { en: f.value[pl.id].en, ar: f.value[pl.id].ar } : "✓")]) },
 ];
 
 /** "$79.99", "$7", "EGP 1,590". */
@@ -244,54 +177,54 @@ function PlanCard({ plan, egp, billing, ar }) {
     <div className={plan.popular ? "pp-card pop" : "pp-card"}>
       <div className="pp-card-top">
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, minHeight:24 }}>
-          <h3 style={{ fontSize:18, fontWeight:700, color:T.text, margin:0 }}>{tr(plan.name, ar)}</h3>
-          {plan.popular && <span className="pp-pop-label">{tr("Most Popular", ar)}</span>}
+          <h3 style={{ fontSize:18, fontWeight:700, color:T.text, margin:0 }}>{L(plan.name, ar)}</h3>
+          {plan.popular && <span className="pp-pop-label">{L("Most Popular", ar)}</span>}
         </div>
-        <p style={{ fontSize:13.5, color:T.muted, lineHeight:1.6, margin:"6px 0 0", minHeight:43 }}>{tr(plan.desc, ar)}</p>
+        <p style={{ fontSize:13.5, color:T.muted, lineHeight:1.6, margin:"6px 0 0", minHeight:43 }}>{L(plan.desc, ar)}</p>
 
         <div style={{ margin:"22px 0 20px", minHeight:76 }}>
           {p.kind === "custom" && (<>
-            <div style={{ fontSize:32, fontWeight:700, color:T.text, lineHeight:1.15 }}>{tr("Custom", ar)}</div>
-            <div className="pp-price-note">{tr("Contact us for pricing", ar)}</div>
+            <div style={{ fontSize:32, fontWeight:700, color:T.text, lineHeight:1.15 }}>{L("Custom", ar)}</div>
+            <div className="pp-price-note">{L("Contact us for pricing", ar)}</div>
           </>)}
           {p.kind === "free" && (<>
-            <div style={{ fontSize:32, fontWeight:700, color:T.text, lineHeight:1.15 }}>{tr("Free", ar)}</div>
-            <div className="pp-price-note">{tr("No credit card needed", ar)}</div>
+            <div style={{ fontSize:32, fontWeight:700, color:T.text, lineHeight:1.15 }}>{L("Free", ar)}</div>
+            <div className="pp-price-note">{L("No credit card needed", ar)}</div>
           </>)}
           {paid && (<>
             <div style={{ display:"flex", alignItems:"baseline", gap:6, flexWrap:"wrap" }}>
               <span style={{ fontSize:32, fontWeight:700, color:T.text, lineHeight:1.15, ...NUM }}>{money(p.charge, egp)}</span>
-              <span style={{ fontSize:14, color:T.muted }}>{tr(p.period === "year" ? "/ year" : "/ month", ar)}</span>
+              <span style={{ fontSize:14, color:T.muted }}>{L(p.period === "year" ? "/ year" : "/ month", ar)}</span>
             </div>
             <div className="pp-price-note">
               {p.period === "year"
                 ? (ar
                     ? <>يعادل <span style={NUM}>{money(p.perMonth, egp)}</span> في الشهر، وتوفّر {p.savePct}%</>
                     : <><span style={NUM}>{money(p.perMonth, egp)}</span> a month, you save {p.savePct}%</>)
-                : tr("Billed monthly", ar)}
+                : L("Billed monthly", ar)}
             </div>
           </>)}
         </div>
 
-        <a href={ctaHref} className={plan.popular ? "pp-cta primary" : "pp-cta"}>{tr(plan.cta, ar)}</a>
+        <a href={ctaHref} className={plan.popular ? "pp-cta primary" : "pp-cta"}>{L(plan.cta, ar)}</a>
         {!ONLINE_PAYMENT_LIVE && paid && (
           <a className="pp-wa-link" target="_blank" rel="noopener noreferrer"
              href={whatsappActivationLink({
-               planName: tr(plan.name, ar), billing, price: p.charge,
+               planName: L(plan.name, ar), billing, price: p.charge,
                currency: egp ? "EGP" : "USD", isAr: ar,
              })}>
-            <WaIcon size={14}/>{tr("Or pay now on WhatsApp", ar)}
+            <WaIcon size={14}/>{L("Or pay now on WhatsApp", ar)}
           </a>
         )}
       </div>
 
       <ul className="pp-feats">
         {features.map(({ t, v }) => (
-          <li key={t}>
+          <li key={L(t, false)}>
             <Tick/>
             <span>
-              {tr(t, ar)}
-              {typeof v === "string" && <span style={{ color:T.text, fontWeight:600 }}>{": "}<span style={numStyle(tr(v, ar))}>{tr(v, ar)}</span></span>}
+              {L(t, ar)}
+              {v !== true && <span style={{ color:T.text, fontWeight:600 }}>{": "}<span style={numStyle(L(v, ar))}>{L(v, ar)}</span></span>}
             </span>
           </li>
         ))}
@@ -303,14 +236,16 @@ function PlanCard({ plan, egp, billing, ar }) {
 function Cell({ v, ar }) {
   if (v === "✓") return <svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label={ar ? "متاح" : "Included"}><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke={T.green} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
   if (v === "—") return <span aria-label={ar ? "غير متاح" : "Not included"} style={{ color:"#4b5a70" }}>—</span>;
-  const text = tr(v.replace("/mo", " / month"), ar);
+  const text = typeof v === "object" ? L(v, ar) : L(v.replace("/mo", " / month"), ar);
   return <span style={{ color:T.text, fontSize:13.5, ...numStyle(text) }}>{text}</span>;
 }
 
 const FAQ = [
   ["Can I switch plans anytime?", "Yes. Send us the new plan on WhatsApp and we change it on your account. A move to a cheaper plan starts when the period you paid for ends."],
   ["What payment methods?", "We take payment and activate subscriptions over WhatsApp. Send us the plan you want and it is active within 30 minutes."],
-  ["What happens after the trial?", "You choose a paid plan or move to Free automatically. All your data and history is preserved either way."],
+  [{ en: "What happens after the trial?", ar: "إيه اللي بيحصل بعد التجربة؟" },
+   { en: "The 7 days give you every Pro feature. After that you pick a plan to keep using Posmoz. Your sessions and history stay saved.",
+     ar: "الـ 7 أيام فيها كل مزايا Pro. بعدها تختار باقة عشان تكمّل. جلساتك وسجلك بيفضلوا محفوظين." }],
   ["Discounts for NGOs or universities?", "Yes — 50% off for verified educational institutions and NGOs. Contact us with your organisation details."],
   ["Is the company plan per active user?", "No — company plans are flat-rate: one fixed monthly price covers your whole team up to that plan's employee cap (30 for Starter, 100 for Growth), regardless of how many are actively using it."],
   ["Can I get a custom quote?", "Yes. For teams over 200 employees we offer volume discounts. Book a call and we'll build a package for you."],
@@ -406,16 +341,16 @@ export default function PricingPageStandalone() {
       {/* Hero: short, so the plans are on the first screen */}
       <section className="pp-wrap" style={{ paddingTop:56, textAlign:"center" }}>
         <h1 style={{ fontSize:"clamp(30px,4vw,44px)", fontWeight:700, color:T.text, margin:0, letterSpacing:"-.02em", lineHeight:1.2 }}>
-          {tr("Plans and prices", ar)}
+          {L("Plans and prices", ar)}
         </h1>
         <p style={{ fontSize:16.5, color:T.sub, margin:"12px auto 28px", maxWidth:560, lineHeight:1.7 }}>
-          {tr("Start free. Paid plans are activated on WhatsApp within 30 minutes of your message.", ar)}
+          {L("Start free. Paid plans are activated on WhatsApp within 30 minutes of your message.", ar)}
         </p>
         <div className="pp-controls">
           <Segmented label={ar ? "نوع الباقة" : "Plan type"} value={mode} onChange={setMode}
-            options={[["individual", tr("Individual", ar)], ["company", tr("For Teams", ar)]]}/>
+            options={[["individual", L("Individual", ar)], ["company", L("For Teams", ar)]]}/>
           <Segmented label={ar ? "مدة الدفع" : "Billing period"} value={billing} onChange={setBilling}
-            options={[["monthly", tr("Monthly", ar)], ["yearly", tr("Yearly", ar)]]}/>
+            options={[["monthly", L("Monthly", ar)], ["yearly", L("Yearly", ar)]]}/>
           <Segmented label={ar ? "العملة" : "Currency"} value={egp ? "egp" : "usd"} onChange={v=>setEgp(v==="egp")}
             options={[["usd", ar ? "دولار" : "USD"], ["egp", ar ? "جنيه" : "EGP"]]}/>
         </div>
@@ -429,19 +364,19 @@ export default function PricingPageStandalone() {
       {/* Plans */}
       <section className="pp-wrap">
         <div className={`pp-grid n${plans.length}`}>
-          {plans.map(plan => <PlanCard key={plan.name} plan={plan} egp={egp} billing={billing} ar={ar}/>)}
+          {plans.map(plan => <PlanCard key={plan.id || L(plan.name, false)} plan={plan} egp={egp} billing={billing} ar={ar}/>)}
         </div>
 
         <div className="pp-facts">
-          {["7-day free trial on paid plans", "No credit card", "Cancel anytime", "Free plan forever"].map(t => (
-            <span key={t}>{tr(t, ar)}</span>
+          {["7-day free trial on paid plans", "No credit card", "Cancel anytime"].map(t => (
+            <span key={t}>{L(t, ar)}</span>
           ))}
         </div>
 
         {!ONLINE_PAYMENT_LIVE && (
           <div className="pp-wa-box">
             <div style={{ textAlign:"start" }}>
-              <div style={{ fontSize:14.5, fontWeight:700, color:T.text }}>{tr("Payment is on WhatsApp for now", ar)}</div>
+              <div style={{ fontSize:14.5, fontWeight:700, color:T.text }}>{L("Payment is on WhatsApp for now", ar)}</div>
               <div style={{ fontSize:13, color:T.muted, marginTop:3 }}>{activationPromise(ar)}</div>
             </div>
             <a className="pp-wa-btn" href={whatsappActivationLink({ isAr: ar })} target="_blank" rel="noopener noreferrer">
@@ -454,20 +389,20 @@ export default function PricingPageStandalone() {
       {/* Compare table (individual plans) */}
       {mode==="individual" && (
         <section className="pp-wrap" style={{ paddingTop:72 }}>
-          <h2 className="pp-h2">{tr("Compare all features", ar)}</h2>
+          <h2 className="pp-h2">{L("Compare all features", ar)}</h2>
           <div className="pp-table-scroll">
             <table className="pp-table">
               <thead>
                 <tr>
-                  <th scope="col">{tr("Feature", ar)}</th>
+                  <th scope="col">{L("Feature", ar)}</th>
                   {IND_PLANS.map(p => {
                     const pr = planPrice(p, { egp, billing });
                     return (
-                      <th scope="col" key={p.name}>
-                        <div>{tr(p.name, ar)}</div>
+                      <th scope="col" key={p.id || L(p.name, false)}>
+                        <div>{L(p.name, ar)}</div>
                         <div style={{ fontSize:12, fontWeight:500, color:T.muted, marginTop:2 }}>
                           {pr.kind === "free" ? <span style={NUM}>{money(0, egp)}</span>
-                            : <><span style={NUM}>{money(pr.charge, egp)}</span> {tr(pr.period === "year" ? "/ year" : "/ month", ar)}</>}
+                            : <><span style={NUM}>{money(pr.charge, egp)}</span> {L(pr.period === "year" ? "/ year" : "/ month", ar)}</>}
                         </div>
                       </th>
                     );
@@ -476,11 +411,11 @@ export default function PricingPageStandalone() {
               </thead>
               <tbody>
                 {COMPARE.map(({ cat, rows }) => (
-                  <React.Fragment key={cat}>
-                    <tr className="cat"><td colSpan={5}>{tr(cat, ar)}</td></tr>
+                  <React.Fragment key={L(cat, false)}>
+                    <tr className="cat"><td colSpan={IND_PLANS.length + 1}>{L(cat, ar)}</td></tr>
                     {rows.map(([label, ...vals]) => (
-                      <tr key={label}>
-                        <th scope="row" style={{ fontWeight:400 }}>{tr(label, ar)}</th>
+                      <tr key={L(label, false)}>
+                        <th scope="row" style={{ fontWeight:400 }}>{L(label, ar)}</th>
                         {vals.map((v, i) => <td key={i}><Cell v={v} ar={ar}/></td>)}
                       </tr>
                     ))}
@@ -494,30 +429,30 @@ export default function PricingPageStandalone() {
 
       {/* FAQ */}
       <section className="pp-wrap" style={{ paddingTop:72 }}>
-        <h2 className="pp-h2">{tr("Pricing FAQ", ar)}</h2>
+        <h2 className="pp-h2">{L("Pricing FAQ", ar)}</h2>
         <div className="pp-faq">
           {FAQ.map(([q, a]) => (
-            <details key={q}>
-              <summary>{tr(q, ar)}</summary>
-              <p>{tr(a, ar)}</p>
+            <details key={L(q, false)}>
+              <summary>{L(q, ar)}</summary>
+              <p>{L(a, ar)}</p>
             </details>
           ))}
         </div>
         <a href="/faq" style={{ display:"inline-block", marginTop:18, fontSize:14, fontWeight:600, color:T.blueText, textDecoration:"none" }}>
-          {tr("See all FAQ", ar)}
+          {L("See all FAQ", ar)}
         </a>
       </section>
 
       {/* Closing */}
       <section className="pp-wrap" style={{ padding:"72px 32px 88px", textAlign:"center" }}>
-        <h2 className="pp-h2" style={{ marginBottom:10 }}>{tr("Start for free today", ar)}</h2>
+        <h2 className="pp-h2" style={{ marginBottom:10 }}>{L("Start for free today", ar)}</h2>
         <p style={{ fontSize:15.5, color:T.sub, margin:"0 auto 24px", maxWidth:480, lineHeight:1.7 }}>
-          {tr("Posture coaching from the laptop camera, with the video kept on your device.", ar)}
+          {L("Posture coaching from the laptop camera, with the video kept on your device.", ar)}
         </p>
         <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
-          <a href="/auth?mode=signup" className="pp-cta primary" style={{ padding:"0 28px" }}>{tr("Get started free", ar)}</a>
+          <a href="/auth?mode=signup" className="pp-cta primary" style={{ padding:"0 28px" }}>{L("Get started free", ar)}</a>
           {mode === "company" && (
-            <a href={`mailto:${SUPPORT}?subject=Posmoz Demo`} className="pp-cta" style={{ padding:"0 24px" }}>{tr("Book a demo", ar)}</a>
+            <a href={`mailto:${SUPPORT}?subject=Posmoz Demo`} className="pp-cta" style={{ padding:"0 24px" }}>{L("Book a demo", ar)}</a>
           )}
         </div>
       </section>
