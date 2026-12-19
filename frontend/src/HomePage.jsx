@@ -3310,8 +3310,6 @@ function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
  * Menu entries kept out of the sidebar and the mobile tools drawer for now.
  * Each one either works but gives a person nothing to act on, repeats a page
  * that is already in the menu, or claims more than Posmoz can back:
- *   t-symptoms  Symptom Log: a daily pain check-in nobody is asked to fill in,
- *               and its correlation needs weeks of entries to say anything.
  *   t-progress  Progress: XP and levels; the dashboard already shows the streak
  *               and the habit score.
  *   t-trend     Trend: the same 30-day line as the Analytics page.
@@ -3320,10 +3318,13 @@ function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
  *               prediction of pain or burnout.
  *   t-audit, t-api, t-wl  Audit log, API market, white-label: not live for
  *               companies yet (company sign-up is closed).
+ * Symptom log is back in the menu (Dec 2026): the check-in saves to Firestore
+ * through the backend and the comparison with session scores works after 3
+ * logged days per symptom.
  * The panels themselves are untouched; taking an id off this list brings the
  * entry back.
  */
-export const HIDDEN_TOOLS = new Set(["t-symptoms", "t-progress", "t-trend", "t-insights", "t-predict", "t-audit", "t-api", "t-wl"]);
+export const HIDDEN_TOOLS = new Set(["t-progress", "t-trend", "t-insights", "t-predict", "t-audit", "t-api", "t-wl"]);
 
 function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamera, setShowAdmin,
   logOut, setUser, setProfile, isAdmin, darkMode, setDarkMode, setLang, lang, tier, atRisk,
