@@ -10,6 +10,8 @@ import {
   weekWindows, lifetimeSessions, readingReliability,
 } from "./lib/clinicalMetrics.js";
 import { PAIN_AREAS } from "./FreeTierGrowth.jsx";
+import { BackButton } from "./ui/BackButton.jsx";
+import { ACCENT, isLight as _isLight, FONT } from "./ui/PanelKit.jsx";
 
 // ── Tokens ────────────────────────────────────────────────────────
 // T is built per-render inside FreeChatCoach using the cs prop.
@@ -34,21 +36,30 @@ const T_DARK = {
   spring:  "cubic-bezier(.16,1,.3,1)",
 };
 function mkT(cs) {
-  const dark = !cs || cs.bg === "#030b14" || cs.bg === "#0a0f1e";
+  const light = !!cs && _isLight(cs);
   return {
     ...T_DARK,
-    bg:     cs?.card  || T_DARK.bg,
-    surf:   cs?.card2 || T_DARK.surf,
+    bg:     cs?.bg    || "#030b14",
+    surf:   cs?.card  || T_DARK.surf,
     card:   cs?.card  || T_DARK.card,
     border: cs?.border|| T_DARK.border,
     borderH:cs?.border|| T_DARK.borderH,
     text:   cs?.text  || T_DARK.text,
     muted:  cs?.muted || T_DARK.muted,
     subtle: cs?.muted || T_DARK.subtle,
-    aiBg:   dark ? "rgba(15,28,46,.95)" : "rgba(241,245,249,.9)",
+    inp:    cs?.inp   || "rgba(148,163,184,.08)",
+    blue:   ACCENT,
+    teal:   light ? "#0f766e" : "#2dd4bf",
+    green:  light ? "#047857" : "#34d399",
+    userBg: ACCENT,
+    userText: "#ffffff",
+    aiBg:   cs?.card  || T_DARK.aiBg,
+    light,
   };
 }
-const T = T_DARK; // module-level fallback (overridden inside component)
+// Bubble, MdText and the small parts read these tokens; FreeChatCoach sets
+// them from the app theme on every render so light mode is light everywhere.
+let T = T_DARK;
 
 // ── Markdown renderer ─────────────────────────────────────────────
 // Table support: previously any line starting with "|" (a markdown
@@ -132,14 +143,14 @@ function linkify(t) {
 
 function inl(t) {
   return linkify(t)
-    .replace(/\*\*(.+?)\*\*/g,"<strong style='color:#e6edf3;font-weight:600'>$1</strong>")
-    .replace(/\*(.+?)\*/g,"<em style='color:#8b949e'>$1</em>")
-    .replace(/`(.+?)`/g,"<code style='background:rgba(56,139,253,.12);padding:1px 5px;border-radius:4px;font-size:.88em;font-family:\"SF Mono\",monospace;color:#79c0ff'>$1</code>");
+    .replace(/\*\*(.+?)\*\*/g,"<strong style='color:inherit;font-weight:700'>$1</strong>")
+    .replace(/\*(.+?)\*/g,"<em>$1</em>")
+    .replace(/`(.+?)`/g,"<code style='background:rgba(56,139,253,.12);padding:1px 5px;border-radius:4px;font-size:.88em;font-family:\"SF Mono\",monospace;color:inherit'>$1</code>");
 }
 
 function MdText({ text }) {
   return (
-    <div style={{ lineHeight:1.74,fontFamily:"'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif",fontSize:13,letterSpacing:"-.01em",color:T.text }}
+    <div style={{ lineHeight:1.75,fontFamily:FONT,fontSize:14,color:T.text }}
       dangerouslySetInnerHTML={{ __html: renderMd(text) }}/>
   );
 }
@@ -191,18 +202,17 @@ function Bubble({ msg, isAr, index, onReact, onRegenerate }) {
       }}>
       <style>{`@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}`}</style>
 
-      {/* Avatar */}
-      <div style={{
-        width:28,height:28,borderRadius:"50%",flexShrink:0,
-        display:"flex",alignItems:"center",justifyContent:"center",
-        fontSize:12,fontWeight:700,color:"#fff",
-        background: isUser ? T.userBg : "linear-gradient(135deg,#1a2d4a,#0a3a5c)",
-        border: isUser?"none":`1px solid ${T.borderH}`,
-        boxShadow: isUser?"0 2px 8px rgba(17,88,199,.35)":"0 2px 8px rgba(6,182,212,.1)",
-        userSelect:"none",marginTop:2,
-      }}>
-        {isUser?"M":"✦"}
-      </div>
+      {/* Coach mark (the person's own messages need none) */}
+      {!isUser && (
+        <div aria-hidden="true" style={{
+          width:28,height:28,borderRadius:9,flexShrink:0,marginTop:2,
+          display:"flex",alignItems:"center",justifyContent:"center",
+          background:T.light?"rgba(15,118,110,.1)":"rgba(45,212,191,.12)",
+          border:`1px solid ${T.light?"rgba(15,118,110,.25)":"rgba(45,212,191,.25)"}`,
+        }}>
+          <svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 3c.8 3.8 3.2 6.2 7 7-3.8.8-6.2 3.2-7 7-.8-3.8-3.2-6.2-7-7 3.8-.8 6.2-3.2 7-7z" fill={T.teal}/></svg>
+        </div>
+      )}
 
       {/* Bubble + actions. Pixel cap added alongside the percentage one —
           the panel got wider (see the modal's own maxWidth), and 77% of
@@ -211,16 +221,12 @@ function Bubble({ msg, isAr, index, onReact, onRegenerate }) {
         alignItems: isUser?(isAr?"flex-start":"flex-end"):"flex-start" }}>
         <div style={{
           background: isUser ? T.userBg : T.aiBg,
-          border: isUser?"none":`0.5px solid ${T.borderH}`,
+          border: isUser?"none":`1px solid ${T.border}`,
           borderRadius: isUser
             ? (isAr?"16px 4px 16px 16px":"4px 16px 16px 16px")
             : (isAr?"4px 16px 16px 16px":"16px 4px 16px 16px"),
-          padding:"10px 14px",color:T.text,
-          boxShadow: isUser
-            ? "0 4px 16px rgba(17,88,199,.22)"
-            : "0 2px 12px rgba(0,0,0,.3)",
-          backdropFilter:isUser?"none":"blur(4px)",
-          WebkitBackdropFilter:isUser?"none":"blur(4px)",
+          padding:"10px 14px",color:isUser?T.userText:T.text,
+          boxShadow:"none",
         }}>
           {/* Shimmer while waiting */}
           {msg.streaming && !msg.content && (
@@ -228,7 +234,7 @@ function Bubble({ msg, isAr, index, onReact, onRegenerate }) {
               {[65,85,45].map((w,i)=>(
                 <div key={i} style={{
                   height:11,width:`${w}%`,borderRadius:5,
-                  background:"linear-gradient(90deg,rgba(56,139,253,.06) 0%,rgba(56,139,253,.16) 50%,rgba(56,139,253,.06) 100%)",
+                  background:`linear-gradient(90deg,${T.inp} 0%,${T.border} 50%,${T.inp} 100%)`,
                   backgroundSize:"200% 100%",
                   animation:`shimmer 1.5s ease ${i*.15}s infinite`,
                 }}/>
@@ -237,7 +243,7 @@ function Bubble({ msg, isAr, index, onReact, onRegenerate }) {
             </div>
           )}
           {isUser
-            ? <div style={{ fontSize:13,lineHeight:1.6,whiteSpace:"pre-wrap" }}>{msg.content}</div>
+            ? <div style={{ fontSize:14,lineHeight:1.6,whiteSpace:"pre-wrap" }}>{msg.content}</div>
             : msg.content && <MdText text={msg.content}/>
           }
           {/* Streaming cursor */}
@@ -417,7 +423,7 @@ ${load==null
 function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effectiveTier, onClose }) {
   const isAr = lang==="ar";
   const dir  = isAr?"rtl":"ltr";
-  const T    = mkT(cs); // theme tokens that respect light/dark mode
+  T = mkT(cs); // theme tokens that respect light/dark mode (module-wide)
 
   const [messages,  setMessages]  = useState([]);
   const [input,     setInput]     = useState("");
@@ -710,115 +716,58 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
   const suggs=(SUGGESTIONS[lang]||SUGGESTIONS.en);
   const showSuggs=messages.length<=1&&!loading;
 
+  // Recent average, neck reading and message budget, shown as quiet chips.
+  const chips=[
+    context.recent_n
+      ? {label:isAr?`متوسط آخر ${context.recent_n}: ${context.recent_avg}`:`Last ${context.recent_n} avg: ${context.recent_avg}`,
+         color:context.recent_avg>=70?T.green:context.recent_avg>=55?"#d97706":"#dc2626"}
+      : null,
+    {label:isAr?`${context.sessions_exact?context.sessions_count:`${context.sessions_count}+`} جلسة`:`${context.sessions_exact?context.sessions_count:`${context.sessions_count}+`} sessions`,color:T.subtle},
+    {label:coachLimit===-1?(isAr?"رسايل مفتوحة":"Unlimited messages")
+      :limitReached?(isAr?"خلصت رسايل الشهر":"Monthly messages used")
+      :(isAr?`فاضل ${coachLimit-msgCount} رسالة`:`${coachLimit-msgCount} messages left`),
+     color:limitReached?"#dc2626":T.subtle},
+  ].filter(Boolean);
+
   return (
-    <div style={{
-      position:"fixed",inset:0,zIndex:9999,
-      display:"flex",alignItems:"center",justifyContent:"center",
-      background:"rgba(4,8,20,.6)",padding:16,
+    <div role="dialog" aria-modal="true" aria-label="Posmoz Coach" dir={dir} style={{
+      position:"fixed",inset:0,zIndex:2000,background:T.bg,color:T.text,
+      display:"flex",flexDirection:"column",fontFamily:FONT,
       animation:"bIn .18s ease both",
     }}>
       <style>{`
         @keyframes bIn{from{opacity:0}to{opacity:1}}
-        @keyframes sUp{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
         .cInput{transition:border-color .15s,box-shadow .15s!important}
-        .cInput:focus{border-color:rgba(56,139,253,.5)!important;box-shadow:0 0 0 3px rgba(56,139,253,.1)!important}
-        .cSend:hover:not(:disabled){background:#2563eb!important;transform:translateY(-1px);box-shadow:0 4px 14px rgba(37,99,235,.4)!important}
-        .cChip:hover{background:rgba(56,139,253,.14)!important;border-color:rgba(56,139,253,.32)!important;transform:translateY(-1px)}
-        ::-webkit-scrollbar{width:3px}
-        ::-webkit-scrollbar-thumb{background:rgba(56,139,253,.18);border-radius:99px}
-        ::-webkit-scrollbar-track{background:transparent}
+        .cInput:focus{border-color:${ACCENT}!important;box-shadow:0 0 0 3px rgba(15,118,110,.18)!important}
+        .cSend:not(:disabled):active{transform:scale(.96)}
+        .cChip:hover{border-color:${ACCENT}!important}
+        @media (prefers-reduced-motion:reduce){.cChip,.cSend{transition:none!important}}
       `}</style>
 
-      <div dir={dir} style={{
-        // Was capped at 640px — noticeably smaller than the AI-centric
-        // product this is meant to showcase. Widened toward a near-fullscreen
-        // workspace feel instead of "a small chat bubble floating over the
-        // dashboard"; still a modal (Esc/backdrop-click close unchanged).
-        width:"100%",maxWidth:920,height:"min(880px,94dvh)",
-        background:T.bg,
-        border:`0.5px solid ${T.borderH}`,
-        borderRadius:22,
-        display:"flex",flexDirection:"column",overflow:"hidden",
-        boxShadow:"0 32px 96px rgba(0,0,0,.7),0 0 0 0.5px rgba(56,139,253,.06) inset",
-        animation:"sUp .3s "+T.spring+" both",
-      }}>
-
-        {/* ── Header ─────────────────────────────────────── */}
-        <div style={{
-          padding:"13px 18px",flexShrink:0,
-          background:"linear-gradient(135deg,rgba(17,88,199,.1),rgba(6,182,212,.05))",
-          borderBottom:`0.5px solid ${T.border}`,
-          display:"flex",alignItems:"center",gap:11,
-        }}>
-          <div style={{
-            width:40,height:40,borderRadius:12,flexShrink:0,
-            background:"linear-gradient(135deg,#1158c7,#0891b2)",
-            display:"flex",alignItems:"center",justifyContent:"center",
-            fontSize:19,boxShadow:"0 4px 14px rgba(17,88,199,.45)",
-          }}>🤖</div>
-
-          <div style={{flex:1,minWidth:0}}>
-            <div style={{fontSize:14,fontWeight:700,color:T.text,letterSpacing:"-.02em",lineHeight:1.2}}>
-              Posmoz Coach
-            </div>
-            <div style={{fontSize:10,color:T.teal,display:"flex",alignItems:"center",gap:5,marginTop:2}}>
-              <span style={{
-                width:5,height:5,borderRadius:"50%",background:T.green,display:"inline-block",
-                boxShadow:"0 0 8px "+T.green,animation:"gpulse 2.2s ease infinite",
-              }}/>
-              <style>{`@keyframes gpulse{0%,100%{opacity:1}50%{opacity:.35}}`}</style>
-              {isAr?"مدرب الوضعية الذكي":"AI Posture Coach"}
+      {/* ── Header (same layout as every other tool) ───────── */}
+      <header style={{flexShrink:0,borderBottom:`1px solid ${T.border}`,paddingTop:"env(safe-area-inset-top)",background:T.bg}}>
+        <div style={{maxWidth:860,margin:"0 auto",padding:"12px 20px",display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <BackButton onClick={onClose} isAr={isAr} dark={!T.light} style={{boxShadow:"none"}}/>
+          <div style={{flex:1,minWidth:160}}>
+            <h1 style={{margin:0,fontSize:18,fontWeight:800,color:T.text,lineHeight:1.3}}>Posmoz Coach</h1>
+            <div style={{fontSize:12.5,color:T.muted,marginTop:2}}>
+              {isAr?"مدرب ذكاء اصطناعي بيقرا جلساتك. مش دكتور ولا بيشخّص.":"An AI coach that reads your sessions. Not a clinician and does not diagnose."}
             </div>
           </div>
-
-          {/* Context pills */}
-          <div style={{display:"flex",gap:5,flexShrink:0,flexWrap:"wrap",justifyContent:"flex-end"}}>
-            {[
-              // The score pill shows the recent average, which moves; the
-              // all-time figure is in the coach's context, not on a pill that
-              // looked live and was not. The neck pill is omitted entirely
-              // when no recent session recorded a reliable neck reading —
-              // better a missing pill than a number derived from the one next
-              // to it.
-              context.recent_n
-                ? {label:`${context.recent_avg}/100 · ${isAr?`آخر ${context.recent_n}`:`last ${context.recent_n}`}`,
-                   color:context.recent_avg>=70?T.green:context.recent_avg>=55?T.amber:T.red}
-                : null,
-              context.neck_risk!=null
-                ? {label:`${context.neck_risk}% ${isAr?"رقبة":"neck"}`,
-                   color:context.neck_risk>=70?T.red:context.neck_risk>=40?T.amber:T.green}
-                : null,
-              {label:`${context.sessions_exact?context.sessions_count:`${context.sessions_count}+`} ${isAr?"جلسة":"sessions"}`,color:T.subtle},
-            ].filter(Boolean).map(p=>(
-              <div key={p.label} style={{
-                fontSize:9.5,color:p.color,background:`${p.color}12`,
-                border:`0.5px solid ${p.color}30`,borderRadius:6,
-                padding:"3px 8px",whiteSpace:"nowrap",fontWeight:600,
-              }}>{p.label}</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {chips.map(c=>(
+              <span key={c.label} style={{fontSize:12,fontWeight:600,color:c.color,background:T.inp,
+                border:`1px solid ${T.border}`,borderRadius:8,padding:"4px 10px",whiteSpace:"nowrap"}}>{c.label}</span>
             ))}
-            <div style={{
-              fontSize:9.5,borderRadius:6,padding:"3px 8px",whiteSpace:"nowrap",fontWeight:600,
-              background:limitReached?"rgba(248,81,73,.15)":"rgba(255,255,255,.04)",
-              border:`0.5px solid ${limitReached?"rgba(248,81,73,.4)":T.border}`,
-              color:limitReached?"#f85149":T.subtle,
-            }}>
-              {coachLimit===-1?(isAr?"∞ رسائل":"∞ msgs")
-                :limitReached?(isAr?"انتهى الحد":"Limit reached")
-                :(isAr?`${coachLimit-msgCount} متبقي`:`${coachLimit-msgCount} left`)}
-            </div>
           </div>
-
-          <button onClick={onClose} style={{
-            width:28,height:28,borderRadius:8,border:`0.5px solid ${T.border}`,
-            background:"rgba(255,255,255,.04)",color:T.muted,cursor:"pointer",
-            display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,
-            flexShrink:0,transition:"all .15s",
-          }} aria-label="Close">✕</button>
         </div>
+      </header>
+
+      <div style={{flex:1,minHeight:0,width:"100%",maxWidth:860,margin:"0 auto",display:"flex",flexDirection:"column"}}>
 
         {/* ── Messages ────────────────────────────────────── */}
         <div style={{
-          flex:1,overflowY:"auto",padding:"18px 18px 10px",
+          flex:1,overflowY:"auto",padding:"20px 20px 10px",
           display:"flex",flexDirection:"column",gap:14,
         }}>
           {/* Fresh conversation — messages.map() below renders nothing when
@@ -829,16 +778,14 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
             <div style={{
               flex:1,display:"flex",flexDirection:"column",alignItems:"center",
               justifyContent:"center",gap:10,padding:"20px 24px",textAlign:"center",
-              opacity:.85,
             }}>
-              <div style={{fontSize:34}}>🩺</div>
-              <div style={{fontSize:14,fontWeight:700,color:T.text||"#f0f6ff"}}>
+              <div style={{fontSize:17,fontWeight:800,color:T.text}}>
                 {isAr?"أهلاً! أنا Posmoz Coach":"Hi, I'm Posmoz Coach"}
               </div>
-              <div style={{fontSize:12,color:T.subtle,maxWidth:280,lineHeight:1.6}}>
+              <div style={{fontSize:13.5,color:T.muted,maxWidth:380,lineHeight:1.65}}>
                 {isAr
-                  ?"اسألني عن وضعيتك، الألم، أو أي حاجة عايز تفهمها من بياناتك — أو دوس على سؤال جاهز تحت"
-                  :"Ask me about your posture, pain, or anything from your data — or tap a suggestion below to start"}
+                  ?"اسألني عن قعدتك أو عن أي رقم في جلساتك، أو اختار سؤال من تحت. لو عندك ألم شديد أو تنميل، اكشف عند دكتور."
+                  :"Ask about your posture or any number in your sessions, or pick a question below. For severe pain or numbness, see a doctor."}
               </div>
             </div>
           )}
@@ -853,12 +800,10 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
           {loading&&!messages.some(m=>m.streaming&&m.content)&&(
             <div style={{display:"flex",gap:10,alignItems:"flex-start",
               animation:"msgIn .26s "+T.spring+" both"}}>
-              <div style={{width:28,height:28,borderRadius:"50%",flexShrink:0,marginTop:2,
-                background:"linear-gradient(135deg,#1a2d4a,#0a3a5c)",
-                border:`1px solid ${T.borderH}`,
-                display:"flex",alignItems:"center",justifyContent:"center",
-                fontSize:12,color:"#fff"}}>✦</div>
-              <div style={{background:T.aiBg||"rgba(15,28,46,.95)",border:`0.5px solid ${T.borderH}`,
+              <div aria-hidden="true" style={{width:28,height:28,borderRadius:9,flexShrink:0,marginTop:2,
+                background:T.light?"rgba(15,118,110,.1)":"rgba(45,212,191,.12)",
+                border:`1px solid ${T.light?"rgba(15,118,110,.25)":"rgba(45,212,191,.25)"}`}}/>
+              <div style={{background:T.aiBg,border:`1px solid ${T.border}`,
                 borderRadius:"16px 4px 16px 16px"}}>
                 <TypingDots/>
               </div>
@@ -887,17 +832,16 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
         {/* ── Quick suggestions ────────────────────────────── */}
         {showSuggs&&(
           <div style={{
-            padding:"6px 18px 10px",display:"flex",gap:6,flexWrap:"wrap",flexShrink:0,
+            padding:"6px 20px 12px",display:"flex",gap:8,flexWrap:"wrap",flexShrink:0,
             animation:"msgIn .3s ease .12s both",
           }}>
             {suggs.map((s,i)=>(
               <button key={i} className="cChip" onClick={()=>sendMessage(s.label)} style={{
-                background:"rgba(56,139,253,.07)",border:"0.5px solid rgba(56,139,253,.16)",
-                borderRadius:99,padding:"5px 12px",fontSize:11,color:"#79c0ff",
-                cursor:"pointer",transition:"all .15s",whiteSpace:"nowrap",
-                display:"flex",alignItems:"center",gap:5,fontWeight:500,
+                background:T.inp,border:`1px solid ${T.border}`,
+                borderRadius:10,padding:"8px 14px",fontSize:13,color:T.text,minHeight:38,
+                cursor:"pointer",transition:"border-color .15s",whiteSpace:"nowrap",fontFamily:"inherit",
+                display:"flex",alignItems:"center",fontWeight:600,
               }}>
-                <span>{s.icon}</span>
                 <span>{s.label}</span>
               </button>
             ))}
@@ -908,19 +852,19 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
         {limitReached&&(
           <div style={{
             padding:"9px 16px",flexShrink:0,
-            background:"rgba(248,81,73,.07)",borderTop:"0.5px solid rgba(248,81,73,.18)",
-            fontSize:12,color:"#f85149",textAlign:"center",
+            background:"rgba(239,68,68,.08)",borderTop:"1px solid rgba(239,68,68,.25)",
+            fontSize:13,color:T.light?"#b91c1c":"#fca5a5",textAlign:"center",
           }}>
             {isAr
-              ?`وصلت للحد الشهري (${coachLimit} رسائل). الترقية للـ Elite للحصول على رسائل غير محدودة.`
+              ?`خلصت رسايل الشهر (${coachLimit}). باقة Elite رسايلها مفتوحة.`
               :`Monthly limit of ${coachLimit} messages reached. Upgrade to Elite for unlimited.`}
           </div>
         )}
 
         {/* ── Input ────────────────────────────────────────── */}
         <div style={{
-          padding:"10px 12px",borderTop:`0.5px solid ${T.border}`,
-          background:"rgba(11,21,37,.7)",flexShrink:0,
+          padding:"12px 20px calc(12px + env(safe-area-inset-bottom))",borderTop:`1px solid ${T.border}`,
+          background:T.bg,flexShrink:0,
           display:"flex",gap:8,alignItems:"flex-end",
         }}>
           <textarea
@@ -937,13 +881,13 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
             disabled={loading||limitReached}
             rows={1}
             style={{
-              flex:1,background:"rgba(255,255,255,.04)",
-              border:`0.5px solid ${T.border}`,
-              borderRadius:12,padding:"10px 14px",
-              fontSize:13,color:T.text,outline:"none",
+              flex:1,background:T.card,
+              border:`1px solid ${T.border}`,
+              borderRadius:12,padding:"11px 14px",
+              fontSize:16,color:T.text,outline:"none",
               resize:"none",fontFamily:"inherit",
               direction:isAr?"rtl":"ltr",
-              minHeight:42,maxHeight:120,lineHeight:1.55,
+              minHeight:46,maxHeight:120,lineHeight:1.5,
             }}
           />
           <button
@@ -951,15 +895,19 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
             onClick={()=>sendMessage()}
             disabled={loading||!input.trim()||limitReached}
             style={{
-              background:loading||!input.trim()?"rgba(56,139,253,.22)":"#388bfd",
-              border:"none",borderRadius:12,width:44,height:44,
-              fontSize:19,color:"white",
+              background:ACCENT,opacity:loading||!input.trim()?0.45:1,
+              border:"none",borderRadius:12,width:46,height:46,color:"white",
               cursor:loading||!input.trim()?"default":"pointer",
-              transition:"all .2s",flexShrink:0,
+              transition:"opacity .15s, transform .12s",flexShrink:0,
               display:"flex",alignItems:"center",justifyContent:"center",
-              boxShadow:!loading&&input.trim()?"0 4px 14px rgba(56,139,253,.3)":"none",
             }}
-          >{loading?"⟳":"↑"}</button>
+            aria-label={isAr?"ابعت":"Send"}
+          >
+            {loading
+              ? <span style={{width:16,height:16,borderRadius:"50%",border:"2px solid rgba(255,255,255,.4)",borderTopColor:"#fff",animation:"spin .8s linear infinite"}}/>
+              : <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{transform:isAr?"scaleX(-1)":"none"}}><path d="M4 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+            <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+          </button>
         </div>
       </div>
     </div>
