@@ -113,7 +113,7 @@ const CO_PLANS = [
 // ── Compare table: every feature in lib/plans.js, one column per plan ──
 const ORDER = { basic: 1, professional: 2, elite: 3 };
 const COMPARE = [
-  { cat: { en: "What each plan includes", ar: "اللي في كل باقة" },
+  { cat: { en: "What each plan includes", ar: "ما تشمله كل باقة" },
     rows: FEATURES.map(f => [{ en: f.en, ar: f.ar },
       ...PLANS.map(pl => ORDER[pl.id] < ORDER[f.plan] ? "—"
         : f.value?.[pl.id] ? { en: f.value[pl.id].en, ar: f.value[pl.id].ar } : "✓")]) },

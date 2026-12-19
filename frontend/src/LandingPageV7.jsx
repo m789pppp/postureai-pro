@@ -537,7 +537,7 @@ function Nav({ lang, setLang, onCTA }) {
             }}
             onMouseEnter={e=>{e.currentTarget.style.color="#f1f5f9";e.currentTarget.style.borderColor="rgba(255,255,255,.18)"}}
             onMouseLeave={e=>{e.currentTarget.style.color="#8896ac";e.currentTarget.style.borderColor="rgba(255,255,255,.09)"}}>
-              🌐 {ar ? "EN" : "عربي"}
+              {ar ? "EN" : "عربي"}
             </button>
             {/* Log in */}
             <button type="button" onClick={e=>{e.preventDefault();navTo("/auth");}} style={{
@@ -558,7 +558,7 @@ function Nav({ lang, setLang, onCTA }) {
                 background:"linear-gradient(135deg,#1a56db,#0891b2)",
                 fontSize:13, padding:"0 18px", height:38,
               }}>
-              {ar ? "ابدأ مجاناً" : "Start Free Trial"}
+              {ar ? "ابدأ التجربة المجانية" : "Start Free Trial"}
             </button>
           </div>
 
@@ -629,7 +629,7 @@ function Nav({ lang, setLang, onCTA }) {
                 <button type="button" className="lp-btn lp-btn-primary"
                   onClick={e=>{e.preventDefault();setMobileOpen(false);onCTA(e);navTo("/auth?mode=signup");}}
                   style={{ ...btn("primary","md"), flex:1, borderRadius:10, fontSize:14 }}>
-                  {ar ? "ابدأ مجاناً" : "Start Free Trial"}
+                  {ar ? "ابدأ التجربة المجانية" : "Start Free Trial"}
                 </button>
               </div>
               <button onClick={() => setLang(ar ? "en" : "ar")} style={{
@@ -637,7 +637,7 @@ function Nav({ lang, setLang, onCTA }) {
                 color:"#8896ac", fontSize:12.5, cursor:"pointer", textAlign:"center",
                 fontFamily:"inherit", borderRadius:8, padding:"8px 16px",
                 display:"flex", alignItems:"center", justifyContent:"center", gap:6, width:"100%",
-              }}>🌐 {ar ? "🇬🇧 EN — Switch to English" : "🇪🇬 عربي — التبديل للعربية"}</button>
+              }}>{ar ? "English" : "عربي"}</button>
             </div>
           </div>
         )}
@@ -791,7 +791,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                 // health product promising a cure timeframe it can't back up is
                 // exactly the kind of claim this pass is here to remove.
                 ar
-                  ? <>جلسة أفضل على مكتبك<br/><span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>بدءًا من اليوم</span></>
+                  ? <>وضعية أفضل على مكتبك<br/><span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>بدءًا من اليوم</span></>
                   : <>Better Posture at Your Desk<br/><span style={{ background:LPV7_TOKENS.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>Starting Today</span></>
               )}
             </h1>
@@ -1174,59 +1174,55 @@ function Features({ lang }) {
       mock:"score",
     },
     {
-      icon:"crystal", accentColor:"#8b5cf6",
-      badge:{ en:"Basic +", ar:"أساسي +" }, badgeC:"#1a56db",
-      title:{ en:"Posture Strain Alerts", ar:"تنبيهات إجهاد الوضعية" },
-      sub:{ en:"Shows posture strain patterns from your recent sessions", ar:"يوضح أنماط إجهاد الوضعية من جلساتك الأخيرة" },
+      icon:"bell", accentColor:"#8b5cf6",
+      badge:{ en:"All plans", ar:"كل الباقات" }, badgeC:"#1a56db",
+      title:{ en:"Alerts that reach you", ar:"تنبيهات تصلك" },
+      sub:{ en:"While you work, even in another window", ar:"أثناء عملك، حتى وأنت في نافذة أخرى" },
       bullets:{
-        en:["Analyses 14-day posture history to spot strain patterns",
-            "Risk scores for neck, lower back, shoulders & wrists",
-            "Donut chart visualises body risk zones at a glance"],
-        ar:["يحلل 14 يوماً من تاريخ الوضعية للكشف عن أنماط الإجهاد",
-            "درجة خطر للرقبة، أسفل الظهر، الكتفين والمعصمين",
-            "مخطط دائري يُظهر مناطق خطر الجسم بلمحة"],
+        en:["A sound and a desktop notification when a fault stays, not on every movement",
+            "Keeps watching while you work in another app or tab",
+            "The session starts only once you sit upright and well framed, so the reference is right",
+            "Pro and Elite: a voice coach that says what to fix"],
+        ar:["صوت وإشعار على الشاشة عندما يستمر الخطأ، وليس مع كل حركة",
+            "يستمر في المتابعة وأنت تعمل في برنامج أو تبويب آخر",
+            "لا تبدأ الجلسة إلا وأنت جالس معتدلًا وفي الإطار الصحيح، فتكون نقطة المقارنة صحيحة",
+            "في Pro وElite: مدرب صوتي يقول لك ما الذي تصححه"],
       },
-      // "48h early warning window" — nothing in PredictiveAI.jsx works on a
-      // 48-hour horizon. forecast() projects 7 days ahead and the preventive
-      // pain forecast buckets by weekday/day-part across whole weeks, so the
-      // real, code-backed number is a 7-day horizon over 14 days of history.
-      stat:{ v:"7-day", l:{ en:"forecast horizon", ar:"أفق التوقع" } },
-      mock:"pain",
+      stat:{ v:"3", l:{ en:"ways to alert you", ar:"طرق للتنبيه" } },
+      mock:"alerts",
     },
     {
-      icon:"flame", accentColor:"#f59e0b",
-      badge:{ en:"Basic +", ar:"أساسي +" }, badgeC:"#1a56db",
-      title:{ en:"Habits & Streaks", ar:"العادات والسلاسل" },
-      sub:{ en:"Daily check-ins · weekly challenge · 1× freeze/month", ar:"تسجيل يومي · تحدي أسبوعي · تجميد مرة/شهر" },
+      icon:"target", accentColor:"#f59e0b",
+      badge:{ en:"Pro +", ar:"Pro +" }, badgeC:"#6366f1",
+      title:{ en:"Side check: your neck angle", ar:"Side check: زاوية رقبتك" },
+      sub:{ en:"The craniovertebral angle from one side photo", ar:"زاوية CVA من صورة جانبية واحدة" },
       bullets:{
-        en:["Morning check-in: mood, pain level + AI personalised tip",
-            "Weekly posture challenge with badge on completion",
-            "Streak counter with one freeze-per-month protection",
-            "14-day consistency grid + Habit Score 0–100"],
-        ar:["تسجيل صباحي: المزاج، مستوى الألم + نصيحة AI مخصصة",
-            "تحدي وضعية أسبوعي مع شارة عند الإكمال",
-            "عداد سلسلة مع حماية تجميد مرة في الشهر",
-            "شبكة اتساق 14 يوماً + درجة عادة 0-100"],
+        en:["Take a side photo; the ear and C7 points are found for you",
+            "You or your physiotherapist confirm each point, as in Kinovea",
+            "Compare your angle over weeks in the same setup",
+            "Validation against Kinovea is planned; until then it is a guide, not a diagnosis"],
+        ar:["التقط صورة جانبية، ويحدد التطبيق نقطتي الأذن وC7",
+            "تؤكد أنت أو أخصائي العلاج الطبيعي كل نقطة، كما في Kinovea",
+            "قارن زاويتك عبر الأسابيع على نفس الإعداد",
+            "التحقق مقابل Kinovea مخطط له، وحتى ذلك الحين القياس إرشادي وليس تشخيصًا"],
       },
-      // was "+34% habit consistency vs. no reminders" — no cohort comparison
-      // was ever run. States what the feature tracks instead.
-      stat:{ v:"14", l:{ en:"day consistency grid", ar:"شبكة اتساق 14 يوم" } },
-      mock:"streak",
+      stat:{ v:"CVA", l:{ en:"angle physiotherapists use", ar:"زاوية يستخدمها أخصائيو العلاج الطبيعي" } },
+      mock:"sidecheck",
     },
     {
       icon:"sparkle", accentColor:"#6366f1",
-      badge:{ en:"Basic → Elite", ar:"أساسي ← إيليت" }, badgeC:"#6366f1",
+      badge:{ en:"All plans", ar:"كل الباقات" }, badgeC:"#6366f1",
       title:{ en:"Posmoz AI Coach", ar:"مدرب AI — Posmoz Coach" },
-      sub:{ en:"10 → 30 → Unlimited msgs/mo · Arabic & English", ar:"10 ← 30 ← غير محدود رسالة/شهر · عربي وإنجليزي" },
+      sub:{ en:"10, 30 or unlimited messages a month · Arabic & English", ar:"10 أو 30 رسالة شهريًا أو بلا حد · عربي وإنجليزي" },
       bullets:{
         en:["Remembers your full session history — no re-explaining needed",
             "Stretch & ergonomics tips based on your score",
             "Explains exactly why your score dropped and what to fix first",
-            "Elite: voice replies in Egyptian & Gulf Arabic dialects"],
+            "Not a doctor: it tells you when to see a physiotherapist"],
         ar:["يحفظ كامل تاريخ جلساتك — لا حاجة للشرح مجدداً",
             "نصائح تمدد وهندسة بيئة عمل مبنية على أدلة بحسب درجتك",
             "يشرح بدقة سبب انخفاض درجتك وأول شيء تصلحه",
-            "Elite: ردود صوتية بالعربية المصرية والخليجية"],
+            "ليس طبيبًا: يخبرك متى تحتاج إلى أخصائي علاج طبيعي"],
       },
       // was "87% improved score after coaching week" — never measured.
       stat:{ v:"AR/EN", l:{ en:"coaching in both languages", ar:"تدريب بالعربي والإنجليزي" } },
@@ -1309,6 +1305,33 @@ function Features({ lang }) {
               <span style={{ color:c, fontWeight:600, fontSize:11 }}>{v}</span>
             </div>
           ))}
+        </div>
+      </div>
+    );
+    if (type === "alerts") return (
+      <div style={{ ...s, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.07)", padding:"16px 18px", display:"flex", flexDirection:"column", gap:10 }}>
+        <div style={{ padding:"10px 12px", borderRadius:10, background:"rgba(251,191,36,.1)", border:"1px solid rgba(251,191,36,.3)", color:"#fde68a", fontWeight:700 }}>
+          {ar ? "رأسك منخفض منذ دقيقتين. ارفع الشاشة قليلًا." : "Your head has been down for 2 minutes. Raise the screen a little."}
+        </div>
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+          {(ar ? ["صوت","إشعار","مدرب صوتي"] : ["Sound","Notification","Voice coach"]).map(t => (
+            <span key={t} style={{ padding:"5px 10px", borderRadius:99, background:`${accent}22`, color:"#e9e5ff", fontWeight:600 }}>{t}</span>
+          ))}
+        </div>
+      </div>
+    );
+    if (type === "sidecheck") return (
+      <div style={{ ...s, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.07)", padding:"16px 18px", display:"flex", alignItems:"center", gap:18 }}>
+        <svg aria-hidden="true" viewBox="0 0 90 90" width="90" height="90" style={{ flexShrink:0 }}>
+          <line x1="20" y1="72" x2="82" y2="72" stroke="rgba(255,255,255,.25)" strokeWidth="2" strokeDasharray="4 4"/>
+          <line x1="20" y1="72" x2="66" y2="24" stroke={accent} strokeWidth="3" strokeLinecap="round"/>
+          <circle cx="20" cy="72" r="5" fill={accent}/><circle cx="66" cy="24" r="5" fill={accent}/>
+          <path d="M44 72 A24 24 0 0 0 37 55" fill="none" stroke="#f0f6ff" strokeWidth="2"/>
+        </svg>
+        <div>
+          <div style={{ fontSize:12, color:"#94a3b8" }}>{ar ? "زاوية CVA" : "CVA angle"}</div>
+          <div style={{ fontSize:26, fontWeight:800, color:"#f0f6ff", direction:"ltr", unicodeBidi:"isolate" }}>48°</div>
+          <div style={{ fontSize:11.5, color:"#94a3b8" }}>{ar ? "مثال للتوضيح" : "Example for illustration"}</div>
         </div>
       </div>
     );
@@ -1611,7 +1634,7 @@ function SessionJourney({ lang }) {
   const ar = lang === "ar";
   const steps = [
     { fig:"setup_card", t: ar ? "البطاقة على جبهتك" : "Card on your forehead",
-      d: ar ? "١٥ ثانية مرة واحدة: تتعرّف الكاميرا على المسافة الحقيقية ومقاس عينك." : "15 seconds, once: the camera learns your real distance and your own eye size." },
+      d: ar ? "15 ثانية مرة واحدة: تتعرّف الكاميرا على المسافة الحقيقية ومقاس عينك." : "15 seconds, once: the camera learns your real distance and your own eye size." },
     { fig:"setup_tall", t: ar ? "اجلس واعمل كالمعتاد" : "Sit and work as usual",
       d: ar ? "يتم القياس على جهازك، والفيديو لا يغادره." : "Measuring happens on your device. The video never leaves it." },
     { mock:true, t: ar ? "ترى موضع رأسك بالدرجات" : "See where your head is, in degrees",
@@ -1908,7 +1931,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
 
             <div style={{ marginTop:16, fontSize:13, color:LPV7_TOKENS.muted }}>
               {isEgypt
-                ? (ar ? "🇪🇬 الأسعار معروضة بالجنيه المصري" : "🇪🇬 Prices shown in EGP")
+                ? (ar ? "الأسعار معروضة بالجنيه المصري" : "🇪🇬 Prices shown in EGP")
                 : (ar ? "الأسعار معروضة بالدولار الأمريكي" : "Prices shown in USD")}
               {" · "}
               <button onClick={() => setCurrencyOverride(isEgypt ? "USD" : "EGP")} style={{
@@ -2129,9 +2152,9 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
             // cards right above it) is Arabic in Arabic mode, so this read
             // as a half-translated table. Matches the plan cards' own
             // Arabic names for the same tiers.
-            { key:"basic", label:ar?"أساسي":"Basic",   color:"#1a56db" },
-            { key:"pro",   label:ar?"احترافي":"Pro",   color:"#6366f1", popular:true },
-            { key:"elite", label:ar?"إيليت":"Elite",   color:"#f59e0b" },
+            { key:"basic", label:"Basic",   color:"#1a56db" },
+            { key:"pro",   label:"Pro",   color:"#6366f1", popular:true },
+            { key:"elite", label:"Elite",   color:"#f59e0b" },
           ];
           const B2B_GROUPS = [
             {
@@ -2196,7 +2219,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
           const PLAN_COL = { basic:"basic", professional:"pro", elite:"elite" };
           const LEVEL = { basic:1, professional:2, elite:3 };
           const GROUPS = isCompany ? B2B_GROUPS : [{
-            en:"What each plan includes", ar:"اللي في كل باقة",
+            en:"What each plan includes", ar:"ما تشمله كل باقة",
             rows: FEATURES.map(f => {
               const row = { en:f.en, ar:f.ar };
               for (const id of ["basic","professional","elite"]) {
@@ -2259,7 +2282,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                             fontSize:9, fontWeight:700, padding:"1px 6px", borderRadius:99,
                             background: c.key===activeKey ? "rgba(255,255,255,.25)" : `${c.color}22`,
                             color: c.key===activeKey ? "#fff" : c.color,
-                          }}>{ar?"الأشهر":"TOP"}</span>}
+                          }}>{ar?"ننصح بها":"Recommended"}</span>}
                         </button>
                       ))}
                     </div>
@@ -2324,7 +2347,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                           {c.popular && <div style={{marginBottom:6}}>
                             <span style={{fontSize:9,fontWeight:700,color:"#fff",letterSpacing:".05em",
                               background:c.color,borderRadius:99,padding:"2.5px 9px",whiteSpace:"nowrap"}}>
-                              {ar?"الأكثر شيوعاً":"POPULAR"}
+                              {ar?"ننصح بها":"POPULAR"}
                             </span>
                           </div>}
                           {c.label}
@@ -2769,7 +2792,7 @@ function Footer({ lang }) {
               {SUPPORT_EMAIL}
             </a>
             <span style={{ fontSize:11.5, color:"#8896ac" }}>
-              {ar ? "صُنع بـ ❤ في مصر" : "Made with ❤ in Egypt"}
+              {ar ? "صُنع في مصر" : "Made in Egypt"}
             </span>
           </div>
         </div>
