@@ -417,9 +417,8 @@ function RiskCard({ title, score, icon, color, desc, unit = "/100", isAr = false
       borderRadius: 14, padding: TOKENS.sp4, display: "flex", flexDirection: "column", gap: TOKENS.sp3,
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp2 }}>
-        <span style={{ fontSize: 18 }}>{icon}</span>
-        <span style={{ fontSize: TOKENS.sm, fontWeight: TOKENS.bold, color: TOKENS.textSub,
-          textTransform: "uppercase", letterSpacing: ".06em" }}>
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: color, flexShrink: 0 }} />
+        <span style={{ fontSize: 13, fontWeight: TOKENS.bold, color: TOKENS.textSub }}>
           {title}
         </span>
       </div>
@@ -463,9 +462,9 @@ function AnomalyRow({ anomaly, isAr }) {
       <div style={{
         width: 38, height: 38, borderRadius: 10, flexShrink: 0,
         background: `${color}18`, border: `1px solid ${color}30`,
-        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18,
-      }}>
-        {isHigh ? "📈" : "📉"}
+        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color,
+      }} aria-hidden="true">
+        {isHigh ? "▲" : "▼"}
       </div>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: TOKENS.base, fontWeight: TOKENS.semibold, color: TOKENS.text, lineHeight: 1.3 }}>
@@ -656,13 +655,8 @@ function AIBlock({ loading, data, error, onRetry, isAr }) {
     }}>
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp2, marginBottom: TOKENS.sp3 }}>
-        <div style={{
-          width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-          background: "linear-gradient(135deg,#7c3aed,#1a56db)",
-          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13,
-        }}>🧠</div>
-        <span style={{ fontSize: TOKENS.sm, fontWeight: TOKENS.bold, color: TOKENS.accentL,
-          letterSpacing: ".05em", textTransform: "uppercase" }}>
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: "#0f766e", flexShrink: 0 }} />
+        <span style={{ fontSize: 13, fontWeight: TOKENS.bold, color: TOKENS.accentL }}>
           {isAr ? "تحليل الذكاء التنبؤي" : "Predictive AI Analysis"}
         </span>
         {loading && (
@@ -1108,7 +1102,6 @@ Max 180 words. Start immediately.`,
           {/* Empty state */}
           {sessions.length === 0 && (
             <div style={{ textAlign: "center", padding: "60px 20px" }}>
-              <div style={{ fontSize: 52, marginBottom: TOKENS.sp4 }}>🔮</div>
               <div style={{ fontSize: TOKENS.md, fontWeight: TOKENS.black, color: TOKENS.text,
                 marginBottom: TOKENS.sp2, fontFamily: "Syne,sans-serif" }}>
                 {isAr ? "لا توجد بيانات للتنبؤ" : "No data for predictions"}
@@ -1182,7 +1175,7 @@ Max 180 words. Start immediately.`,
                           ran — the outlier test needs ANOMALY_MIN_N sessions. */}
                       {!anomalyReady
                         ? (isAr ? `محتاجين ${ANOMALY_MIN_N} جلسات على الأقل عشان نقدر نكتشف الشواذ — عندك ${scoredSessions.length}` : `Outlier detection needs at least ${ANOMALY_MIN_N} scored sessions — you have ${scoredSessions.length}`)
-                        : (isAr ? "✅ لا توجد شذوذات في بياناتك" : "✅ No anomalies detected in your data")}
+                        : (isAr ? "مفيش شذوذات في بياناتك" : "No anomalies in your data")}
                     </div>
                   : anomalies.slice(0, 5).map((a, i) =>
                       <AnomalyRow key={i} anomaly={a} isAr={isAr} />)
@@ -1276,7 +1269,6 @@ Max 180 words. Start immediately.`,
             <div style={{ display: "flex", flexDirection: "column", gap: TOKENS.sp4 }}>
               {!weeklyForecast?.ready ? (
                 <div style={{ textAlign: "center", padding: "50px 20px" }}>
-                  <div style={{ fontSize: 32, marginBottom: 12 }}>🗓️</div>
                   <div style={{ fontSize: TOKENS.base, color: TOKENS.textSub, marginBottom: 6 }}>
                     {weeklyForecast?.reason === "not_enough_weeks"
                       ? (isAr ? "محتاجين بيانات موزعة على 3 أسابيع على الأقل عشان نطلع نمط أسبوعي موثوق" : "Need data spread across at least 3 weeks for a reliable weekly pattern")

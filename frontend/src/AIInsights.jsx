@@ -268,7 +268,7 @@ function AITextSection({ loading, data, error, onRetry, isAr, D }) {
   return (
     <div style={{ background:"linear-gradient(135deg,rgba(26,86,219,.06),rgba(8,145,178,.04))", border:"1px solid rgba(26,86,219,.15)", borderRadius:14, padding:"16px 18px" }}>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
-        <div style={{ width:26, height:26, borderRadius:8, background:"linear-gradient(135deg,#1a56db,#0891b2)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12 }}>🧠</div>
+        <div aria-hidden="true" style={{ width:8, height:8, borderRadius:2, background:"#0891b2" }}/>
         <span style={{ ...T.label, color:"#60a5fa", fontSize:10 }}>{isAr?"تحليل Posmoz AI":"Posmoz AI Analysis"}</span>
         {loading && <span style={{ marginLeft:"auto" }}><LoadingDots/></span>}
       </div>
@@ -731,7 +731,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
       h3:      { fontSize:12, fontWeight:600, letterSpacing:"0",       lineHeight:1.4  },
       body:    { fontSize:13, fontWeight:400,                          lineHeight:1.65 },
       small:   { fontSize:11, fontWeight:400,                          lineHeight:1.55 },
-      label:   { fontSize:9,  fontWeight:700, letterSpacing:"0.07em",  lineHeight:1,   textTransform:"uppercase" },
+      label:   { fontSize:11.5, fontWeight:600, letterSpacing:"0",   lineHeight:1.2 },
       num:     { fontSize:24, fontWeight:800, letterSpacing:"-0.04em", lineHeight:1,   fontFamily:"'Syne','DM Sans',system-ui" },
       numSm:   { fontSize:15, fontWeight:700, letterSpacing:"-0.02em", lineHeight:1    },
     },
@@ -852,7 +852,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                     <div key={i} style={{ background:D.c.card, border:`1px solid ${D.c.border}`, borderRadius:14, padding:"14px 16px" }}>
                       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
                         <div style={{ ...D.t.label, color:D.c.muted }}>{m.lbl}</div>
-                        <span style={{ fontSize:16 }}>{m.icon}</span>
+                        
                       </div>
                       <div style={{ ...D.t.num, color:m.col, marginBottom:4 }}>{m.val}</div>
                       <div style={{ ...D.t.small, color:D.c.sub }}>{m.sub}</div>
