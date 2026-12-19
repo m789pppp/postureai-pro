@@ -6,7 +6,7 @@
  * RTL-ready · Mobile-first · Accessibility: WCAG 2.1 AA
  */
 import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from "react";
-import { PLAN_PRICES, planHighlights } from "./lib/plans.js";
+import { PLAN_PRICES, planHighlights, FEATURES } from "./lib/plans.js";
 import { motion, useReducedMotion } from "framer-motion";
 import { ContactModal } from "./ContactModal.jsx";
 import { LegalModal } from "./LegalCompliance.jsx";
@@ -809,8 +809,8 @@ function Hero({ lang, onCTA, mode, setMode }) {
                     ? "منصة لمتابعة وضعية الموظفين بالذكاء الاصطناعي من كاميرا اللابتوب، مبنية لفرق الشرق الأوسط."
                     : "Real-time AI posture coaching from the laptop camera, built for MENA teams.")
                 : (ar
-                    ? "كاميرا اللابتوب تكفي. الذكاء الاصطناعي يتابع وضعيتك في الخلفية ويرسل لك تنبيهًا إذا انحنيت، دون أي أجهزة أو اشتراك مكلف."
-                    : "Your laptop camera is all you need. AI monitors your posture in the background and alerts you when you slouch — no hardware, no expensive subscriptions.")
+                    ? "كاميرا اللابتوب تكفي. الذكاء الاصطناعي يتابع جلستك أثناء العمل وينبّهك عندما تنحني أو تقترب من الشاشة، حتى وأنت في نافذة أخرى، دون أي أجهزة."
+                    : "Your laptop camera is all you need. AI follows how you sit while you work and alerts you when you slouch or lean in, even from another window. No hardware.")
               }
             </p>
           </HeroReveal>
@@ -1765,14 +1765,8 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
   // further down already had the correct values, so the cards contradicted
   // the table on the same screen. Keep these in sync with App.jsx TIERS.
   const b2cPlans = [
-    {
-      id:"standard", name: ar?"مجاني":"Free",
-      priceUSD:{ monthly:0, yearly:0 }, priceEGP:{ monthly:0, yearly:0 },
-      color:LPV7_TOKENS.muted,
-      features: ar
-        ? ["5 جلسات / شهر (بحد أقصى 3/يوم)","نقاط الوضعية","تنبيهات أساسية"]
-        : ["5 sessions / month (max 3/day)","Posture score","Basic alerts"],
-    },
+    // No free plan: a new account gets 7 days of Pro, then picks a plan
+    // (App.jsx shows TrialExpiredPage to a standard account after that).
     // Basic, Pro and Elite: prices and lists from lib/plans.js.
     ...["basic", "professional", "elite"].map(id => {
       const pr = PLAN_PRICES[id];
@@ -2135,7 +2129,6 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
             // cards right above it) is Arabic in Arabic mode, so this read
             // as a half-translated table. Matches the plan cards' own
             // Arabic names for the same tiers.
-            { key:"free",  label:ar?"مجاني":"Free",   color:"#8896ac" },
             { key:"basic", label:ar?"أساسي":"Basic",   color:"#1a56db" },
             { key:"pro",   label:ar?"احترافي":"Pro",   color:"#6366f1", popular:true },
             { key:"elite", label:ar?"إيليت":"Elite",   color:"#f59e0b" },
@@ -2198,52 +2191,21 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
             },
           ];
 
-          const GROUPS = isCompany ? B2B_GROUPS : [
-            {
-              en:"Core",ar:"الأساسيات",
-              rows:[
-                { en:"Sessions",            ar:"الجلسات",               free:ar?"5/شهر":"5/mo",   basic:"∞", pro:"∞", elite:"∞" },
-                { en:"Posture Score",        ar:"درجة الوضعية",          free:"✅", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"Demo Session",         ar:"جلسة تجريبية",          free:"✅", basic:"—",  pro:"—",  elite:"—" },
-                { en:"Sessions Countdown",   ar:"عداد الجلسات",          free:"✅", basic:"—",  pro:"—",  elite:"—" },
-                { en:"Pain Self-Report",     ar:"تقرير الألم الذاتي",    free:"✅", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"First Session Badge",  ar:"شارة الجلسة الأولى",   free:"✅", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"Weekly Email Report",  ar:"تقرير أسبوعي (إيميل)", free:"✅", basic:"✅", pro:"✅", elite:"✅" },
-              ],
-            },
-            {
-              en:"Basic Habits",ar:"عادات أساسي",
-              rows:[
-                { en:"Daily Check-in",       ar:"تسجيل يومي",           free:"—", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"Weekly Challenge",     ar:"تحدي أسبوعي",          free:"—", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"Posture Strain Card", ar:"بطاقة إجهاد الوضعية",     free:"—", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"Streak Freeze",        ar:"تجميد الـ Streak",      free:"—", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"Posture Habit Score",  ar:"درجة عادة الوضعية",    free:"—", basic:"✅", pro:"✅", elite:"✅" },
-                { en:"AI Coach",             ar:"مدرب AI",               free:"—", basic:ar?"10 رسائل/شهر":"10 msgs/mo", pro:ar?"30 رسائل/شهر":"30 msgs/mo", elite:ar?"غير محدود":"Unlimited" },
-              ],
-            },
-            {
-              en:"Pro Intelligence",ar:"ذكاء احترافي",
-              rows:[
-                { en:"Weekly Intelligence Report", ar:"تقرير ذكاء أسبوعي",         free:"—", basic:"—", pro:"✅", elite:"✅" },
-                { en:"Shareable PDF Report",        ar:"تقرير PDF قابل للمشاركة",  free:"—", basic:"—", pro:"✅", elite:"✅" },
-                { en:"Body Heatmap",                ar:"خريطة حرارة الجسم",         free:"—", basic:"—", pro:"✅", elite:"✅" },
-                { en:"Focus Mode Integration",      ar:"تكامل وضع التركيز",         free:"—", basic:"—", pro:"✅", elite:"✅" },
-                { en:"Custom Alert Rules",          ar:"قواعد تنبيه مخصصة",         free:"—", basic:"—", pro:"✅", elite:"✅" },
-                { en:"Family / Partner Mode (+1)",  ar:"وضع الأسرة (+1)",           free:"—", basic:"—", pro:"✅", elite:"✅" },
-              ],
-            },
-            {
-              en:"Elite Exclusive",ar:"حصري إيليت",
-              rows:[
-                { en:"Predictive AI (detailed)",     ar:"ذكاء اصطناعي تنبؤي تفصيلي", free:"—", basic:"—", pro:"—", elite:"✅" },
-                { en:"Voice Coach (Arabic)",          ar:"مدرب صوتي عربي",             free:"—", basic:"—", pro:"—", elite:"✅" },
-                { en:"Posture DNA Report (quarterly)",ar:"تقرير Posture DNA (ربع سنوي)",free:"—",basic:"—",pro:"—", elite:"✅" },
-                { en:"Priority WhatsApp Support",     ar:"دعم واتساب أولوية",          free:"—", basic:"—", pro:"—", elite:"✅" },
-                { en:"Elite Early Access",            ar:"وصول مبكر إيليت",            free:"—", basic:"—", pro:"—", elite:"✅" },
-              ],
-            },
-          ]; // end B2C GROUPS
+          // Rows come from lib/plans.js, the same list as the cards above,
+          // the pricing page and the in-app plans, so they cannot disagree.
+          const PLAN_COL = { basic:"basic", professional:"pro", elite:"elite" };
+          const LEVEL = { basic:1, professional:2, elite:3 };
+          const GROUPS = isCompany ? B2B_GROUPS : [{
+            en:"What each plan includes", ar:"اللي في كل باقة",
+            rows: FEATURES.map(f => {
+              const row = { en:f.en, ar:f.ar };
+              for (const id of ["basic","professional","elite"]) {
+                row[PLAN_COL[id]] = LEVEL[id] < LEVEL[f.plan] ? "—"
+                  : f.value?.[id] ? (ar ? f.value[id].ar : f.value[id].en) : "✅";
+              }
+              return row;
+            }),
+          }]; // end B2C GROUPS
 
           const cell = (val, colColor) => {
             if(val==="✅") return <span style={{color:"#10b981",fontSize:16}}>✓</span>;
@@ -2480,7 +2442,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
 
 // ── Mid-page CTA
 
-function FinalCTA({ lang, onCTA }) {
+function FinalCTA({ lang, onCTA, mode }) {
   const ar = lang === "ar";
   return (
     <section style={{ padding:"clamp(44px,6vw,80px) 16px" }}>
@@ -2501,7 +2463,9 @@ function FinalCTA({ lang, onCTA }) {
             }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
             <h2 style={{ ...TYPE.h2, color:LPV7_TOKENS.text, margin:"0 0 14px", fontFamily:FONT_DISPLAY,
               fontSize:"clamp(22px,3vw,34px)" }}>
-              {ar ? "ابدأ تحسين صحة فريقك اليوم" : "Start improving your team's health today"}
+              {mode==="company"
+                ? (ar ? "ابدأ تحسين صحة فريقك اليوم" : "Start improving your team's health today")
+                : (ar ? "ابدأ تحسين جلستك اليوم" : "Start sitting better today")}
             </h2>
             <p style={{ ...TYPE.body, color:LPV7_TOKENS.sub, maxWidth:460, margin:"0 auto 32px",
               fontSize:"clamp(14px,1.2vw,16px)" }}>
@@ -2878,7 +2842,9 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
       <Hero lang={lang} onCTA={handleCTA} mode={mode} setMode={setMode}/>
       <SocialProof lang={lang}/>
       <Features lang={lang}/>
-      <HowItWorks lang={lang}/>
+      {/* The three steps are about rolling out to a team (CSV, HR reports);
+          an individual sees the session steps below instead. */}
+      {mode==="company" && <HowItWorks lang={lang}/>}
       <SessionJourney lang={lang}/>
       <CaseStudies lang={lang}/>
       <Pricing lang={lang} onCTA={handleCTA} mode={mode} onModeChange={setMode} isEgypt={isEgypt} setCurrencyOverride={setOverride}/>
@@ -2889,7 +2855,7 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
           CALENDLY_URL. An institution clicking this got dumped into
           signup instead of an actual demo request. */}
       <SchoolsSection lang={lang} onCTA={()=>window.open(CALENDLY_URL,"_blank","noopener,noreferrer")}/>
-      <FinalCTA lang={lang} onCTA={handleCTA}/>
+      <FinalCTA lang={lang} onCTA={handleCTA} mode={mode}/>
       <Footer lang={lang}/>
     </div>
   );
