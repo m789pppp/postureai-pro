@@ -156,6 +156,26 @@ function _downsample(vals, max = 120) {
 function _rolling(vals, w = 5) {
   return vals.map((_, i) => _avg(vals.slice(Math.max(0, i - w + 1), i + 1)));
 }
+/**
+ * An Arabic count with the noun in the right form: 1 and 2 have their own
+ * words, 3 to 10 take the plural, 11 to 99 the accusative singular, and
+ * round hundreds the plain singular ("يوم واحد", "3 أيام", "32 يوماً").
+ */
+const AR_NOUN = {
+  day:      ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"],
+  person:   ["شخص واحد", "شخصان", "أشخاص", "شخصاً", "شخص"],
+  member:   ["عضو واحد", "عضوان", "أعضاء", "عضواً", "عضو"],
+  employee: ["موظف واحد", "موظفان", "موظفين", "موظفاً", "موظف"],
+  session:  ["جلسة واحدة", "جلستان", "جلسات", "جلسة", "جلسة"],
+};
+export function arCount(n, noun) {
+  const w = AR_NOUN[noun]; const k = Math.abs(Math.round(Number(n) || 0)), r = k % 100;
+  if (k === 1) return w[0];
+  if (k === 2) return w[1];
+  if (r >= 3 && r <= 10) return `${k} ${w[2]}`;
+  if (r >= 11 && r <= 99) return `${k} ${w[3]}`;
+  return `${k} ${w[4]}`;
+}
 const _mmss = sec => { const v = Math.max(0, Math.round(sec || 0)); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`; };
 
 // Weekly goal and exercise plan (Elite) — mirrors EliteGoals.jsx / ExercisePlan.jsx.
@@ -250,9 +270,16 @@ const GROUPS = [
 ];
 const REF_NOTE = {
   en: "References: ISO 11226 acceptable zones for head and trunk; OSHA computer workstation eTool for the desk. The 0-100 scores and the priority bands (High below 55, Medium 55-69, Low 70+) are Posmoz's own scale, not clinical cut-offs. ¹ Forward head is graded clinically by the craniovertebral angle from a side photo (Side check in the app); a distance in cm from the front camera has no validated cut-off, so it is graded by score.",
-  ar: "المراجع: المناطق المقبولة في ISO 11226 للرأس والجذع، ودليل OSHA لمكان العمل بالكمبيوتر. النتائج من 0 إلى 100 ودرجات الأولوية (عالية تحت 55، متوسطة 55-69، منخفضة 70+) مقياس خاص بـ Posmoz وليست حدوداً طبية. ¹ يُقاس تقدم الرأس طبياً بزاوية CVA من صورة جانبية (Side check في التطبيق)؛ المسافة بالسنتيمتر من الكاميرا الأمامية ليس لها حد معتمد، لذلك تُقيَّم بالنتيجة فقط.",
+  // Arabic notes avoid brackets and semicolons: a line break inside a mixed
+  // Arabic and Latin bracket leaves each half on its own line, hard to read.
+  ar: "المراجع: المناطق المقبولة في ISO 11226 للرأس والجذع، ودليل OSHA لمكان العمل بالكمبيوتر. النتائج من 0 إلى 100 ودرجات الأولوية مقياس خاص بـ Posmoz وليست حدوداً طبية: عالية تحت 55، ومتوسطة من 55 إلى 69، ومنخفضة من 70 فأكثر. ¹ يُقاس تقدم الرأس طبياً بزاوية CVA من صورة جانبية عبر Side check في التطبيق. أما المسافة بالسنتيمتر من الكاميرا الأمامية فليس لها حد معتمد، لذلك تُقيَّم بالنتيجة فقط.",
 };
 
+/** Coach text for a report: an Arabic report leaves out a note written in English (an older stored tip). */
+function _coach(text, ar) {
+  const t = pdfSafeText(text || "", ar);
+  return ar && t && !/[\u0600-\u06FF]/.test(t) ? "" : t;
+}
 function _num(v) { return v && typeof v === "object" && Number.isFinite(v.value) ? v.value : null; }
 function _unit(v, ar) {
   const u = v && typeof v === "object" ? v.unit : "";
@@ -343,7 +370,7 @@ function _cardsFor(rows, ar) {
 // 30-minute break interval are Posmoz's starting points, not taken from one trial.
 const PLAN_NOTE = {
   en: "Exercise improved the neck angle in people with forward head posture across 7 trials (Sheikhhoseini et al. 2018, doi 10.1016/j.jmpt.2018.02.002). The doses and the 30-minute break are Posmoz's suggested starting points, not a prescription; a physiotherapist can change them. Desk changes follow OSHA.",
-  ar: "أظهرت التمارين تحسناً في زاوية الرقبة عند من لديهم تقدم الرأس في 7 تجارب (Sheikhhoseini et al. 2018, doi 10.1016/j.jmpt.2018.02.002). الجرعات وفاصل الـ 30 دقيقة نقطة بداية يقترحها Posmoz وليست وصفة علاجية، ويمكن لأخصائي العلاج الطبيعي تغييرها. تعديلات المكتب من إرشادات OSHA.",
+  ar: "أظهرت التمارين تحسناً في زاوية الرقبة عند من لديهم تقدم الرأس في 7 تجارب. الجرعات وفاصل الـ 30 دقيقة نقطة بداية يقترحها Posmoz وليست وصفة علاجية، ويمكن لأخصائي العلاج الطبيعي تغييرها. تعديلات المكتب من إرشادات OSHA.\nالمصدر: Sheikhhoseini et al. 2018 · doi 10.1016/j.jmpt.2018.02.002",
 };
 const DOSE = {
   chin:    { en: ["Chin tucks", "Glide the head straight back until the ears sit over the shoulders; hold 5 s.", "10 reps · 3x daily"], ar: ["سحب الذقن", "اسحب الرأس للخلف بشكل مستقيم حتى تصبح الأذنان فوق الكتفين، وثبّت 5 ثوانٍ.", "10 مرات · 3 مرات يومياً"] },
@@ -406,7 +433,7 @@ function _progressSection(R, all) {
   R.tiles([
     { value: st.count, label: ar ? "إجمالي الجلسات" : "Total sessions", color: C.brand },
     { value: st.best ?? "-", label: ar ? "أفضل نتيجة" : "Best score", color: scoreInk(st.best) },
-    { value: ar ? `${st.streak} يوم` : `${st.streak} day${st.streak === 1 ? "" : "s"}`, label: ar ? "الأيام المتتالية الحالية" : "Current streak", color: st.streak ? C.fair : C.ink },
+    { value: ar ? arCount(st.streak, "day") : `${st.streak} day${st.streak === 1 ? "" : "s"}`, label: ar ? "الأيام المتتالية الحالية" : "Current streak", color: st.streak ? C.fair : C.ink },
     { value: st.avg ?? "-", label: ar ? "المتوسط العام" : "All-time average", color: C.ink },
     { value: (st.count / weeks).toFixed(1), label: ar ? "جلسات في الأسبوع" : "Sessions per week", color: [124, 58, 237] },
     { value: st.activeDays, label: ar ? "أيام نشطة" : "Active days", color: C.ink },
@@ -529,7 +556,7 @@ export async function generateSessionPDF({ session, profile, user, lang = "en", 
   }
 
   // 05 Score during the session
-  R.h2(ar ? "النتيجة خلال الجلسة" : "Score during the session", `0-${_mmss(dur)}`, { keep: 56 });
+  R.h2(ar ? "النتيجة خلال الجلسة" : "Score during the session", `0:00-${_mmss(dur)}`, { keep: 56 });
   if (hist.length > 1) {
     R.chart([{ values: hist, color: C.brand, width: 0.8 }], {
       xLabels: ["0:00", _mmss(dur / 4), _mmss(dur / 2), _mmss(3 * dur / 4), _mmss(dur)], marks: [],
@@ -575,7 +602,7 @@ export async function generateSessionPDF({ session, profile, user, lang = "en", 
   }
 
   // Coach note
-  const coach = pdfSafeText(session.ai_tip || session.ai_insight || session.claude_analysis || aiSummary || "", ar);
+  const coach = _coach(session.ai_tip || session.ai_insight || session.claude_analysis || aiSummary || "", ar);
   if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician"); R.para(coach); }
 
   if (isElite) {
@@ -663,7 +690,7 @@ export async function generateClinicalPDF({ session, profile, user, lang = "en",
   else R.para(ar ? "لم تُقَس أي قراءة في هذه الجلسة." : "No reading was measured in this session.", { color: C.muted });
 
   if (hist.length > 1) {
-    R.h2(ar ? "النتيجة خلال الجلسة" : "Score during the session", `0-${_mmss(dur)}`, { keep: 56 });
+    R.h2(ar ? "النتيجة خلال الجلسة" : "Score during the session", `0:00-${_mmss(dur)}`, { keep: 56 });
     R.chart([{ values: hist, color: C.brand, width: 0.8 }], {
       xLabels: ["0:00", _mmss(dur / 2), _mmss(dur)], marks: [],
       band: { from: 70, label: ar ? "النطاق الجيد 70+" : "Good zone 70+" }, tag: { text: ar ? `نتيجة الجلسة ${avg}` : `Session score ${avg}`, at: avg },
@@ -690,7 +717,7 @@ export async function generateClinicalPDF({ session, profile, user, lang = "en",
      [{ text: ar ? "6 أسابيع" : "6 weeks", bold: true, color: C.ink }, ar ? "مراجعة الاتجاه، وقياس زاوية الرقبة بدقة باستخدام Side check." : "Look at the trend, and measure the neck angle accurately with Side check."],
      [{ text: ar ? "12 أسبوعاً" : "12 weeks", bold: true, color: C.ink }, ar ? "مراجعة أخصائي العلاج الطبيعي إذا بقي ألم أو تيبس." : "See a physiotherapist if any pain or stiffness remains."]]);
 
-  const coach = pdfSafeText(aiSummary || "", ar);
+  const coach = _coach(aiSummary, ar);
   if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician"); R.para(coach); }
 
   R.h2(ar ? "للأخصائي" : "For the physiotherapist", null, { keep: 50 });
@@ -792,7 +819,7 @@ export async function generateComparisonPDF({ session1, session2, sessions = [],
       return [ZONE_NAMES[k][ar ? "ar" : "en"], { text: z1[k] ?? "-", color: scoreInk(z1[k]) }, { text: z2[k] ?? "-", color: scoreInk(z2[k]) }, { text: sign(dz), color: col(dz) }];
     }));
 
-  const coach = pdfSafeText(aiSummary || "", ar);
+  const coach = _coach(aiSummary, ar);
   if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician"); R.para(coach); }
   _smallPrint(R);
   return R.finish(fileName("Session Comparison"));
@@ -818,7 +845,7 @@ function _teamRecs(total, below, top, ar) {
     ? (ar ? `${share}% من الفريق متوسطهم أقل من 55. ابدأ بمراجعة مكاتبهم: ارتفاع الشاشة والمسافة والكرسي.` : `${share}% of the team average below 55. Start by reviewing their desks: screen height, distance and chair.`)
     : (ar ? "لا أحد متوسطه أقل من 55. حافظ على التذكيرات واستراحات الحركة." : "Nobody averages below 55. Keep the reminders and movement breaks going."));
   out.push(ar ? "اعرض إرشادات إعداد المكتب داخل التطبيق على كل الفريق، فهي تأخذ دقيقتين." : "Share the desk setup guide in the app with the whole team; it takes two minutes.");
-  if (top) out.push(ar ? `${top} من الفريق في النطاق الممتاز. يمكنهم مشاركة ما يناسبهم في إعداد مكاتبهم.` : `${top} people are in the excellent range. They can share what works in their desk setup.`);
+  if (top) out.push(ar ? `${arCount(top, "person")} من الفريق في النطاق الممتاز، ${top === 1 ? "ويمكنه مشاركة ما يناسبه في إعداد مكتبه" : "ويمكنهم مشاركة ما يناسبهم في إعداد مكاتبهم"}.` : `${top} people are in the excellent range. They can share what works in their desk setup.`);
   out.push(ar ? "أعد إصدار التقرير بعد 30 يوماً وقارن على نفس الفترة." : "Run this report again in 30 days and compare the same period.");
   return out;
 }
@@ -842,7 +869,7 @@ export async function generateTeamPDF({ users = [], company = "", dateRange = 30
   R.summary({ score: teamAvg, label: ar ? "متوسط الفريق" : "Team average" }, [
     below ? { tone: "high", lead: ar ? `${below} من ${total} أقل من 55` : `${below} of ${total} members below 55`, text: ar ? "ابدأ بمراجعة مكاتبهم." : "start desk reviews with them." }
           : { tone: "low", lead: ar ? "لا أحد أقل من 55" : "Nobody is below 55", text: ar ? "لا يحتاج أحد مراجعة عاجلة." : "no one needs an urgent review." },
-    { tone: "low", lead: ar ? `${bands[0].list.length + bands[1].list.length} عضواً عند 70 أو أعلى` : `${bands[0].list.length + bands[1].list.length} members at 70 or above`, text: ar ? "في النطاق الجيد." : "in the good range." },
+    { tone: "low", lead: ar ? `${arCount(bands[0].list.length + bands[1].list.length, "member")} عند 70 أو أعلى` : `${bands[0].list.length + bands[1].list.length} members at 70 or above`, text: ar ? "في النطاق الجيد." : "in the good range." },
     { tone: "low", lead: ar ? "أرقام للوقاية" : "Numbers for prevention", text: ar ? "استخدمها لمراجعة المكاتب، لا لتقييم الأفراد." : "use them for desk reviews, not to judge individuals." },
   ]);
   R.stats([
@@ -870,7 +897,7 @@ export async function generateTeamPDF({ users = [], company = "", dateRange = 30
 
   R.h2(ar ? "الخطوات التالية" : "Next steps", null, { keep: 24 });
   R.list(_teamRecs(total, below, top, ar), { numbered: true });
-  const coach = pdfSafeText(aiSummary || "", ar);
+  const coach = _coach(aiSummary, ar);
   if (coach) { R.h2(ar ? "ملاحظة المدرب" : "Coach note", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician"); R.para(coach); }
 
   R.note(ar
@@ -929,7 +956,7 @@ export async function generateLongitudinalPDF({ sessions = [], profile, user, la
     { value: (sessions.length / weeks).toFixed(1), label: ar ? "جلسة في الأسبوع" : "Sessions a week", color: C.ink },
   ]);
 
-  const aiText = pdfSafeText(aiSummary || "", ar);
+  const aiText = _coach(aiSummary, ar);
   if (aiText) {
     R.h2(ar ? "ملخص المدرب" : "Coach summary", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician");
     R.para(aiText);
@@ -1029,7 +1056,7 @@ export async function generateQuarterlyWellnessReport({ users = [], company = ""
   R.summary({ score: teamAvg, label: ar ? "متوسط المؤسسة" : "Organisation average" }, [
     below.length ? { tone: "high", lead: ar ? `${below.length} من ${total} أقل من 55` : `${below.length} of ${total} employees below 55`, text: ar ? "ابدأ بمراجعة مكاتبهم." : "start desk reviews with them." }
                  : { tone: "low", lead: ar ? "لا أحد أقل من 55" : "Nobody is below 55", text: ar ? "لا يحتاج أحد مراجعة عاجلة." : "no one needs an urgent review." },
-    { tone: "low", lead: ar ? `${bands[0].list.length + bands[1].list.length} موظفاً عند 70 أو أعلى` : `${bands[0].list.length + bands[1].list.length} employees at 70 or above`, text: ar ? "في النطاق الجيد." : "in the good range." },
+    { tone: "low", lead: ar ? `${arCount(bands[0].list.length + bands[1].list.length, "employee")} عند 70 أو أعلى` : `${bands[0].list.length + bands[1].list.length} employees at 70 or above`, text: ar ? "في النطاق الجيد." : "in the good range." },
     { tone: "low", lead: ar ? "أرقام للوقاية" : "Numbers for prevention", text: ar ? "استخدمها لمراجعة المكاتب، لا لتقييم الأفراد." : "use them for desk reviews, not to judge individuals." },
   ]);
   R.stats([
@@ -1039,7 +1066,7 @@ export async function generateQuarterlyWellnessReport({ users = [], company = ""
     { value: below.length, label: ar ? "أقل من 55" : "Below 55", color: below.length ? C.low : C.ink },
   ]);
 
-  const coach = pdfSafeText(aiExecutiveSummary || "", ar);
+  const coach = _coach(aiExecutiveSummary, ar);
   if (coach) { R.h2(ar ? "ملخص المدرب" : "Coach summary", ar ? "من Posmoz Coach، مساعد آلي" : "From Posmoz Coach, an AI assistant"); R.para(coach); }
 
   R.h2(ar ? "التوزيع" : "Distribution", ar ? "عدد الموظفين في كل نطاق" : "How many employees fall in each range", { keep: 40 });
@@ -1065,7 +1092,7 @@ export async function generateQuarterlyWellnessReport({ users = [], company = ""
       [...below].sort((a, b) => a.avg_score - b.avg_score).slice(0, 20).map((u, i) => { const sc = Math.round(u.avg_score); return [i + 1, u.name || u.email || "-", { text: sc, bold: true, color: scoreInk(sc) }]; }));
   } else {
     R.para(ar
-      ? `${below.length} موظفاً، دون أسماء: المؤسسة مضبوطة على التقارير المجمعة، فيرى كل شخص نتيجته فقط.`
+      ? `${arCount(below.length, "employee")}، دون أسماء: المؤسسة مضبوطة على التقارير المجمعة، فيرى كل شخص نتيجته فقط.`
       : `${below.length} employees, not named: this organisation uses aggregate reporting, so each person sees only their own score.`);
   }
 
@@ -1145,7 +1172,7 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
   R.summary({ score: Math.round(A.overallAvg || 0), label: ar ? "المتوسط" : "Average" }, [
     { tone: A.profileType === "structural" ? "medium" : "low", lead: pc[0], text: ar ? "انظر القسم 03." : "see section 03." },
     tc ? { tone: priorityOfLocal(tc.avgScore), lead: ar ? `أكثر قراءة تكراراً كمشكلة: ${_label(tc.key, ar)}` : `Most frequent weak reading: ${_label(tc.key, ar).toLowerCase()}`, text: ar ? `بمتوسط ${Math.round(tc.avgScore)}/100.` : `averaging ${Math.round(tc.avgScore)}/100.` } : null,
-    { tone: "low", lead: ar ? `${A.sessionCount} جلسة على مدى ${A.daySpan} يوماً` : `${A.sessionCount} sessions over ${A.daySpan} days`, text: ar ? `${Math.round(A.totalMinutes)} دقيقة متابعة.` : `${Math.round(A.totalMinutes)} minutes tracked.` },
+    { tone: "low", lead: ar ? `${arCount(A.sessionCount, "session")} على مدى ${arCount(A.daySpan, "day")}` : `${A.sessionCount} sessions over ${A.daySpan} days`, text: ar ? `${Math.round(A.totalMinutes)} دقيقة متابعة.` : `${Math.round(A.totalMinutes)} minutes tracked.` },
   ].filter(Boolean));
   R.stats([
     { value: Math.round(A.overallAvg || 0), label: ar ? "المتوسط" : "Average", color: scoreInk(A.overallAvg), note: scoreWord(A.overallAvg, ar), noteColor: scoreInk(A.overallAvg) },
