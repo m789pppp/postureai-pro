@@ -2,7 +2,7 @@
  * Preview builds only (vite.config.js adds this page when VERCEL_ENV is not
  * "production"): renders one sidebar tool with generated sample sessions so
  * its look can be checked without an account.
- *   ?p=sessions|compare|symptom|coach  &theme=dark|light  &lang=ar|en
+ *   ?p=sessions|compare|symptom|coach|insights|predict  &theme=dark|light  &lang=ar|en
  * Nothing here is measured from anyone.
  */
 import { createRoot } from "react-dom/client";
@@ -11,6 +11,8 @@ import SessionComparison from "../SessionComparison.jsx";
 import { SymptomCorrelation } from "../SymptomCorrelation.jsx";
 import { AICoach } from "../AICoach.jsx";
 import { PanelSessions } from "../HomePage.jsx";
+import { AIInsights } from "../AIInsights.jsx";
+import { PredictiveAI } from "../PredictiveAI.jsx";
 
 const DARK = { bg:"#030b14", card:"#05101f", card2:"#080f1e", border:"rgba(148,163,184,.1)", text:"#f0f4f8", muted:"#7b8aa3", textDim:"#7b8aa3", red:"#ef4444", blue:"#1a56db", inp:"rgba(148,163,184,.08)", inpB:"rgba(148,163,184,.15)" };
 const LIGHT = { bg:"#f1f5f9", card:"#ffffff", card2:"#f8fafc", border:"rgba(100,116,139,.15)", text:"#0f172a", muted:"#5b6b80", textDim:"#5b6b80", red:"#dc2626", blue:"#1a56db", inp:"rgba(100,116,139,.07)", inpB:"rgba(100,116,139,.2)" };
@@ -41,6 +43,8 @@ function App() {
   const back = () => setOpen(false);
   if (!open) return <div style={{ padding: 40, fontFamily: "system-ui" }}>closed (reload to reopen)</div>;
   if (page === "compare") return <SessionComparison sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} />;
+  if (page === "insights") return <AIInsights profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} />;
+  if (page === "predict") return <PredictiveAI profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} />;
   if (page === "symptom") return <SymptomCorrelation cs={cs} lang={lang} onClose={back} />;
   if (page === "coach") return <AICoach profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="professional" onClose={back} />;
   return (
