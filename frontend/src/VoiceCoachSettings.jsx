@@ -43,8 +43,8 @@ export default function VoiceCoachSettings({ cs, isAr, lang, addToast, compact =
 
   const L = (k) => ({
     title:  isAr ? "صوت المدرب" : "Voice Coach",
-    intro:  isAr ? "اختار اللهجة والصوت اللي يناسبك أثناء الجلسات المباشرة (خطة Elite)."
-                 : "Choose the accent and voice you'd like during live sessions (Elite plan).",
+    intro:  isAr ? "اختار اللهجة والصوت اللي يناسبك أثناء الجلسات المباشرة (باقة Pro وElite)."
+                 : "Choose the accent and voice you'd like during live sessions (Pro and Elite plans).",
     accent: isAr ? "اللهجة" : "Accent",
     voice:  isAr ? "الصوت"  : "Voice",
     auto:   isAr ? "تلقائي (أفضل مطابقة)" : "Automatic (best match)",

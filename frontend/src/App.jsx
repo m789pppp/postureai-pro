@@ -3276,7 +3276,7 @@ export default function App(){
   // Voice coach is Elite-only — sync the lib's enabled flag with both the
   // user preference and the (possibly late-loading) tier
   useEffect(()=>{
-    setVoiceCoachEnabled(voiceCoach && tierAtLeast(effectiveTier,"elite"));
+    setVoiceCoachEnabled(voiceCoach && canUse(effectiveTier,"voice_coach"));
     // Unmount teardown: without this a cue queued as the user navigates away
     // keeps speaking over whatever page they landed on, with no visible source
     // and no way to stop it short of a reload.
@@ -4950,7 +4950,7 @@ export default function App(){
     // likely reason the coach and the beep could be wired correctly end to
     // end and still never make a sound.
     try { primeAudio(); } catch {}
-    if(voiceCoach && tierAtLeast(effectiveTier,"elite")) { try { primeSpeech(); } catch {} }
+    if(voiceCoach && canUse(effectiveTier,"voice_coach")) { try { primeSpeech(); } catch {} }
 
     setPreviewPhase("countdown");
     setCountdownN(3);
@@ -9354,7 +9354,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 sub={isAr?"يوقف إشعارات الإنجازات وقت الجلسة":"Mutes achievement notifications during the session"}
                 right={<Switch cs={cs} tone="purple" on={focusMode} onChange={()=>setFocusMode(f=>!f)} label={isAr?"وضع التركيز":"Focus Mode"}/>}/>
             )}
-            {tierAtLeast(effectiveTier,"elite") ? (
+            {canUse(effectiveTier,"voice_coach") ? (
               <SettingsRow cs={cs} icon="mic" label={isAr?"المدرب الصوتي":"Voice coach"}
                 right={<Switch cs={cs} tone="green" on={voiceCoach} label={isAr?"المدرب الصوتي":"Voice coach"} onChange={()=>{
                   setVoiceCoach(v=>{
@@ -9379,14 +9379,14 @@ async function downloadPDF(sessionOverride, isClinical=false){
               /* Show the row for all tiers so users know it exists — tapping
                  it explains the upgrade path instead of silently doing nothing. */
               <SettingsRow cs={cs} icon="mic" label={isAr?"المدرب الصوتي":"Voice coach"}
-                sub={isAr?"متاح في باقة Elite":"Available on Elite plan"}
+                sub={isAr?"متاح في باقة Pro":"Available on the Pro plan"}
                 onClick={()=>setPage("pricing")}
-                right={<span style={{fontSize:10,background:"rgba(99,102,241,.18)",color:"#818cf8",padding:"2px 7px",borderRadius:8,fontWeight:600,whiteSpace:"nowrap"}}>Elite ↗</span>}/>
+                right={<span style={{fontSize:10,background:"rgba(99,102,241,.18)",color:"#818cf8",padding:"2px 7px",borderRadius:8,fontWeight:600,whiteSpace:"nowrap"}}>Pro ↗</span>}/>
             )}
             {/* The controls that decide how it sounds were only in the account
                 settings page — a user mid-session had to end the session, go
                 and change them, and start over. */}
-            {tierAtLeast(effectiveTier,"elite") && voiceCoach && (
+            {canUse(effectiveTier,"voice_coach") && voiceCoach && (
               <Suspense fallback={null}>
                 <VoiceCoachSettings cs={cs} isAr={isAr} lang={lang} addToast={addToast} compact />
               </Suspense>

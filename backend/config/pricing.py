@@ -26,12 +26,12 @@ PAYMOB_PRICES_EGP: dict[tuple[str, str], int] = {
     # several frontend "Save 20%" labels. B2B below really is ~20% off;
     # don't copy that pattern up here again.
     # Same numbers as frontend/src/lib/plans.js (tests/test_pricing_consistency.py)
-    ("basic",         "monthly"):     7900,   #    79 EGP/mo
-    ("basic",         "yearly"):     79000,   #   790 EGP/yr  (10 months)
-    ("professional",  "monthly"):    14900,   #   149 EGP/mo
-    ("professional",  "yearly"):    149000,   # 1,490 EGP/yr  (10 months)
-    ("elite",         "monthly"):    24900,   #   249 EGP/mo
-    ("elite",         "yearly"):    249000,   # 2,490 EGP/yr  (10 months)
+    ("basic",         "monthly"):    14900,   #   149 EGP/mo
+    ("basic",         "yearly"):    149000,   # 1,490 EGP/yr  (10 months)
+    ("professional",  "monthly"):    24900,   #   249 EGP/mo
+    ("professional",  "yearly"):    249000,   # 2,490 EGP/yr  (10 months)
+    ("elite",         "monthly"):    39900,   #   399 EGP/mo
+    ("elite",         "yearly"):    399000,   # 3,990 EGP/yr  (10 months)
     # ── B2B (Company) — flat-rate, NOT per-seat ──
     ("b2b_starter",    "monthly"):  249900,   # 2,499 EGP/mo
     ("b2b_starter",    "yearly"):  2399000,   # 23,990 EGP/yr (20% off)
@@ -43,12 +43,12 @@ PAYMOB_PRICES_EGP: dict[tuple[str, str], int] = {
 # ── B2C (Individual) + B2B Pricing — USD via Stripe (Gulf/Global) ──
 # Format: (tier, billing_cycle) → amount_cents (USD cents)
 STRIPE_PRICES_USD: dict[tuple[str, str], int] = {
-    ("basic",         "monthly"):     399,   #   $3.99/mo
-    ("basic",         "yearly"):     3999,   #  $39.99/yr
-    ("professional",  "monthly"):     799,   #   $7.99/mo
-    ("professional",  "yearly"):     7999,   #  $79.99/yr
-    ("elite",         "monthly"):    1299,   #  $12.99/mo
-    ("elite",         "yearly"):    12999,   # $129.99/yr
+    ("basic",         "monthly"):     599,   #   $5.99/mo
+    ("basic",         "yearly"):     5999,   #  $59.99/yr
+    ("professional",  "monthly"):     999,   #   $9.99/mo
+    ("professional",  "yearly"):     9999,   #  $99.99/yr
+    ("elite",         "monthly"):    1499,   #  $14.99/mo
+    ("elite",         "yearly"):    14999,   # $149.99/yr
     # ── B2B (Company) — flat-rate, NOT per-seat ──
     ("b2b_starter",    "monthly"):    7900,   #  $79/mo
     ("b2b_starter",    "yearly"):    75800,   # $758/yr

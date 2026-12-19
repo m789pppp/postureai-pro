@@ -2807,7 +2807,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
           {tierAtLeast(tier,"basic") && import.meta.env.VITE_WHATSAPP_REMINDERS === "true" && (
             <WhatsAppReminder profile={profile} cs={cs} isAr={isAr} addToast={addToast} />
           )}
-          {tierAtLeast(tier,"elite") ? (
+          {canUse(tier,"voice_coach") ? (
             <VoiceCoachSettings cs={cs} isAr={isAr} lang={lang} addToast={addToast} />
           ) : (
             <VoiceCoachUpsell cs={cs} isAr={isAr} onUpgrade={onBilling} />
@@ -3182,23 +3182,22 @@ function EarlyAccessPanel({ cs, isAr, tier, onUpgrade }) {
   );
 }
 
-// ── Voice Coach upsell (shown below Elite) ───────────────────────
+// ── Voice Coach upsell (shown below Pro) ─────────────────────────
 function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
   return (
     <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px",
       display:"flex", alignItems:"center", gap:14 }}>
-      <div style={{ fontSize:28 }}>🎙️</div>
       <div style={{ flex:1 }}>
         <div style={{ fontSize:13, fontWeight:700, color:cs.text, marginBottom:3 }}>
           {isAr?"مدرب صوتي بلهجات عربية":"Voice Coach with Arabic accents"}
         </div>
         <div style={{ fontSize:11.5, color:cs.muted, lineHeight:1.5 }}>
-          {isAr?"مصري، خليجي (سعودي/إماراتي) — حصري لأعضاء إيليت":"Egyptian, Gulf (Saudi/Emirati) — exclusive to Elite members"}
+          {isAr?"بينبّهك بالصوت أثناء الجلسة، حتى وانت شغال في نافذة تانية. في باقة Pro وElite.":"Spoken cues during a session, even while you work in another window. On Pro and Elite."}
         </div>
       </div>
-      <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"linear-gradient(135deg,#d4af37,#b8860b)",
+      <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"#0f766e",
         border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:700, cursor:"pointer", flexShrink:0 }}>
-        {isAr?"إيليت":"Elite"}
+        {isAr?"اشترك في Pro":"Get Pro"}
       </button>
     </div>
   );
@@ -3288,11 +3287,11 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
           locked:!pro, lockLabel:"PRO",
           onClick:()=>{ if(pro){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIReports?.(true); } else setShowBilling?.(true); }},
         { id:"t-insights",  icon:"🧠", ico:"brain", en:"AI analysis",    ar:"تحليل AI",
-          locked:!elite, lockLabel:"ELITE",
-          onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIInsights?.(true); } else setShowBilling?.(true); }},
+          locked:!canUse(tier,"ai_analysis"), lockLabel:"PRO",
+          onClick:()=>{ if(canUse(tier,"ai_analysis")){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIInsights?.(true); } else setShowBilling?.(true); }},
         { id:"t-predict",   icon:"🔮", ico:"crystal", en:"AI forecast",    ar:"توقعات AI",
-          locked:!elite, lockLabel:"ELITE",
-          onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowPredictiveAI?.(true); } else setShowBilling?.(true); }},
+          locked:!canUse(tier,"ai_forecast"), lockLabel:"ELITE",
+          onClick:()=>{ if(canUse(tier,"ai_forecast")){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowPredictiveAI?.(true); } else setShowBilling?.(true); }},
       ],
     },
     {
@@ -3333,15 +3332,16 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
           locked:!pro, lockLabel:"PRO",
           onClick:()=>{ if(pro){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIReports?.(true); } else setShowBilling?.(true); }},
         { id:"t-compare",  icon:"📊", ico:"compare", en:"Compare",       ar:"مقارنة الجلسات",
-          onClick:()=>{ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowSessionComparison?.(true); }},
+          locked:!canUse(tier,"compare"), lockLabel:"PRO",
+          onClick:()=>{ if(canUse(tier,"compare")){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowSessionComparison?.(true); } else setShowBilling?.(true); }},
         { id:"t-trend",    icon:"📈", ico:"trend", en:"Trend",         ar:"مسار التحسن",
           onClick:()=>{ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowTrendChart?.(true); }},
         { id:"t-insights", icon:"🧠", ico:"brain", en:"AI analysis",   ar:"تحليل AI",
-          locked:!elite, lockLabel:"ELITE",
-          onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIInsights?.(true); } else setShowBilling?.(true); }},
+          locked:!canUse(tier,"ai_analysis"), lockLabel:"PRO",
+          onClick:()=>{ if(canUse(tier,"ai_analysis")){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowAIInsights?.(true); } else setShowBilling?.(true); }},
         { id:"t-predict",  icon:"🔮", ico:"crystal", en:"AI forecast", ar:"توقعات AI",
-          locked:!elite, lockLabel:"ELITE",
-          onClick:()=>{ if(elite){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowPredictiveAI?.(true); } else setShowBilling?.(true); }},
+          locked:!canUse(tier,"ai_forecast"), lockLabel:"ELITE",
+          onClick:()=>{ if(canUse(tier,"ai_forecast")){ uid&&getUserSessions(uid).then(setUserSessions).catch(()=>{}); setShowPredictiveAI?.(true); } else setShowBilling?.(true); }},
       ],
     },
     ...(isAdmin ? [{
@@ -3847,9 +3847,11 @@ export default function HomePage({
     { id:"t-coach",    icon:"🤖", ico:"sparkle", en:"AI Coach",    ar:"AI Coach",
       onClick:()=>setShowCoach?.(true) },
     { id:"t-insights", icon:"📊", ico:"brain", en:"AI analysis", ar:"تحليل AI",
-      onClick:()=>setShowAIInsights?.(true) },
+      locked:!canUse(tier,"ai_analysis"), lockLabel:"PRO",
+      onClick:()=>canUse(tier,"ai_analysis") ? setShowAIInsights?.(true) : setShowBilling?.(true) },
     { id:"t-predict",  icon:"🔮", ico:"crystal", en:"AI forecast", ar:"توقعات AI",
-      onClick:()=>setShowPredictiveAI?.(true) },
+      locked:!canUse(tier,"ai_forecast"), lockLabel:"ELITE",
+      onClick:()=>canUse(tier,"ai_forecast") ? setShowPredictiveAI?.(true) : setShowBilling?.(true) },
     { id:"t-calib",    icon:"🎯", ico:"target", en:"Calibrate",   ar:"معايرة",
       onClick:()=>setShowCalibWizard?.(true) },
     { id:"t-break",    icon:"🧘", ico:"leaf", en:"Movement Break", ar:"استراحة حركة",
