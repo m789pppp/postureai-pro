@@ -797,7 +797,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               <div key={i} style={{ background:"rgba(255,255,255,.04)", border:`1px solid ${D.c.border}`, borderRadius:10, padding:"8px 10px" }}>
                 <div style={{ ...D.t.label, color:D.c.muted, marginBottom:5 }}>{m.lbl}</div>
                 <div style={{ display:"flex", alignItems:"baseline", gap:2 }}>
-                  <span style={{ ...D.t.numSm, color:m.col }}>{m.val}</span>
+                  <span dir="ltr" style={{ ...D.t.numSm, color:m.col, unicodeBidi:"isolate" }}>{m.val}</span>
                   {m.unit && <span style={{ ...D.t.small, color:D.c.muted }}>{m.unit}</span>}
                 </div>
               </div>
@@ -854,7 +854,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                         <div style={{ ...D.t.label, color:D.c.muted }}>{m.lbl}</div>
                         
                       </div>
-                      <div style={{ ...D.t.num, color:m.col, marginBottom:4 }}>{m.val}</div>
+                      <div style={{ ...D.t.num, color:m.col, marginBottom:4 }}><bdi dir="ltr">{m.val}</bdi></div>
                       <div style={{ ...D.t.small, color:D.c.sub }}>{m.sub}</div>
                     </div>
                   ))}
@@ -864,7 +864,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               {/* 30-day sparkline */}
               {last30Scores.length>1 && (
                 <div>
-                  <div style={{ ...D.t.label, color:D.c.muted, marginBottom:12 }}>{isAr?`آخر ${last30Scores.length} جلسة`:`Last ${last30Scores.length} sessions`}</div>
+                  <div style={{ ...D.t.label, color:D.c.muted, marginBottom:12 }}>{isAr?(n=>n===1?"آخر جلسة":n===2?"آخر جلستين":`آخر ${n} ${n%100>=3&&n%100<=10?"جلسات":"جلسة"}`)(last30Scores.length):`Last ${last30Scores.length} sessions`}</div>
                   <div style={{ background:D.c.card, border:`1px solid ${D.c.border}`, borderRadius:14, padding:"16px 18px" }}>
                     <Sparkline scores={last30Scores} color={D.c.accent} h={52}/>
                     <div style={{ display:"flex", justifyContent:"space-between", marginTop:10 }}>
@@ -900,7 +900,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                   ].map((m,i)=>(
                     <div key={i} style={{ background:D.c.card, border:`1px solid ${D.c.border}`, borderRadius:12, padding:"12px 14px", textAlign:"center" }}>
                       <div style={{ ...D.t.label, color:D.c.muted, marginBottom:8 }}>{m.lbl}</div>
-                      <div style={{ ...D.t.numSm, color:m.col }}>{m.val}</div>
+                      <div style={{ ...D.t.numSm, color:m.col }}><bdi dir="ltr">{m.val}</bdi></div>
                     </div>
                   ))}
                 </div>
