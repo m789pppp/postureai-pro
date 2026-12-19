@@ -2,7 +2,7 @@
  * Preview builds only (vite.config.js adds this page when VERCEL_ENV is not
  * "production"): renders one sidebar tool with generated sample sessions so
  * its look can be checked without an account.
- *   ?p=sessions|compare|symptom|coach|insights|predict  &theme=dark|light  &lang=ar|en
+ *   ?p=sessions|compare|symptom|coach|insights|predict|settings  &theme=dark|light  &lang=ar|en
  * Nothing here is measured from anyone.
  */
 import { createRoot } from "react-dom/client";
@@ -10,7 +10,7 @@ import { useState } from "react";
 import SessionComparison from "../SessionComparison.jsx";
 import { SymptomCorrelation } from "../SymptomCorrelation.jsx";
 import { AICoach } from "../AICoach.jsx";
-import { PanelSessions } from "../HomePage.jsx";
+import { PanelSessions, PanelSettings } from "../HomePage.jsx";
 import { AIInsights } from "../AIInsights.jsx";
 import { PredictiveAI } from "../PredictiveAI.jsx";
 
@@ -46,6 +46,13 @@ function App() {
   if (page === "insights") return <AIInsights profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} />;
   if (page === "predict") return <PredictiveAI profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} />;
   if (page === "symptom") return <SymptomCorrelation cs={cs} lang={lang} onClose={back} />;
+  if (page === "settings") return (
+    <div dir={lang === "ar" ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, padding: 20 }}>
+      <PanelSettings user={{ uid: "preview", email: "sample@example.com", providerData: [] }} profile={{ name: "Sample", email: "sample@example.com" }}
+        setProfile={() => {}} cs={cs} isAr={lang === "ar"} addToast={() => {}} onSignOut={() => {}} tier="professional"
+        onBilling={() => {}} lang={lang} setLang={() => {}} darkMode={cs === DARK} setDarkMode={() => {}} />
+    </div>
+  );
   if (page === "coach") return <AICoach profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="professional" onClose={back} />;
   return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, padding: 20, fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif" }}>

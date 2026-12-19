@@ -25,6 +25,8 @@ import { BasicDashboard, HabitScoreCard, WhatsAppReminder } from "./BasicFeature
 // glyphs with full-colour OS stickers that render differently on Windows,
 // macOS and Android. Icon() is the same stroke-only set the Live page uses.
 import { Icon as NavIcon } from "./LiveUI.jsx";
+import { BackButton } from "./ui/BackButton.jsx";
+import { usePanelKitCSS, isLight, ACCENT, ACCENT_SOFT, FONT } from "./ui/PanelKit.jsx";
 import SetupGuide from "./SetupGuide.jsx";
 
 // Emoji stayed as the fallback for anything not yet mapped, so an unmapped
@@ -1816,10 +1818,13 @@ function AddPasswordForm({ user, isAr, cs, addToast, onSuccess }) {
 }
 
 
-function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOut, tier, onBilling,
+export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOut, tier, onBilling,
   onBillingHistory, onReferral, onIntegrations, onNotifications, onMFA, onChangePassword, onHelp,
   lang, setLang, darkMode, setDarkMode, AccountSwitcher, onSwitchAccount, onDevPortal, onInsurance, setShowCertModal,
   onRevokeCameraConsent }) {
+  usePanelKitCSS();
+  const ACC = isLight(cs) ? ACCENT : "#2dd4bf";
+  const ACC_SOFT = isLight(cs) ? ACCENT_SOFT : "rgba(45,212,191,.14)";
   const [name,    setName]    = useState("");
   const [saving,  setSaving]  = useState(false);
   // Was document.querySelector('input[type=file]') — grabs the FIRST file
@@ -1996,7 +2001,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
         border:`1px solid ${cs.border}`, borderRadius:8, color:disabled?cs.muted:cs.text,
         fontSize:13, outline:"none", boxSizing:"border-box", cursor:disabled?"not-allowed":"text",
         transition:"border-color .15s" }}
-      onFocus={e=>{ if(!disabled) e.target.style.borderColor="#3b82f6"; }}
+      onFocus={e=>{ if(!disabled) e.target.style.borderColor=ACC; }}
       onBlur={e=>e.target.style.borderColor=cs.border}/>
   );
 
@@ -2012,8 +2017,8 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
     // Was maxWidth:600 with no centring, so on a 1440px screen every Settings
     // card sat hard against the left edge of a ~1200px content area with half
     // the page empty. Wider, and centred in the space it has.
-    <div style={{ display:"flex", flexDirection:"column", gap:16, maxWidth:760,
-      width:"100%", marginInline:"auto" }}>
+    <div className="pk-in pk-stagger" style={{ display:"flex", flexDirection:"column", gap:16, maxWidth:760,
+      width:"100%", marginInline:"auto", fontFamily:FONT }}>
 
       {/* User header
           A four-child flex row with no wrap: avatar, identity, Sign Out and the
@@ -2031,7 +2036,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               : <Avatar name={profile?.name||profile?.email} photo={null} size={72} cs={cs}/>}
             <label title={isAr?"تغيير الصورة":"Change photo"}
               style={{ position:"absolute", bottom:0, right:isAr?"auto":0, left:isAr?0:"auto", width:24, height:24,
-                background:"#1a56db", borderRadius:"50%", cursor:"pointer",
+                background:ACCENT, borderRadius:"50%", cursor:"pointer",
                 display:"flex", alignItems:"center", justifyContent:"center",
                 border:`2px solid ${cs.card}`, color:"#fff" }}>
               <NavIcon name="camera" size={12} color="#fff"/>
@@ -2060,7 +2065,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                 }}/>
             </label>
           </div>
-          <span style={{ fontSize:10, color:"#3b82f6", cursor:"pointer", fontWeight:500 }}
+          <span style={{ fontSize:10, color:ACC, cursor:"pointer", fontWeight:500 }}
             onClick={()=>avatarFileRef.current?.click()}>
             {isAr?"تغيير الصورة":"Change photo"}
           </span>
@@ -2078,7 +2083,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               const label = isCompanyAcct
                 ? (profile?.user_type==="hr_admin"||profile?.is_org_owner ? (isAr?"مشرف شركة":"Company Admin") : (isAr?"موظف":"Employee"))
                 : (isAr?"حساب شخصي":"Individual");
-              const color = isCompanyAcct ? "#a78bfa" : "#60a5fa";
+              const color = isCompanyAcct ? "#a78bfa" : ACC;
               return <span style={{ fontSize:9, fontWeight:700, padding:"2px 8px", borderRadius:99, background:`${color}15`, color, border:`1px solid ${color}25` }}>{label}</span>;
             })()}
             {hasGoogle&&<span style={{ fontSize:10, color:"#4285f4", fontWeight:700,
@@ -2118,9 +2123,9 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
           <button key={t.id} onClick={()=>setTab(t.id)}
             style={{ flex:"1 0 auto", padding:"8px 12px", border:"none", borderRadius:7,
               cursor:"pointer", whiteSpace:"nowrap",
-              background:tab===t.id?"rgba(59,130,246,.15)":"transparent",
-              color:tab===t.id?"#60a5fa":cs.muted,
-              fontSize:11, fontWeight:tab===t.id?700:500, transition:"all .12s" }}>
+              background:tab===t.id?`${ACC_SOFT}`:"transparent",
+              color:tab===t.id?ACC:cs.muted,
+              fontSize:13, fontWeight:tab===t.id?700:500, transition:"background .15s ease, color .15s ease" }}>
             {isAr?t.ar:t.en}
           </button>
         ))}
@@ -2128,14 +2133,14 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
 
       {/* Tab: Profile */}
       {tab==="profile"&&(
-        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px" }}>
-          <div style={{ fontSize:13, fontWeight:700, color:cs.text, marginBottom:16 }}>
+        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:14, padding:"20px 22px" }}>
+          <div style={{ fontSize:15, fontWeight:800, color:cs.text, marginBottom:16 }}>
             {isAr?"المعلومات الشخصية":"Personal Information"}
           </div>
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
             <div>
-              <div style={{ fontSize:11, color:cs.muted, fontWeight:600, marginBottom:6,
-                textTransform:"uppercase", letterSpacing:".06em" }}>
+              <div style={{ fontSize:12.5, color:cs.muted, fontWeight:600, marginBottom:6,
+                letterSpacing:0 }}>
                 {isAr?"الاسم الكامل":"Full Name"}
               </div>
               <input
@@ -2148,8 +2153,8 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               />
             </div>
             <div>
-              <div style={{ fontSize:11, color:cs.muted, fontWeight:600, marginBottom:6,
-                textTransform:"uppercase", letterSpacing:".06em" }}>
+              <div style={{ fontSize:12.5, color:cs.muted, fontWeight:600, marginBottom:6,
+                letterSpacing:0 }}>
                 {isAr?"المهنة":"Profession"}
               </div>
               <select
@@ -2181,19 +2186,19 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                 <option value="student">{isAr?"طالب":"Student"}</option>
                 <option value="other">{isAr?"عام / أخرى":"General / Other"}</option>
               </select>
-              <div style={{ fontSize:10, color:cs.subtle||cs.muted, marginTop:5 }}>
+              <div style={{ fontSize:11.5, color:cs.subtle||cs.muted, marginTop:5 }}>
                 {isAr?"بيستخدم في تقرير بصمة الوضعية (إيليت) للمقارنة بمعايير مهنتك":"Used in your Posture DNA report (Elite) to benchmark against your profession"}
               </div>
             </div>
             <div>
-              <div style={{ fontSize:11, color:cs.muted, fontWeight:600, marginBottom:6,
-                textTransform:"uppercase", letterSpacing:".06em" }}>
+              <div style={{ fontSize:12.5, color:cs.muted, fontWeight:600, marginBottom:6,
+                letterSpacing:0 }}>
                 {isAr?"البريد الإلكتروني":"Email"}
               </div>
               {inp(user?.email||"", ()=>{}, "", true)}
             </div>
             <button onClick={save} disabled={saving}
-              style={{ marginTop:4, padding:"11px", background:saving?"rgba(26,86,219,.5)":"#1a56db",
+              style={{ marginTop:4, padding:"11px", background:saving?"rgba(15,118,110,.5)":ACCENT,
                 color:"#fff", border:"none", borderRadius:8, fontSize:13,
                 fontWeight:700, cursor:saving?"not-allowed":"pointer" }}>
               {saving?(isAr?"جاري الحفظ...":"Saving..."):(isAr?"حفظ الاسم":"Save Name")}
@@ -2201,27 +2206,37 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
 
             {/* Preferences */}
             <div style={{ marginTop:8, paddingTop:16, borderTop:`1px solid ${cs.border}` }}>
-              <div style={{ fontSize:11, color:cs.muted, fontWeight:600, marginBottom:10,
-                textTransform:"uppercase", letterSpacing:".06em" }}>
+              <div style={{ fontSize:12.5, color:cs.muted, fontWeight:600, marginBottom:10,
+                letterSpacing:0 }}>
                 {isAr?"التفضيلات":"Preferences"}
               </div>
-              <div style={{ display:"flex", gap:8 }}>
-                <button onClick={()=>setLang?.(lang==="ar"?"en":"ar")}
-                  style={{ flex:1, padding:"10px", background:cs.inp,
-                    border:`1px solid ${cs.border}`, borderRadius:8,
-                    color:cs.text, fontSize:12, fontWeight:600, cursor:"pointer",
-                    display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
-                  <span style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", gap:7 }}>
-                    <NavIcon name="globe" size={14} color={cs.text}/>
-                    {lang==="ar"?"Switch to English":"التبديل للعربية"}
-                  </span>
-                </button>
-                <button onClick={()=>setDarkMode?.(!darkMode)}
-                  style={{ padding:"10px 16px", background:cs.inp,
-                    border:`1px solid ${cs.border}`, borderRadius:8,
-                    color:cs.text, fontSize:13, cursor:"pointer" }}>
-                  <NavIcon name={darkMode?"sun":"moon"} size={15} color={cs.text}/>
-                </button>
+              <div style={{ display:"grid", gap:10 }}>
+                {[
+                  { label: isAr?"اللغة":"Language", value: lang==="ar"?"ar":"en",
+                    set: v=>{ if(v!==lang) setLang?.(v); },
+                    opts: [["ar","العربية"],["en","English"]] },
+                  { label: isAr?"المظهر":"Appearance", value: darkMode?"dark":"light",
+                    set: v=>{ if((v==="dark")!==!!darkMode) setDarkMode?.(v==="dark"); },
+                    opts: [["light", isAr?"فاتح":"Light", "sun"],["dark", isAr?"غامق":"Dark", "moon"]] },
+                ].map(row=>(
+                  <div key={row.label} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap" }}>
+                    <span style={{ fontSize:13.5, fontWeight:600, color:cs.text }}>{row.label}</span>
+                    <div role="group" aria-label={row.label} style={{ display:"inline-flex", gap:4, padding:4, borderRadius:10,
+                      background:cs.inp, border:`1px solid ${cs.border}` }}>
+                      {row.opts.map(([v,t,ic])=>{
+                        const on = row.value===v;
+                        return (
+                          <button key={v} type="button" aria-pressed={on} onClick={()=>row.set(v)} className="pk-btn"
+                            style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"7px 14px", borderRadius:7,
+                              border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:on?700:500,
+                              background:on?ACC_SOFT:"transparent", color:on?ACC:cs.muted }}>
+                            {ic && <NavIcon name={ic} size={14} color={on?ACC:cs.muted}/>}{t}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -2229,37 +2244,37 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
       )}
 
       {tab==="profile"&&(
-        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px", marginTop:16 }}>
-          <div style={{ fontSize:13, fontWeight:700, color:cs.text, marginBottom:14 }}>
+        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:14, padding:"20px 22px", marginTop:16 }}>
+          <div style={{ fontSize:15, fontWeight:800, color:cs.text, marginBottom:14 }}>
             {isAr?"النمو والتكاملات":"Growth & Integrations"}
           </div>
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             <button onClick={onReferral} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
               <span style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="users" size={18} color="#3b82f6"/></span>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="users" size={18} color={ACC}/></span>
                 <span>
                   <div style={{ fontSize:13, fontWeight:700, color:cs.text }}>{isAr?"برنامج الإحالة":"Referral Program"}</div>
-                  <div style={{ fontSize:11, color:cs.muted }}>{isAr?"اكسب رصيد لما أصحابك يشتركوا":"Earn credit when friends sign up"}</div>
+                  <div style={{ fontSize:12, color:cs.muted }}>{isAr?"اكسب رصيد لما أصحابك يشتركوا":"Earn credit when friends sign up"}</div>
                 </span>
               </span>
               <span style={{ color:cs.muted }}>›</span>
             </button>
             <button onClick={onIntegrations} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
               <span style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="plug" size={18} color="#3b82f6"/></span>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="plug" size={18} color={ACC}/></span>
                 <span>
                   <div style={{ fontSize:13, fontWeight:700, color:cs.text }}>{isAr?"التكاملات":"Integrations"}</div>
-                  <div style={{ fontSize:11, color:cs.muted }}>Slack, Teams, Zapier, Webhooks…</div>
+                  <div style={{ fontSize:12, color:cs.muted }}>Slack, Teams, Zapier, Webhooks…</div>
                 </span>
               </span>
               <span style={{ color:cs.muted }}>›</span>
             </button>
             <button onClick={onNotifications} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
               <span style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="bell" size={18} color="#3b82f6"/></span>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="bell" size={18} color={ACC}/></span>
                 <span>
                   <div style={{ fontSize:13, fontWeight:700, color:cs.text }}>{isAr?"الإشعارات":"Notifications"}</div>
-                  <div style={{ fontSize:11, color:cs.muted }}>{isAr?"إنجازات، رؤى AI، تنبيهات":"Achievements, AI insights, alerts"}</div>
+                  <div style={{ fontSize:12, color:cs.muted }}>{isAr?"إنجازات، رؤى AI، تنبيهات":"Achievements, AI insights, alerts"}</div>
                 </span>
               </span>
               <span style={{ color:cs.muted }}>›</span>
@@ -2270,8 +2285,8 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
 
       {/* Tab: Accounts */}
       {tab==="accounts"&&(
-        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px" }}>
-          <div style={{ fontSize:13, fontWeight:700, color:cs.text, marginBottom:6 }}>
+        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:14, padding:"20px 22px" }}>
+          <div style={{ fontSize:15, fontWeight:800, color:cs.text, marginBottom:6 }}>
             {isAr?"الحسابات المرتبطة":"Linked Accounts"}
           </div>
           <div style={{ fontSize:12, color:cs.muted, marginBottom:16, lineHeight:1.6 }}>
@@ -2288,7 +2303,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                   display:"inline-flex", alignItems:"center", justifyContent:"center" }}>G</span>
                 <div>
                   <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>Google</div>
-                  <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
                     {hasGoogle ? (providers.find(p=>p.providerId==="google.com")?.email||user?.email) : (isAr?"غير مرتبط":"Not linked")}
                   </div>
                 </div>
@@ -2319,7 +2334,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                     <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
                       {isAr?"بريد إلكتروني + كلمة مرور":"Email + Password"}
                     </div>
-                    <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+                    <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
                       {hasEmail ? user?.email : (isAr?"أضف كلمة مرور لتسجيل الدخول بالإيميل":"Add password to sign in with email")}
                     </div>
                   </div>
@@ -2345,8 +2360,8 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               )}
             </div>
             {/* Info note */}
-            <div style={{ padding:"12px 14px", background:"rgba(59,130,246,.05)",
-              border:"1px solid rgba(59,130,246,.15)", borderRadius:9 }}>
+            <div style={{ padding:"12px 14px", background:`${ACC_SOFT}`,
+              border:`1px solid ${ACC_SOFT}`, borderRadius:9 }}>
               <div style={{ fontSize:11, color:"rgba(147,197,253,.8)", lineHeight:1.6,
                 display:"flex", alignItems:"flex-start", gap:8 }}>
                 <NavIcon name="infoCircle" size={13} color="rgba(147,197,253,.8)"
@@ -2362,8 +2377,8 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
 
       {/* Tab: Billing */}
       {tab==="billing"&&(
-        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px" }}>
-          <div style={{ fontSize:13, fontWeight:700, color:cs.text, marginBottom:16 }}>
+        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:14, padding:"20px 22px" }}>
+          <div style={{ fontSize:15, fontWeight:800, color:cs.text, marginBottom:16 }}>
             {isAr?"خطتك الحالية":"Current Plan"}
           </div>
           <div style={{ display:"flex", alignItems:"center", gap:16, padding:"16px",
@@ -2378,9 +2393,11 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                 already routes through featureTier(). Same fix here: use the
                 canonical 4-rung ladder, which also covers "basic" — a tier this
                 card had no branch for at all. */}
-            <div style={{ fontSize:32 }}>
+            <div aria-hidden="true" style={{ width:44, height:44, borderRadius:12, flexShrink:0,
+              background:ACC_SOFT, color:ACC, display:"flex", alignItems:"center", justifyContent:"center",
+              fontSize:15, fontWeight:800 }}>
               {(()=>{const f=featureTier(tier);
-                return f==="elite"?"✦":f==="professional"?"⭐":f==="basic"?"◆":"🆓";})()}
+                return f==="elite"?"E":f==="professional"?"P":f==="basic"?"B":"—";})()}
             </div>
             <div style={{ flex:1 }}>
               <div style={{ fontSize:16, fontWeight:800, color:cs.text }}>
@@ -2399,7 +2416,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
           </div>
           <button onClick={onBillingHistory} style={{ width:"100%", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
             <span style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="fileText" size={18} color="#3b82f6"/></span>
+              <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="fileText" size={18} color={ACC}/></span>
               <span style={{ fontSize:13, fontWeight:700, color:cs.text }}>{isAr?"الفواتير والاستخدام":"Invoices & Usage"}</span>
             </span>
             <span style={{ color:cs.muted }}>›</span>
@@ -2411,18 +2428,17 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               where someone already thinking about their account/plan would
               look for "what else does this account unlock". */}
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:10, marginBottom:16 }}>
-            <div style={{ background:cs.card, border:"1px dashed rgba(26,86,219,.3)",
+            <div style={{ background:cs.card, border:"1px dashed rgba(15,118,110,.3)",
               borderRadius:12, padding:"12px 14px", display:"flex", flexDirection:"column", gap:7 }}>
               <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                <span style={{fontSize:16}}>⚡</span>
                 <div style={{fontSize:12,fontWeight:700,color:cs.text}}>Posture API</div>
               </div>
               <div style={{fontSize:10.5,color:cs.muted,lineHeight:1.5}}>
                 {isAr?"ادمج تحليل الوضعية في أي تطبيق":"Integrate posture analysis into any app"}
               </div>
               <button onClick={()=>onDevPortal?.()}
-                style={{padding:"6px 0",background:"rgba(26,86,219,.12)",border:"1px solid rgba(26,86,219,.25)",
-                  borderRadius:7,color:"#60a5fa",fontSize:11,fontWeight:700,cursor:"pointer"}}>
+                style={{padding:"6px 0",background:"rgba(15,118,110,.12)",border:"1px solid rgba(15,118,110,.25)",
+                  borderRadius:7,color:ACC,fontSize:11,fontWeight:700,cursor:"pointer"}}>
                 {isAr?"عرض التوثيق":"View Docs"}
               </button>
             </div>
@@ -2433,7 +2449,6 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
             <div style={{ background:cs.card, border:profile?.has_cert?"1px solid rgba(245,158,11,.3)":"1px dashed rgba(245,158,11,.25)",
               borderRadius:12, padding:"12px 14px", display:"flex", flexDirection:"column", gap:7 }}>
               <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                <span style={{fontSize:16}}>🏅</span>
                 <div style={{fontSize:12,fontWeight:700,color:cs.text}}>
                   {isAr?"شهادة Posmoz":"Posmoz Certificate"}
                 </div>
@@ -2461,7 +2476,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                 <div style={{ display:"flex", border:`1px solid ${cs.border}`, borderRadius:8, overflow:"hidden" }}>
                   {["EGP","USD"].map(c=>(
                     <button key={c} onClick={()=>setCurrency(c)}
-                      style={{ background: currency===c ? "#1a56db" : "transparent", border:"none",
+                      style={{ background: currency===c ? ACCENT : "transparent", border:"none",
                         padding:"4px 10px", fontSize:10, fontWeight:700,
                         color: currency===c ? "#fff" : cs.muted, cursor:"pointer" }}>
                       {c}
@@ -2471,7 +2486,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               </div>
               {[
                 {
-                  id:"basic", color:"#3b82f6", name:"Basic",
+                  id:"basic", color:ACC, name:"Basic",
                   priceEGP:PLAN_PRICES.basic.egp_monthly, priceUSD:PLAN_PRICES.basic.usd_monthly,
                   tag:     isAr?"للبداية":"To start",
                   features:planHighlights("basic",isAr).slice(0,4),
@@ -2536,8 +2551,8 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
 
       {/* Tab: Security */}
       {tab==="security"&&(
-        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px" }}>
-          <div style={{ fontSize:13, fontWeight:700, color:cs.text, marginBottom:6 }}>
+        <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:14, padding:"20px 22px" }}>
+          <div style={{ fontSize:15, fontWeight:800, color:cs.text, marginBottom:6 }}>
             {isAr?"الأمان":"Security"}
           </div>
           <div style={{ fontSize:12, color:cs.muted, marginBottom:16, lineHeight:1.6 }}>
@@ -2566,12 +2581,12 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               borderRadius:10, border:`1px solid ${cs.border}`, cursor:"pointer", marginBottom:10,
               display:"flex", justifyContent:"space-between", alignItems:"center" }}>
               <div style={{ display:"flex", gap:12, alignItems:"center" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="chat" size={20} color="#3b82f6"/></span>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="chat" size={20} color={ACC}/></span>
                 <div>
                   <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
                     {isAr?"المساعدة والدعم":"Help & Support"}
                   </div>
-                  <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
                     {isAr?"أسئلة شائعة، أدلة، وطريقة التواصل معنا":"Guides, FAQs, and how to reach us"}
                   </div>
                 </div>
@@ -2588,7 +2603,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                   <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
                     {isAr?"المصادقة الثنائية (2FA)":"Two-Factor Authentication"}
                   </div>
-                  <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
                     {profile?.mfa_enabled
                       ? (isAr?`مفعّلة عبر ${profile?.mfa_method==="sms"?"SMS":"تطبيق المصادقة"}`:`Enabled via ${profile?.mfa_method==="sms"?"SMS":"authenticator app"}`)
                       : (isAr?"أضف طبقة حماية إضافية لحسابك":"Add an extra layer of protection")}
@@ -2607,12 +2622,12 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               borderRadius:10, border:`1px solid ${cs.border}` }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
                 <div style={{ display:"flex", gap:12, alignItems:"center" }}>
-                  <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="laptop" size={20} color="#3b82f6"/></span>
+                  <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="laptop" size={20} color={ACC}/></span>
                   <div>
                     <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
                       {isAr?"الجلسات النشطة":"Active Sessions"}
                     </div>
-                    <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+                    <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
                       {isAr?"الأجهزة المتصلة حالياً":"Currently connected devices"}
                     </div>
                   </div>
@@ -2623,8 +2638,8 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                   {isAr?"جلسة نشطة":"1 Active"}
                 </span>
               </div>
-              <div style={{ padding:"10px 12px", background:"rgba(59,130,246,.06)",
-                border:"1px solid rgba(59,130,246,.15)", borderRadius:8,
+              <div style={{ padding:"10px 12px", background:`${ACC_SOFT}`,
+                border:`1px solid ${ACC_SOFT}`, borderRadius:8,
                 display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                 <div>
                   <div style={{ fontSize:12, fontWeight:600, color:cs.text }}>
@@ -2634,7 +2649,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                     {new Date().toLocaleDateString(isAr?"ar-EG":"en-US",{day:"numeric",month:"short",year:"numeric"})}
                   </div>
                 </div>
-                <span style={{ fontSize:10, color:"#3b82f6", fontWeight:600 }}>
+                <span style={{ fontSize:10, color:ACC, fontWeight:600 }}>
                   {isAr?"نشط الآن":"Active now"}
                 </span>
               </div>
@@ -2651,7 +2666,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                   <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
                     {isAr?"تغيير كلمة المرور":"Change Password"}
                   </div>
-                  <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
                     {isAr?"تحديث كلمة مرور حسابك":"Update your account password"}
                   </div>
                 </div>
@@ -2674,7 +2689,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                   <div style={{ fontSize:13, fontWeight:600, color:"#f87171" }}>
                     {isAr?"تسجيل الخروج":"Sign Out"}
                   </div>
-                  <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
                     {isAr?"تسجيل الخروج من الجهاز ده":"Sign out on this device"}
                   </div>
                 </div>
@@ -2699,7 +2714,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                   <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
                     {isAr?"موافقة الكاميرا":"Camera consent"}
                   </div>
-                  <div style={{ fontSize:11, color:cs.muted, marginTop:2 }}>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
                     {isAr?"اسحب الموافقة. هنطلبها منك تاني قبل أي جلسة جديدة.":"Withdraw it. We will ask again before your next session."}
                   </div>
                 </div>
@@ -2719,12 +2734,12 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
             <div style={{ padding:"14px 16px", background:cs.card||"rgba(255,255,255,.02)",
               borderRadius:10, border:`1px solid ${cs.border}`, marginBottom:12 }}>
               <div style={{ display:"flex", gap:12, alignItems:"flex-start" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="download" size={20} color="#3b82f6"/></span>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="download" size={20} color={ACC}/></span>
                 <div style={{ flex:1 }}>
                   <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
                     {isAr?"تنزيل بياناتي":"Download my data"}
                   </div>
-                  <div style={{ fontSize:11, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
                     {isAr
                       ?"ملف JSON فيه ملفك الشخصي، كل جلساتك، وسجل موافقتك — طبقاً لحقك في الوصول للبيانات (GDPR)."
                       :"A JSON file containing your profile, every session, and your consent record — per your GDPR right of access."}
@@ -2749,7 +2764,7 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
                   <div style={{ fontSize:13, fontWeight:600, color:"#f87171" }}>
                     {isAr?"حذف الحساب":"Delete Account"}
                   </div>
-                  <div style={{ fontSize:11, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
                     {isAr
                       ?"هيتم حذف كل بياناتك نهائياً (الجلسات، المدفوعات، الإشعارات، الملف الشخصي) طبقاً للحق في المحو (GDPR). الإجراء ده لا يمكن التراجع عنه."
                       :"Permanently deletes all your data — sessions, payments, notifications, profile — per your GDPR right to erasure. This cannot be undone."}
@@ -4086,8 +4101,15 @@ export default function HomePage({
               <span style={{ fontSize:13, fontWeight:800, color:cs.text }}>Posmoz</span>
             </div>
           )}
-          <div style={{ fontSize:16, fontWeight:700, color:cs.text }}>
-            {isAr?tabLabels.ar[tab]:tabLabels.en[tab]||"Dashboard"}
+          <div style={{ display:"flex", alignItems:"center", gap:10, minWidth:0 }}>
+            {/* Every page other than the dashboard gets the same Back as the
+                tool pages, so there is always one obvious way home. */}
+            {tab!=="home" && (
+              <BackButton onClick={()=>setTab("home")} isAr={isAr} dark={!isLight(cs)} style={{ boxShadow:"none" }}/>
+            )}
+            <div style={{ fontSize:16, fontWeight:700, color:cs.text }}>
+              {isAr?tabLabels.ar[tab]:tabLabels.en[tab]||"Dashboard"}
+            </div>
           </div>
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
 {/* Start session lives in the sidebar, the page and the mobile tab bar; a fourth copy here was noise. */}
