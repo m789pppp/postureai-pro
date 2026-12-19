@@ -21,7 +21,7 @@ import { createSinkTracker } from "./features/analysis/sinkCue.js";
 import SetupGuide from "./SetupGuide.jsx";
 import { readSetupType, SETUP_TYPE_KEY } from "./LivePreflight.jsx";
 import { SessionEntryOverlay, SessionEntryPanel, useEntryState } from "./SessionEntry.jsx";
-import { DIST_TARGET } from "./features/analysis/framingCheck.js";
+import { DIST_TARGET, framingText } from "./features/analysis/framingCheck.js";
 import {
   auth, db, signInGoogle, getGoogleRedirectResult, signInEmail, signUpEmail, logOut, resetPassword,
   onAuthStateChanged, createUserProfile, getUserProfile,
@@ -57,6 +57,7 @@ import { PLAN_PRICES, planHighlights, canUse } from "./lib/plans.js";
 import { LT, Icon, Btn as LiveBtn, SectionCard, StatTile, LiveHeader, ScoreGauge, AICoachCard, CameraOverlay, StartingRing, CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha, Switch, SettingsRow, SettingsDivider } from "./LiveUI.jsx";
 import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions, estimateDistanceCm } from "./features/analysis/postureEngine.js";
 import { createEscalation, loudText } from "./lib/alertEscalation.js";
+import { nextFrame, cancelFrame } from "./lib/bgTicker.js";
 import { speakCoach, setVoiceCoachEnabled, stopSpeaking, isVoiceCoachEnabled, primeSpeech, hasVoiceFor, resetSpeechCooldown } from "./lib/voiceCoach.js";
 // Rendered inline in the Live session-settings panel (and, as a full card, on
 // the account settings page) so the coach's accent/voice/speed are reachable
@@ -2205,6 +2206,7 @@ export default function App(){
   // Head pitch while every framing check is green: the person's own neutral for this
   // session, so looking UP is read by the face model against how they actually sat.
   const entryReadyRef=useRef(false); entryReadyRef.current=entry.ready;
+  const entryAllGoodRef=useRef(false); entryAllGoodRef.current=entry.allGood;
   const entryPitchRef=useRef([]);
   const entryNeutralRef=useRef(null);
   const ensureEnhancer=()=>{
@@ -2729,7 +2731,7 @@ export default function App(){
           const hp=ensureEnhancer().sampleHead?.(vid,vid.videoWidth,vid.videoHeight,performance.now());
           if(Number.isFinite(hp)&&entryReadyRef.current){ const a=entryPitchRef.current; a.push(hp); if(a.length>40) a.shift(); }
         }catch{ /* no face reading this tick */ }
-        if(!stop) setPreviewFrame({modelReady:true,lms,vw:vid.videoWidth,vh:vid.videoHeight,distCm,lowLight:wasLow});
+        if(!stop) setPreviewFrame({modelReady:true,lms,vw:vid.videoWidth,vh:vid.videoHeight,distCm,lowLight:wasLow,distCalibrated:!!effCalib?.distCalibFactor});
       }catch{ /* a failed frame: try the next one */ }
       finally{ busy=false; }
     };
@@ -3680,7 +3682,7 @@ export default function App(){
   // Cleanup on unmount — stop camera, cancel animation loop, release stream
   useEffect(() => {
     return () => {
-      if(rafRef.current){ cancelAnimationFrame(rafRef.current); rafRef.current=null; }
+      if(rafRef.current){ cancelFrame(rafRef.current); rafRef.current=null; }
       if(streamRef.current){ streamRef.current.getTracks().forEach(t=>{t.stop();t.enabled=false;}); streamRef.current=null; }
       if(vidRef.current && vidRef.current.srcObject){ vidRef.current.srcObject=null; }
       if(timerRef.current) clearInterval(timerRef.current);
@@ -3781,9 +3783,9 @@ export default function App(){
   // Analysis loop
   const runLoop=useCallback(()=>{
     const vid=vidRef.current,ov=ovRef.current;
-    if(!vid||!ov||vid.readyState<2){rafRef.current=requestAnimationFrame(runLoop);return;}
+    if(!vid||!ov||vid.readyState<2){rafRef.current=nextFrame(runLoop);return;}
     const W=vid.videoWidth,H=vid.videoHeight;
-    if(!W||!H){rafRef.current=requestAnimationFrame(runLoop);return;}
+    if(!W||!H){rafRef.current=nextFrame(runLoop);return;}
 
     // ── Analysis-rate throttle ───────────────────────────────────────
     // This loop is driven by requestAnimationFrame, which fires at the
@@ -3806,7 +3808,7 @@ export default function App(){
     const _nowTs = performance.now();
     if (_nowTs - lastAnalysisTsRef.current < 50) { // ~20fps ceiling
       paintOverlay(_nowTs);
-      rafRef.current = requestAnimationFrame(runLoop);
+      rafRef.current = nextFrame(runLoop);
       return;
     }
     // Below that ceiling the rate follows the person: 50 ms while they
@@ -3814,7 +3816,7 @@ export default function App(){
     // see analysisRate.js and the update further down.
     if (_nowTs - lastAnalysisTsRef.current < analysisIntervalRef.current) {
       paintOverlay(_nowTs);
-      rafRef.current = requestAnimationFrame(runLoop);
+      rafRef.current = nextFrame(runLoop);
       return;
     }
     lastAnalysisTsRef.current = _nowTs;
@@ -3832,7 +3834,7 @@ export default function App(){
       if(_det?.pending){
         paintOverlay(_nowTs);
         lastAnalysisTsRef.current=0;
-        rafRef.current=requestAnimationFrame(runLoop);
+        rafRef.current=nextFrame(runLoop);
         return;
       }
     }
@@ -3916,7 +3918,7 @@ export default function App(){
             //
             // CRITICAL bug found in this branch (2-agent audit): unlike
             // every other early-return in this function, this one used to
-            // `return` WITHOUT re-scheduling requestAnimationFrame(runLoop)
+            // `return` WITHOUT re-scheduling nextFrame(runLoop)
             // first — so the very first time this guard fired in a session
             // (which can be as mundane as leaning sideways or briefly
             // stepping out of frame, not just a second person), the entire
@@ -3924,7 +3926,7 @@ export default function App(){
             // skeleton and alerts froze silently while the camera preview
             // kept playing normally, with zero on-screen indication why,
             // and no recovery short of stopping and restarting the session.
-            rafRef.current=requestAnimationFrame(runLoop);
+            rafRef.current=nextFrame(runLoop);
             subjectRejectStreakRef.current++;
             if(subjectRejectStreakRef.current>=5 && !multiPersonShownRef.current){
               multiPersonShownRef.current=true; setMultiPersonWarning(true);
@@ -4048,10 +4050,10 @@ export default function App(){
               setAnalysis(prev=>({...(prev||{}), qualityReason:result.qualityReason, qualityScore:result.qualityScore ?? 0, detected:false, overall:null}));
               setScoreStatus(null);
             });
-            rafRef.current=requestAnimationFrame(runLoop);return;
+            rafRef.current=nextFrame(runLoop);return;
           }
           // If no qualityReason but overall is null, skip silently (not enough frames yet)
-          if(result && result.overall == null){ rafRef.current=requestAnimationFrame(runLoop);return; }
+          if(result && result.overall == null){ rafRef.current=nextFrame(runLoop);return; }
           if(result){
             // Calibration is already applied INSIDE the engine — analyzeMP()
             // is called with calibData as its `calib` argument (see the call
@@ -4393,7 +4395,7 @@ export default function App(){
                     const loudMsg = loudText(displayMsg, isAr);
                     if(desktopNotifs) sendDesktopNotif(loudMsg, finalResult.overall,
                       { lang: isAr?"ar":"en", onClick: ()=>{} });
-                    const spokeLoud = (voiceOn && !tabHidden)
+                    const spokeLoud = voiceOn
                       ? speakCoach(loudMsg, isAr?"ar":"en", {severity:sev, force:true}) === "spoken"
                       : false;
                     if(!spokeLoud && sound) playBeep("severe");
@@ -4402,6 +4404,10 @@ export default function App(){
                   if(!handled && tabHidden && desktopNotifs){
                     handled = sendDesktopNotif(displayMsg, finalResult.overall,
                       { lang: isAr?"ar":"en", onClick: ()=>{} });
+                    // Working in another window is exactly when the voice is
+                    // needed: a notification can be hidden by Windows Focus
+                    // Assist or macOS Focus without any sign to the page.
+                    if(handled && voiceOn) speakCoach(displayMsg, isAr?"ar":"en", {severity:sev});
                   }
                   // A notification that could not be shown — permission denied,
                   // an unsupported browser, or the toggle off — used to end the
@@ -4413,7 +4419,7 @@ export default function App(){
                     // the answer meant a genuine alert from a NEW cause could
                     // vanish because an unrelated cue happened to speak a few
                     // seconds earlier.
-                    const spoke = (voiceOn && !tabHidden)
+                    const spoke = voiceOn
                       ? speakCoach(displayMsg, isAr?"ar":"en", {severity:sev}) === "spoken"
                       : false;
                     // Mild faults normally get the banner only — unless the
@@ -4671,16 +4677,18 @@ export default function App(){
                   if(_escFb.loud){
                     const _loudFb = loudText(msgFb, isAr);
                     if(desktopNotifs) sendDesktopNotif(_loudFb, smoothed, { lang: isAr?"ar":"en" });
-                    const _spokeLoud = (isVoiceCoachEnabled() && !_hidden)
+                    const _spokeLoud = isVoiceCoachEnabled()
                       ? speakCoach(_loudFb, isAr?"ar":"en", {severity:_sevFb, force:true}) === "spoken"
                       : false;
                     if(!_spokeLoud && sound) playBeep("severe");
                     _handledFb = true;
                   }
-                  if(!_handledFb && _hidden && desktopNotifs)
+                  if(!_handledFb && _hidden && desktopNotifs){
                     _handledFb = sendDesktopNotif(msgFb, smoothed, { lang: isAr?"ar":"en" });
+                    if(_handledFb && isVoiceCoachEnabled()) speakCoach(msgFb, isAr?"ar":"en", {severity:_sevFb});
+                  }
                   if(!_handledFb){
-                    const _spokeFb = (isVoiceCoachEnabled() && !_hidden)
+                    const _spokeFb = isVoiceCoachEnabled()
                       ? speakCoach(msgFb, isAr?"ar":"en", {severity:_sevFb}) === "spoken"
                       : false;
                     // See the note in the local-engine path above: a hidden tab
@@ -4721,7 +4729,7 @@ export default function App(){
           }
         });
     }
-    rafRef.current=requestAnimationFrame(runLoop);
+    rafRef.current=nextFrame(runLoop);
     // SENS.* and desktopNotifs are read inside this closure, so they belong in
     // the dep array — a rAF loop keeps the closure it was scheduled with, and
     // the effect below rebinds it on a new identity. Without them, changing
@@ -4743,13 +4751,26 @@ export default function App(){
     // (sound/faceBlur/showSkeleton/showAngles/mode/calibData — all editable
     // from the still-interactive Session Settings panel while paused) gives
     // runLoop a new identity and re-fires this effect. It used to reschedule
-    // requestAnimationFrame(runLoop) unconditionally, silently resuming
+    // nextFrame(runLoop) unconditionally, silently resuming
     // detection/scoring/alerts behind the "Session paused" overlay — the
     // user sees "paused" while analysis is actually still running.
     if(!camActive || isPaused) return;
-    if(rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = requestAnimationFrame(runLoop);
-    return () => { if(rafRef.current){ cancelAnimationFrame(rafRef.current); rafRef.current=null; } };
+    if(rafRef.current) cancelFrame(rafRef.current);
+    rafRef.current = nextFrame(runLoop);
+    // An animation frame asked for just before the tab was hidden never comes,
+    // so on hide the pending frame is swapped for a background tick
+    // (lib/bgTicker.js). On show, the next background tick switches back.
+    const onVis = () => {
+      if(document.hidden && rafRef.current > 0){
+        cancelFrame(rafRef.current);
+        rafRef.current = nextFrame(runLoop);
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      if(rafRef.current){ cancelFrame(rafRef.current); rafRef.current=null; }
+    };
   }, [runLoop, camActive, isPaused]);
 
   async function startCamera(){
@@ -4914,6 +4935,9 @@ export default function App(){
     // is a ref (synchronous, unlike previewPhase state), so checking it
     // here closes the race regardless of render timing.
     if(countdownIvRef.current) return;
+    // No start from a bad position: the reference for the session is taken
+    // here. The button is disabled too; this covers a stale click.
+    if(!entryAllGoodRef.current) return;
     {
       const a=[...entryPitchRef.current].sort((x,y)=>x-y);
       entryNeutralRef.current=a.length>=6?a[Math.floor(a.length/2)]:null;
@@ -5047,7 +5071,7 @@ export default function App(){
             streamRef.current?.getTracks?.().forEach(t=>t.stop());
             setCamActive(false);
             setStartingSession(false);
-            if(rafRef.current) cancelAnimationFrame(rafRef.current);
+            if(rafRef.current) cancelFrame(rafRef.current);
             if(timerRef.current) clearInterval(timerRef.current);
             const hitDaily=(e?.body?.used_daily??0)>=(e?.body?.limit_daily??Infinity);
             const msg=hitDaily
@@ -5086,7 +5110,7 @@ export default function App(){
         // Break reminder itself is handled by the real useBreakTimer hook
         // (breakIntervalMin-aware) — see the showBreak effect near isAr/dir.
       },1000);
-      rafRef.current=requestAnimationFrame(runLoop);
+      rafRef.current=nextFrame(runLoop);
     }catch(e){
       const isDenied=e.name==="NotAllowedError"||e.name==="PermissionDeniedError";
       const noDevice=e.name==="NotFoundError"||e.name==="DevicesNotFoundError";
@@ -5190,7 +5214,7 @@ export default function App(){
     }
     // Cancel animation loop
     if(timerRef.current)clearInterval(timerRef.current);
-    if(rafRef.current){cancelAnimationFrame(rafRef.current); rafRef.current=null;}
+    if(rafRef.current){cancelFrame(rafRef.current); rafRef.current=null;}
     // Clear overlay canvas
     if(ovRef.current)ovRef.current.getContext("2d").clearRect(0,0,ovRef.current.width||0,ovRef.current.height||0);
     // Close PoseLandmarker only if it was created locally (not the shared window.__mpPose)
@@ -5667,7 +5691,7 @@ export default function App(){
   // and releases the camera hardware (see releaseCameraForPause above).
   function pauseSession(){
     if(!camActive || isPaused) return;
-    if(rafRef.current){ cancelAnimationFrame(rafRef.current); rafRef.current=null; }
+    if(rafRef.current){ cancelFrame(rafRef.current); rafRef.current=null; }
     if(timerRef.current){ clearInterval(timerRef.current); timerRef.current=null; }
     // Freeze the actual video *playback* too, not just the analysis loop —
     // this still matters in the instant before the tracks are released.
@@ -5756,7 +5780,7 @@ export default function App(){
     // Reentrancy guard: isPaused is React state, so a genuine double-click
     // can fire this twice with both invocations still reading the same
     // stale (pre-render) isPaused===true closure — each would then create
-    // its own setInterval + requestAnimationFrame(runLoop) below, and the
+    // its own setInterval + nextFrame(runLoop) below, and the
     // second call's refs silently overwrite the first's without cancelling
     // them, leaking an uncancellable duplicate timer/analysis loop that
     // outlives the session. pausedAtRef is a ref (always current, no
@@ -5829,7 +5853,7 @@ export default function App(){
       // Break reminder itself is handled by the real useBreakTimer hook
       // (breakIntervalMin-aware) — see the showBreak effect near isAr/dir.
     },1000);
-    rafRef.current=requestAnimationFrame(runLoop);
+    rafRef.current=nextFrame(runLoop);
   }
 
 
@@ -8685,8 +8709,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
           )}
 
           {/* After a pause: the same checks as the start, then the session goes
-              on by itself. "Continue now" is there for a picture the checks
-              cannot read (a dim room, a chair the model does not like). */}
+              on by itself once every check is green. No "continue now": the
+              session goes on only from a good position, as at the start. */}
           {recheck && camActive && (
             <div style={{position:"absolute",left:12,right:12,bottom:12,zIndex:6,display:"flex",alignItems:"center",
               gap:12,flexWrap:"wrap",justifyContent:"space-between",padding:"10px 14px",borderRadius:14,
@@ -8700,10 +8724,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
                        :"Sit as you did at the start. The session carries on by itself once every check is green."}
                 </div>
               </div>
-              <LiveBtn size="md" variant="ghost" cs={{muted:"#fff",border:"rgba(255,255,255,.3)"}}
-                onClick={()=>finishResumeRef.current?.()}>
-                {isAr?"كمّل دلوقتي":"Continue now"}
-              </LiveBtn>
+              {entry.firstBad && (
+                <div style={{fontSize:12.5,fontWeight:700,color:"#fbbf24"}}>{framingText(entry.firstBad,isAr)}</div>
+              )}
             </div>
           )}
 

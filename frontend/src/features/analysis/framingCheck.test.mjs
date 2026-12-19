@@ -39,7 +39,27 @@ t("distance outside the band, or the engine's too_close, fails distance", () => 
   assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 130 } })).distance.hint, "far");
   assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 70, qualityReason: "too_close" } })).distance.hint, "close");
   assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 70 } })).distance.ok, true);
-  assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 85 } })).distance.hint, "far");
+  // Uncalibrated: the estimate can be off by about a third, so 85 still passes.
+  assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 85 } })).distance.ok, true);
+  assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 85 } })).distance.approx, true);
+  // After a card calibration the 50-70 band applies.
+  assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 85 }, distCalibrated: true })).distance.hint, "far");
+  assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 45 }, distCalibrated: true })).distance.hint, "close");
+});
+t("lying on a side (shoulder line steep) fails upright", () => {
+  const lms = body();
+  lms[11] = pt(0.6, 0.45); lms[12] = pt(0.4, 0.75);
+  const c = byId(framingChecks({ analysis: { lms, distCm: 65 } }));
+  assert.equal(c.upright.ok, false); assert.equal(c.upright.hint, "tilted");
+});
+t("head sunk to the shoulder line (lying back) fails upright", () => {
+  const lms = body();
+  lms[0] = pt(0.5, 0.56); lms[2] = pt(0.47, 0.53); lms[5] = pt(0.53, 0.53);
+  const c = byId(framingChecks({ analysis: { lms, distCm: 65 } }));
+  assert.equal(c.upright.ok, false); assert.equal(c.upright.hint, "low");
+});
+t("a normal upright sitter passes upright on a 16:9 camera too", () => {
+  assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 65 }, aspect: 16 / 9 })).upright.ok, true);
 });
 t("low light fails light", () => {
   assert.equal(byId(framingChecks({ analysis: { lms: body(), distCm: 65 }, lowLight: true })).light.ok, false);

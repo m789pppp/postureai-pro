@@ -123,11 +123,11 @@ eq("a preview speaks even while disabled", (setVoiceCoachEnabled(false), speakCo
 setVoiceCoachEnabled(true);
 eq("and the next real cue is not blocked by it", speakCoach("real cue", "en", { severity: "severe" }), "spoken");
 
-console.log("\nnothing is spoken to a tab nobody is looking at");
+console.log("\nthe coach still speaks while the person works in another window");
 globalThis.document.hidden = true;
-eq("a hidden tab defers to the OS notification", speakCoach("x", "en", { force: true }), "hidden");
+eq("a hidden tab is spoken to", speakCoach("x", "en", { force: true }), "spoken");
 globalThis.document.hidden = false;
-eq("and speaks again once visible", speakCoach("x", "en", { force: true }), "spoken");
+eq("and a visible one too", speakCoach("x", "en", { force: true }), "spoken");
 
 console.log("\na new session is not muted by the previous one's cooldown");
 speakCoach("first", "en", { severity: "severe" });

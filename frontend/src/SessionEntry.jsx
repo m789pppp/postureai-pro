@@ -16,8 +16,10 @@
  * and buttons covered the face, so they moved out.
  *
  * The session never starts by itself: Chrome only lets the alert sound and the
- * voice coach play after a tap, so Start stays a button. When every check is
- * met it says so and turns green.
+ * voice coach play after a tap, so Start stays a button. It works only once
+ * every check is met and held for two seconds: the reference for the whole
+ * session is taken here, and a start from a bad position (lying down, out of
+ * frame, far off) would score everything after it against that.
  *
  * Landmarks are MediaPipe's 33-point pose, normalised to the camera frame. The
  * video is mirrored and shown with object-fit cover (contain in full screen),
@@ -25,7 +27,7 @@
  */
 import { openSideCheck } from "./SideCheckHost.jsx";
 import { useEffect, useRef, useState } from "react";
-import { framingChecks, allFramingOk, framingText, DIST_TARGET } from "./features/analysis/framingCheck.js";
+import { framingChecks, allFramingOk, framingText, DIST_TARGET, DIST_LOOSE } from "./features/analysis/framingCheck.js";
 import { SETUP_TYPES } from "./LivePreflight.jsx";
 
 const GREEN = "#34d399", AMBER = "#fbbf24", WHITE = "rgba(255,255,255,.85)";
@@ -81,8 +83,8 @@ function outlinePath(w, h) {
   ].join(" ");
 }
 
-function DistanceMeter({ cm, isAr, h }) {
-  const lo = 30, hi = 100, band = DIST_TARGET;
+function DistanceMeter({ cm, isAr, h, approx }) {
+  const lo = 30, hi = 100, band = approx ? DIST_LOOSE : DIST_TARGET;
   const H = Math.max(120, Math.min(220, h * 0.5));
   const y = v => H - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * H;
   const inBand = cm != null && cm >= band[0] && cm <= band[1];
@@ -102,7 +104,7 @@ function DistanceMeter({ cm, isAr, h }) {
       </div>
       <div style={{ fontSize: 12, fontWeight: 800, color: cm == null ? "rgba(255,255,255,.6)" : inBand ? GREEN : AMBER,
         fontVariantNumeric: "tabular-nums", minWidth: 44, textAlign: "center" }}>
-        {cm == null ? "—" : `${Math.round(cm)} ${isAr ? "سم" : "cm"}`}
+        {cm == null ? "—" : `${approx ? "~" : ""}${Math.round(cm)} ${isAr ? "سم" : "cm"}`}
       </div>
     </div>
   );
@@ -111,6 +113,7 @@ function DistanceMeter({ cm, isAr, h }) {
 const CHECK_LABEL = {
   person: { en: "You", ar: "انت" },
   shoulders: { en: "Shoulders", ar: "الكتاف" },
+  upright: { en: "Sitting upright", ar: "القعدة معتدلة" },
   centred: { en: "Centre", ar: "النص" },
   head_height: { en: "Eye level", ar: "مستوى العين" },
   distance: { en: "Distance", ar: "المسافة" },
@@ -125,7 +128,8 @@ const CHECK_LABEL = {
 export function useEntryState(frame, setupType) {
   const lms = frame?.lms || null;
   const analysis = { lms, distCm: frame?.distCm ?? null, qualityReason: lms ? null : "no_person" };
-  const checks = framingChecks({ analysis, lowLight: !!frame?.lowLight });
+  const aspect = frame?.vw && frame?.vh ? frame.vw / frame.vh : 4 / 3;
+  const checks = framingChecks({ analysis, lowLight: !!frame?.lowLight, distCalibrated: !!frame?.distCalibrated, aspect });
   const modelReady = !!frame?.modelReady;
   const ready = modelReady && allFramingOk(checks);
   const firstBad = checks.find(c => !c.ok) || null;
@@ -136,12 +140,13 @@ export function useEntryState(frame, setupType) {
   const [steady, setSteady] = useState(false);
   useEffect(() => {
     if (!ready) { setSteady(false); return; }
-    const t = setTimeout(() => setSteady(true), 1200);
+    const t = setTimeout(() => setSteady(true), 2000);
     return () => clearTimeout(t);
   }, [ready]);
   const allGood = steady && !needSetup;
-  const distCm = checks.find(c => c.id === "distance")?.cm ?? null;
-  return { checks, modelReady, ready, steady, allGood, needSetup, firstBad, distCm };
+  const distCheck = checks.find(c => c.id === "distance");
+  const distCm = distCheck?.cm ?? null;
+  return { checks, modelReady, ready, steady, allGood, needSetup, firstBad, distCm, distApprox: !!distCheck?.approx };
 }
 
 function entryInstruction(entry, isAr) {
@@ -216,7 +221,7 @@ export function SessionEntryOverlay({ frame, entry, isAr, fit = "cover" }) {
         </span>
       </div>
 
-      {entry.modelReady && <DistanceMeter cm={entry.distCm} isAr={isAr} h={h} />}
+      {entry.modelReady && <DistanceMeter cm={entry.distCm} isAr={isAr} h={h} approx={entry.distApprox} />}
     </div>
   );
 }
@@ -290,12 +295,15 @@ export function SessionEntryPanel({ entry, isAr, cs, setupType, onSetupType, onS
       </div>
 
       <div style={{ padding: "14px 18px", display: "flex", flexDirection: "column", gap: 10 }}>
-        <button type="button" onClick={onStart} style={{ ...btnSolid(allGood ? "go" : "primary"), width: "100%", minHeight: 48, fontSize: 15.5 }}>
-          {allGood ? (isAr ? "ابدأ الجلسة" : "Start session") : (isAr ? "ابدأ الجلسة من غير ما تكمّل" : "Start anyway")}
+        <button type="button" onClick={allGood ? onStart : undefined} disabled={!allGood} aria-disabled={!allGood}
+          style={{ ...btnSolid(allGood ? "go" : "off", cs), width: "100%", minHeight: 48, fontSize: 15.5 }}>
+          {allGood ? (isAr ? "ابدأ الجلسة" : "Start session")
+            : ready && !needSetup ? (isAr ? "اثبت كده لحظة…" : "Hold still a moment…")
+            : (isAr ? "كمّل الخطوات عشان تبدأ" : "Finish the steps to start")}
         </button>
         {!allGood && (
           <div style={{ ...sub, textAlign: "center", marginTop: -4 }}>
-            {isAr ? "تقدر تبدأ دلوقتي، بس القراءة هتبقى أضعف لحد ما الإطار يخضر." : "You can start now, but the reading is weaker until the outline turns green."}
+            {isAr ? "الجلسة بتقارنك بقعدتك في الأول، فلازم تبدأ وانت قاعد صح." : "The session compares you with how you sit at the start, so it starts only from a good position."}
           </div>
         )}
         <div style={{ display: "flex", gap: 8 }}>
@@ -313,10 +321,12 @@ export function SessionEntryPanel({ entry, isAr, cs, setupType, onSetupType, onS
   );
 }
 
-function btnSolid(kind) {
+function btnSolid(kind, cs) {
   const base = { padding: "10px 16px", borderRadius: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
     border: "1px solid transparent", color: "#fff", transition: "background 200ms linear, box-shadow 200ms linear" };
   if (kind === "go") return { ...base, background: "#059669", boxShadow: "0 0 0 3px rgba(52,211,153,.3)" };
+  if (kind === "off") return { ...base, background: cs?.inp || "rgba(148,163,184,.15)", color: cs?.muted || "#94a3b8",
+    border: `1px solid ${cs?.border || "rgba(148,163,184,.3)"}`, cursor: "not-allowed" };
   return { ...base, background: "#1a56db" };
 }
 

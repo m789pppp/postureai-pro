@@ -188,9 +188,9 @@ export function speakCoach(text, lang = "en", { force = false, preview = false, 
   // both already behind the Elite gate at their call sites.
   if (!preview && !_enabled) return "disabled";
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return "unsupported";
-  // Talking to a tab nobody is looking at is what the desktop notification is
-  // for. Chrome would also refuse it and wedge the queue.
-  if (!preview && typeof document !== "undefined" && document.hidden) return "hidden";
+  // A hidden tab is the usual case during a session: the person works in
+  // another window. Speech still plays there in Chrome, Edge and Safari; the
+  // queue Chrome can pause in the background is resumed just below.
 
   // Pictographs, arrows/symbols and dingbats, plus the variation selector and
   // ZWJ that glue multi-codepoint emoji together. Kept as an alternation
