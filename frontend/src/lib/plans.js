@@ -5,11 +5,11 @@
  * handler keep the same numbers, and tests/test_pricing_consistency.py fails
  * if any of them drift.
  *
- * Prices (set 19 Dec 2026 from the market, see docs/PRICING.md):
- *   Egypt  79 / 149 / 249 EGP a month. Spotify Premium Individual is 79 EGP
- *          and Netflix Basic / Standard / Premium are 110 / 190 / 270 EGP.
- *   Global $3.99 / $7.99 / $12.99. SitApp, the closest webcam posture app,
- *          is $3.99 a month; Posture Pal is $6.99.
+ * Prices (raised 19 Dec 2026 on the founder's call that 79 EGP read as too
+ * cheap for a health tool; see docs/PRICING.md):
+ *   Egypt  149 / 249 / 399 EGP a month. Elite stays under one physiotherapy
+ *          visit in Cairo (Vezeeta, median examination fee 400 EGP).
+ *   Global $5.99 / $9.99 / $14.99. Posture Pal is $6.99, Zen up to $8.99.
  *   Yearly = 10 months (two months free).
  *
  * Features are gated by level with canUse(tier, feature); the level ladder
@@ -20,13 +20,16 @@ import { tierAtLeast } from "./tierQuality.js";
 /** Lowest plan level that includes each gated feature. */
 export const FEATURE_LEVEL = Object.freeze({
   session_pdf: "basic",
+  symptom_log: "basic",
   side_check: "professional",
   compare: "professional",
+  ai_analysis: "professional",
+  voice_coach: "professional",
   progress_pdf: "professional",
   physio_pdf: "professional",
   partner_seat: "professional",
+  ai_forecast: "elite",
   dna_report: "elite",
-  voice_coach: "elite",
   share_link: "elite",
 });
 
@@ -36,9 +39,9 @@ export function canUse(tier, feature) {
 }
 
 export const PLAN_PRICES = Object.freeze({
-  basic:        { egp_monthly: 79,  egp_yearly: 790,  usd_monthly: 3.99,  usd_yearly: 39.99 },
-  professional: { egp_monthly: 149, egp_yearly: 1490, usd_monthly: 7.99,  usd_yearly: 79.99 },
-  elite:        { egp_monthly: 249, egp_yearly: 2490, usd_monthly: 12.99, usd_yearly: 129.99 },
+  basic:        { egp_monthly: 149, egp_yearly: 1490, usd_monthly: 5.99,  usd_yearly: 59.99 },
+  professional: { egp_monthly: 249, egp_yearly: 2490, usd_monthly: 9.99,  usd_yearly: 99.99 },
+  elite:        { egp_monthly: 399, egp_yearly: 3990, usd_monthly: 14.99, usd_yearly: 149.99 },
 });
 
 /** Coach messages a month per plan (-1 = no limit), as tierQuality.js / backend enforce. */
@@ -59,6 +62,9 @@ export const FEATURES = [
     en: "Session history and analytics", ar: "سجل الجلسات والتحليلات" },
   { id: "session_pdf", plan: "basic",
     en: "Session PDF report", ar: "تقرير PDF لكل جلسة" },
+  { id: "symptom_log", plan: "basic",
+    en: "Symptom log", ar: "سجل الأعراض",
+    noteEn: "Note neck or back pain and see if it follows your sitting", noteAr: "سجّل ألم الرقبة أو الظهر وشوف هل له علاقة بقعدتك" },
   { id: "coach", plan: "basic",
     en: "Posmoz Coach", ar: "Posmoz Coach",
     value: { basic: { en: "10 messages a month", ar: "10 رسائل في الشهر" },
@@ -69,17 +75,23 @@ export const FEATURES = [
     noteEn: "The craniovertebral angle from a side photo, a measure physiotherapists use", noteAr: "زاوية CVA من صورة جانبية، وهي قياس يستخدمه أخصائيو العلاج الطبيعي" },
   { id: "compare", plan: "professional",
     en: "Compare sessions", ar: "مقارنة الجلسات" },
+  { id: "voice_coach", plan: "professional",
+    en: "Voice coach during sessions", ar: "مدرب صوتي أثناء الجلسة",
+    noteEn: "Spoken cues, also while you work in another window", noteAr: "تنبيه بالصوت حتى وانت شغال في نافذة تانية" },
+  { id: "ai_analysis", plan: "professional",
+    en: "AI analysis of your sessions", ar: "تحليل AI لجلساتك" },
   { id: "progress_pdf", plan: "professional",
     en: "Progress and comparison PDF reports", ar: "تقارير PDF للتقدم والمقارنة" },
   { id: "physio_pdf", plan: "professional",
     en: "Report for your physiotherapist", ar: "تقرير لأخصائي العلاج الطبيعي" },
   { id: "partner_seat", plan: "professional",
     en: "One extra account for a partner", ar: "حساب إضافي لشريك أو فرد من الأسرة" },
+  { id: "ai_forecast", plan: "elite",
+    en: "AI forecast", ar: "توقعات AI",
+    noteEn: "Where your score is heading and the patterns that repeat", noteAr: "اتجاه نتيجتك والأنماط اللي بتتكرر" },
   { id: "dna_report", plan: "elite",
     en: "Posture DNA report", ar: "تقرير بصمة القوام",
     noteEn: "Your patterns across 90 days", noteAr: "أنماطك على مدى 90 يوماً" },
-  { id: "voice_coach", plan: "elite",
-    en: "Voice coach during sessions", ar: "مدرب صوتي أثناء الجلسة" },
   { id: "share_link", plan: "elite",
     en: "Shareable report links", ar: "روابط مشاركة للتقارير" },
 ];
@@ -91,9 +103,9 @@ export const PLANS = [
   { id: "basic", name: { en: "Basic", ar: "Basic" },
     forWho: { en: "Build the habit at your desk", ar: "لبناء عادة جلوس صحيحة على المكتب" } },
   { id: "professional", name: { en: "Pro", ar: "Pro" }, recommended: true,
-    forWho: { en: "Measure your neck angle and follow your progress", ar: "لقياس زاوية الرقبة ومتابعة التقدم" } },
+    forWho: { en: "Measure your neck angle, hear the coach, follow your progress", ar: "لقياس زاوية الرقبة ومدرب صوتي ومتابعة التقدم" } },
   { id: "elite", name: { en: "Elite", ar: "Elite" },
-    forWho: { en: "Everything, with a voice coach and deeper reports", ar: "كل المزايا مع مدرب صوتي وتقارير أعمق" } },
+    forWho: { en: "Everything, with forecasts and the deepest reports", ar: "كل المزايا مع التوقعات وأعمق التقارير" } },
 ].map(p => ({ ...p, price: PLAN_PRICES[p.id] }));
 
 /** Short feature list for a card: what this plan adds over the one below it. */

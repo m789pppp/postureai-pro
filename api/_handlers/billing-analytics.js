@@ -17,7 +17,7 @@ function getAdmin() {
   return { db: getFirestore(), auth: getAuth() };
 }
 
-const PRICES = { basic:79, professional:149, pro:149, elite:249, b2b_starter:2499, b2b_growth:6999, b2b_enterprise:8999 }; // EGP a month, lib/plans.js
+const PRICES = { basic:149, professional:249, pro:249, elite:399, b2b_starter:2499, b2b_growth:6999, b2b_enterprise:8999 }; // EGP a month, lib/plans.js
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");

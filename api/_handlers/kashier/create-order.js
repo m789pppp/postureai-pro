@@ -78,9 +78,9 @@ async function applyClinicDiscount(db, code, amount, minChargeEGP = 1) {
 const PRICES = {
   individual: {
     // Same numbers as frontend/src/lib/plans.js (tests/test_pricing_consistency.py)
-    basic:    { monthly: 79,   yearly: 790 },
-    pro:      { monthly: 149,  yearly: 1490 },
-    elite:    { monthly: 249,  yearly: 2490 },
+    basic:    { monthly: 149,  yearly: 1490 },
+    pro:      { monthly: 249,  yearly: 2490 },
+    elite:    { monthly: 399,  yearly: 3990 },
   },
   company: {
     team:     { monthly: 249,  yearly: 2390 },
