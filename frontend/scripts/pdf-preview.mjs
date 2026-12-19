@@ -42,11 +42,14 @@ const user = { uid: "local_KwqM5ytm", displayName: "Mohamed Yasser", email: "m@e
 const team = ["Sara Ali", "Omar Hassan", "Mona Adel", "Karim Fathy", "Laila Samir", "Youssef Nabil", "Nour Tarek", "Hany Saad"]
   .map((name, i) => ({ name, email: `${name.split(" ")[0].toLowerCase()}@co.com`, avg_score: 45 + ((i * 11) % 45), sessions: 5 + i * 3,
     department: ["Engineering", "Sales", "Support"][i % 3], last_session: new Date(now - i * DAY) }));
-const coach = "Your neck position held well for most of the session; the score dropped after about ten minutes, when the head moved forward towards the screen. Raising the screen a little and a short break at the 20-minute mark are the two changes most likely to help.";
+const coachEn = "Your neck position held well for most of the session; the score dropped after about ten minutes, when the head moved forward towards the screen. Raising the screen a little and a short break at the 20-minute mark are the two changes most likely to help.";
+
+const coachAr = "بقيت الرقبة في وضع جيد معظم الجلسة، ثم انخفضت النتيجة بعد نحو عشر دقائق عندما تقدم الرأس نحو الشاشة. رفع الشاشة قليلاً وفاصل قصير عند الدقيقة 20 هما أكثر تغييرين قد يساعدان.";
 
 const cases = [];
 for (const lang of ["en", "ar"]) {
   const pr = lang === "ar" ? profileAr : profile;
+  const coach = lang === "ar" ? coachAr : coachEn;
   cases.push(
     [`01 Session ${lang}`, () => P.generateSessionPDF({ session: sessions[0], profile: pr, user, lang, allSessions: sessions, aiSummary: coach })],
     [`02 Physio ${lang}`, () => P.generateClinicalPDF({ session: sessions[0], profile: pr, user, lang, allSessions: sessions, aiSummary: coach })],

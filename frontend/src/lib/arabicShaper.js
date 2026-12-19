@@ -129,7 +129,11 @@ function shapeRun(chars) {
 // the wrong side of a number ("100من") and printed "(للوقاية)" as ")للوقاية(".
 const MIRROR = { 0x28: 0x29, 0x29: 0x28, 0x5B: 0x5D, 0x5D: 0x5B, 0x7B: 0x7D, 0x7D: 0x7B, 0x3C: 0x3E, 0x3E: 0x3C };
 const isLtrStrong = cp => (cp >= 0x30 && cp <= 0x39) || (cp >= 0x41 && cp <= 0x5A) || (cp >= 0x61 && cp <= 0x7A) || (cp >= 0xC0 && cp <= 0x24F);
-const JOINS_LTR = new Set([0x2E, 0x2C, 0x3A, 0x25, 0x2B, 0x2D, 0x2F, 0xB0, 0x27, 0x40, 0x5F, 0x26]); // . , : % + - / ° ' @ _ &
+const JOINS_LTR = new Set([0x25, 0x2B, 0x2D, 0xB0, 0x27, 0x40, 0x5F, 0x26]); // % + - ° ' @ _ & join a touching left-to-right character
+// Separators join only when they sit between two left-to-right characters
+// ("4.2", "01:35", "1,200", "50/100"); a full stop after a number at the end
+// of an Arabic sentence belongs to the sentence ("دوران الرأس 0°.").
+const SEPARATORS = new Set([0x2E, 0x2C, 0x3A, 0x2F]); // . , : /
 
 export function shapeArabic(input) {
   const str = String(input);
@@ -153,15 +157,37 @@ export function shapeArabic(input) {
   // 2. Signs touching a left-to-right character join it.
   for (let pass = 0; pass < 2; pass++) {
     units.forEach((u, k) => {
-      if (u.dir === "N" && JOINS_LTR.has(u.cps[0]) && (units[k - 1]?.dir === "L" || units[k + 1]?.dir === "L")) u.dir = "L";
+      if (u.dir !== "N") return;
+      if (JOINS_LTR.has(u.cps[0]) && (units[k - 1]?.dir === "L" || units[k + 1]?.dir === "L")) u.dir = "L";
+      else if (SEPARATORS.has(u.cps[0]) && units[k - 1]?.dir === "L" && units[k + 1]?.dir === "L") u.dir = "L";
     });
   }
+  // 3a. A bracket pair takes one direction for both halves: left-to-right only
+  // when the text on both sides of the pair is left-to-right ("Ali (PT) Ahmed"),
+  // otherwise the paragraph's ("الجلسة 37 (81)"). Without this the opening
+  // bracket went with the number before it and the pair came out split.
+  const OPEN = { 0x28: 0x29, 0x5B: 0x5D, 0x7B: 0x7D };
+  const stack = [];
+  units.forEach((u, k) => {
+    const c = u.cps.length === 1 ? u.cps[0] : null;
+    if (u.dir !== "N" || c == null) return;
+    if (OPEN[c]) stack.push(k);
+    else if (stack.length && OPEN[units[stack[stack.length - 1]].cps[0]] === c) {
+      const a = stack.pop();
+      let before = a - 1; while (before >= 0 && units[before].dir === "N") before--;
+      let after = k + 1; while (after < units.length && units[after].dir === "N") after++;
+      const dir = units[before]?.dir === "L" && units[after]?.dir === "L" ? "L" : "R";
+      units[a].dir = dir; units[k].dir = dir; units[a].fixed = units[k].fixed = true;
+    }
+  });
   // 3. Neutrals between two left-to-right units are left-to-right; the rest are RTL.
   for (let k = 0; k < units.length; k++) {
     if (units[k].dir !== "N") continue;
     let a = k; while (a >= 0 && units[a].dir === "N") a--;
     let b = k; while (b < units.length && units[b].dir === "N") b++;
-    const dir = units[a]?.dir === "L" && units[b]?.dir === "L" ? "L" : "R";
+    // A fixed bracket counts as a strong character for the neutrals next to it.
+    const bracketR = (units[a]?.fixed && units[a].dir === "R") || (units[b]?.fixed && units[b].dir === "R");
+    const dir = !bracketR && units[a]?.dir === "L" && units[b]?.dir === "L" ? "L" : "R";
     for (let m = k; m < b; m++) units[m].dir = dir;
     k = b - 1;
   }
@@ -194,7 +220,11 @@ export function installArabicText(doc) {
     if (typeof t === "string") t = shapeArabic(t);
     else if (Array.isArray(t)) t = t.map(s => (typeof s === "string" ? shapeArabic(s) : s));
     // Neutralise jsPDF's own RTL/arabic handling — we already produced visual order.
-    const opts = options && typeof options === "object" ? { ...options } : options;
+    // jsPDF runs every string through its bidi engine, which by default reads
+    // the input as visual and rewrites it in logical order: that reversed our
+    // already-visual Arabic a second time and printed every line backwards.
+    // Telling it input and output are both visual leaves the run as we built it.
+    const opts = { ...(options && typeof options === "object" ? options : {}), isInputVisual: true, isOutputVisual: true };
     return orig(t, x, y, opts, ...rest);
   };
   doc.__arShaped = true;

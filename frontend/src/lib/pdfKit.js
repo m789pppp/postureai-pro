@@ -212,7 +212,10 @@ export async function createReport({ lang = "en", title, short }) {
     if (doc.getTextWidth(s) <= maxW) return s;
     let t = s;
     while (t.length > 1 && doc.getTextWidth(t + "...") > maxW) t = t.slice(0, -1);
-    return t.trimEnd() + "...";
+    // Cut at a word boundary when one is close, so no word is left half printed ("O...").
+    const sp = t.lastIndexOf(" ");
+    if (sp > t.length * 0.6) t = t.slice(0, sp);
+    return t.trimEnd().replace(/[\s·,،:;-]+$/, "") + "...";
   };
   R.wrap = (str, maxW, size = 10, bold = false) => {
     R.font(size, bold);
@@ -741,9 +744,17 @@ export async function createReport({ lang = "en", title, short }) {
         const has = ok(it.score);
         R.put(it.title, R.sx(o), y + 5, { size: 10.5, bold: true, color: has ? C.ink : C.faint, maxW: colW - 30 });
         const v = it.value ?? "-";
-        R.put(it.unit || "", R.sx(o + colW), y + 5.5, { size: 7.5, color: C.muted, align: "end" });
         const uw = it.unit ? R.width(it.unit, 7.5) + 0.6 : 0;
-        R.put(v, R.sx(o + colW - uw), y + 5.5, { size: 16, bold: "heavy", color: has ? scoreInk(it.score) : C.faint, align: "end" });
+        if (ar) {
+          // A number and its unit read left to right in Arabic too ("7.4 cm", "1°"),
+          // so the unit sits to the right of the number.
+          const x0 = R.sx(o + colW), vw = R.width(String(v), 16, "heavy");
+          R.put(v, x0, y + 5.5, { size: 16, bold: "heavy", color: has ? scoreInk(it.score) : C.faint, align: "left" });
+          R.put(it.unit || "", x0 + vw + (it.unit === "°" || it.unit === "%" ? 0.2 : 0.8), y + 5.5, { size: 7.5, color: C.muted, align: "left" });
+        } else {
+          R.put(it.unit || "", R.sx(o + colW), y + 5.5, { size: 7.5, color: C.muted, align: "end" });
+          R.put(v, R.sx(o + colW - uw), y + 5.5, { size: 16, bold: "heavy", color: has ? scoreInk(it.score) : C.faint, align: "end" });
+        }
         R.priority(has ? it.score : null, R.sx(o), y + 11, { size: 6.3 });
         if (has) R.put(`${Math.round(it.score)}/100`, R.sx(o + colW), y + 11, { size: 7.5, bold: true, color: scoreInk(it.score), align: "end" });
         let yy = y + 14.5;

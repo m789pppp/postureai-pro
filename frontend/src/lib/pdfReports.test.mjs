@@ -127,6 +127,30 @@ check("A measured metric still returns its score",
   check("A number keeps its space next to Arabic", /ﻣﻦ 001$/.test(rtl("النتيجة من 100")), rtl("النتيجة من 100"));
   check("Brackets are mirrored in Arabic", rtl("أمامية (للوقاية)").includes(")ﻟﻠﻮﻗﺎﻳﺔ("), rtl("أمامية (للوقاية)"));
   check("A Latin name stays in order", shapeArabic("الاسم Mohamed Yasser").includes("Mohamed Yasser"));
+  check("A full stop after a number ends the Arabic sentence", shapeArabic("دوران الرأس 0°.").startsWith(".0°"), shapeArabic("دوران الرأس 0°."));
+  const { arCount } = await import("./pdfReports.js");
+  check("Arabic counts take the right noun form",
+        arCount(1, "member") === "عضو واحد" && arCount(3, "member") === "3 أعضاء" && arCount(32, "day") === "32 يوماً" && arCount(100, "day") === "100 يوم",
+        [arCount(1, "member"), arCount(3, "member"), arCount(32, "day"), arCount(100, "day")].join(" | "));
+  check("A number in brackets after a number stays enclosed", shapeArabic("الجلسة 37 (81)").startsWith("(81) 37"), shapeArabic("الجلسة 37 (81)"));
+  check("A decimal point stays inside the number", shapeArabic("تقدم 7.4 cm").includes("7.4 cm"));
+
+  // jsPDF's own bidi pass must leave the shaped run as it is: it used to read
+  // it as visual input and reverse it again, printing every Arabic line backwards.
+  const { installArabicText } = await import("./arabicShaper.js");
+  const seen = [];
+  jsPDF.API.events.push(["postProcessText", a => { seen.push(a.text); }]);
+  try {
+    const d2 = new jsPDF();
+    d2.addFileToVFS("C.ttf", CAIRO_B64); d2.addFont("C.ttf", "cairo", "normal"); d2.setFont("cairo", "normal");
+    installArabicText(d2);
+    const line = "جلوس على المكتب";
+    d2.text(line, 100, 40, { align: "right" });
+    let drawn = seen.pop();
+    while (Array.isArray(drawn)) drawn = drawn[0];
+    check("Arabic reaches the page in the shaped order, not reversed by jsPDF", drawn === shapeArabic(line),
+          `${drawn} vs ${shapeArabic(line)}`);
+  } finally { jsPDF.API.events.pop(); }
 }
 
 console.log(`\n${"─".repeat(58)}\n${pass} passed · ${fail} failed\n${"─".repeat(58)}`);
