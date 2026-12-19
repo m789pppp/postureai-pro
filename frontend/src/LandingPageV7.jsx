@@ -6,6 +6,7 @@
  * RTL-ready · Mobile-first · Accessibility: WCAG 2.1 AA
  */
 import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from "react";
+import { PLAN_PRICES, planHighlights } from "./lib/plans.js";
 import { motion, useReducedMotion } from "framer-motion";
 import { ContactModal } from "./ContactModal.jsx";
 import { LegalModal } from "./LegalCompliance.jsx";
@@ -1772,30 +1773,18 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
         ? ["5 جلسات / شهر (بحد أقصى 3/يوم)","نقاط الوضعية","تنبيهات أساسية"]
         : ["5 sessions / month (max 3/day)","Posture score","Basic alerts"],
     },
-    {
-      id:"basic", name: ar?"أساسي":"Basic",
-      priceUSD:{ monthly:9.99, yearly:79.99 }, priceEGP:{ monthly:199, yearly:1590 },
-      color:LPV7_TOKENS.sub,
-      features: ar
-        ? ["جلسات غير محدودة","مدرب AI (10 رسائل/شهر)","تتبع الاستمرارية","الأهداف","إجهاد الوضعية"]
-        : ["Unlimited sessions","AI Coach (10 msgs/mo)","Streak tracking","Goals","Posture strain alerts"],
-    },
-    {
-      id:"professional", name: ar?"احترافي":"Pro",
-      priceUSD:{ monthly:19.99, yearly:159.99 }, priceEGP:{ monthly:399, yearly:3190 },
-      popular:true, color:LPV7_TOKENS.blue,
-      features: ar
-        ? ["كل مزايا أساسي","رؤى AI","تقارير","مقارنة الجلسات","لوحة المتصدرين","تصدير CSV/PDF"]
-        : ["Everything in Basic","AI Insights","Reports","Session compare","Leaderboard","Export CSV/PDF"],
-    },
-    {
-      id:"elite", name: ar?"إيليت":"Elite",
-      priceUSD:{ monthly:39.99, yearly:299.99 }, priceEGP:{ monthly:699, yearly:5590 },
-      color:LPV7_TOKENS.green,
-      features: ar
-        ? ["كل مزايا احترافي","مدرب AI غير محدود","AI تنبؤي","تقرير PDF","دعم أولوية","معايرة متقدمة"]
-        : ["Everything in Pro","AI Coach unlimited","Predictive AI","PDF report","Priority support","Calibration"],
-    },
+    // Basic, Pro and Elite: prices and lists from lib/plans.js.
+    ...["basic", "professional", "elite"].map(id => {
+      const pr = PLAN_PRICES[id];
+      const above = { professional: ar ? "كل مزايا Basic" : "Everything in Basic", elite: ar ? "كل مزايا Pro" : "Everything in Pro" }[id];
+      return {
+        id, name: { basic: "Basic", professional: "Pro", elite: "Elite" }[id],
+        priceUSD: { monthly: pr.usd_monthly, yearly: pr.usd_yearly }, priceEGP: { monthly: pr.egp_monthly, yearly: pr.egp_yearly },
+        popular: id === "professional",
+        color: { basic: LPV7_TOKENS.sub, professional: LPV7_TOKENS.blue, elite: LPV7_TOKENS.green }[id],
+        features: [...(above ? [above] : []), ...planHighlights(id, ar)],
+      };
+    }),
   ];
 
   // These used to advertise a completely different, per-seat pricing model
@@ -1961,7 +1950,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                     background:LPV7_TOKENS.gBlue, color:"#fff", borderRadius:100,
                     padding:"5px 18px", fontSize:12.5, fontWeight:600, whiteSpace:"nowrap",
                     boxShadow:"0 4px 16px rgba(79,124,249,.5)",
-                  }}>{ar ? "✦ الأكثر شيوعاً" : "✦ Most Popular"}</div>
+                  }}>{ar ? "ننصح بها" : "Recommended"}</div>
                 )}
                 <div style={{ marginBottom:24 }}>
                   <div style={{ fontSize:13.5, color:p.color, fontWeight:600,

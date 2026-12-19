@@ -20,8 +20,8 @@ function getAdmin() {
 
 // EGP price per tier per month
 const TIER_PRICE = {
-  basic: 199, professional: 499, pro: 499, elite: 999,
-  b2b_starter: 1499, b2b_growth: 3499, b2b_enterprise: 8999,
+  basic: 79, professional: 149, pro: 149, elite: 249, // lib/plans.js
+  b2b_starter: 2499, b2b_growth: 6999, b2b_enterprise: 8999,
 };
 
 export default async function handler(req, res) {

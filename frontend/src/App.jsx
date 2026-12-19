@@ -8,7 +8,7 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 }
-import { openSideCheck } from "./SideCheckHost.jsx";
+import { openSideCheck, setSideCheckAccess } from "./SideCheckHost.jsx";
 import { arDays } from "./lib/arDays.js";
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo, startTransition } from "react";
 import { withSessionStats, computeSessionStats, isScoredSession } from "./lib/sessionStats.js";
@@ -53,6 +53,7 @@ import { getLocalAIStatus, onLocalAIStatus } from "./localAI.js";
 import { useToasts, useOnline } from "./hooks/index.js";
 import { Toasts, EmptyState, Btn, BarChart, OfflineBanner, ModalPortal } from "./ui/index.jsx";
 import { BackButton } from "./ui/BackButton.jsx";
+import { PLAN_PRICES, planHighlights, canUse } from "./lib/plans.js";
 import { LT, Icon, Btn as LiveBtn, SectionCard, StatTile, LiveHeader, ScoreGauge, AICoachCard, CameraOverlay, StartingRing, CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha, Switch, SettingsRow, SettingsDivider } from "./LiveUI.jsx";
 import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions, estimateDistanceCm } from "./features/analysis/postureEngine.js";
 import { createEscalation, loudText } from "./lib/alertEscalation.js";
@@ -168,7 +169,7 @@ const TR = {
 // ══════════════════════════════════════════════════════════════════
 // POSMOZ — Single Source of Truth for Pricing
 // EGP = Egypt market (Kashier) · USD = Gulf/International market (Stripe)
-// Annual = 33% off Basic/Pro, 37.5% off Elite ($79.99 / $159.99 / $299.99 a year) — applied at checkout, not stored here
+// Prices and plan features come from lib/plans.js (yearly = 10 months).
 // ══════════════════════════════════════════════════════════════════
 const ALLOW_FRAME_UPLOAD = false; // Camera images stay on the device. Guarded by claims.test.mjs.
  // Coupons validated server-side via /api/coupon/validate
@@ -220,24 +221,24 @@ const TIERS = {
   },
   basic:{
     id:"basic", name:"Basic", color:"#3b82f6", colorDim:"rgba(59,130,246,.12)",
-    price_egp_monthly:199, price_egp_yearly:1590,  // 199 EGP/mo | 1,590/yr
-    price_usd_monthly:9.99,   price_usd_yearly:79.99,    // $9.99/mo  | $79.99/yr
-    features:["Unlimited sessions","AI Coach (10 msgs/mo)","Streak tracking","Goals","Posture strain alerts"],
+    price_egp_monthly:PLAN_PRICES.basic.egp_monthly, price_egp_yearly:PLAN_PRICES.basic.egp_yearly,
+    price_usd_monthly:PLAN_PRICES.basic.usd_monthly, price_usd_yearly:PLAN_PRICES.basic.usd_yearly,
+    features:planHighlights("basic",false),
     badge:null
   },
   professional:{
     id:"professional", name:"Pro", color:"#8b5cf6", colorDim:"rgba(139,92,246,.12)",
-    price_egp_monthly:399, price_egp_yearly:3190,  // 399 EGP/mo | 3,190/yr
-    price_usd_monthly:19.99,  price_usd_yearly:159.99,   // $19.99/mo | $159.99/yr
-    features:["Everything in Basic","AI Insights","Reports","Session compare","Leaderboard","Export CSV/PDF"],
-    badge:"Most Popular"
+    price_egp_monthly:PLAN_PRICES.professional.egp_monthly, price_egp_yearly:PLAN_PRICES.professional.egp_yearly,
+    price_usd_monthly:PLAN_PRICES.professional.usd_monthly, price_usd_yearly:PLAN_PRICES.professional.usd_yearly,
+    features:["Everything in Basic",...planHighlights("professional",false)],
+    badge:"Recommended"
   },
   elite:{
     id:"elite", name:"Elite", color:"#D6A24C", colorDim:"rgba(214,162,76,.12)",
-    price_egp_monthly:699, price_egp_yearly:5590,  // 699 EGP/mo | 5,590/yr
-    price_usd_monthly:39.99,  price_usd_yearly:299.99,   // $39.99/mo | $299.99/yr
-    features:["Everything in Pro","AI Coach unlimited","Predictive AI","PDF report","Priority support","Calibration"],
-    badge:"Best Value"
+    price_egp_monthly:PLAN_PRICES.elite.egp_monthly, price_egp_yearly:PLAN_PRICES.elite.egp_yearly,
+    price_usd_monthly:PLAN_PRICES.elite.usd_monthly, price_usd_yearly:PLAN_PRICES.elite.usd_yearly,
+    features:["Everything in Pro",...planHighlights("elite",false)],
+    badge:null
   }
 };
 
@@ -3264,6 +3265,12 @@ export default function App(){
   })();
   const T_=TIERS[effectiveTier]||TIERS["standard"];
 
+  // Side check is Pro and up (lib/plans.js); the demo keeps it open.
+  useEffect(()=>{
+    setSideCheckAccess({ allowed: !!window.__demoMode || !user || canUse(effectiveTier,"side_check"),
+      onUpgrade: ()=>setShowBilling(true), isAr });
+  },[effectiveTier,user,isAr]);
+
   // Voice coach is Elite-only — sync the lib's enabled flag with both the
   // user preference and the (possibly late-loading) tier
   useEffect(()=>{
@@ -5915,8 +5922,8 @@ export default function App(){
   }
 
   async function downloadLongitudinalPDF() {
-    if (!tierAtLeast(effectiveTier,"elite")) {
-      addToast(isAr?"التقرير الطولي متاح لباقة Elite فقط":"Longitudinal report requires Elite tier","warn");
+    if (!canUse(effectiveTier,"progress_pdf")) {
+      addToast(isAr?"تقرير التقدم متاح من خطة Pro":"The progress report is on the Pro plan and up","warn");
       setShowBilling(true); return;
     }
     if (userSessions.length < 5) {
@@ -6000,26 +6007,17 @@ async function downloadPDF(sessionOverride, isClinical=false){
     // uses qualityFor(effectiveTier) for the identical check.
     const normTier = (effectiveTier||"standard").toLowerCase();
     const isEliteTier = tierAtLeast(normTier,"elite");
-    const isProTier   = tierAtLeast(normTier,"professional");
 
-    // Clinical PDF: Elite only — check first, before pdfDetail gate
-    if (isClinical && !isEliteTier) {
-      addToast(isAr?"التقرير الطبي متاح لباقة Elite فقط":"Clinical PDF requires Elite tier","warn");
+    // Plan gates from lib/plans.js: the physiotherapist report is Pro and up,
+    // the session report is in every paid plan.
+    if (isClinical && !canUse(normTier,"physio_pdf")) {
+      addToast(isAr?"تقرير أخصائي العلاج الطبيعي متاح من خطة Pro":"The physiotherapist report is on the Pro plan and up","warn");
       setShowBilling(true);
       return;
     }
-
-    // pdfDetail gate — standard/basic get no PDF (except clinical already gated above)
-    if(qualityFor(normTier).pdfDetail === "none" && !isClinical){
-      addToast(isAr?"تصدير PDF متاح من خطة Professional فأعلى":"PDF export requires Professional plan or higher","warn");
+    if (!isClinical && !canUse(normTier,"session_pdf")) {
+      addToast(isAr?"تقرير PDF للجلسة متاح في كل الخطط المدفوعة":"The session PDF is on every paid plan","warn");
       setShowUpgrade?.(true); setUpgradeReason?.(isAr?"تصدير PDF":"PDF export");
-      return;
-    }
-
-    // Non-clinical PDF: Pro+ gate
-    if (!isClinical && !isProTier && !sessionOverride) {
-      addToast(isAr?"PDF متاح لباقة Pro وElite فقط — قم بالترقية":"PDF available on Pro & Elite — upgrade to download","warn");
-      setShowBilling(true);
       return;
     }
 
@@ -7493,8 +7491,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
 <button className="liveui-focusable" onClick={async ()=>{
                   // Same canonical gate as downloadPDF() — this button bypassed it
                   // entirely by calling generateSessionPDF() directly.
-                  if(qualityFor(effectiveTier).pdfDetail === "none"){
-                    addToast(isAr?"تصدير PDF متاح من خطة Professional فأعلى":"PDF export requires Professional plan or higher","warn");
+                  if(!canUse(effectiveTier,"session_pdf")){
+                    addToast(isAr?"تقرير PDF للجلسة متاح في كل الخطط المدفوعة":"The session PDF is on every paid plan","warn");
                     setShowUpgrade?.(true); setUpgradeReason?.(isAr?"تصدير PDF":"PDF export");
                     return;
                   }
@@ -7518,8 +7516,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     addToast("PDF error: "+(e?.message||"unknown"),"error");
                   }
                 }}
-                  style={{flex:1,padding:"10px",background:qualityFor(effectiveTier).pdfDetail==="none"?"rgba(255,255,255,.05)":effectiveTier==="elite"?"rgba(79,174,142,.15)":"rgba(99,102,241,.15)",color:qualityFor(effectiveTier).pdfDetail==="none"?"rgba(255,255,255,.4)":effectiveTier==="elite"?"#6ee7b7":"#a5b4fc",border:`1px solid ${qualityFor(effectiveTier).pdfDetail==="none"?"rgba(255,255,255,.1)":effectiveTier==="elite"?"rgba(79,174,142,.3)":"rgba(99,102,241,.3)"}`,borderRadius:12,fontSize:13,fontWeight:600,cursor:"pointer"}}>
-                  {qualityFor(effectiveTier).pdfDetail==="none" ? `${isAr?"تنزيل PDF (Pro+)":"Download PDF (Pro+)"}` : `${effectiveTier==="elite"?(isAr?"تنزيل PDF Elite":"Download Elite PDF"):(isAr?"تنزيل PDF":"Download PDF")}`}
+                  style={{flex:1,padding:"10px",background:!canUse(effectiveTier,"session_pdf")?"rgba(255,255,255,.05)":effectiveTier==="elite"?"rgba(79,174,142,.15)":"rgba(99,102,241,.15)",color:!canUse(effectiveTier,"session_pdf")?"rgba(255,255,255,.4)":effectiveTier==="elite"?"#6ee7b7":"#a5b4fc",border:`1px solid ${!canUse(effectiveTier,"session_pdf")?"rgba(255,255,255,.1)":effectiveTier==="elite"?"rgba(79,174,142,.3)":"rgba(99,102,241,.3)"}`,borderRadius:12,fontSize:13,fontWeight:600,cursor:"pointer"}}>
+                  {!canUse(effectiveTier,"session_pdf") ? `${isAr?"تنزيل PDF (خطة مدفوعة)":"Download PDF (paid plans)"}` : `${effectiveTier==="elite"?(isAr?"تنزيل PDF Elite":"Download Elite PDF"):(isAr?"تنزيل PDF":"Download PDF")}`}
                 </button>
                 {/* Share button — Elite only. Was gated on raw `tier`, which
                     doesn't reflect trial_tier elevation or the b2b_enterprise
@@ -9397,14 +9395,14 @@ async function downloadPDF(sessionOverride, isClinical=false){
               right={<Switch cs={cs} tone="teal" on={showSkeleton} label={isAr?"الهيكل":"Skeleton"} onChange={()=>{ setShowSkeleton(v=>{ const nv=!v; try{localStorage.setItem("posmoz_show_skeleton",nv?"1":"0");}catch{} return nv; }); }}/>}/>
             <SettingsRow cs={cs} icon="angle" label={isAr?"الزوايا":"Angles"}
               right={<Switch cs={cs} tone="teal" on={showAngles} label={isAr?"الزوايا":"Angles"} onChange={()=>{ setShowAngles(v=>{ const nv=!v; try{localStorage.setItem("posmoz_show_angles",nv?"1":"0");}catch{} return nv; }); }}/>}/>
-            {(tierAtLeast(effectiveTier,"professional")||(histRef.current?.length>0&&qualityFor(effectiveTier).pdfDetail!=="none")) && <SettingsDivider cs={cs}/>}
+            {(tierAtLeast(effectiveTier,"professional")||(histRef.current?.length>0&&canUse(effectiveTier,"session_pdf"))) && <SettingsDivider cs={cs}/>}
             {tierAtLeast(effectiveTier,"professional") && (
               <SettingsRow cs={cs} icon="settings" label={isAr?"قواعد تنبيه":"Alert rules"}
                 sub={customAlertRules.some(r=>r.enabled)?(isAr?"مفعّلة":"Active"):undefined}
                 onClick={()=>setShowCustomAlertRules(true)}
                 right={<Icon name="chevronDown" size={13} color={cs.muted} style={{transform:isAr?"rotate(90deg)":"rotate(-90deg)"}}/>}/>
             )}
-            {histRef.current?.length>0&&qualityFor(effectiveTier).pdfDetail!=="none"&&(
+            {histRef.current?.length>0&&canUse(effectiveTier,"session_pdf")&&(
               <SettingsRow cs={cs} icon="download" label={isAr?"تنزيل PDF":"Download PDF"}
                 onClick={async ()=>{
                   const hist=histRef.current||[];
@@ -9531,7 +9529,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               actually press. Same colors/behaviour (still opens billing on
               tap) — just visually demoted so the page doesn't read as "100
               options, none of them mine" for Free/Basic/Pro users. */}
-          {(!tierAtLeast(effectiveTier,"elite")||!tierAtLeast(effectiveTier,"professional")||(histRef.current?.length>0&&qualityFor(effectiveTier).pdfDetail==="none"))&&(
+          {(!tierAtLeast(effectiveTier,"elite")||!tierAtLeast(effectiveTier,"professional")||(histRef.current?.length>0&&!canUse(effectiveTier,"session_pdf")))&&(
             <div style={{display:"flex",flexWrap:"wrap",gap:6,paddingTop:2}}>
               {!tierAtLeast(effectiveTier,"professional")&&(
                 <button className="liveui-focusable" onClick={()=>{
@@ -9559,9 +9557,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   <span style={{fontSize:8,color:"#4FAE8E",fontWeight:800,letterSpacing:".04em"}}>ELITE</span>
                 </button>
               )}
-              {histRef.current?.length>0&&qualityFor(effectiveTier).pdfDetail==="none"&&(
+              {histRef.current?.length>0&&!canUse(effectiveTier,"session_pdf")&&(
                 <button className="liveui-focusable" onClick={()=>{
-                  addToast(isAr?"تصدير PDF متاح من خطة Professional فأعلى":"PDF export requires Professional plan or higher","warn");
+                  addToast(isAr?"تقرير PDF للجلسة متاح في كل الخطط المدفوعة":"The session PDF is on every paid plan","warn");
                   setShowUpgrade?.(true); setUpgradeReason?.(isAr?"تصدير PDF":"PDF export");
                 }} style={{
                   background:cs.inp,border:`1px solid ${cs.border}`,borderRadius:8,
@@ -9569,7 +9567,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   display:"flex",alignItems:"center",gap:4,
                 }}>
                   <Icon name="lock" size={11} color={cs.muted}/>{isAr?"تقرير PDF":"PDF report"}
-                  <span style={{fontSize:8,color:"#a78bfa",fontWeight:800,letterSpacing:".04em"}}>PRO</span>
+                  <span style={{fontSize:8,color:"#60a5fa",fontWeight:800,letterSpacing:".04em"}}>BASIC</span>
                 </button>
               )}
             </div>

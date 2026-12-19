@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./config/api.js";
+import { PLAN_PRICES, planHighlights } from "./lib/plans.js";
 import { SUPPORT_EMAIL } from "./config/contact.js";
 import { SALES_WHATSAPP_DISPLAY, whatsappActivationLink, activationPromise, activateLabel, openWhatsapp, ONLINE_PAYMENT_LIVE } from "./lib/salesWhatsapp.js";
 import { useState, useCallback } from "react";
@@ -55,41 +56,41 @@ export const PLANS = {
   },
   basic: {
     id:"basic", name:"Basic", nameAr:"أساسي",
-    priceEGP: { monthly: 199, yearly: 1590 },  // 199 EGP/mo | 1,590/yr
-    priceUSD: { monthly: 9.99,   yearly: 79.99 },    // $9.99/mo  | $79.99/yr
+    priceEGP: { monthly: PLAN_PRICES.basic.egp_monthly, yearly: PLAN_PRICES.basic.egp_yearly },
+    priceUSD: { monthly: PLAN_PRICES.basic.usd_monthly, yearly: PLAN_PRICES.basic.usd_yearly },
     stripePriceId: {
       monthly: import.meta.env.VITE_STRIPE_PRICE_BASIC_MONTHLY || "",
       yearly:  import.meta.env.VITE_STRIPE_PRICE_BASIC_YEARLY  || "",
     },
     color:"#3b82f6",
-    features:   ["Unlimited sessions", "Daily Check-in", "Weekly Challenge", "Posture Strain Card", "Streak Freeze", "Posture Habit Score", "AI Coach (10 msgs/mo)"],
-    featuresAr: ["جلسات غير محدودة", "تسجيل يومي", "تحدي أسبوعي", "بطاقة إجهاد الوضعية", "تجميد الـ Streak", "درجة عادة الوضعية", "مدرب AI (10 رسائل/شهر)"],
+    features:   planHighlights("basic", false),
+    featuresAr: planHighlights("basic", true),
     limit: -1,
   },
   professional: {
     id:"professional", name:"Pro", nameAr:"احترافي",
-    priceEGP: { monthly: 399, yearly: 3190 },  // 399 EGP/mo | 3,190/yr
-    priceUSD: { monthly: 19.99,  yearly: 159.99 },   // $19.99/mo | $159.99/yr
+    priceEGP: { monthly: PLAN_PRICES.professional.egp_monthly, yearly: PLAN_PRICES.professional.egp_yearly },
+    priceUSD: { monthly: PLAN_PRICES.professional.usd_monthly, yearly: PLAN_PRICES.professional.usd_yearly },
     stripePriceId: {
       monthly: import.meta.env.VITE_STRIPE_PRICE_PRO_MONTHLY || "",
       yearly:  import.meta.env.VITE_STRIPE_PRICE_PRO_YEARLY  || "",
     },
     color:"#8b5cf6", popular:true,
-    features:   ["Everything in Basic", "AI Coach (30 msgs/mo)", "Weekly Intelligence Report", "Shareable PDF Report", "Body Heatmap", "Focus Mode Integration", "Custom Alert Rules", "Family/Partner Mode (+1)"],
-    featuresAr: ["كل Basic", "مدرب AI (30 رسائل/شهر)", "تقرير ذكاء أسبوعي", "تقرير PDF قابل للمشاركة", "خريطة حرارة الجسم", "تكامل وضع التركيز", "قواعد تنبيه مخصصة", "وضع الأسرة (+1)"],
+    features:   ["Everything in Basic", ...planHighlights("professional", false)],
+    featuresAr: ["كل مزايا Basic", ...planHighlights("professional", true)],
     limit: -1,
   },
   elite: {
     id:"elite", name:"Elite", nameAr:"إيليت",
-    priceEGP: { monthly: 699, yearly: 5590 },
-    priceUSD: { monthly: 39.99,  yearly: 299.99 },
+    priceEGP: { monthly: PLAN_PRICES.elite.egp_monthly, yearly: PLAN_PRICES.elite.egp_yearly },
+    priceUSD: { monthly: PLAN_PRICES.elite.usd_monthly, yearly: PLAN_PRICES.elite.usd_yearly },
     stripePriceId: {
       monthly: import.meta.env.VITE_STRIPE_PRICE_ELITE_MONTHLY || "",
       yearly:  import.meta.env.VITE_STRIPE_PRICE_ELITE_YEARLY  || "",
     },
     color:"#f59e0b",
-    features:   ["Everything in Pro", "AI Coach (Unlimited)", "Predictive AI (detailed)", "Voice Coach (Arabic)", "Posture DNA Report (quarterly)", "Priority WhatsApp Support", "Elite Early Access"],
-    featuresAr: ["كل Pro", "مدرب AI غير محدود", "ذكاء اصطناعي تنبؤي تفصيلي", "مدرب صوتي عربي", "تقرير Posture DNA (ربع سنوي)", "دعم واتساب أولوية", "وصول مبكر Elite"],
+    features:   ["Everything in Pro", ...planHighlights("elite", false)],
+    featuresAr: ["كل مزايا Pro", ...planHighlights("elite", true)],
     limit: -1,
   },
 };

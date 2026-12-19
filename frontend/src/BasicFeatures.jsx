@@ -1,5 +1,5 @@
 /**
- * Posmoz — Basic Plan Features (199 EGP)
+ * Posmoz — Basic Plan Features (price in lib/plans.js)
  * Complements the AI-backed daily check-in (AICoach.jsx), weekly
  * challenge (Gamification.jsx), and pain-prediction card (HomePage.jsx)
  * with three extras that don't overlap with those:

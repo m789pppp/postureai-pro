@@ -3,6 +3,7 @@
  * Complete rewrite: proper role separation, working tools, real data, tier gates
  */
 import { openSideCheck } from "./SideCheckHost.jsx";
+import { canUse, PLAN_PRICES, planHighlights } from "./lib/plans.js";
 import { arDays } from "./lib/arDays.js";
 import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals, sessionDurationS } from "./lib/sessionStats.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
@@ -1571,8 +1572,12 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
   // routing their Clinical PDF button into the "upgrade" path instead of
   // actually generating a clinical PDF. isPro()/isElite() both already
   // route through the canonical featureTier() ladder.
-  const isProTier   = isPro(tier);
+  // Plan gates from lib/plans.js: the session PDF is in every paid plan, the
+  // physiotherapist report from Pro up. (isProTier kept its name: it now
+  // means "can download a session PDF".)
+  const isProTier   = canUse(tier, "session_pdf");
   const isEliteTier = isElite(tier); // handles b2b_enterprise + trial tiers
+  const canPhysio   = canUse(tier, "physio_pdf");
 
   // `keyOverride` lets the toolbar buttons own a loading key that can't collide
   // with a session row's key (rows use s.id, and the toolbar acts on row 0).
@@ -1645,10 +1650,10 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
               border:"1px solid rgba(99,102,241,.25)", borderRadius:9,
               color:"#a5b4fc", fontSize:12, fontWeight:600, cursor:"pointer",
               display:"flex", alignItems:"center", gap:6 }}>
-            🔒 {isAr?"PDF — احترافي وإيليت فقط":"PDF — Pro & Elite only"}
+            🔒 {isAr?"PDF — في الخطط المدفوعة":"PDF — paid plans"}
           </button>
         )}
-        {isEliteTier && (
+        {canPhysio && (
           <button onClick={()=>handlePDF(userSessions[0], totalSessions, true, "toolbar_c")}
             disabled={pdfLoading==="toolbar_c"}
             style={{ padding:"9px 14px", opacity: pdfLoading==="toolbar_c" ? .5 : 1, background:"rgba(14,165,233,.1)",
@@ -1832,7 +1837,7 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
                     handlePDF twice. */}
                 <button onClick={()=>handlePDF(s, totalSessions-i)}
                   disabled={isLoadingPDF}
-                  title={isProTier?(isAr?"تنزيل PDF":"Download PDF"):(isAr?"PDF — احترافي وإيليت فقط":"PDF — Pro & Elite only")}
+                  title={isProTier?(isAr?"تنزيل PDF":"Download PDF"):(isAr?"PDF — في الخطط المدفوعة":"PDF — paid plans")}
                   style={{ padding:"6px 10px",
                     background: isProTier?(isEliteTier?"rgba(16,185,129,.1)":"rgba(26,86,219,.12)"):"rgba(99,102,241,.08)",
                     border:`1px solid ${isProTier?(isEliteTier?"rgba(16,185,129,.25)":"rgba(26,86,219,.25)"):"rgba(99,102,241,.2)"}`,
@@ -1842,8 +1847,8 @@ function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPa
                     cursor: pdfLoading===((s.id||i))?"wait":"pointer", transition:"all .2s" }}>
                   {pdfLoading===((s.id||i)) ? "⏳" : isProTier ? "📄" : "🔒"}
                 </button>
-                {/* Clinical PDF — Elite only */}
-                {isEliteTier && (
+                {/* Physiotherapist PDF — Pro and up */}
+                {canPhysio && (
                   <button onClick={()=>handlePDF(s, totalSessions-i, true)}
                     disabled={pdfLoading===((s.id||i)+"_c")}
                     title={isAr?"تقرير الفيزيوثيرابيست":"Clinical PDF"}
@@ -2565,31 +2570,22 @@ function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOu
               </div>
               {[
                 {
-                  id:"basic", color:"#3b82f6",
-                  name:    isAr?"أساسي":"Basic",
-                  priceEGP:199, priceUSD:9.99,
-                  tag:     isAr?"للمبتدئين":"Starter",
-                  features:isAr
-                    ?["جلسات غير محدودة","مدرب AI (10 رسائل/شهر)","سلسلة وأهداف","إجهاد الوضعية"]
-                    :["Unlimited sessions","AI Coach (10 msgs/mo)","Streak & Goals","Posture strain alerts"],
+                  id:"basic", color:"#3b82f6", name:"Basic",
+                  priceEGP:PLAN_PRICES.basic.egp_monthly, priceUSD:PLAN_PRICES.basic.usd_monthly,
+                  tag:     isAr?"للبداية":"To start",
+                  features:planHighlights("basic",isAr).slice(0,4),
                 },
                 {
-                  id:"professional", color:"#8b5cf6",
-                  name:    isAr?"احترافي":"Pro",
-                  priceEGP:399, priceUSD:19.99,
-                  tag:     isAr?"الأكثر طلباً ":"Most Popular ",
-                  features:isAr
-                    ?["كل Basic","رؤى AI","تقارير","مقارنة الجلسات","تصدير CSV/PDF"]
-                    :["Everything in Basic","AI Insights","Reports","Compare sessions","Export CSV/PDF"],
+                  id:"professional", color:"#2563eb", name:"Pro",
+                  priceEGP:PLAN_PRICES.professional.egp_monthly, priceUSD:PLAN_PRICES.professional.usd_monthly,
+                  tag:     isAr?"ننصح بها":"Recommended",
+                  features:[isAr?"كل مزايا Basic":"Everything in Basic",...planHighlights("professional",isAr).slice(0,4)],
                 },
                 {
-                  id:"elite", color:"#f59e0b",
-                  name:    isAr?"إيليت":"Elite",
-                  priceEGP:699, priceUSD:39.99,
-                  tag:     isAr?"أفضل قيمة":"Best Value",
-                  features:isAr
-                    ?["كل Pro","مدرب AI غير محدود","AI تنبؤي","تقرير PDF","دعم أولوية"]
-                    :["Everything in Pro","AI Coach unlimited","Predictive AI","PDF report","Priority support"],
+                  id:"elite", color:"#f59e0b", name:"Elite",
+                  priceEGP:PLAN_PRICES.elite.egp_monthly, priceUSD:PLAN_PRICES.elite.usd_monthly,
+                  tag:     isAr?"كل المزايا":"Everything",
+                  features:[isAr?"كل مزايا Pro":"Everything in Pro",...planHighlights("elite",isAr)],
                 },
               ].map((plan)=>(
                 <div key={plan.id}

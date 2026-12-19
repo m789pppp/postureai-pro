@@ -1,0 +1,104 @@
+/**
+ * plans.js — the one place that says what each individual plan costs and
+ * what it includes. The pricing page, the landing page, Billing, the trial
+ * page and the in-app gates all read from here; backend.py and the Kashier
+ * handler keep the same numbers, and tests/test_pricing_consistency.py fails
+ * if any of them drift.
+ *
+ * Prices (set 19 Dec 2026 from the market, see docs/PRICING.md):
+ *   Egypt  79 / 149 / 249 EGP a month. Spotify Premium Individual is 79 EGP
+ *          and Netflix Basic / Standard / Premium are 110 / 190 / 270 EGP.
+ *   Global $3.99 / $7.99 / $12.99. SitApp, the closest webcam posture app,
+ *          is $3.99 a month; Posture Pal is $6.99.
+ *   Yearly = 10 months (two months free).
+ *
+ * Features are gated by level with canUse(tier, feature); the level ladder
+ * itself is tierQuality.js (standard < basic < professional < elite).
+ */
+import { tierAtLeast } from "./tierQuality.js";
+
+/** Lowest plan level that includes each gated feature. */
+export const FEATURE_LEVEL = Object.freeze({
+  session_pdf: "basic",
+  side_check: "professional",
+  compare: "professional",
+  progress_pdf: "professional",
+  physio_pdf: "professional",
+  partner_seat: "professional",
+  dna_report: "elite",
+  voice_coach: "elite",
+  share_link: "elite",
+});
+
+export function canUse(tier, feature) {
+  const level = FEATURE_LEVEL[feature];
+  return level ? tierAtLeast(tier, level) : true;
+}
+
+export const PLAN_PRICES = Object.freeze({
+  basic:        { egp_monthly: 79,  egp_yearly: 790,  usd_monthly: 3.99,  usd_yearly: 39.99 },
+  professional: { egp_monthly: 149, egp_yearly: 1490, usd_monthly: 7.99,  usd_yearly: 79.99 },
+  elite:        { egp_monthly: 249, egp_yearly: 2490, usd_monthly: 12.99, usd_yearly: 129.99 },
+});
+
+/** Coach messages a month per plan (-1 = no limit), as tierQuality.js / backend enforce. */
+export const COACH_LIMIT = Object.freeze({ basic: 10, professional: 30, elite: -1 });
+
+/**
+ * One row per feature, for the plan cards and the comparison table.
+ * plan: the lowest plan that has it. value: per-plan text where it differs.
+ */
+export const FEATURES = [
+  { id: "sessions", plan: "basic",
+    en: "Unlimited live sessions with posture alerts", ar: "جلسات مباشرة بلا حد مع تنبيهات القوام",
+    noteEn: "Slouching, head down and screen distance, from your laptop camera", noteAr: "الانحناء ونزول الرأس والمسافة من الشاشة، بكاميرا اللابتوب" },
+  { id: "setup", plan: "basic",
+    en: "Desk setup guide and camera checks", ar: "دليل إعداد المكتب وفحص الكاميرا",
+    noteEn: "Six checks before each session and again after a pause", noteAr: "6 فحوصات قبل كل جلسة وبعد كل إيقاف مؤقت" },
+  { id: "history", plan: "basic",
+    en: "Session history and analytics", ar: "سجل الجلسات والتحليلات" },
+  { id: "session_pdf", plan: "basic",
+    en: "Session PDF report", ar: "تقرير PDF لكل جلسة" },
+  { id: "coach", plan: "basic",
+    en: "Posmoz Coach", ar: "Posmoz Coach",
+    value: { basic: { en: "10 messages a month", ar: "10 رسائل في الشهر" },
+             professional: { en: "30 messages a month", ar: "30 رسالة في الشهر" },
+             elite: { en: "No monthly limit", ar: "بلا حد شهري" } } },
+  { id: "side_check", plan: "professional",
+    en: "Side check: measure your neck angle", ar: "Side check: قياس زاوية الرقبة",
+    noteEn: "The craniovertebral angle from a side photo, a measure physiotherapists use", noteAr: "زاوية CVA من صورة جانبية، وهي قياس يستخدمه أخصائيو العلاج الطبيعي" },
+  { id: "compare", plan: "professional",
+    en: "Compare sessions", ar: "مقارنة الجلسات" },
+  { id: "progress_pdf", plan: "professional",
+    en: "Progress and comparison PDF reports", ar: "تقارير PDF للتقدم والمقارنة" },
+  { id: "physio_pdf", plan: "professional",
+    en: "Report for your physiotherapist", ar: "تقرير لأخصائي العلاج الطبيعي" },
+  { id: "partner_seat", plan: "professional",
+    en: "One extra account for a partner", ar: "حساب إضافي لشريك أو فرد من الأسرة" },
+  { id: "dna_report", plan: "elite",
+    en: "Posture DNA report", ar: "تقرير بصمة القوام",
+    noteEn: "Your patterns across 90 days", noteAr: "أنماطك على مدى 90 يوماً" },
+  { id: "voice_coach", plan: "elite",
+    en: "Voice coach during sessions", ar: "مدرب صوتي أثناء الجلسة" },
+  { id: "share_link", plan: "elite",
+    en: "Shareable report links", ar: "روابط مشاركة للتقارير" },
+];
+
+const ORDER = { basic: 1, professional: 2, elite: 3 };
+export const planHas = (planId, feature) => ORDER[planId] >= ORDER[feature.plan];
+
+export const PLANS = [
+  { id: "basic", name: { en: "Basic", ar: "Basic" },
+    forWho: { en: "Build the habit at your desk", ar: "لبناء عادة جلوس صحيحة على المكتب" } },
+  { id: "professional", name: { en: "Pro", ar: "Pro" }, recommended: true,
+    forWho: { en: "Measure your neck angle and follow your progress", ar: "لقياس زاوية الرقبة ومتابعة التقدم" } },
+  { id: "elite", name: { en: "Elite", ar: "Elite" },
+    forWho: { en: "Everything, with a voice coach and deeper reports", ar: "كل المزايا مع مدرب صوتي وتقارير أعمق" } },
+].map(p => ({ ...p, price: PLAN_PRICES[p.id] }));
+
+/** Short feature list for a card: what this plan adds over the one below it. */
+export function planHighlights(planId, isAr) {
+  const L = isAr ? "ar" : "en";
+  return FEATURES.filter(f => f.plan === planId || (f.value && f.value[planId] && f.plan !== planId))
+    .map(f => (f.value?.[planId] ? `${f[L]}: ${f.value[planId][L]}` : f[L]));
+}

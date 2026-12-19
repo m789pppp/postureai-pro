@@ -26,8 +26,8 @@ const FAQ = [
     category: "billing",     category_ar: "الفواتير",
     q_en: "Can I switch from monthly to annual billing?",
     q_ar: "هل يمكنني التحويل من الفوترة الشهرية إلى السنوية؟",
-    a_en: "Yes. Message us on WhatsApp from the Pricing page with the annual plan you want. Annual saves 33% on Basic and Pro and 37% on Elite ($79.99, $159.99 and $299.99 a year). We tell you the price before anything changes.",
-    a_ar: "أيوه. ابعتلنا على واتساب من صفحة الأسعار بالخطة السنوية اللي عايزها. السنوي بيوفّر 33٪ في Basic وPro و37٪ في Elite (79.99 و159.99 و299.99 دولار في السنة). بنقولك السعر قبل أي تغيير.",
+    a_en: "Yes. Message us on WhatsApp from the Pricing page with the annual plan you want. A year costs the same as 10 months, so two months are free: 790, 1,490 and 2,490 EGP in Egypt, or $39.99, $79.99 and $129.99 elsewhere, for Basic, Pro and Elite. We tell you the price before anything changes.",
+    a_ar: "أيوه. ابعتلنا على واتساب من صفحة الأسعار بالخطة السنوية اللي عايزها. السنة بسعر 10 شهور، يعني شهرين مجاناً: 790 و1,490 و2,490 جنيه في مصر، أو 39.99 و79.99 و129.99 دولار برة مصر، لـ Basic وPro وElite. بنقولك السعر قبل أي تغيير.",
   },
   {
     category: "billing",     category_ar: "الفواتير",

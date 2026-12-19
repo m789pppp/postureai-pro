@@ -724,11 +724,12 @@ def _detect_user_type(uid: str = "", role: dict = None) -> str:
 _PAYMOB_PRICES = {
     # B2C Egypt — EGP cents
     "standard":     {"monthly": 0,       "yearly": 0},
-    "basic":        {"monthly": 19900,   "yearly": 159000},   # 199 EGP/mo | 1,590/yr
-    "professional": {"monthly": 39900,   "yearly": 319000},   # 399 EGP/mo | 3,190/yr
-    "pro":          {"monthly": 39900,   "yearly": 319000},   # alias
-    "elite":        {"monthly": 69900,   "yearly": 559000},   # 699 EGP/mo | 5,590/yr
-    "premium":      {"monthly": 69900,   "yearly": 559000},   # alias
+    # Same numbers as frontend/src/lib/plans.js (tests/test_pricing_consistency.py)
+    "basic":        {"monthly": 7900,    "yearly": 79000},    # 79 EGP/mo | 790/yr
+    "professional": {"monthly": 14900,   "yearly": 149000},   # 149 EGP/mo | 1,490/yr
+    "pro":          {"monthly": 14900,   "yearly": 149000},   # alias
+    "elite":        {"monthly": 24900,   "yearly": 249000},   # 249 EGP/mo | 2,490/yr
+    "premium":      {"monthly": 24900,   "yearly": 249000},   # alias
     # B2B Egypt (companies) — EGP cents, flat-rate (NOT per-seat)
     "b2b_starter":    {"monthly": 249900,   "yearly": 2399000},   # 2,499 EGP/mo | 23,990/yr
     "b2b_growth":     {"monthly": 699900,   "yearly": 6719000},   # 6,999 EGP/mo | 67,190/yr
@@ -738,11 +739,11 @@ _PAYMOB_PRICES = {
 _STRIPE_PRICES = {
     # B2C Gulf/Global — USD cents
     "standard":     {"monthly": 0,      "yearly": 0},
-    "basic":        {"monthly": 999,    "yearly": 7999},    # $9.99/mo  | $79.99/yr
-    "professional": {"monthly": 1999,   "yearly": 15999},   # $19.99/mo | $159.99/yr
-    "pro":          {"monthly": 1999,   "yearly": 15999},   # alias
-    "elite":        {"monthly": 3999,   "yearly": 29999},   # $39.99/mo | $299.99/yr
-    "premium":      {"monthly": 3999,   "yearly": 29999},   # alias
+    "basic":        {"monthly": 399,    "yearly": 3999},    # $3.99/mo  | $39.99/yr
+    "professional": {"monthly": 799,    "yearly": 7999},    # $7.99/mo  | $79.99/yr
+    "pro":          {"monthly": 799,    "yearly": 7999},    # alias
+    "elite":        {"monthly": 1299,   "yearly": 12999},   # $12.99/mo | $129.99/yr
+    "premium":      {"monthly": 1299,   "yearly": 12999},   # alias
     # B2B Gulf/Global (companies) — USD cents, flat-rate (NOT per-seat)
     "b2b_starter":    {"monthly": 7900,    "yearly": 75800},    # $79/mo | $758/yr
     "b2b_growth":     {"monthly": 19900,   "yearly": 191000},   # $199/mo | $1,910/yr
@@ -752,18 +753,18 @@ _STRIPE_PRICES = {
 # Human-readable prices for UI display
 PRICING_DISPLAY = {
     "egypt": {
-        "basic":        {"monthly": "199 EGP",  "yearly": "1,590 EGP", "yearly_note": "وفّر شهرين"},
-        "professional": {"monthly": "399 EGP",  "yearly": "3,190 EGP", "yearly_note": "وفّر شهرين"},
-        "elite":        {"monthly": "699 EGP",  "yearly": "5,590 EGP", "yearly_note": "وفّر شهرين"},
+        "basic":        {"monthly": "79 EGP",   "yearly": "790 EGP",   "yearly_note": "وفّر شهرين"},
+        "professional": {"monthly": "149 EGP",  "yearly": "1,490 EGP", "yearly_note": "وفّر شهرين"},
+        "elite":        {"monthly": "249 EGP",  "yearly": "2,490 EGP", "yearly_note": "وفّر شهرين"},
         # B2B (companies) — flat-rate
         "b2b_starter":    {"monthly": "2,499 EGP", "yearly": "23,990 EGP", "yearly_note": "وفّر 20%"},
         "b2b_growth":     {"monthly": "6,999 EGP", "yearly": "67,190 EGP", "yearly_note": "وفّر 20%"},
         "b2b_enterprise": {"monthly": "تواصل معنا", "yearly": "تواصل معنا", "yearly_note": "يبدأ من $499/شهر"},
     },
     "gulf": {
-        "basic":        {"monthly": "$9.99",   "yearly": "$79.99",   "yearly_note": "Save 2 months"},
-        "professional": {"monthly": "$19.99",  "yearly": "$159.99",  "yearly_note": "Save 2 months"},
-        "elite":        {"monthly": "$39.99",  "yearly": "$299.99",  "yearly_note": "Save 2 months"},
+        "basic":        {"monthly": "$3.99",   "yearly": "$39.99",   "yearly_note": "Save 2 months"},
+        "professional": {"monthly": "$7.99",   "yearly": "$79.99",   "yearly_note": "Save 2 months"},
+        "elite":        {"monthly": "$12.99",  "yearly": "$129.99",  "yearly_note": "Save 2 months"},
         # B2B (companies) — flat-rate
         "b2b_starter":    {"monthly": "$79",   "yearly": "$758",   "yearly_note": "Save 20%"},
         "b2b_growth":     {"monthly": "$199",  "yearly": "$1,910", "yearly_note": "Save 20%"},
