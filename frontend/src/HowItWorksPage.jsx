@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { motion, useInView } from "framer-motion";
-import { PageShell } from "./StandaloneLayout.jsx";
+import { PageShell, readLang } from "./StandaloneLayout.jsx";
 // Same hand-rolled stroke-icon set used on the landing page and the rest
 // of the authenticated app. This page's steps/time-badges/stack cards
 // used raw platform emoji (📋👥📷📊🤖⚡🧠🔥) instead — the landing
@@ -92,7 +92,7 @@ const FAQS_HOW = [
 ];
 
 export default function HowItWorksPage() {
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem("lp_lang")||"en"; } catch { return "en"; } });
+  const [lang, setLang] = useState(readLang);
   const [openFaq, setOpenFaq] = useState(null);
 
   return (

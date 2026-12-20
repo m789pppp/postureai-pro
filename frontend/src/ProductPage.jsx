@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { motion, useInView } from "framer-motion";
-import { PageShell } from "./StandaloneLayout.jsx";
+import { PageShell, readLang } from "./StandaloneLayout.jsx";
 import { Icon } from "./LiveUI.jsx";
 
 const T = {
@@ -74,7 +74,7 @@ const FEATURES = [
 ];
 
 export default function ProductPage() {
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem("lp_lang")||"en"; } catch { return "en"; } });
+  const [lang, setLang] = useState(readLang);
 
   // BUG FIX: activePage was "features" — SharedNav matches via
   // href.includes(activePage), and this page's own nav link is

@@ -198,11 +198,20 @@ if (path.startsWith("/verify/")) {
     );
   });
 } else {
+// /product, /solutions and /how-it-works were separate English-only pages that
+// repeated the home page's sections with older wording, so the two said
+// different things. They now open the matching section of the home page,
+// which is bilingual and kept current. Old links and bookmarks still work.
+const SECTION_REDIRECTS = {
+  "/product":      "/#features",
+  "/solutions":    "/#casestudies",
+  "/how-it-works": "/#how",
+};
+if (SECTION_REDIRECTS[path]) {
+  window.location.replace(SECTION_REDIRECTS[path]);
+}
 const STANDALONE_ROUTES = {
-  "/product":     () => import("./ProductPage.jsx"),
-  "/solutions":   () => import("./SolutionsPage.jsx"),
   "/pricing":     () => import("./PricingPageLP.jsx"),
-  "/how-it-works":() => import("./HowItWorksPage.jsx"),
   "/faq":         () => import("./FAQPage.jsx"),
 };
 
@@ -212,6 +221,7 @@ const APP_PATHS = new Set(["/", "/auth", "/app", "/dashboard", "/billing", "/inv
 const isKnownPath = path === "/" ||
   path.startsWith("/report/") ||
   Object.keys(STANDALONE_ROUTES).includes(path) ||
+  Boolean(SECTION_REDIRECTS[path]) ||
   APP_PATHS.has(path) ||
   path === "" ||
   // Auth path variants
@@ -246,7 +256,7 @@ const isReturningVisitor = (() => {
 // standalone landing cannot show it, and "/#demo" used to be answered with the
 // landing page, which left the demo with no way in. Hashes that are sections of
 // the landing page itself still get the light standalone build.
-const LANDING_HASHES = new Set(["", "landing", "features", "casestudies", "how", "faq", "pricing"]);
+const LANDING_HASHES = new Set(["", "landing", "features", "casestudies", "how", "faq", "pricing", "schools"]);
 const rootHash = (window.location.hash || "").replace(/^#\/?/, "");
 const isRootLanding = path === "/" && !isReturningVisitor && LANDING_HASHES.has(rootHash);
 

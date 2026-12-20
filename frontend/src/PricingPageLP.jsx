@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { tr } from "./lib/marketingCopy.js";
 import { ONLINE_PAYMENT_LIVE, SALES_WHATSAPP_DISPLAY, whatsappActivationLink, activationPromise, activateLabel } from "./lib/salesWhatsapp.js";
-import { PageShell } from "./StandaloneLayout.jsx";
+import { PageShell, readLang } from "./StandaloneLayout.jsx";
 import { PLANS, FEATURES } from "./lib/plans.js";
 
 /** A label from plans.js ({en, ar}) or a string the marketing dictionary translates. */
@@ -252,7 +252,7 @@ const FAQ = [
 ];
 
 export default function PricingPageStandalone() {
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem("lp_lang")||"en"; } catch { return "en"; } });
+  const [lang, setLang] = useState(readLang);
   const ar = lang === "ar";
   const [mode, setMode] = useState("individual");
   const [billing, setBilling] = useState("yearly");
@@ -450,7 +450,7 @@ export default function PricingPageStandalone() {
           {L("Posture coaching from the laptop camera, with the video kept on your device.", ar)}
         </p>
         <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
-          <a href="/auth?mode=signup" className="pp-cta primary" style={{ padding:"0 28px" }}>{L("Get started free", ar)}</a>
+          <a href="/auth?mode=signup" className="pp-cta primary" style={{ padding:"0 28px" }}>{ar ? "ابدأ التجربة المجانية" : "Start free trial"}</a>
           {mode === "company" && (
             <a href={`mailto:${SUPPORT}?subject=Posmoz Demo`} className="pp-cta" style={{ padding:"0 24px" }}>{L("Book a demo", ar)}</a>
           )}

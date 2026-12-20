@@ -4,6 +4,7 @@
  * Weekly insights · Smart recommendations
  * Uses offline AI engine (no backend, no downloads)
  */
+import { aiThemeVars } from "./ui/aiTheme.js";
 import { isScoredSession } from "./lib/sessionStats.js";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { geminiAnalysis } from "./gemini.js";
@@ -78,18 +79,18 @@ function MdText({ text, isAr }) {
   const linkify = s => s.replace(
     /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)/g,
     (m, mdText, mdUrl, bareUrl) => {
-      if (mdUrl) return `<a href="${mdUrl}" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;text-decoration:underline">${mdText}</a>`;
+      if (mdUrl) return `<a href="${mdUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--ai-link);text-decoration:underline">${mdText}</a>`;
       let url = bareUrl, trail = "";
       const tm = url.match(/([.,;:!?)]+)$/);
       if (tm) { trail = tm[1]; url = url.slice(0, -trail.length); }
-      return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;text-decoration:underline">${url}</a>${trail}`;
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:var(--ai-link);text-decoration:underline">${url}</a>${trail}`;
     }
   );
 
   const inlineFormat = s => linkify(s
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))
-    .replace(/\*\*(.+?)\*\*/g, `<strong style="color:#e2eaf6;font-weight:700">$1</strong>`)
-    .replace(/\*(.+?)\*/g, `<em style="color:#94a3b8">$1</em>`);
+    .replace(/\*\*(.+?)\*\*/g, `<strong style="color:var(--ai-text);font-weight:700">$1</strong>`)
+    .replace(/\*(.+?)\*/g, `<em style="color:var(--ai-sub)">$1</em>`);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -99,17 +100,17 @@ function MdText({ text, isAr }) {
       flushBullets();
       elements.push(
         <div key={key++} style={{
-          fontSize: 13, fontWeight: 700, color: "#e2eaf6",
+          fontSize: 13, fontWeight: 700, color: "var(--ai-text)",
           fontFamily: "Syne,sans-serif", letterSpacing: "-.01em",
           margin: elements.length > 0 ? "14px 0 5px" : "0 0 5px",
-          paddingBottom: 5, borderBottom: "1px solid rgba(255,255,255,.06)",
+          paddingBottom: 5, borderBottom: "1px solid var(--ai-w06)",
         }} dangerouslySetInnerHTML={{ __html: inlineFormat(line.slice(3)) }} />
       );
     } else if (line.startsWith("### ")) {
       flushBullets();
       elements.push(
         <div key={key++} style={{
-          fontSize: 10.5, fontWeight: 700, color: "#60a5fa",
+          fontSize: 10.5, fontWeight: 700, color: "var(--ai-link)",
           textTransform: "uppercase", letterSpacing: ".06em",
           margin: "10px 0 4px",
         }} dangerouslySetInnerHTML={{ __html: inlineFormat(line.slice(4)) }} />
@@ -121,8 +122,8 @@ function MdText({ text, isAr }) {
       const [,num,rest] = line.match(/^(\d+)\.\s(.+)$/) || [null, "", line];
       elements.push(
         <div key={key++} style={{ display:"flex", gap:10, margin:"5px 0", alignItems:"baseline" }}>
-          <span style={{ color:"#60a5fa", fontWeight:700, fontSize:12, minWidth:18, flexShrink:0 }}>{num || "•"}.</span>
-          <span style={{ color:"#cbd5e1", lineHeight:1.65, fontSize:13 }} dangerouslySetInnerHTML={{ __html: inlineFormat(rest||line) }} />
+          <span style={{ color:"var(--ai-link)", fontWeight:700, fontSize:12, minWidth:18, flexShrink:0 }}>{num || "•"}.</span>
+          <span style={{ color:"var(--ai-text2)", lineHeight:1.65, fontSize:13 }} dangerouslySetInnerHTML={{ __html: inlineFormat(rest||line) }} />
         </div>
       );
     } else if (line.startsWith("|")) {
@@ -141,16 +142,16 @@ function MdText({ text, isAr }) {
             <table style={{ width:"100%", borderCollapse:"collapse", fontSize:12.5 }}>
               <thead>
                 <tr>{headers.map((h,hi)=>(
-                  <th key={hi} style={{ padding:"8px 12px", textAlign:isAr?"right":"left", background:"rgba(99,179,237,.1)", color:"#93c5fd", fontWeight:600, borderBottom:"1px solid rgba(99,179,237,.2)" }}
+                  <th key={hi} style={{ padding:"8px 12px", textAlign:isAr?"right":"left", background:"rgba(99,179,237,.1)", color:"var(--ai-link2)", fontWeight:600, borderBottom:"1px solid rgba(99,179,237,.2)" }}
                     dangerouslySetInnerHTML={{ __html: inlineFormat(h) }}/>
                 ))}</tr>
               </thead>
               <tbody>
                 {dataRows.map((row,ri)=>{
                   const cells = row.split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(c=>c.trim());
-                  return <tr key={ri} style={{ background:ri%2===0?"rgba(255,255,255,.02)":"transparent" }}>
+                  return <tr key={ri} style={{ background:ri%2===0?"var(--ai-w02)":"transparent" }}>
                     {cells.map((c,ci)=>(
-                      <td key={ci} style={{ padding:"7px 12px", borderBottom:"1px solid rgba(255,255,255,.05)", color:"#cbd5e1" }}
+                      <td key={ci} style={{ padding:"7px 12px", borderBottom:"1px solid var(--ai-w05)", color:"var(--ai-text2)" }}
                         dangerouslySetInnerHTML={{ __html: inlineFormat(c) }}/>
                     ))}
                   </tr>;
@@ -163,7 +164,7 @@ function MdText({ text, isAr }) {
     } else if (line.startsWith("⚕️") || line.startsWith("⚠️")) {
       flushBullets();
       elements.push(
-        <div key={key++} style={{ background:"rgba(239,68,68,.07)", border:"0.5px solid rgba(239,68,68,.22)", borderRadius:8, padding:"10px 14px", margin:"10px 0", fontSize:12.5, color:"#fca5a5", lineHeight:1.6 }}
+        <div key={key++} style={{ background:"rgba(239,68,68,.07)", border:"0.5px solid rgba(239,68,68,.22)", borderRadius:8, padding:"10px 14px", margin:"10px 0", fontSize:12.5, color:"var(--ai-danger-text)", lineHeight:1.6 }}
           dangerouslySetInnerHTML={{ __html: inlineFormat(line) }} />
       );
     } else {
@@ -171,7 +172,7 @@ function MdText({ text, isAr }) {
       elements.push(
         <p key={key++} style={{
           margin: "4px 0", lineHeight: 1.7,
-          color: "#cbd5e1", fontSize: 13.5,
+          color: "var(--ai-text2)", fontSize: 13.5,
         }} dangerouslySetInnerHTML={{ __html: inlineFormat(line) }} />
       );
     }
@@ -204,7 +205,7 @@ function FatigueGauge({ decline, isAr }) {
         </svg>
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
           <span style={{ fontFamily: "Syne,sans-serif", fontSize: unmeasured ? 15 : 20, fontWeight: 800, color, lineHeight: 1 }}>{unmeasured ? "—" : decline}</span>
-          <span style={{ fontSize: 8, color: "#6b82a6", marginTop: 2, fontWeight: 600, textTransform: "uppercase" }}>{unmeasured ? (isAr ? "غير متاح" : "no data") : (isAr ? "نقطة/جلسة" : "pts / session")}</span>
+          <span style={{ fontSize: 8, color: "var(--ai-muted)", marginTop: 2, fontWeight: 600, textTransform: "uppercase" }}>{unmeasured ? (isAr ? "غير متاح" : "no data") : (isAr ? "نقطة/جلسة" : "pts / session")}</span>
         </div>
       </div>
       <span style={{ fontSize: 11, fontWeight: 700, color, letterSpacing: "0.04em", textTransform: "uppercase" }}>{label}</span>
@@ -263,32 +264,32 @@ function LoadingDots() {
 // ── AITextSection — AI response area with skeleton + error states ──
 function AITextSection({ loading, data, error, onRetry, isAr, D }) {
   const T = D?.t || { label:{fontSize:9,fontWeight:700,letterSpacing:"0.07em",textTransform:"uppercase"}, small:{fontSize:11}, body:{fontSize:13,lineHeight:1.65} };
-  const C = D?.c || { text:"#f0f6ff", sub:"#94a3b8", muted:"#475569", border:"rgba(148,163,184,.08)", danger:"#ef4444" };
+  const C = D?.c || { text:"var(--ai-text)", sub:"var(--ai-sub)", muted:"var(--ai-muted)", border:"var(--ai-border)", danger:"#ef4444" };
 
   return (
     <div style={{ background:"linear-gradient(135deg,rgba(26,86,219,.06),rgba(8,145,178,.04))", border:"1px solid rgba(26,86,219,.15)", borderRadius:14, padding:"16px 18px" }}>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
         <div aria-hidden="true" style={{ width:8, height:8, borderRadius:2, background:"#0891b2" }}/>
-        <span style={{ ...T.label, color:"#60a5fa", fontSize:10 }}>{isAr?"تحليل Posmoz AI":"Posmoz AI Analysis"}</span>
+        <span style={{ ...T.label, color:"var(--ai-link)", fontSize:10 }}>{isAr?"تحليل Posmoz AI":"Posmoz AI Analysis"}</span>
         {loading && <span style={{ marginLeft:"auto" }}><LoadingDots/></span>}
       </div>
       {loading && (
         <div style={{ display:"flex", flexDirection:"column", gap:9 }}>
           <style>{`@keyframes shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}} @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}} @keyframes fadeIn{from{opacity:0}to{opacity:1}}`}</style>
           {[100,88,74,58].map((w,i)=>(
-            <div key={i} style={{ height:11, borderRadius:6, width:`${w}%`, background:"linear-gradient(90deg,rgba(255,255,255,.05) 25%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.05) 75%)", backgroundSize:"400% 100%", animation:`shimmer 1.6s ease ${i*90}ms infinite` }}/>
+            <div key={i} style={{ height:11, borderRadius:6, width:`${w}%`, background:"linear-gradient(90deg,var(--ai-w05) 25%,var(--ai-w09) 50%,var(--ai-w05) 75%)", backgroundSize:"400% 100%", animation:`shimmer 1.6s ease ${i*90}ms infinite` }}/>
           ))}
         </div>
       )}
       {!loading && data && (
-        <div style={{ ...T.body, color:"#b8cce0", animation:"fadeIn 300ms both" }}>
+        <div style={{ ...T.body, color:"var(--ai-text2)", animation:"fadeIn 300ms both" }}>
           <MdText text={data} isAr={isAr}/>
         </div>
       )}
       {!loading && error && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
           <span style={{ ...T.small, color:C.danger }}>⚠ {error}</span>
-          <button onClick={onRetry} style={{ background:"rgba(26,86,219,.12)", border:"1px solid rgba(26,86,219,.22)", borderRadius:8, padding:"6px 14px", ...T.label, color:"#60a5fa", cursor:"pointer", fontSize:10, textTransform:"none" }}>
+          <button onClick={onRetry} style={{ background:"rgba(26,86,219,.12)", border:"1px solid rgba(26,86,219,.22)", borderRadius:8, padding:"6px 14px", ...T.label, color:"var(--ai-link)", cursor:"pointer", fontSize:10, textTransform:"none" }}>
             {isAr?"⟳ أعد المحاولة":"⟳ Retry"}
           </button>
         </div>
@@ -300,7 +301,7 @@ function AITextSection({ loading, data, error, onRetry, isAr, D }) {
   );
 }
 
-export function AIInsights({ profile, sessions = [], calibration, cs, lang = "en", onClose, effectiveTier, uid = "", onUpgrade }) {
+export function AIInsights({ profile, sessions = [], calibration, cs, lang = "en", onClose, effectiveTier, uid = "", onUpgrade, dark = true }) {
   useBodyScrollLock();
   const [tab, setTab]               = useState("executive");
   const [loading, setLoading]       = useState(false);
@@ -698,13 +699,13 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
   // but this component never had any internal gate of its own, so
   // removing the sidebar block made it fully free for every tier.
   if (!canUse(effectiveTier, "ai_analysis")) return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 9200, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      <div style={{ background: "rgba(8,14,28,.98)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 18, padding: "36px 28px", maxWidth: 360, textAlign: "center" }}>
+    <div style={{ ...aiThemeVars(dark), position: "fixed", inset: 0, zIndex: 9200, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <div style={{ background: "var(--ai-modal)", border: "1px solid var(--ai-w08)", borderRadius: 18, padding: "36px 28px", maxWidth: 360, textAlign: "center" }}>
         <div style={{ fontSize: 42, marginBottom: 14 }}>🔒</div>
-        <div style={{ fontSize: 17, fontWeight: 700, color: "#f0f6ff", marginBottom: 8 }}>{isAr ? "تحليل AI في باقة Pro" : "AI analysis is on Pro"}</div>
-        <div style={{ fontSize: 13, color: "#64748b", marginBottom: 22 }}>{isAr ? "ملخصات تنفيذية وتحليل اتجاهات وإرهاق مبني على AI" : "Executive summaries, trend and fatigue analysis powered by AI"}</div>
+        <div style={{ fontSize: 17, fontWeight: 700, color: "var(--ai-text)", marginBottom: 8 }}>{isAr ? "تحليل AI في باقة Pro" : "AI analysis is on Pro"}</div>
+        <div style={{ fontSize: 13, color: "var(--ai-muted)", marginBottom: 22 }}>{isAr ? "ملخصات تنفيذية وتحليل اتجاهات وإرهاق مبني على AI" : "Executive summaries, trend and fatigue analysis powered by AI"}</div>
         <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
-          <button onClick={onClose} style={{ padding: "10px 20px", background: "rgba(255,255,255,.06)", color: "#94a3b8", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{isAr ? "إغلاق" : "Close"}</button>
+          <button onClick={onClose} style={{ padding: "10px 20px", background: "var(--ai-w06)", color: "var(--ai-sub)", border: "1px solid var(--ai-w10)", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{isAr ? "إغلاق" : "Close"}</button>
           <button onClick={()=>{ onClose?.(); onUpgrade?.(); }} style={{ padding: "10px 20px", background: "#3b82f6", color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{isAr ? "الترقية لـ Elite" : "Upgrade to Elite"}</button>
         </div>
       </div>
@@ -737,11 +738,11 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
     },
     // Colors
     c: {
-      text:    "#f0f6ff",
-      sub:     "#94a3b8",
-      muted:   "#475569",
-      border:  "rgba(148,163,184,.08)",
-      card:    "rgba(15,28,52,.9)",
+      text:    "var(--ai-text)",
+      sub:     "var(--ai-sub)",
+      muted:   "var(--ai-muted)",
+      border:  "var(--ai-border)",
+      card:    "var(--ai-card)",
       accent:  "#1a56db",
       success: "#10b981",
       warning: "#f59e0b",
@@ -752,7 +753,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
 
   return (
     <div role="dialog" aria-modal="true" aria-label={isAr ? "تحليل AI" : "AI analysis"}
-      style={{ position:"fixed", inset:0, background:"#030b14", zIndex:2000, display:"flex", flexDirection:"column",
+      style={{ ...aiThemeVars(dark), position:"fixed", inset:0, background:"var(--ai-page)", color:"var(--ai-text)", zIndex:2000, display:"flex", flexDirection:"column",
         paddingTop:"env(safe-area-inset-top)", animation:"fadeIn 180ms ease both" }}>
       <style>{"@keyframes fadeIn{from{opacity:0}to{opacity:1}}"}</style>
       <div style={{
@@ -767,7 +768,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
           {/* Title row */}
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
             <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
-              <BackButton onClick={onClose} isAr={isAr} dark style={{ boxShadow:"none" }}/>
+              <BackButton onClick={onClose} isAr={isAr} dark={dark} style={{ boxShadow:"none" }}/>
               <div>
                 <h1 style={{ margin:0, fontSize:18, fontWeight:800, color:D.c.text }}>
                   {isAr ? "تحليل AI" : "AI analysis"}
@@ -794,7 +795,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               // the measured points of decline across a session, or an em-dash.
               { lbl:isAr?"تراجع الجلسة":"Session decline", val:fatigueDecline==null?"—":`${fatigueDecline}`, unit:fatigueDecline==null?"":isAr?" نقطة":" pts", col:fatigueDecline==null?D.c.muted:fatigueDecline>=15?D.c.danger:fatigueDecline>=5?D.c.warning:D.c.success },
             ].map((m,i)=>(
-              <div key={i} style={{ background:"rgba(255,255,255,.04)", border:`1px solid ${D.c.border}`, borderRadius:10, padding:"8px 10px" }}>
+              <div key={i} style={{ background:"var(--ai-w04)", border:`1px solid ${D.c.border}`, borderRadius:10, padding:"8px 10px" }}>
                 <div style={{ ...D.t.label, color:D.c.muted, marginBottom:5 }}>{m.lbl}</div>
                 <div style={{ display:"flex", alignItems:"baseline", gap:2 }}>
                   <span dir="ltr" style={{ ...D.t.numSm, color:m.col, unicodeBidi:"isolate" }}>{m.val}</span>
@@ -812,7 +813,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               flex:1, padding:"13px 8px", fontFamily:"inherit",
               background:"none", border:"none",
               borderBottom:`2px solid ${tab===t.id?D.c.accent:"transparent"}`,
-              color:tab===t.id?"#60a5fa":D.c.muted,
+              color:tab===t.id?"var(--ai-link)":D.c.muted,
               cursor:"pointer", minWidth:70, whiteSpace:"nowrap",
               display:"flex", flexDirection:"column", alignItems:"center", gap:4,
               transition:"color .15s",
@@ -928,7 +929,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                       <span style={{ ...D.t.small, color:D.c.sub }}>{b.lbl}</span>
                       <span style={{ ...D.t.small, color:b.col, fontWeight:700 }}>{b.pct}%</span>
                     </div>
-                    <div style={{ height:5, background:"rgba(255,255,255,.06)", borderRadius:99 }}>
+                    <div style={{ height:5, background:"var(--ai-w06)", borderRadius:99 }}>
                       <div style={{ height:"100%", width:`${b.pct}%`, background:b.col, borderRadius:99, transition:"width .5s" }}/>
                     </div>
                   </div>

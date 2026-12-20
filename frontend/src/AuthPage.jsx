@@ -581,6 +581,17 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     }}>
       <MeshBg dark={dark}/>
 
+      {/* Back to the home page: the sign-in and sign-up screens had no way
+          back to the site, so a visitor who opened them from the pricing or
+          FAQ page had to use the browser's own back button. */}
+      <a href="/" style={{position:"fixed",top:16,[isAr?"right":"left"]:16,zIndex:10,
+        display:"inline-flex",alignItems:"center",gap:6,textDecoration:"none",
+        background:t.pillBg,border:`1px solid ${t.pillBd}`,borderRadius:8,padding:"5px 11px",
+        fontSize:12,fontWeight:500,color:t.textSub,backdropFilter:"blur(8px)"}}>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{transform:isAr?"scaleX(-1)":"none"}}><path d="M15 18l-6-6 6-6"/></svg>
+        {isAr ? "الصفحة الرئيسية" : "Home"}
+      </a>
+
       {/* Top controls */}
       <div style={{position:"fixed",top:16,[isAr?"left":"right"]:16,display:"flex",gap:6,zIndex:10}}>
         <button onClick={()=>setLang(isAr?"en":"ar")} style={{
