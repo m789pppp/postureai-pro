@@ -1981,7 +1981,7 @@ export default function App(){
     // falling through to the "home" dashboard fallback below, a dead
     // end for a logged-out visitor. Route them back to "landing";
     // LandingPageV7's own mount effect scrolls to the anchor.
-    const LANDING_SECTIONS = new Set(["features","casestudies","how","faq"]);
+    const LANDING_SECTIONS = new Set(["features","casestudies","how","faq","schools"]);
     if (LANDING_SECTIONS.has(p)) return "landing";
     return ALIAS[p] || (VALID_PAGES.has(p) ? p : "home");
   };
@@ -7024,7 +7024,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       {showMRR&&isAdmin&&<ErrorBoundary key="mrr"><MRRDashboard cs={cs} lang={lang} onClose={()=>setShowMRR(false)}/></ErrorBoundary>}
       {showHelp&&<ErrorBoundary key="help"><Suspense fallback={null}><HelpCenter cs={cs} lang={lang} onClose={()=>setShowHelp(false)}/></Suspense></ErrorBoundary>}
       {showChangelog&&isAdmin&&<ErrorBoundary key="changelog"><APIChangelog cs={cs} onClose={()=>setShowChangelog(false)}/></ErrorBoundary>}
-      {showAIInsights&&<ErrorBoundary key="aiinsights"><Suspense fallback={null}><AIInsights profile={profile} sessions={userSessions} calibration={calibData} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowAIInsights(false)}/></Suspense></ErrorBoundary>}
+      {showAIInsights&&<ErrorBoundary key="aiinsights"><Suspense fallback={null}><AIInsights profile={profile} sessions={userSessions} calibration={calibData} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowAIInsights(false)} dark={darkMode}/></Suspense></ErrorBoundary>}
       {/* Was the only lazy modal in this file rendered without its own
           Suspense boundary — every sibling modal wraps its lazy import in
           <Suspense fallback={null}>, but this one didn't, so the first
@@ -7032,7 +7032,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           boundary sits higher in the tree and blanked the whole dashboard
           instead of just this modal, which read as the site hanging. */}
       {showSymptomCorrelation&&<ErrorBoundary key="symptom"><Suspense fallback={null}><SymptomCorrelation cs={cs} lang={lang} onClose={()=>setShowSymptomCorrelation(false)}/></Suspense></ErrorBoundary>}
-      {showPredictiveAI&&<ErrorBoundary key="predictiveai"><Suspense fallback={null}><PredictiveAI profile={profile} sessions={userSessions} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowPredictiveAI(false)}/></Suspense></ErrorBoundary>}
+      {showPredictiveAI&&<ErrorBoundary key="predictiveai"><Suspense fallback={null}><PredictiveAI profile={profile} sessions={userSessions} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowPredictiveAI(false)} dark={darkMode}/></Suspense></ErrorBoundary>}
       {showAIReports&&<ErrorBoundary key="aireports"><Suspense fallback={null}><AIReports profile={profile} sessions={userSessions} allUsers={allUsers} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onClose={()=>setShowAIReports(false)}/></Suspense></ErrorBoundary>}
       {showSessionComparison&&<ErrorBoundary key="sessioncomparison"><SessionComparison sessions={userSessions} cs={cs} lang={lang} effectiveTier={effectiveTier} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowSessionComparison(false)}/></ErrorBoundary>}
       {showTrendChart&&<ErrorBoundary key="trendchart"><TrendChart sessions={userSessions} cs={cs} lang={lang} effectiveTier={effectiveTier} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowTrendChart(false)}/></ErrorBoundary>}

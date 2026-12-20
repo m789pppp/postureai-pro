@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import { SUPPORT_EMAIL } from "./config/contact.js";
 import { motion, useInView } from "framer-motion";
-import { PageShell } from "./StandaloneLayout.jsx";
+import { PageShell, readLang } from "./StandaloneLayout.jsx";
 // Same hand-rolled stroke-icon set used throughout the landing page and
 // authenticated app — the industry tabs/detail panel below used raw
 // platform emoji instead (🏦💻📞🏥), same inconsistency already fixed
@@ -86,7 +86,7 @@ const PERSONAS = [
 ];
 
 export default function SolutionsPage() {
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem("lp_lang")||"en"; } catch { return "en"; } });
+  const [lang, setLang] = useState(readLang);
   const [activeIndustry, setActiveIndustry] = useState(0);
   const ind = INDUSTRIES[activeIndustry];
 

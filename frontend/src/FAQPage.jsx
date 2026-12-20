@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { SUPPORT_EMAIL } from "./config/contact.js";
 import { motion, AnimatePresence } from "framer-motion";
-import { PageShell } from "./StandaloneLayout.jsx";
+import { PageShell, readLang } from "./StandaloneLayout.jsx";
 // Same hand-rolled stroke-icon set used elsewhere — the category tabs
 // below used raw platform emoji (💬🔒💳🏢) instead.
 import { Icon } from "./LiveUI.jsx";
@@ -18,34 +18,34 @@ const FM = "'IBM Plex Mono','Segoe UI',monospace";
 
 const CATEGORIES = [
   {
-    id:"general", label:"General", icon:"chat", color:"#4f7cf9",
+    id:"general", label:"General", labelAr:"عام", icon:"chat", color:"#4f7cf9",
     faqs:[
-      ["What is Posmoz PostureAI?","Posmoz is an AI-powered workplace posture monitoring platform. It uses your webcam to analyse body posture in real time — no special hardware needed. It's designed for HR teams and individual employees who want to reduce musculoskeletal risk and improve workplace health."],
-      ["Who is Posmoz for?","Posmoz has two audiences: HR admins who manage teams of 10–5,000+ employees and want company-wide ergonomic visibility; and individuals who want to monitor and improve their own posture independently."],
-      ["Is it available in Arabic?","Yes. Posmoz is fully bilingual — Arabic and English. The AI coach, dashboard, reports, and all UI elements switch language instantly. Arabic is the primary language for MENA markets."],
-      ["Which countries is Posmoz available in?","Posmoz is available globally. Pricing is displayed in EGP for Egypt and USD for all other markets. We're currently focused on Egypt, Saudi Arabia, and UAE."],
+      ["What is Posmoz PostureAI?","Posmoz is an AI-powered workplace posture monitoring platform. It uses your webcam to analyse body posture in real time — no special hardware needed. It's designed for HR teams and individual employees who want to reduce musculoskeletal risk and improve workplace health.","ما هو Posmoz؟","Posmoz منصة تستخدم الذكاء الاصطناعي لمتابعة وضعية الجسم أثناء العمل. تعمل بكاميرا اللابتوب وتحلل الوضعية لحظة بلحظة، دون أي جهاز إضافي. صُممت لفرق الموارد البشرية وللأفراد الذين يريدون تقليل آلام الرقبة والظهر المرتبطة بالجلوس."],
+      ["Who is Posmoz for?","Posmoz has two audiences: HR admins who manage teams of 10–5,000+ employees and want company-wide ergonomic visibility; and individuals who want to monitor and improve their own posture independently.","لمن صُمم Posmoz؟","لجمهورين: فرق الموارد البشرية التي تدير من 10 إلى أكثر من 5000 موظف وتريد صورة عامة عن بيئة العمل في الشركة، والأفراد الذين يريدون متابعة وضعيتهم وتحسينها بأنفسهم."],
+      ["Is it available in Arabic?","Yes. Posmoz is fully bilingual — Arabic and English. The AI coach, dashboard, reports, and all UI elements switch language instantly. Arabic is the primary language for MENA markets.","هل يدعم اللغة العربية؟","نعم. Posmoz يعمل بالعربية والإنجليزية بالكامل: المدرب الذكي ولوحة المتابعة والتقارير وكل الشاشات تتحول بين اللغتين فورًا. العربية هي اللغة الأساسية لأسواق الشرق الأوسط وشمال أفريقيا."],
+      ["Which countries is Posmoz available in?","Posmoz is available globally. Pricing is displayed in EGP for Egypt and USD for all other markets. We're currently focused on Egypt, Saudi Arabia, and UAE.","في أي الدول يتوفر Posmoz؟","Posmoz متاح في كل الدول. تظهر الأسعار بالجنيه المصري داخل مصر وبالدولار الأمريكي في باقي الدول. تركيزنا الحالي على مصر والسعودية والإمارات."],
     ],
   },
   {
-    id:"privacy", label:"Privacy & Security", icon:"lock", color:"#10d9a0",
+    id:"privacy", label:"Privacy & Security", labelAr:"الخصوصية والأمان", icon:"lock", color:"#10d9a0",
     faqs:[
-      ["Does Posmoz record or store video?","No. This is a core design principle. All video processing happens on the employee's device using on-device AI (MediaPipe). Only numerical posture scores are transmitted — no video, no images, ever."],
-      ["Is employee data private from managers?","Yes. Individual scores are visible to the employee and HR admins. Managers see aggregated team data only, not individual sessions. Employees can also pause tracking at any time."],
-      ["What data is stored?","Posmoz stores posture scores, session timestamps, AI coaching conversations, and HR reports. All data is encrypted with AES-256 at rest (Google Cloud) and TLS 1.2 or newer in transit."],
+      ["Does Posmoz record or store video?","No. This is a core design principle. All video processing happens on the employee's device using on-device AI (MediaPipe). Only numerical posture scores are transmitted — no video, no images, ever.","هل يسجل Posmoz الفيديو أو يحفظه؟","لا. هذا مبدأ أساسي في التصميم. معالجة الفيديو كلها تتم على جهازك بالذكاء الاصطناعي المحلي (MediaPipe)، ولا يُرسل منه إلا أرقام تقييم الوضعية. لا فيديو ولا صور إطلاقًا."],
+      ["Is employee data private from managers?","Yes. Individual scores are visible to the employee and HR admins. Managers see aggregated team data only, not individual sessions. Employees can also pause tracking at any time.","هل بيانات الموظف محمية من المديرين؟","نعم. النتائج الفردية يراها الموظف ومسؤولو الموارد البشرية فقط، والمديرون يرون بيانات الفريق مجمّعة دون جلسات فردية. ويستطيع الموظف إيقاف المتابعة في أي وقت."],
+      ["What data is stored?","Posmoz stores posture scores, session timestamps, AI coaching conversations, and HR reports. All data is encrypted with AES-256 at rest (Google Cloud) and TLS 1.2 or newer in transit.","ما البيانات التي تُحفظ؟","يحفظ Posmoz نتائج الوضعية وأوقات الجلسات ومحادثات المدرب الذكي وتقارير الموارد البشرية. كل البيانات مشفرة بمعيار AES-256 أثناء التخزين (Google Cloud) وبمعيار TLS 1.2 أو أحدث أثناء النقل."],
       // "We are ISO 27001 aligned" removed — there is no audit or certificate
       // behind it, and "aligned" is self-declared and unverifiable. Saying
       // plainly that we are not certified is both true and, for an enterprise
       // buyer who will ask for the certificate, far better than being caught.
-      ["Is Posmoz GDPR compliant?","Posmoz is built with GDPR principles — data minimisation, purpose limitation, and user rights (access, deletion, export). We are not ISO 27001 certified and don't claim to be. Enterprise customers can request a Data Processing Agreement."],
-      ["Can employees delete their data?","Yes. Employees can request full data deletion from their profile settings. HR admins can also delete individual employee records from the dashboard."],
+      ["Is Posmoz GDPR compliant?","Posmoz is built with GDPR principles — data minimisation, purpose limitation, and user rights (access, deletion, export). We are not ISO 27001 certified and don't claim to be. Enterprise customers can request a Data Processing Agreement.","هل يلتزم Posmoz بقانون GDPR؟","Posmoz مبني على مبادئ GDPR: جمع أقل قدر من البيانات، واستخدامها للغرض المعلن فقط، وحق المستخدم في الاطلاع عليها وحذفها وتصديرها. لسنا حاصلين على شهادة ISO 27001 ولا ندّعي ذلك. يمكن للمؤسسات طلب اتفاقية معالجة بيانات."],
+      ["Can employees delete their data?","Yes. Employees can request full data deletion from their profile settings. HR admins can also delete individual employee records from the dashboard.","هل يستطيع الموظف حذف بياناته؟","نعم. يستطيع الموظف طلب حذف بياناته بالكامل من إعدادات حسابه، ويستطيع مسؤولو الموارد البشرية حذف سجل أي موظف من لوحة المتابعة."],
     ],
   },
   {
-    id:"technical", label:"Technical", icon:"⚙️", color:"#818cf8",
+    id:"technical", label:"Technical", labelAr:"تقني", icon:"settings", color:"#818cf8",
     faqs:[
-      ["What camera do I need?","Any webcam works — including built-in laptop cameras. Minimum 720p is recommended for best accuracy. Posmoz adapts its confidence scoring based on video quality."],
-      ["Does it work on all browsers?","Posmoz works on Chrome, Edge, and Firefox (desktop). Safari has limited WebRTC support. Mobile browsers are not currently supported for posture sessions, though the dashboard and reports are fully mobile-responsive."],
-      ["What are the system requirements?","A modern browser, a webcam, and a stable internet connection. No installation, no plugins, no app download. The AI runs entirely in-browser via WebAssembly."],
+      ["What camera do I need?","Any webcam works — including built-in laptop cameras. Minimum 720p is recommended for best accuracy. Posmoz adapts its confidence scoring based on video quality.","ما الكاميرا المطلوبة؟","أي كاميرا ويب تعمل، ومنها كاميرا اللابتوب المدمجة. ننصح بدقة 720p أو أعلى للحصول على أفضل قراءة، ويضبط Posmoz درجة الثقة في القراءة حسب جودة الصورة."],
+      ["Does it work on all browsers?","Posmoz works on Chrome, Edge, and Firefox (desktop). Safari has limited WebRTC support. Mobile browsers are not currently supported for posture sessions, though the dashboard and reports are fully mobile-responsive.","هل يعمل على كل المتصفحات؟","يعمل على Chrome وEdge وFirefox على الكمبيوتر، ودعم Safari محدود. جلسات متابعة الوضعية لا تعمل حاليًا على متصفحات الموبايل، أما لوحة المتابعة والتقارير فتعمل على الموبايل بشكل كامل."],
+      ["What are the system requirements?","A modern browser, a webcam, and a stable internet connection. No installation, no plugins, no app download. The AI runs entirely in-browser via WebAssembly.","ما متطلبات التشغيل؟","متصفح حديث وكاميرا واتصال إنترنت مستقر. لا تثبيت ولا إضافات ولا تطبيق للتحميل، فالذكاء الاصطناعي يعمل داخل المتصفح نفسه."],
       // The previous answer claimed "~96% accuracy against clinical ergonomic
       // assessments". No such comparison has ever been run — there is no
       // validation study, dataset or clinical reference anywhere in this
@@ -56,30 +56,30 @@ const CATEGORIES = [
       // most dangerous claim on the site: it is medical-adjacent, it is the
       // one an enterprise buyer will ask for the study behind, and there is
       // no study. Replaced with what is actually true about the method.
-      ["How accurate is the posture detection?","Posmoz measures joint angles geometrically from Google MediaPipe pose landmarks — neck lean, forward-head distance, shoulder level, trunk rotation and torso flexion — and scores them against ergonomic thresholds. We have not run a clinical validation study, so we don't publish an accuracy percentage; anyone who does without one is guessing. What we can tell you: readings degrade in poor lighting, at extreme camera angles, and when part of your upper body is out of frame, and the app tells you when that happens rather than scoring you anyway."],
-      ["Does it work with SSO / Active Directory?","Google and Microsoft sign-in are available on every plan. SAML 2.0 SSO is an Enterprise feature and is set up with our team during onboarding. User auto-provisioning is done over SCIM, so it works with any SCIM-capable identity provider (Okta, Azure AD, OneLogin and others) — we do not ship product-specific HRIS connectors today. Contact us to set it up."],
+      ["How accurate is the posture detection?","Posmoz measures joint angles geometrically from Google MediaPipe pose landmarks — neck lean, forward-head distance, shoulder level, trunk rotation and torso flexion — and scores them against ergonomic thresholds. We have not run a clinical validation study, so we don't publish an accuracy percentage; anyone who does without one is guessing. What we can tell you: readings degrade in poor lighting, at extreme camera angles, and when part of your upper body is out of frame, and the app tells you when that happens rather than scoring you anyway.","ما دقة قياس الوضعية؟","يقيس Posmoz زوايا المفاصل هندسيًا من نقاط الجسم التي يحددها نموذج MediaPipe من Google: ميل الرقبة، وتقدّم الرأس، ومستوى الكتفين، ولف الجذع، وانحناء الظهر، ثم يقارنها بحدود بيئة العمل المعتمدة. لم نُجرِ دراسة تحقق سريرية بعد، لذلك لا ننشر نسبة دقة. ما نؤكده أن القراءة تضعف في الإضاءة الضعيفة وزوايا الكاميرا الحادة وعندما يخرج جزء من الجسم عن الصورة، والتطبيق ينبهك في هذه الحالات بدل أن يعطيك تقييمًا غير دقيق."],
+      ["Does it work with SSO / Active Directory?","Google and Microsoft sign-in are available on every plan. SAML 2.0 SSO is an Enterprise feature and is set up with our team during onboarding. User auto-provisioning is done over SCIM, so it works with any SCIM-capable identity provider (Okta, Azure AD, OneLogin and others) — we do not ship product-specific HRIS connectors today. Contact us to set it up.","هل يدعم الدخول الموحد (SSO)؟","الدخول بحساب Google أو Microsoft متاح في كل الباقات. الدخول الموحد SAML 2.0 متاح لباقة المؤسسات ويُضبط مع فريقنا عند البدء. إضافة المستخدمين تلقائيًا تتم عبر SCIM، فتعمل مع أي مزود هوية يدعمه مثل Okta وAzure AD وOneLogin. لا نقدم حاليًا ربطًا جاهزًا مع أنظمة الموارد البشرية. تواصل معنا لإعداد ذلك."],
     ],
   },
   {
-    id:"pricing", label:"Pricing & Plans", icon:"wallet", color:"#f59e0b",
+    id:"pricing", label:"Pricing & Plans", labelAr:"الأسعار والباقات", icon:"wallet", color:"#f59e0b",
     faqs:[
       // 7 days, not 14 — the real trial length is set in firebase.js
       // (trialExpires.setDate(+7)) and every other surface says 7.
-      ["Is there a free trial?","Yes. All plans include a 7-day free trial — no credit card required. You get full access to all features for your plan tier during the trial."],
-      ["What's the difference between Individual and Company plans?","Individual plans are for single users. Company (HR) plans add the HR dashboard, team management, department reporting, bulk user import, weekly auto-reports, and API access."],
-      ["Can I change plans later?","Yes. Message us on WhatsApp with the plan you want to move to. We tell you the price before anything changes; a downgrade starts when your current period ends."],
-      ["Do you offer discounts for NGOs or universities?","Yes, for verified schools, universities and NGOs. Contact us with your organisation details and we will tell you the price."],
-      ["What payment methods are accepted?","Subscriptions are activated over WhatsApp — send us the plan you want and we arrange payment (bank transfer, Vodafone Cash, or InstaPay) and activate the account, usually within 30 minutes. Online card checkout is not open yet."],
+      ["Is there a free trial?","Yes. All plans include a 7-day free trial — no credit card required. You get full access to all features for your plan tier during the trial.","هل توجد تجربة مجانية؟","نعم. كل حساب جديد يبدأ بتجربة مجانية لمدة 7 أيام دون بطاقة بنكية، وتحصل خلالها على كل مميزات باقتك."],
+      ["What's the difference between Individual and Company plans?","Individual plans are for single users. Company (HR) plans add the HR dashboard, team management, department reporting, bulk user import, weekly auto-reports, and API access.","ما الفرق بين باقات الأفراد وباقات الشركات؟","باقات الأفراد لمستخدم واحد. باقات الشركات تضيف لوحة الموارد البشرية وإدارة الفريق وتقارير الأقسام واستيراد المستخدمين دفعة واحدة والتقارير الأسبوعية التلقائية والربط عبر API."],
+      ["Can I change plans later?","Yes. Message us on WhatsApp with the plan you want to move to. We tell you the price before anything changes; a downgrade starts when your current period ends.","هل أستطيع تغيير الباقة لاحقًا؟","نعم. راسلنا على واتساب بالباقة التي تريدها، وسنخبرك بالسعر قبل أي تغيير. النزول لباقة أقل يبدأ بعد انتهاء فترتك الحالية."],
+      ["Do you offer discounts for NGOs or universities?","Yes, for verified schools, universities and NGOs. Contact us with your organisation details and we will tell you the price.","هل توجد خصومات للجمعيات والجامعات؟","نعم، للمدارس والجامعات والجمعيات الموثقة. تواصل معنا ببيانات مؤسستك وسنخبرك بالسعر."],
+      ["What payment methods are accepted?","Subscriptions are activated over WhatsApp — send us the plan you want and we arrange payment (bank transfer, Vodafone Cash, or InstaPay) and activate the account, usually within 30 minutes. Online card checkout is not open yet.","ما طرق الدفع المتاحة؟","يتم تفعيل الاشتراك عبر واتساب: أرسل لنا الباقة التي تريدها ونرتب الدفع (تحويل بنكي أو فودافون كاش أو InstaPay) ونفعّل الحساب، عادة خلال 30 دقيقة. الدفع ببطاقة البنك من الموقع غير متاح بعد."],
     ],
   },
   {
-    id:"hr", label:"For HR Teams", icon:"building", color:"#22d3ee",
+    id:"hr", label:"For HR Teams", labelAr:"لفرق الموارد البشرية", icon:"building", color:"#22d3ee",
     faqs:[
-      ["How do I add employees?","Three ways: (1) Send individual invite links by email, (2) Upload a CSV with employee names and emails, (3) Auto-provision over SCIM if your identity provider is connected."],
-      ["Can I set up departments and teams?","Yes. The HR dashboard supports unlimited department hierarchies. You can assign managers, set department-level alert thresholds, and compare performance across teams."],
-      ["What reports does HR receive?","Weekly PDF reports with company-wide posture trends, department risk heatmaps, and ROI estimates based on your organisation's own figures. Reports are auto-generated every Monday at 8am."],
-      ["Can I set custom alert thresholds?","Yes. HR admins can set risk score thresholds per department. When an employee's score drops below the threshold for 3+ consecutive sessions, an automatic alert is sent to the HR admin and optionally to the employee's manager."],
-      ["How does Posmoz integrate with our HR system?","Via REST API and webhooks. Pre-built HR system connectors are not available yet. Custom webhooks can push risk alerts to Slack, Microsoft Teams, or any endpoint you specify."],
+      ["How do I add employees?","Three ways: (1) Send individual invite links by email, (2) Upload a CSV with employee names and emails, (3) Auto-provision over SCIM if your identity provider is connected.","كيف أضيف الموظفين؟","بثلاث طرق: (1) إرسال روابط دعوة فردية بالبريد، (2) رفع ملف CSV بأسماء الموظفين وبريدهم، (3) الإضافة التلقائية عبر SCIM إذا كان مزود الهوية مربوطًا."],
+      ["Can I set up departments and teams?","Yes. The HR dashboard supports unlimited department hierarchies. You can assign managers, set department-level alert thresholds, and compare performance across teams.","هل أستطيع إنشاء أقسام وفرق؟","نعم. لوحة الموارد البشرية تدعم عددًا غير محدود من الأقسام، ويمكنك تعيين مديرين وضبط حدود التنبيه لكل قسم ومقارنة الأداء بين الفرق."],
+      ["What reports does HR receive?","Weekly PDF reports with company-wide posture trends, department risk heatmaps, and ROI estimates based on your organisation's own figures. Reports are auto-generated every Monday at 8am.","ما التقارير التي تصل للموارد البشرية؟","تقارير PDF أسبوعية فيها اتجاهات الوضعية على مستوى الشركة وخريطة المخاطر لكل قسم وتقدير للعائد مبني على أرقام مؤسستك. تُنشأ التقارير تلقائيًا كل يوم اثنين الساعة 8 صباحًا."],
+      ["Can I set custom alert thresholds?","Yes. HR admins can set risk score thresholds per department. When an employee's score drops below the threshold for 3+ consecutive sessions, an automatic alert is sent to the HR admin and optionally to the employee's manager.","هل أستطيع ضبط حدود التنبيه؟","نعم. يستطيع مسؤولو الموارد البشرية ضبط حد للتقييم لكل قسم. عندما ينزل تقييم موظف تحت هذا الحد في 3 جلسات متتالية أو أكثر، يصل تنبيه تلقائي لمسؤول الموارد البشرية، ويمكن إرساله لمدير الموظف أيضًا."],
+      ["How does Posmoz integrate with our HR system?","Via REST API and webhooks. Pre-built HR system connectors are not available yet. Custom webhooks can push risk alerts to Slack, Microsoft Teams, or any endpoint you specify.","كيف يرتبط Posmoz بنظام الموارد البشرية لدينا؟","عبر REST API وwebhooks. الربط الجاهز مع أنظمة الموارد البشرية غير متاح بعد. يمكن لـ webhooks مخصصة إرسال تنبيهات المخاطر إلى Slack أو Microsoft Teams أو أي عنوان تحدده."],
     ],
   },
 ];
@@ -116,18 +116,24 @@ function FaqItem({ q, a, color, isOpen, onToggle, lang }) {
 }
 
 export default function FAQPage() {
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem("lp_lang")||"en"; } catch { return "en"; } });
+  const [lang, setLang] = useState(readLang);
   const [activeCategory, setActiveCategory] = useState("general");
   const [openItem, setOpenItem] = useState(0);
   const [search, setSearch] = useState("");
 
+  const ar = lang === "ar";
+  // Each FAQ row is [q, a, qAr, aAr]; show the reader's language.
+  const qa = (row) => ar ? [row[2], row[3]] : [row[0], row[1]];
+  const catLabel = (cat) => ar ? cat.labelAr : cat.label;
   const activeCat = CATEGORIES.find(c => c.id === activeCategory);
 
-  const filtered = search.trim()
-    ? CATEGORIES.flatMap(cat => cat.faqs.filter(([q, a]) =>
-        q.toLowerCase().includes(search.toLowerCase()) ||
-        a.toLowerCase().includes(search.toLowerCase())
-      ).map(faq => ({ ...faq, color:cat.color, cat:cat.label })))
+  // Spreading the [q, a] row into an object and then destructuring it as an
+  // array threw on the first keystroke, so search never worked. Rows stay
+  // arrays now.
+  const needle = search.trim().toLowerCase();
+  const filtered = needle
+    ? CATEGORIES.flatMap(cat => cat.faqs.map(qa).filter(([q, a]) =>
+        q.toLowerCase().includes(needle) || a.toLowerCase().includes(needle)))
     : null;
 
   return (
@@ -151,19 +157,20 @@ export default function FAQPage() {
             background:"rgba(34,211,238,.08)", border:"1px solid rgba(34,211,238,.2)" }}>
             <span style={{ width:6, height:6, borderRadius:"50%", background:T.sky, display:"inline-block" }}/>
             <span style={{ fontSize:12, fontWeight:700, letterSpacing:".08em", textTransform:"uppercase", color:T.sky, fontFamily:FM }}>
-              FAQ
+              {ar ? "الأسئلة الشائعة" : "FAQ"}
             </span>
           </div>
           <h1 style={{ fontSize:"clamp(36px,5vw,60px)", fontWeight:800, color:T.text,
             margin:"0 0 18px", letterSpacing:"-.03em", lineHeight:1.08, fontFamily:FD }}>
-            Got questions?{" "}
+            {ar ? "لديك سؤال؟" : "Got questions?"}{" "}
             <span style={{ background:T.gHero, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>
-              We have answers.
+              {ar ? "هنا الإجابة." : "We have answers."}
             </span>
           </h1>
           <p style={{ fontSize:17, color:T.sub, maxWidth:500, margin:"0 auto 36px", lineHeight:1.75 }}>
-            Everything you need to know about Posmoz — from privacy and pricing
-            to technical specs and HR integrations.
+            {ar
+              ? "كل ما تحتاج معرفته عن Posmoz: الخصوصية والأسعار والمتطلبات التقنية والربط مع الموارد البشرية."
+              : "Everything you need to know about Posmoz, from privacy and pricing to technical requirements and HR integrations."}
           </p>
 
           {/* Search */}
@@ -177,7 +184,7 @@ export default function FAQPage() {
               top:"50%", transform:"translateY(-50%)",
               fontSize:16, color:T.muted, pointerEvents:"none" }}>🔍</span>
             <input className="faq-search" value={search} onChange={e=>setSearch(e.target.value)}
-              placeholder="Search all questions..."
+              placeholder={ar ? "ابحث في كل الأسئلة..." : "Search all questions..."}
               style={{
                 width:"100%", padding:lang==="ar"?"14px 44px 14px 16px":"14px 16px 14px 44px",
                 background:T.card, border:"1px solid rgba(148,163,184,.12)",
@@ -195,16 +202,16 @@ export default function FAQPage() {
           // Search results
           <div>
             <div style={{ fontSize:13, color:T.muted, marginBottom:24 }}>
-              {filtered.length} result{filtered.length!==1?"s":""} for "{search}"
+              {ar ? `${filtered.length} نتيجة لـ «${search}»` : `${filtered.length} result${filtered.length!==1?"s":""} for "${search}"`}
             </div>
             {filtered.length === 0 ? (
               <div style={{ textAlign:"center", padding:"60px 0", color:T.muted }}>
-                <div style={{ fontSize:40, marginBottom:16 }}>🤷</div>
-                <p>No questions match "{search}".<br/>
-                  Try a different keyword or <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color:T.blue }}>contact us directly</a>.
+                <p>{ar ? `لا توجد أسئلة تطابق «${search}».` : `No questions match "${search}".`}<br/>
+                  {ar ? "جرّب كلمة أخرى أو " : "Try a different keyword or "}
+                  <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color:T.blue }}>{ar ? "تواصل معنا مباشرة" : "contact us directly"}</a>.
                 </p>
               </div>
-            ) : filtered.map(([q, a, color, cat], i) => (
+            ) : filtered.map(([q, a], i) => (
               <FaqItem key={i} q={q} a={a} color={T.blue} lang={lang}
                 isOpen={openItem===i} onToggle={()=>setOpenItem(openItem===i?null:i)}/>
             ))}
@@ -228,7 +235,7 @@ export default function FAQPage() {
                       fontSize:13.5, fontWeight: activeCategory===cat.id ? 600 : 500,
                     }}>
                     <Icon name={cat.icon} size={15} color={activeCategory===cat.id ? cat.color : T.muted} strokeWidth={1.8}/>
-                    {cat.label}
+                    {catLabel(cat)}
                     <span style={{ marginLeft:"auto", fontSize:11.5, color:T.muted,
                       background:"rgba(255,255,255,.05)", borderRadius:99, padding:"2px 7px" }}>
                       {cat.faqs.length}
@@ -238,15 +245,15 @@ export default function FAQPage() {
 
                 <div style={{ marginTop:24, padding:"20px 16px", borderRadius:12,
                   background:T.bg1, border:"1px solid rgba(148,163,184,.07)" }}>
-                  <div style={{ fontSize:13, fontWeight:600, color:T.text, marginBottom:8 }}>Still have questions?</div>
+                  <div style={{ fontSize:13, fontWeight:600, color:T.text, marginBottom:8 }}>{ar ? "لديك سؤال آخر؟" : "Still have questions?"}</div>
                   <p style={{ fontSize:12.5, color:T.muted, lineHeight:1.6, margin:"0 0 12px" }}>
-                    Can't find what you're looking for? We respond within 24 hours.
+                    {ar ? "لم تجد ما تبحث عنه؟ نرد خلال 24 ساعة." : "Can't find what you're looking for? We respond within 24 hours."}
                   </p>
                   <a href={`mailto:${SUPPORT_EMAIL}`} style={{
                     display:"block", textAlign:"center", padding:"9px", borderRadius:8,
                     background:"linear-gradient(135deg,#1a56db,#0891b2)", color:"#fff",
                     textDecoration:"none", fontSize:13, fontWeight:600,
-                  }}>Contact us →</a>
+                  }}>{ar ? "تواصل معنا" : "Contact us"}</a>
                 </div>
               </div>
             </div>
@@ -261,8 +268,8 @@ export default function FAQPage() {
                   <Icon name={activeCat.icon} size={19} color={activeCat.color} strokeWidth={1.7}/>
                 </div>
                 <div>
-                  <div style={{ fontSize:18, fontWeight:700, color:T.text, fontFamily:FD }}>{activeCat.label}</div>
-                  <div style={{ fontSize:12.5, color:T.muted }}>{activeCat.faqs.length} questions</div>
+                  <div style={{ fontSize:18, fontWeight:700, color:T.text, fontFamily:FD }}>{catLabel(activeCat)}</div>
+                  <div style={{ fontSize:12.5, color:T.muted }}>{ar ? `${activeCat.faqs.length} أسئلة` : `${activeCat.faqs.length} questions`}</div>
                 </div>
               </div>
 
@@ -270,7 +277,7 @@ export default function FAQPage() {
                 <motion.div key={activeCategory}
                   initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }}
                   exit={{ opacity:0 }} transition={{ duration:.25 }}>
-                  {activeCat.faqs.map(([q, a], i) => (
+                  {activeCat.faqs.map(qa).map(([q, a], i) => (
                     <FaqItem key={q} q={q} a={a} color={activeCat.color} lang={lang}
                       isOpen={openItem===i} onToggle={()=>setOpenItem(openItem===i?null:i)}/>
                   ))}
@@ -285,9 +292,9 @@ export default function FAQPage() {
       <div style={{ background:T.bg1, borderTop:"1px solid rgba(148,163,184,.06)", padding:"72px 0", textAlign:"center" }}>
         <div className="faq-wrap">
           <h2 style={{ fontSize:"clamp(24px,3vw,38px)", fontWeight:800, color:T.text,
-            margin:"0 0 14px", fontFamily:FD }}>Ready to get started?</h2>
+            margin:"0 0 14px", fontFamily:FD }}>{ar ? "هل أنت جاهز للبدء؟" : "Ready to get started?"}</h2>
           <p style={{ fontSize:16, color:T.sub, margin:"0 auto 32px", maxWidth:400, lineHeight:1.7 }}>
-            7-day free trial. No credit card. Cancel anytime.
+            {ar ? "تجربة مجانية 7 أيام، دون بطاقة بنكية." : "7-day free trial. No credit card needed."}
           </p>
           <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
             <a href="/auth?mode=signup" style={{
@@ -295,13 +302,13 @@ export default function FAQPage() {
               background:"linear-gradient(135deg,#1a56db,#0891b2)", color:"#fff",
               textDecoration:"none", boxShadow:"0 4px 20px rgba(26,86,219,.35)",
               display:"inline-flex", alignItems:"center",
-            }}>Start Free Trial</a>
+            }}>{ar ? "ابدأ التجربة المجانية" : "Start free trial"}</a>
             <a href="/pricing" style={{
               padding:"13px 28px", borderRadius:12, fontSize:15, fontWeight:600,
               background:"rgba(255,255,255,.05)", color:T.sub,
               border:"1px solid rgba(255,255,255,.1)", textDecoration:"none",
               display:"inline-flex", alignItems:"center",
-            }}>See Pricing</a>
+            }}>{ar ? "اطّلع على الأسعار" : "See pricing"}</a>
           </div>
         </div>
       </div>

@@ -18,16 +18,16 @@
  * click away from it and should not read as though a different company wrote
  * them.
  *
- * Plan names follow PricingPage.jsx, which already ships أساسي / احترافي /
- * إيليت — the same tier should not have two Arabic names in one product.
+ * Plan names stay Basic / Pro / Elite in Arabic too, as on the landing
+ * page, the pricing page and lib/plans.js — one name per plan everywhere.
  */
 
 export const AR = {
   // ── Plan names and blurbs ───────────────────────────────────────────
   "Free": "مجاني",
-  "Basic": "أساسي",
-  "Pro": "احترافي",
-  "Elite": "إيليت",
+  "Basic": "Basic",
+  "Pro": "Pro",
+  "Elite": "Elite",
   "Starter": "ستارتر",
   "Growth": "جروث",
   "Enterprise": "إنتربرايز",
@@ -60,8 +60,8 @@ export const AR = {
   "Streak Freeze": "تجميد السلسلة",
   "Posture Habit Score": "درجة عادات الوضعية",
   "Sessions Countdown": "عدّاد الجلسات",
-  "Everything in Basic": "كل مزايا أساسي",
-  "Everything in Pro": "كل مزايا احترافي",
+  "Everything in Basic": "كل مزايا Basic",
+  "Everything in Pro": "كل مزايا Pro",
   "Everything in Starter": "كل مزايا ستارتر",
   "Everything in Growth": "كل مزايا جروث",
   "Weekly Intelligence Report": "تقرير أسبوعي تحليلي",
@@ -75,7 +75,7 @@ export const AR = {
   "Monthly Physiotherapist": "جلسة علاج طبيعي شهريًا",
   "Posture DNA Report (quarterly)": "تقرير Posture DNA (كل 3 شهور)",
   "Priority WhatsApp Support": "دعم واتساب بأولوية",
-  "Elite Early Access": "وصول مبكر لمزايا إيليت",
+  "Elite Early Access": "وصول مبكر لمزايا Elite",
   "Employees": "الموظفون",
   "Up to 30": "حتى 30",
   "Up to 100": "حتى 100",
@@ -117,8 +117,8 @@ export const AR = {
     "متابعة الوضعية من كاميرا اللابتوب، والفيديو لا يغادر جهازك.",
   "Core": "الأساسيات",
   "Basic Habits": "العادات الأساسية",
-  "Pro Intelligence": "تحليلات احترافي",
-  "Elite Exclusive": "حصري لإيليت",
+  "Pro Intelligence": "تحليلات Pro",
+  "Elite Exclusive": "حصري لـ Elite",
   "Custom": "حسب الطلب",
   "Save": "وفّر",
   "No credit card needed": "دون بطاقة ائتمان",

@@ -452,18 +452,27 @@ function Nav({ lang, setLang, onCTA }) {
   const ar = lang === "ar";
 
   const navItems = ar ? [
-    { label:"المنتج",    href:"/product",       id:"features",     anchor:"#features" },
-    { label:"الحلول",   href:"/solutions",     id:"casestudies",  anchor:"#casestudies" },
-    { label:"الأسعار",  href:"/pricing",       id:"pricing",      anchor:"#pricing" },
-    { label:"كيف يعمل", href:"/how-it-works",  id:"how",          anchor:"#how" },
-    { label:"الأسئلة",  href:"/faq",           id:"faq",          anchor:"#faq" },
+    { label:"المميزات",  href:"#features",    id:"features",    inPage:true },
+    { label:"كيف يعمل", href:"#how",         id:"how",         inPage:true },
+    { label:"أين وصلنا", href:"#casestudies", id:"casestudies", inPage:true },
+    { label:"الأسعار",  href:"/pricing",     id:"pricing" },
+    { label:"الأسئلة",  href:"/faq",         id:"faq" },
   ] : [
-    { label:"Product",     href:"/product",      id:"features",    anchor:"#features" },
-    { label:"Solutions",   href:"/solutions",    id:"casestudies", anchor:"#casestudies" },
-    { label:"Pricing",     href:"/pricing",      id:"pricing",     anchor:"#pricing" },
-    { label:"How it works",href:"/how-it-works", id:"how",         anchor:"#how" },
-    { label:"FAQ",         href:"/faq",          id:"faq",         anchor:"#faq" },
+    { label:"Features",     href:"#features",    id:"features",    inPage:true },
+    { label:"How it works", href:"#how",         id:"how",         inPage:true },
+    { label:"Where we are", href:"#casestudies", id:"casestudies", inPage:true },
+    { label:"Pricing",      href:"/pricing",     id:"pricing" },
+    { label:"FAQ",          href:"/faq",         id:"faq" },
   ];
+  // A section on this page scrolls in place; the hash is updated without a jump
+  // so a shared link still opens at the same section.
+  const goSection = (e, href) => {
+    const el = document.getElementById(href.slice(1));
+    if (!el) return;
+    e.preventDefault();
+    el.scrollIntoView({ behavior:"smooth", block:"start" });
+    try { history.replaceState(null, "", href); } catch {}
+  };
 
   return (
     <>
@@ -500,10 +509,10 @@ function Nav({ lang, setLang, onCTA }) {
 
           {/* ── Center links ── */}
           <div className="lp-nav-links" style={{ display:"flex", alignItems:"center", gap:1, flex:1, justifyContent:"center" }}>
-            {navItems.map(({ label, href, id, anchor }) => {
+            {navItems.map(({ label, href, id, inPage }) => {
               const active = activeSection === id;
               return (
-                <a key={label} href={href}
+                <a key={label} href={href} onClick={inPage ? (e)=>goSection(e, href) : undefined}
                   style={{
                     position:"relative", display:"flex", alignItems:"center",
                     color: active ? "#f1f5f9" : "#8896ac",
@@ -602,8 +611,8 @@ function Nav({ lang, setLang, onCTA }) {
             WebkitOverflowScrolling:"touch",
           }}>
             <div style={{ padding:"12px 20px 24px", display:"flex", flexDirection:"column" }}>
-              {navItems.map(({ label, href }) => (
-                <a key={label} href={href} onClick={()=>setMobileOpen(false)} style={{
+              {navItems.map(({ label, href, inPage }) => (
+                <a key={label} href={href} onClick={(e)=>{ setMobileOpen(false); if (inPage) goSection(e, href); }} style={{
                   color:"#94a3b8", textDecoration:"none", padding:"13px 4px",
                   fontSize:15, fontWeight:500, borderBottom:"1px solid rgba(255,255,255,.06)",
                   display:"flex", alignItems:"center", justifyContent:"space-between",
@@ -1630,7 +1639,7 @@ function SessionMock({ ar }) {
   );
 }
 
-function SessionJourney({ lang }) {
+function SessionJourney({ lang, id }) {
   const ar = lang === "ar";
   const steps = [
     { fig:"setup_card", t: ar ? "البطاقة على جبهتك" : "Card on your forehead",
@@ -1643,7 +1652,7 @@ function SessionJourney({ lang }) {
       d: ar ? "دقائق قليلة من الحركات للمشكلة التي ظهرت في جلستك." : "A few minutes of movements for what your session showed." },
   ];
   return (
-    <section className="lp-section" style={{ background:LPV7_TOKENS.bg }}>
+    <section id={id} className="lp-section" style={{ background:LPV7_TOKENS.bg }}>
       <div className="lp-wrap">
         <SectionHead eyebrow={ar ? "جلستك" : "Your session"}
           title={ar ? "سهلة من الدقيقة الأولى" : "Easy from the first minute"}
@@ -2348,7 +2357,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                           {c.popular && <div style={{marginBottom:6}}>
                             <span style={{fontSize:9,fontWeight:700,color:"#fff",letterSpacing:".05em",
                               background:c.color,borderRadius:99,padding:"2.5px 9px",whiteSpace:"nowrap"}}>
-                              {ar?"ننصح بها":"POPULAR"}
+                              {ar?"ننصح بها":"RECOMMENDED"}
                             </span>
                           </div>}
                           {c.label}
@@ -2542,7 +2551,7 @@ function SchoolsSection({ lang, onCTA }) {
 
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:20, marginBottom:48 }}>
           {[
-            { icon:"star", en:"Full Pro features", ar:"كل مميزات الباقة الاحترافية" },
+            { icon:"star", en:"Full Pro features", ar:"كل مميزات باقة Pro" },
             { icon:"building", en:"Academic dashboard", ar:"لوحة إدارة أكاديمية" },
             { icon:"barChart", en:"Periodic wellness reports", ar:"تقارير صحية دورية" },
             { icon:"trophy", en:"Certificates for graduates", ar:"شهادات للخريجين" },
@@ -2606,57 +2615,47 @@ function Footer({ lang }) {
 
   const cols = ar ? [
     { title:"المنتج", links:[
-      { label:"المميزات",       href:"/product" },
-      { label:"كيف يعمل",      href:"/how-it-works" },
-      { label:"الأسعار",       href:"/pricing" },
+      { label:"المميزات",        href:"#features",    anchor:true },
+      { label:"كيف يعمل",        href:"#how",         anchor:true },
+      { label:"الأسعار",         href:"/pricing" },
       { label:"الأسئلة الشائعة", href:"/faq" },
     ]},
-    { title:"الحلول", links:[
-      { label:"فرق HR",          href:"/solutions" },
-      { label:"أين نحن الآن",    href:"#casestudies",  anchor:true },
-      { label:"التسعير المؤسسي", href:"/pricing" },
-      // the #schools section renders in both languages, but only the English
-      // footer had a link to it
-      { label:"للجامعات والمدارس", href:"#schools",   anchor:true },
-      { label:"احجز عرضاً",     href:CALENDLY_URL },
+    { title:"للفرق والمؤسسات", links:[
+      { label:"أين وصلنا",          href:"#casestudies", anchor:true },
+      { label:"للجامعات والمدارس",  href:"#schools",     anchor:true },
+      { label:"احجز عرضًا",         href:CALENDLY_URL },
     ]},
-    { title:"الموارد", links:[
-      { label:"حالة التجربة الميدانية", href:"#casestudies",  anchor:true },
-      { label:"تواصل معنا",     modal:"contact" },
-      { label:"الدعم الفني",    href:`mailto:${SUPPORT_EMAIL}?subject=Support` },
+    { title:"الدعم", links:[
+      { label:"تواصل معنا",   modal:"contact" },
+      { label:"الدعم الفني",  href:`mailto:${SUPPORT_EMAIL}?subject=Support` },
+      { label:"شراكات",       href:`mailto:${SUPPORT_EMAIL}?subject=Partnership` },
     ]},
-    { title:"الشركة", links:[
-      { label:"من نحن",           href:`mailto:${SUPPORT_EMAIL}?subject=About Posmoz` },
-      { label:"سياسة الخصوصية",   modal:"privacy" },
-      { label:"شروط الاستخدام",   modal:"tos" },
-      { label:"سياسة الاسترداد",  modal:"refund" },
-      { label:"شراكات",          href:`mailto:${SUPPORT_EMAIL}?subject=Partnership` },
+    { title:"قانوني", links:[
+      { label:"سياسة الخصوصية",  modal:"privacy" },
+      { label:"شروط الاستخدام",  modal:"tos" },
+      { label:"سياسة الاسترداد", modal:"refund" },
     ]},
   ] : [
     { title:"Product", links:[
-      { label:"Features",     href:"/product" },
-      { label:"How it works", href:"/how-it-works" },
+      { label:"Features",     href:"#features", anchor:true },
+      { label:"How it works", href:"#how",      anchor:true },
       { label:"Pricing",      href:"/pricing" },
       { label:"FAQ",          href:"/faq" },
     ]},
-    { title:"Solutions", links:[
-      { label:"HR Teams",         href:"/solutions" },
-      { label:"Where We Are",     href:"#casestudies", anchor:true },
-      { label:"Enterprise Plans", href:"/pricing" },
-      { label:"For Schools",      href:"#schools",     anchor:true },
-      { label:"Book a Demo",      href:CALENDLY_URL },
+    { title:"Teams & institutions", links:[
+      { label:"Where we are",            href:"#casestudies", anchor:true },
+      { label:"For universities & schools", href:"#schools",  anchor:true },
+      { label:"Book a demo",             href:CALENDLY_URL },
     ]},
-    { title:"Resources", links:[
-      { label:"Pilot Status",  href:"#casestudies",  anchor:true },
-      { label:"Contact us",    modal:"contact" },
-      { label:"Support",       href:`mailto:${SUPPORT_EMAIL}?subject=Support` },
+    { title:"Support", links:[
+      { label:"Contact us",   modal:"contact" },
+      { label:"Support",      href:`mailto:${SUPPORT_EMAIL}?subject=Support` },
+      { label:"Partnerships", href:`mailto:${SUPPORT_EMAIL}?subject=Partnership` },
     ]},
-    { title:"Company", links:[
-      { label:"About us",          href:`mailto:${SUPPORT_EMAIL}?subject=About Posmoz` },
-      { label:"Privacy Policy",    modal:"privacy" },
-      { label:"Terms of Service",  modal:"tos" },
-      { label:"Refund Policy",     modal:"refund" },
-      { label:"Partnerships",      href:`mailto:${SUPPORT_EMAIL}?subject=Partnership` },
+    { title:"Legal", links:[
+      { label:"Privacy Policy",   modal:"privacy" },
+      { label:"Terms of Service", modal:"tos" },
+      { label:"Refund Policy",    modal:"refund" },
     ]},
   ];
 
@@ -2869,7 +2868,7 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
       {/* The three steps are about rolling out to a team (CSV, HR reports);
           an individual sees the session steps below instead. */}
       {mode==="company" && <HowItWorks lang={lang}/>}
-      <SessionJourney lang={lang}/>
+      <SessionJourney lang={lang} id={mode==="company" ? undefined : "how"}/>
       <CaseStudies lang={lang}/>
       <Pricing lang={lang} onCTA={handleCTA} mode={mode} onModeChange={setMode} isEgypt={isEgypt} setCurrencyOverride={setOverride}/>
       {/* <Testimonials/> and <FAQ/> removed — see the notes at their former definitions. */}

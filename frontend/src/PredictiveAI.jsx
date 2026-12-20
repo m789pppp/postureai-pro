@@ -2,6 +2,7 @@
  * Posmoz — Predictive AI Engine v2.0
  * Typography + layout overhaul: consistent font scale, spacing, hierarchy
  */
+import { aiThemeVars } from "./ui/aiTheme.js";
 import { useState, useEffect, useCallback } from "react";
 import {
   cervicalLoadKg, neckFlexionDeg, sessionFatigue,
@@ -41,15 +42,15 @@ const TOKENS = {
   sp1: 4, sp2: 8, sp3: 12, sp4: 16, sp5: 20, sp6: 24,
 
   // Colors — consistent palette
-  text:     "#e2eaf6",      // primary text
-  textSub:  "#94a3b8",      // secondary text
-  textMuted:"#5a7090",      // muted/disabled
+  text:     "var(--ai-text)",      // primary text
+  textSub:  "var(--ai-sub)",      // secondary text
+  textMuted:"var(--ai-muted)",      // muted/disabled
   accent:   "#7c3aed",      // purple accent
-  accentL:  "#a78bfa",      // light purple
-  border:   "rgba(255,255,255,.07)",
-  borderM:  "rgba(255,255,255,.12)",
-  surface:  "rgba(15,28,50,.9)",
-  surfaceL: "rgba(255,255,255,.04)",
+  accentL:  "var(--ai-violet)",      // light purple
+  border:   "var(--ai-w07)",
+  borderM:  "var(--ai-w12)",
+  surface:  "var(--ai-card)",
+  surfaceL: "var(--ai-w04)",
 };
 
 const riskColor = v => v >= 70 ? "#ef4444" : v >= 45 ? "#f59e0b" : "#10b981";
@@ -197,11 +198,11 @@ function linkifyP(t) {
   return t.replace(
     /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)/g,
     (m, mdText, mdUrl, bareUrl) => {
-      if (mdUrl) return `<a href="${mdUrl}" target="_blank" rel="noopener noreferrer" style="color:#c4b5fd;text-decoration:underline">${mdText}</a>`;
+      if (mdUrl) return `<a href="${mdUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--ai-violet2);text-decoration:underline">${mdText}</a>`;
       let url = bareUrl, trail = "";
       const tm = url.match(/([.,;:!?)]+)$/);
       if (tm) { trail = tm[1]; url = url.slice(0, -trail.length); }
-      return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#c4b5fd;text-decoration:underline">${url}</a>${trail}`;
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:var(--ai-violet2);text-decoration:underline">${url}</a>${trail}`;
     }
   );
 }
@@ -210,9 +211,9 @@ function linkifyP(t) {
 function inlineMdP(t) {
   return linkifyP((t||"")
     .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"))
-    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#e2eaf6;font-weight:700">$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em style="color:#94a3b8">$1</em>')
-    .replace(/`(.+?)`/g, '<code style="background:rgba(124,58,237,.15);padding:1px 6px;border-radius:4px;font-size:.88em;font-family:monospace;color:#c4b5fd">$1</code>');
+    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--ai-text);font-weight:700">$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em style="color:var(--ai-sub)">$1</em>')
+    .replace(/`(.+?)`/g, '<code style="background:rgba(124,58,237,.15);padding:1px 6px;border-radius:4px;font-size:.88em;font-family:monospace;color:var(--ai-violet2)">$1</code>');
 }
 
 function MdText({ text }) {
@@ -233,7 +234,7 @@ function MdText({ text }) {
       out.push(
         '<div style="margin:' + marginTop + ' 0 10px;display:flex;align-items:center;gap:10px">' +
           '<div style="width:3px;height:18px;background:linear-gradient(180deg,#7c3aed,#a78bfa);border-radius:99px;flex-shrink:0"></div>' +
-          '<span style="font-size:13.5px;font-weight:700;color:#e2eaf6;letter-spacing:-.01em">' + il(l.slice(3)) + '</span>' +
+          '<span style="font-size:13.5px;font-weight:700;color:var(--ai-text);letter-spacing:-.01em">' + il(l.slice(3)) + '</span>' +
         '</div>'
       );
     }
@@ -248,8 +249,8 @@ function MdText({ text }) {
       const rest = m ? m[2] : l;
       out.push(
         '<div style="display:flex;gap:10px;margin:7px 0;align-items:flex-start">' +
-          '<span style="background:rgba(124,58,237,.2);color:#a78bfa;font-weight:700;font-size:11px;min-width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">' + num + '</span>' +
-          '<span style="color:#cbd5e1;line-height:1.65;font-size:13px">' + il(rest) + '</span>' +
+          '<span style="background:rgba(124,58,237,.2);color:var(--ai-violet);font-weight:700;font-size:11px;min-width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">' + num + '</span>' +
+          '<span style="color:var(--ai-text2);line-height:1.65;font-size:13px">' + il(rest) + '</span>' +
         '</div>'
       );
     }
@@ -258,7 +259,7 @@ function MdText({ text }) {
       out.push(
         '<div style="display:flex;gap:10px;margin:5px 0;align-items:flex-start">' +
           '<span style="color:#7c3aed;font-size:16px;line-height:1;flex-shrink:0;margin-top:1px">·</span>' +
-          '<span style="color:#cbd5e1;line-height:1.65;font-size:13px">' + il(l.slice(2)) + '</span>' +
+          '<span style="color:var(--ai-text2);line-height:1.65;font-size:13px">' + il(l.slice(2)) + '</span>' +
         '</div>'
       );
     }
@@ -270,18 +271,18 @@ function MdText({ text }) {
       if (rows.length >= 2) {
         const hdrs = rows[0].split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(h=>h.trim());
         const drows = rows.slice(1);
-        const ths = hdrs.map(h=>'<th style="padding:8px 12px;text-align:left;background:rgba(124,58,237,.12);color:#a78bfa;font-weight:600;font-size:12px;border-bottom:1px solid rgba(124,58,237,.2)">' + il(h) + '</th>').join('');
+        const ths = hdrs.map(h=>'<th style="padding:8px 12px;text-align:left;background:rgba(124,58,237,.12);color:var(--ai-violet);font-weight:600;font-size:12px;border-bottom:1px solid rgba(124,58,237,.2)">' + il(h) + '</th>').join('');
         const tds = drows.map((row,ri)=>{
           const cells = row.split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(c=>c.trim());
-          return '<tr style="background:' + (ri%2===0?'rgba(255,255,255,.02)':'transparent') + '">' +
-            cells.map(c=>'<td style="padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.04);color:#94a3b8;font-size:12.5px">' + il(c) + '</td>').join('') + '</tr>';
+          return '<tr style="background:' + (ri%2===0?'var(--ai-w02)':'transparent') + '">' +
+            cells.map(c=>'<td style="padding:7px 12px;border-bottom:1px solid var(--ai-w04);color:var(--ai-sub);font-size:12.5px">' + il(c) + '</td>').join('') + '</tr>';
         }).join('');
         out.push('<div style="overflow-x:auto;margin:10px 0;border-radius:8px;overflow:hidden;border:1px solid rgba(124,58,237,.15)"><table style="width:100%;border-collapse:collapse"><thead><tr>' + ths + '</tr></thead><tbody>' + tds + '</tbody></table></div>');
       }
     }
     // Warning / red flag
     else if (l.startsWith("⚕️") || l.startsWith("⚠️")) {
-      out.push('<div style="background:rgba(239,68,68,.07);border:0.5px solid rgba(239,68,68,.2);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:12.5px;color:#fca5a5;line-height:1.6;display:flex;gap:8px;align-items:flex-start">' + il(l) + '</div>');
+      out.push('<div style="background:rgba(239,68,68,.07);border:0.5px solid rgba(239,68,68,.2);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:12.5px;color:var(--ai-danger-text);line-height:1.6;display:flex;gap:8px;align-items:flex-start">' + il(l) + '</div>');
     }
     // Empty line
     else if (l === "") {
@@ -289,7 +290,7 @@ function MdText({ text }) {
     }
     // Normal paragraph
     else {
-      out.push('<p style="margin:3px 0 6px;line-height:1.7;color:#94a3b8;font-size:13px">' + il(l) + '</p>');
+      out.push('<p style="margin:3px 0 6px;line-height:1.7;color:var(--ai-sub);font-size:13px">' + il(l) + '</p>');
     }
     i++;
   }
@@ -428,7 +429,7 @@ function RiskCard({ title, score, icon, color, desc, unit = "/100", isAr = false
           marginLeft: 3 }}>{unit}</span>}
       </div>
       {/* Progress bar */}
-      <div style={{ height: 4, borderRadius: 99, background: "rgba(255,255,255,.07)", overflow: "hidden" }}>
+      <div style={{ height: 4, borderRadius: 99, background: "var(--ai-w07)", overflow: "hidden" }}>
         <div style={{
           // `${pct}%` with pct null yields "null%" — an invalid CSS length, so
           // the declaration is dropped and the bar falls back to width:auto, i.e.
@@ -691,7 +692,7 @@ function AIBlock({ loading, data, error, onRetry, isAr }) {
       {/* Error */}
       {!loading && error && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: TOKENS.sp3 }}>
-          <span style={{ fontSize: TOKENS.base, color: "#f87171" }}>⚠ {error}</span>
+          <span style={{ fontSize: TOKENS.base, color: "var(--ai-danger-text)" }}>⚠ {error}</span>
           <button onClick={onRetry} style={{
             background: "rgba(124,58,237,.15)", border: "1px solid rgba(124,58,237,.3)",
             borderRadius: 8, padding: `${TOKENS.sp1}px ${TOKENS.sp3}px`,
@@ -706,7 +707,7 @@ function AIBlock({ loading, data, error, onRetry, isAr }) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-export function PredictiveAI({ profile, sessions = [], cs, lang = "en", onClose , effectiveTier, uid = "", onUpgrade}) {
+export function PredictiveAI({ profile, sessions = [], cs, lang = "en", onClose , effectiveTier, uid = "", onUpgrade, dark = true }) {
   useBodyScrollLock();
   const [tab, setTab]         = useState("burnout");
   const [aiText, setAiText]   = useState("");
@@ -966,13 +967,13 @@ Max 180 words. Start immediately.`,
   // anything, so removing the sidebar block made it fully free for
   // every tier.
   if (!canUse(effectiveTier, "ai_forecast")) return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 9200, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      <div style={{ background: "rgba(8,14,28,.98)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 18, padding: "36px 28px", maxWidth: 360, textAlign: "center" }}>
+    <div style={{ ...aiThemeVars(dark), position: "fixed", inset: 0, zIndex: 9200, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <div style={{ background: "var(--ai-modal)", border: "1px solid var(--ai-w08)", borderRadius: 18, padding: "36px 28px", maxWidth: 360, textAlign: "center" }}>
         <div style={{ fontSize: 42, marginBottom: 14 }}>🔒</div>
-        <div style={{ fontSize: 17, fontWeight: 700, color: "#f0f6ff", marginBottom: 8 }}>{isAr ? "توقعات AI في باقة Elite" : "AI forecast is on Elite"}</div>
-        <div style={{ fontSize: 13, color: "#64748b", marginBottom: 22 }}>{isAr ? "شوف أنماط وضعيتك واتجاهها قبل ما تتحوّل لمشكلة" : "Spot patterns and trends in your posture before they become a problem"}</div>
+        <div style={{ fontSize: 17, fontWeight: 700, color: "var(--ai-text)", marginBottom: 8 }}>{isAr ? "توقعات AI في باقة Elite" : "AI forecast is on Elite"}</div>
+        <div style={{ fontSize: 13, color: "var(--ai-muted)", marginBottom: 22 }}>{isAr ? "شوف أنماط وضعيتك واتجاهها قبل ما تتحوّل لمشكلة" : "Spot patterns and trends in your posture before they become a problem"}</div>
         <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
-          <button onClick={onClose} style={{ padding: "10px 20px", background: "rgba(255,255,255,.06)", color: "#94a3b8", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{isAr ? "إغلاق" : "Close"}</button>
+          <button onClick={onClose} style={{ padding: "10px 20px", background: "var(--ai-w06)", color: "var(--ai-sub)", border: "1px solid var(--ai-w10)", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{isAr ? "إغلاق" : "Close"}</button>
           <button onClick={()=>{ onClose?.(); onUpgrade?.(); }} style={{ padding: "10px 20px", background: "#3b82f6", color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{isAr ? "الترقية لـ Elite" : "Upgrade to Elite"}</button>
         </div>
       </div>
@@ -1022,11 +1023,11 @@ Max 180 words. Start immediately.`,
     : forecastTrend === "declining"
     ? (isAr ? "تراجع ▼" : "Declining ▼")
     : (isAr ? "مستقر →" : "Stable →");
-  const trendColor = forecastTrend === "improving" ? "#10b981" : forecastTrend === "declining" ? "#ef4444" : "#60a5fa";
+  const trendColor = forecastTrend === "improving" ? "#10b981" : forecastTrend === "declining" ? "#ef4444" : "#3b82f6";
 
   return (
     <div role="dialog" aria-modal="true" aria-label={isAr ? "توقعات AI" : "AI forecast"} style={{
-      position: "fixed", inset: 0, background: "#030b14", zIndex: 2000,
+      ...aiThemeVars(dark), position: "fixed", inset: 0, background: "var(--ai-page)", color: "var(--ai-text)", zIndex: 2000,
       display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)",
       animation: "pfade 180ms ease both",
     }}>
@@ -1045,7 +1046,7 @@ Max 180 words. Start immediately.`,
         }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: TOKENS.sp4 }}>
             <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp3, flexWrap: "wrap" }}>
-              <BackButton onClick={onClose} isAr={isAr} dark style={{ boxShadow: "none" }} />
+              <BackButton onClick={onClose} isAr={isAr} dark={dark} style={{ boxShadow: "none" }} />
               <div>
                 <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: TOKENS.text }}>
                   {isAr ? "توقعات AI" : "AI forecast"}
@@ -1134,7 +1135,7 @@ Max 180 words. Start immediately.`,
                 <RiskCard
                   title={isAr ? "جلسات الأسبوع" : "Weekly Sessions"}
                   score={thisWeek.length} unit="" icon="📅" isAr={isAr}
-                  color="#60a5fa"
+                  color="#3b82f6"
                   desc={isAr ? "جلسة هذا الأسبوع" : "sessions this week"} />
               </div>
               <RiskBreakdown factors={riskFactors} total={riskScore} isAr={isAr} />
@@ -1162,7 +1163,7 @@ Max 180 words. Start immediately.`,
                     border: `1px solid ${!anomalyReady ? "rgba(148,163,184,.25)" : anomalies.length > 0 ? "rgba(245,158,11,.3)" : "rgba(16,185,129,.3)"}`,
                     borderRadius: 99, padding: "3px 10px",
                     fontSize: TOKENS.xs, fontWeight: TOKENS.bold,
-                    color: !anomalyReady ? TOKENS.textMuted : anomalies.length > 0 ? "#fbbf24" : "#34d399",
+                    color: !anomalyReady ? TOKENS.textMuted : anomalies.length > 0 ? "var(--ai-warn-text)" : "var(--ai-ok-text)",
                     textTransform: "uppercase", letterSpacing: ".05em",
                   }}>
                     {!anomalyReady ? (isAr ? "مش متاح" : "Not enough data") : anomalies.length > 0 ? (isAr ? "يستحق الانتباه" : "Needs attention") : (isAr ? "طبيعي" : "Normal")}
@@ -1330,7 +1331,7 @@ Max 180 words. Start immediately.`,
                       disabled={reminderSaving || reminderSaved || !profile?.whatsapp_phone}
                       style={{
                         padding: `${TOKENS.sp3}px ${TOKENS.sp4}px`, borderRadius: 12,
-                        background: reminderSaved ? "rgba(16,185,129,.12)" : (!profile?.whatsapp_phone ? "rgba(255,255,255,.06)" : TOKENS.accent),
+                        background: reminderSaved ? "rgba(16,185,129,.12)" : (!profile?.whatsapp_phone ? "var(--ai-w06)" : TOKENS.accent),
                         border: reminderSaved ? "1px solid rgba(16,185,129,.35)" : "none",
                         color: reminderSaved ? "#10b981" : (!profile?.whatsapp_phone ? TOKENS.textMuted : "#fff"),
                         fontSize: TOKENS.base, fontWeight: TOKENS.bold,

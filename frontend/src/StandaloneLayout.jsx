@@ -14,20 +14,32 @@ const FM = "'IBM Plex Mono','Segoe UI',monospace";
 const SUPPORT = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
 
 // ── Nav links → the dedicated standalone pages (matches LandingPageV7's nav) ──
+// Features, how it works and where we are live on the home page; pricing and
+// FAQ are their own pages. Same order and words as the home page's nav.
 const NAV_EN = [
-  { label:"Product",      href:"/product" },
-  { label:"Solutions",    href:"/solutions" },
+  { label:"Features",     href:"/#features" },
+  { label:"How it works", href:"/#how" },
+  { label:"Where we are", href:"/#casestudies" },
   { label:"Pricing",      href:"/pricing" },
-  { label:"How it works", href:"/how-it-works" },
   { label:"FAQ",          href:"/faq" },
 ];
 const NAV_AR = [
-  { label:"المنتج",    href:"/product" },
-  { label:"الحلول",   href:"/solutions" },
+  { label:"المميزات",  href:"/#features" },
+  { label:"كيف يعمل", href:"/#how" },
+  { label:"أين وصلنا", href:"/#casestudies" },
   { label:"الأسعار",  href:"/pricing" },
-  { label:"كيف يعمل", href:"/how-it-works" },
   { label:"الأسئلة",  href:"/faq" },
 ];
+
+// The app keeps the visitor's language under "lang"; these pages used their
+// own "lp_lang", so someone reading the home page in Arabic opened /pricing
+// or /faq in English. Both keys are read and written now.
+export function readLang() {
+  try { return localStorage.getItem("lang") || localStorage.getItem("lp_lang") || "en"; } catch { return "en"; }
+}
+export function saveLang(l) {
+  try { localStorage.setItem("lang", l); localStorage.setItem("lp_lang", l); } catch {}
+}
 
 // ── CTA button style ──────────────────────────────────────────────
 const ctaStyle = {
@@ -136,7 +148,7 @@ export function SharedNav({ lang, setLang, activePage }) {
           {/* ── Right actions ── */}
           <div className="sn-right">
             {/* Lang toggle */}
-            <button onClick={() => { setLang(ar?"en":"ar"); try{localStorage.setItem("lp_lang",ar?"en":"ar");}catch{} }}
+            <button onClick={() => { setLang(ar?"en":"ar"); saveLang(ar?"en":"ar"); }}
               style={{
                 background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.09)",
                 color:"#8896ac", padding:"6px 12px", borderRadius:8,
@@ -160,7 +172,7 @@ export function SharedNav({ lang, setLang, activePage }) {
             <a href="/auth?mode=signup" style={ctaStyle}
               onMouseEnter={e=>{e.currentTarget.style.opacity=".88";e.currentTarget.style.transform="translateY(-1px)"}}
               onMouseLeave={e=>{e.currentTarget.style.opacity="1";e.currentTarget.style.transform="none"}}>
-              {ar?"ابدأ مجاناً":"Start Free Trial"}
+              {ar?"ابدأ التجربة المجانية":"Start free trial"}
             </a>
           </div>
 
@@ -207,10 +219,10 @@ export function SharedNav({ lang, setLang, activePage }) {
                   {ar?"دخول":"Log in"}
                 </a>
                 <a href="/auth?mode=signup" style={{...ctaStyle, flex:1, height:46, borderRadius:10, fontSize:14}}>
-                  {ar?"ابدأ مجاناً":"Start Free Trial"}
+                  {ar?"ابدأ التجربة المجانية":"Start free trial"}
                 </a>
               </div>
-              <button onClick={()=>setLang(ar?"en":"ar")} style={{
+              <button onClick={()=>{ setLang(ar?"en":"ar"); saveLang(ar?"en":"ar"); }} style={{
                 marginTop:14, background:"transparent", border:"none",
                 color:"#8896ac", fontSize:12.5, cursor:"pointer", fontFamily:"inherit",
               }}>{ar?"Switch to English":"التبديل للعربية"}</button>
@@ -229,15 +241,15 @@ export function SharedFooter({ lang }) {
   const ar = lang === "ar";
 
   const cols = ar ? [
-    { title:"المنتج", links:[["المميزات","/product"],["كيف يعمل","/how-it-works"],["الأسعار","/pricing"]] },
-    { title:"الحلول", links:[["للشركات","/solutions"],["للأفراد","/pricing"],["شراكات",`mailto:${SUPPORT}?subject=Partnership`]] },
-    { title:"الدعم",  links:[["الأسئلة الشائعة","/faq"],["تواصل معنا","modal:contact"],["حجز عرض",`mailto:${SUPPORT}?subject=Demo`]] },
-    { title:"قانوني", links:[["الخصوصية","modal:privacy"],["الشروط","modal:tos"],["سياسة الاسترداد","modal:refund"],["الأمان",`mailto:${SUPPORT}?subject=Security`]] },
+    { title:"المنتج", links:[["المميزات","/#features"],["كيف يعمل","/#how"],["الأسعار","/pricing"],["الأسئلة الشائعة","/faq"]] },
+    { title:"للفرق والمؤسسات", links:[["أين وصلنا","/#casestudies"],["للجامعات والمدارس","/#schools"],["احجز عرضًا",`mailto:${SUPPORT}?subject=Demo`]] },
+    { title:"الدعم",  links:[["تواصل معنا","modal:contact"],["الدعم الفني",`mailto:${SUPPORT}?subject=Support`],["شراكات",`mailto:${SUPPORT}?subject=Partnership`]] },
+    { title:"قانوني", links:[["سياسة الخصوصية","modal:privacy"],["شروط الاستخدام","modal:tos"],["سياسة الاسترداد","modal:refund"]] },
   ] : [
-    { title:"Product",  links:[["Features","/product"],["How it works","/how-it-works"],["Pricing","/pricing"]] },
-    { title:"Solutions",links:[["For Teams","/solutions"],["For Individuals","/pricing"],["Partnerships",`mailto:${SUPPORT}?subject=Partnership`]] },
-    { title:"Support",  links:[["FAQ","/faq"],["Contact us","modal:contact"],["Book a Demo",`mailto:${SUPPORT}?subject=Demo`]] },
-    { title:"Legal",    links:[["Privacy","modal:privacy"],["Terms","modal:tos"],["Refund Policy","modal:refund"],["Security",`mailto:${SUPPORT}?subject=Security`]] },
+    { title:"Product",  links:[["Features","/#features"],["How it works","/#how"],["Pricing","/pricing"],["FAQ","/faq"]] },
+    { title:"Teams & institutions", links:[["Where we are","/#casestudies"],["For universities & schools","/#schools"],["Book a demo",`mailto:${SUPPORT}?subject=Demo`]] },
+    { title:"Support",  links:[["Contact us","modal:contact"],["Support",`mailto:${SUPPORT}?subject=Support`],["Partnerships",`mailto:${SUPPORT}?subject=Partnership`]] },
+    { title:"Legal",    links:[["Privacy Policy","modal:privacy"],["Terms of Service","modal:tos"],["Refund Policy","modal:refund"]] },
   ];
 
   const [legalOpen, setLegalOpen] = useState(null);
@@ -266,7 +278,7 @@ export function SharedFooter({ lang }) {
         }
       `}</style>
 
-      <footer dir="ltr" style={{
+      <footer dir={ar ? "rtl" : "ltr"} style={{
         borderTop:`1px solid rgba(148,163,184,.07)`,
         background:T.bg1,
         padding:"64px 0 40px",
@@ -346,7 +358,7 @@ export function SharedFooter({ lang }) {
               {ar ? "جميع الحقوق محفوظة." : "All rights reserved."}
             </span>
             <span style={{ fontSize:12, color:"#7590aa", fontWeight:500 }}>
-              {ar ? "صُنع بـ ❤️ في مصر" : "Made with ❤️ in Egypt"}
+              {ar ? "صُنع في مصر" : "Made in Egypt"}
             </span>
           </div>
         </div>
@@ -361,6 +373,12 @@ export function SharedFooter({ lang }) {
 // PageShell — wraps every standalone page
 // ═══════════════════════════════════════════════════════════════════
 export function PageShell({ lang, setLang, activePage, children }) {
+  // Same as the home page: the document's own lang and dir follow the choice,
+  // so screen readers and the cookie banner read the right language.
+  useEffect(() => {
+    document.documentElement.lang = lang === "ar" ? "ar" : "en";
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [lang]);
   return (
     <>
       <style>{`

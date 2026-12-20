@@ -43,8 +43,8 @@ function App() {
   const back = () => setOpen(false);
   if (!open) return <div style={{ padding: 40, fontFamily: "system-ui" }}>closed (reload to reopen)</div>;
   if (page === "compare") return <SessionComparison sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} />;
-  if (page === "insights") return <AIInsights profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} />;
-  if (page === "predict") return <PredictiveAI profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} />;
+  if (page === "insights") return <AIInsights profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} dark={q.get("theme") !== "light"} />;
+  if (page === "predict") return <PredictiveAI profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} dark={q.get("theme") !== "light"} />;
   if (page === "symptom") return <SymptomCorrelation cs={cs} lang={lang} onClose={back} />;
   if (page === "settings") return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, padding: 20 }}>
