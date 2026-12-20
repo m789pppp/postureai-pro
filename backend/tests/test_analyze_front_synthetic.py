@@ -1119,10 +1119,19 @@ class TestSeverityFloor:
         sid = "unit-severity-single-severe"
         t = 1_700_000_000.0
         result = 95
-        for _ in range(4):
+        for _ in range(10):
             t += 0.5
             result = be.apply_severity_floor(sid, 95, {"tilt": ("severe", True)}, now_ts=t)
         assert result <= 69, f"a sustained severe metric should cap the score at 69, got {result}"
+
+    def test_a_two_second_glance_does_not_cap(self):
+        sid = "unit-severity-glance"
+        t = 1_700_000_000.0
+        result = 95
+        for _ in range(4):
+            t += 0.5
+            result = be.apply_severity_floor(sid, 95, {"tilt": ("severe", True)}, now_ts=t)
+        assert result == 95, f"a 2-second severe reading should not cap the score yet, got {result}"
 
     def test_not_capped_before_the_dwell_window_elapses(self):
         sid = "unit-severity-too-soon"

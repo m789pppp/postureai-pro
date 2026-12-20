@@ -545,15 +545,26 @@ console.log('\n--- 18. one severe metric never reads as Good/Excellent (once sus
   check(first != null && first.score >= 70,
     `a single severe-looking frame does not instantly cap the score (got ${first?.score})`);
 
-  // Held continuously past ALERT_DWELL_MS, it must cap the score.
+  // Held for 2 s (past ALERT_DWELL_MS, so an alert may fire) it must NOT yet
+  // cap the score: the cap waits for SCORE_FLOOR_DWELL_MS, 4 s.
+  let early;
+  const start0 = Date.now();
+  while (Date.now() - start0 < 2000) {
+    early = analyzeMP(severeTiltLms(), W, H, 'laptop');
+    await sleep(60);
+  }
+  check(early != null && early.score >= 70,
+    `a 2-second severe head tilt does not yet cap the score (got ${early?.score})`);
+
+  // Held continuously past SCORE_FLOOR_DWELL_MS, it must cap the score.
   let sustained;
   const start = Date.now();
-  while (Date.now() - start < 1400) {
+  while (Date.now() - start < 2600) {
     sustained = analyzeMP(severeTiltLms(), W, H, 'laptop');
     await sleep(60);
   }
   check(sustained != null && sustained.score < 70,
-    `a head tilt that reads severe continuously for over a second caps the score below Good/Excellent (got ${sustained?.score})`);
+    `a head tilt that reads severe continuously for over 4 seconds caps the score below Good/Excellent (got ${sustained?.score})`);
 
   resetProportions();
   const clean = analyzeMP(makeLandmarks({}), W, H, 'laptop');
