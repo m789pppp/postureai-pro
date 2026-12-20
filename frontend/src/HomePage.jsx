@@ -1825,6 +1825,14 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
   usePanelKitCSS();
   const ACC = isLight(cs) ? ACCENT : "#2dd4bf";
   const ACC_SOFT = isLight(cs) ? ACCENT_SOFT : "rgba(45,212,191,.14)";
+  // Red, indigo and violet text that is readable on both the light and the
+  // dark card: the light-on-dark shades (#f87171, #fca5a5, #a5b4fc, #a78bfa)
+  // were near-invisible on a white card.
+  const DANGER_T = isLight(cs) ? "#b91c1c" : "#f87171";
+  const DANGER_T2 = isLight(cs) ? "#991b1b" : "#fca5a5";
+  const INDIGO_T = isLight(cs) ? "#4338ca" : "#a5b4fc";
+  const VIOLET_T = isLight(cs) ? "#6d28d9" : "#a78bfa";
+  const isCompanyAcctS = profile?.user_type==="hr_admin"||profile?.user_type==="employee"||!!profile?.is_org_owner||!!profile?.company_id||profile?.acct_type==="company";
   const [name,    setName]    = useState("");
   const [saving,  setSaving]  = useState(false);
   // Was document.querySelector('input[type=file]') — grabs the FIRST file
@@ -2083,7 +2091,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               const label = isCompanyAcct
                 ? (profile?.user_type==="hr_admin"||profile?.is_org_owner ? (isAr?"مشرف شركة":"Company Admin") : (isAr?"موظف":"Employee"))
                 : (isAr?"حساب شخصي":"Individual");
-              const color = isCompanyAcct ? "#a78bfa" : ACC;
+              const color = isCompanyAcct ? VIOLET_T : ACC;
               return <span style={{ fontSize:9, fontWeight:700, padding:"2px 8px", borderRadius:99, background:`${color}15`, color, border:`1px solid ${color}25` }}>{label}</span>;
             })()}
             {hasGoogle&&<span style={{ fontSize:10, color:"#4285f4", fontWeight:700,
@@ -2097,10 +2105,10 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
         <button onClick={onSignOut}
           style={{ padding:"8px 14px", background:"rgba(239,68,68,.1)",
             border:"1px solid rgba(239,68,68,.2)", borderRadius:8,
-            color:"#f87171", fontSize:12, fontWeight:700, cursor:"pointer",
+            color:DANGER_T, fontSize:12, fontWeight:700, cursor:"pointer",
             whiteSpace:"nowrap", flexShrink:0 }}>
           <span style={{ display:"inline-flex", alignItems:"center", gap:6 }}>
-            <NavIcon name="logout" size={13} color="#f87171"/>{isAr?"خروج":"Sign Out"}
+            <NavIcon name="logout" size={13} color={DANGER_T}/>{isAr?"خروج":"Sign Out"}
           </span>
         </button>
         {AccountSwitcher && (
@@ -2246,7 +2254,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
       {tab==="profile"&&(
         <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:14, padding:"20px 22px", marginTop:16 }}>
           <div style={{ fontSize:15, fontWeight:800, color:cs.text, marginBottom:14 }}>
-            {isAr?"النمو والتكاملات":"Growth & Integrations"}
+            {isCompanyAcctS ? (isAr?"النمو والتكاملات":"Growth & Integrations") : (isAr?"المزيد":"More")}
           </div>
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             <button onClick={onReferral} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
@@ -2259,16 +2267,18 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               </span>
               <span style={{ color:cs.muted }}>›</span>
             </button>
+            {isCompanyAcctS && (
             <button onClick={onIntegrations} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
               <span style={{ display:"flex", alignItems:"center", gap:10 }}>
                 <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="plug" size={18} color={ACC}/></span>
                 <span>
                   <div style={{ fontSize:13, fontWeight:700, color:cs.text }}>{isAr?"التكاملات":"Integrations"}</div>
-                  <div style={{ fontSize:12, color:cs.muted }}>Slack, Teams, Zapier, Webhooks…</div>
+                  <div style={{ fontSize:12, color:cs.muted }}>Slack, Webhooks</div>
                 </span>
               </span>
               <span style={{ color:cs.muted }}>›</span>
             </button>
+            )}
             <button onClick={onNotifications} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
               <span style={{ display:"flex", alignItems:"center", gap:10 }}>
                 <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="bell" size={18} color={ACC}/></span>
@@ -2401,15 +2411,18 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
             </div>
             <div style={{ flex:1 }}>
               <div style={{ fontSize:16, fontWeight:800, color:cs.text }}>
+                {/* Same plan names as the pricing page (Basic, Pro, Elite in both
+                    languages). There is no free plan: a new account is on the
+                    trial, and after it on no plan. */}
                 {(()=>{const f=featureTier(tier);
-                  return f==="elite"?(isAr?"إيليت":"Elite"):f==="professional"?(isAr?"احترافي":"Professional"):f==="basic"?(isAr?"أساسي":"Basic"):(isAr?"مجاني":"Free");})()}
+                  const name=f==="elite"?"Elite":f==="professional"?"Pro":f==="basic"?"Basic":null;
+                  if(profile?.is_trial) return isAr?`تجربة مجانية${name?` (${name})`:""}`:`Free trial${name?` (${name})`:""}`;
+                  return name || (isAr?"بدون باقة":"No plan");})()}
               </div>
               <div style={{ fontSize:12, color:cs.muted, marginTop:3 }}>
                 {(()=>{const f=featureTier(tier);
-                  return f==="elite"?(isAr?"كل المميزات + تحليل AI متقدم":"All features + Advanced AI")
-                  :f==="professional"?(isAr?"AI Coach + تقارير PDF + تحليلات":"AI Coach + PDF reports + Analytics")
-                  :f==="basic"?(isAr?"جلسات غير محدودة + AI Coach":"Unlimited sessions + AI Coach")
-                  :(isAr?"جلسات يومية محدودة":"Limited daily sessions");})()}
+                  if(f==="elite"||f==="professional"||f==="basic") return planHighlights(f,isAr).slice(0,3).join(" · ");
+                  return isAr?"اختر باقة لتكمل الجلسات بعد التجربة":"Choose a plan to keep using sessions after the trial";})()}
               </div>
             </div>
             <TierBadge tier={tier} isAr={isAr}/>
@@ -2428,6 +2441,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               where someone already thinking about their account/plan would
               look for "what else does this account unlock". */}
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:10, marginBottom:16 }}>
+            {isCompanyAcctS && (
             <div style={{ background:cs.card, border:"1px dashed rgba(15,118,110,.3)",
               borderRadius:12, padding:"12px 14px", display:"flex", flexDirection:"column", gap:7 }}>
               <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -2442,6 +2456,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                 {isAr?"عرض التوثيق":"View Docs"}
               </button>
             </div>
+            )}
             {/* "Insurance discount" card removed: Posmoz has no insurance partner,
                 so the discount it promised does not exist. */}
 
@@ -2612,7 +2627,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               </div>
               <span style={{ fontSize:10, fontWeight:700,
                 background: profile?.mfa_enabled ? "rgba(16,185,129,.12)" : "rgba(99,102,241,.1)",
-                color: profile?.mfa_enabled ? "#10b981" : "#a5b4fc",
+                color: profile?.mfa_enabled ? "#10b981" : INDIGO_T,
                 padding:"3px 10px", borderRadius:99 }}>
                 {profile?.mfa_enabled ? (isAr?"مفعّل ✓":"Enabled ✓") : (isAr?"إعداد":"Set up")}
               </span>
@@ -2674,7 +2689,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               <button onClick={()=>onChangePassword?.()}
                 style={{ padding:"7px 14px", background:"rgba(99,102,241,.12)",
                   border:"1px solid rgba(99,102,241,.25)", borderRadius:7,
-                  color:"#a5b4fc", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                  color:INDIGO_T, fontSize:12, fontWeight:600, cursor:"pointer" }}>
                 {isAr?"تغيير":"Change"}
               </button>
             </div>
@@ -2684,9 +2699,9 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               borderRadius:10, border:"1px solid rgba(239,68,68,.12)",
               display:"flex", justifyContent:"space-between", alignItems:"center" }}>
               <div style={{ display:"flex", gap:12, alignItems:"center" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="logout" size={20} color="#f87171"/></span>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="logout" size={20} color={DANGER_T}/></span>
                 <div>
-                  <div style={{ fontSize:13, fontWeight:600, color:"#f87171" }}>
+                  <div style={{ fontSize:13, fontWeight:600, color:DANGER_T }}>
                     {isAr?"تسجيل الخروج":"Sign Out"}
                   </div>
                   <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
@@ -2697,7 +2712,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               <button onClick={onSignOut}
                 style={{ padding:"7px 14px", background:"rgba(239,68,68,.12)",
                   border:"1px solid rgba(239,68,68,.25)", borderRadius:7,
-                  color:"#f87171", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                  color:DANGER_T, fontSize:12, fontWeight:600, cursor:"pointer" }}>
                 {isAr?"خروج":"Sign Out"}
               </button>
             </div>
@@ -2759,9 +2774,9 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
             <div style={{ padding:"14px 16px", background:"rgba(239,68,68,.04)",
               borderRadius:10, border:"1px solid rgba(239,68,68,.15)" }}>
               <div style={{ display:"flex", gap:12, alignItems:"flex-start" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="alertTriangle" size={20} color="#f87171"/></span>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="alertTriangle" size={20} color={DANGER_T}/></span>
                 <div style={{ flex:1 }}>
-                  <div style={{ fontSize:13, fontWeight:600, color:"#f87171" }}>
+                  <div style={{ fontSize:13, fontWeight:600, color:DANGER_T }}>
                     {isAr?"حذف الحساب":"Delete Account"}
                   </div>
                   <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
@@ -2772,12 +2787,12 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                   {!showDeleteBox ? (
                     <button onClick={()=>setShowDeleteBox(true)} style={{ marginTop:10, padding:"7px 14px",
                       background:"rgba(239,68,68,.1)", border:"1px solid rgba(239,68,68,.25)",
-                      borderRadius:7, color:"#fca5a5", fontSize:12, fontWeight:700, cursor:"pointer" }}>
+                      borderRadius:7, color:DANGER_T2, fontSize:12, fontWeight:700, cursor:"pointer" }}>
                       {isAr?"حذف الحساب نهائياً":"Delete My Account"}
                     </button>
                   ) : (
                     <div style={{ marginTop:12 }}>
-                      <div style={{ fontSize:11.5, fontWeight:600, color:"#fca5a5", marginBottom:8 }}>
+                      <div style={{ fontSize:11.5, fontWeight:600, color:DANGER_T2, marginBottom:8 }}>
                         {isAr?'اكتب "DELETE" في الخانة تحت للتأكيد:':'Type "DELETE" below to confirm:'}
                       </div>
                       <input value={deleteConfirmText} onChange={e=>setDeleteConfirmText(e.target.value)} placeholder="DELETE"
@@ -2793,7 +2808,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                         </button>
                         <button onClick={deleteAccount} disabled={deleting||deleteConfirmText.trim().toUpperCase()!=="DELETE"}
                           style={{ padding:"7px 14px", background:"rgba(239,68,68,.15)",
-                            border:"1px solid rgba(239,68,68,.4)", borderRadius:7, color:"#fca5a5",
+                            border:"1px solid rgba(239,68,68,.4)", borderRadius:7, color:DANGER_T2,
                             fontSize:12, fontWeight:700, cursor:"pointer",
                             opacity:(deleting||deleteConfirmText.trim().toUpperCase()!=="DELETE")?.5:1 }}>
                           {deleting?"...":(isAr?"تأكيد الحذف النهائي":"Confirm Permanent Delete")}
