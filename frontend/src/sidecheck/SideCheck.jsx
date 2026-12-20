@@ -46,6 +46,7 @@ const T = {
     checks: { ear_visible: "The ear is not clear in this photo", shoulder_visible: "The shoulder is not clear in this photo", side_on: "The person is not side-on to the camera", upright: "The head is not above the shoulder" },
     tragus: "Tragus", c7: "C7", move: "Move", nudge: "Nudge one pixel",
     drag: "Drag each point onto the tragus and the C7 spinous process. Tap a point to pick it, then nudge it.",
+    earTip: "Check the tragus point first. When hair, glasses or an earring cover the ear, the model can put it in the wrong place.",
     cva: "CVA", modelGuess: "Model's first guess", reset: "Back to the model's points", save: "Save", discard: "Discard",
     meaning: "The angle between the line from C7 to the tragus and the horizontal through C7. A smaller angle means the head sits further forward. This page measures; it does not diagnose.",
     saved: "Saved", trials: "Saved measurements", none: "Nothing saved yet.",
@@ -79,6 +80,7 @@ const T = {
     checks: { ear_visible: "الودن مش واضحة في الصورة", shoulder_visible: "الكتف مش واضح في الصورة", side_on: "الشخص مش جنبه للكاميرا", upright: "الراس مش فوق الكتف" },
     tragus: "Tragus", c7: "C7", move: "حرّك", nudge: "حرّك بكسل واحد",
     drag: "اسحب كل نقطة على الـ tragus وعلى الـ spinous process بتاع C7. دوس على النقطة تختارها وبعدين حرّكها بالأسهم.",
+    earTip: "راجع نقطة الـ tragus الأول. لو الشعر أو النضارة أو الحلق مغطيين الودن، الموديل ممكن يحطها في مكان غلط.",
     cva: "CVA", modelGuess: "أول تخمين للموديل", reset: "رجّع نقط الموديل", save: "احفظ", discard: "امسح",
     meaning: "الزاوية بين الخط من C7 للـ tragus والخط الأفقي اللي ماشي في C7. كل ما الزاوية تصغر كل ما الراس تكون لقدام أكتر. الصفحة دي بتقيس، مش بتشخّص.",
     saved: "اتحفظ", trials: "القياسات المحفوظة", none: "لسه مفيش قياسات.",
@@ -504,6 +506,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
         {photo && pts && (
           <div style={S.card}>
             <div style={{ ...S.small, marginBlockEnd: 8 }}>{t.drag}</div>
+            <div style={{ fontSize: 14, marginBlockEnd: 8, color: "#fbbf24" }}>{t.earTip}</div>
             <div ref={boxRef} style={{ width: "100%" }}>
               <canvas ref={canvasRef} style={{ width: view.w, height: view.h, display: "block", marginInline: "auto", touchAction: "none", borderRadius: 8 }}
                 onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
