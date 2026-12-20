@@ -71,8 +71,11 @@ export default function BenchRecorder() {
   }, []);
 
   const record = () => {
-    const m = parseFloat(measured);
-    if (!Number.isFinite(m)) { setError(isAr ? "اكتب القيمة المقاسة الأول" : "Enter the measured value first"); return; }
+    // The hand-measured value is optional. Without it the recording still shows whether
+    // the engine caught the posture and what else fired (replay-bench.mjs); only the
+    // number-against-number check and bench_train.py need it.
+    const m = measured.trim() === "" ? null : parseFloat(measured);
+    if (m !== null && !Number.isFinite(m)) { setError(isAr ? "الرقم مش مظبوط" : "That number isn't valid"); return; }
     setError(""); setStatus("countdown");
     setTimeout(() => {
       rec.current = { frames: [], pipes: [], until: performance.now() + step.holdSec * 1000, measured: m };
@@ -117,9 +120,13 @@ export default function BenchRecorder() {
             <>
               <div style={{ fontSize: 12, color: C.muted }}>{isAr ? "الخطوة" : "Step"} {stepIdx + 1}/{BENCH_STEPS.length}</div>
               <div style={{ fontSize: 17, fontWeight: 700, margin: "4px 0 12px" }}>{isAr ? step.ar : step.en}</div>
-              <label style={{ fontSize: 12, color: C.muted }}>{isAr ? "القيمة المقاسة" : "Measured value"} ({step.target}, {step.unit})</label>
+              <label style={{ fontSize: 12, color: C.muted }}>{isAr ? "القيمة المقاسة (اختياري)" : "Measured value (optional)"} ({step.target}, {step.unit})</label>
               <input type="number" inputMode="decimal" value={measured} onChange={e => setMeasured(e.target.value)}
                 style={{ width: "100%", boxSizing: "border-box", margin: "4px 0 12px", padding: 9, borderRadius: 8, border: `1px solid ${C.line}`, background: "#0b1220", color: C.text }} />
+              <div style={{ fontSize: 11.5, color: C.muted, margin: "-6px 0 10px", lineHeight: 1.6 }}>
+                {isAr ? "لو معاك موبايل فيه inclinometer أو مسطرة اكتب الرقم. لو مفيش سيبها فاضية، والتسجيل برضه بيقول البرنامج مسك الوضعية ولا لأ."
+                      : "If you have a phone inclinometer or a ruler, enter the value. If not, leave it empty: the recording still shows whether the posture was caught."}
+              </div>
               <button disabled={status !== "ready"} onClick={record} style={{ ...btn(status === "ready" ? "#2563eb" : "#334155"), width: "100%" }}>
                 {isAr ? `سجّل ${step.holdSec} ثواني` : `Record ${step.holdSec}s`}
               </button>
