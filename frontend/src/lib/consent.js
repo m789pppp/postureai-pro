@@ -24,8 +24,10 @@
  * counts as consent, so the user is asked again.
  */
 
-export const TERMS_VERSION  = "2026-08-30";
-export const CAMERA_VERSION = "2026-08-30";
+export const TERMS_VERSION  = "2026-12-20";
+// 2026-12-20: consent now names health data and storage outside Egypt
+// (Egypt Law 151/2020 arts. 12 and 15), so everyone is asked once more.
+export const CAMERA_VERSION = "2026-12-20";
 
 /** Firestore path for a user's consent record. */
 export const consentDocPath = (uid) => ["user_consent", uid];

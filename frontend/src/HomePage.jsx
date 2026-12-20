@@ -3,11 +3,12 @@
  * Complete rewrite: proper role separation, working tools, real data, tier gates
  */
 import { openSideCheck } from "./SideCheckHost.jsx";
-import { canUse, PLAN_PRICES, planHighlights } from "./lib/plans.js";
+import { canUse, PLAN_PRICES, planHighlights, REFERRAL_OPEN } from "./lib/plans.js";
 import { arDays } from "./lib/arDays.js";
 import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals, sessionDurationS } from "./lib/sessionStats.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { LegalFooter } from "./LegalCompliance.jsx";
+import { LegalFooter, LegalModal, setCookieChoice, getStoredConsent } from "./LegalCompliance.jsx";
+import { LEGAL_CONTACT } from "./lib/legalDocs.js";
 import { createPortal } from "react-dom";
 import { getUserSessions, getAllUsers, updateUserProfile, auth, deleteSession, getAuthToken, logOut } from "./firebase.js";
 import { useUnreadNotificationsCount } from "./NotificationsHub.jsx";
@@ -1818,6 +1819,37 @@ function AddPasswordForm({ user, isAr, cs, addToast, onSuccess }) {
 }
 
 
+/** One Settings section: a card with a title, an optional line under it and its rows. */
+function SettingsCard({ cs, title, sub, children }) {
+  return (
+    <section style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:14, padding:"20px 22px" }}>
+      <h2 style={{ margin:0, fontSize:16, fontWeight:800, color:cs.text }}>{title}</h2>
+      {sub && <p style={{ margin:"6px 0 0", fontSize:13, color:cs.muted, lineHeight:1.7 }}>{sub}</p>}
+      <div style={{ marginTop:16 }}>{children}</div>
+    </section>
+  );
+}
+
+/** A row with a title, a line of explanation and an on/off switch. */
+function SettingSwitch({ cs, acc, on, title, sub, onChange, busy }) {
+  return (
+    <button type="button" role="switch" aria-checked={!!on} disabled={busy} onClick={()=>onChange?.(!on)} className="pk-btn"
+      style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:14, width:"100%", textAlign:"start",
+        padding:"14px 16px", borderRadius:10, border:`1px solid ${cs.border}`, background:cs.inp,
+        cursor:busy?"default":"pointer", fontFamily:"inherit", opacity:busy?.7:1 }}>
+      <span>
+        <span style={{ display:"block", fontSize:14, fontWeight:700, color:cs.text }}>{title}</span>
+        {sub && <span style={{ display:"block", fontSize:12.5, color:cs.muted, marginTop:3, lineHeight:1.6 }}>{sub}</span>}
+      </span>
+      <span aria-hidden="true" style={{ width:42, height:24, borderRadius:12, flexShrink:0, position:"relative",
+        background:on?acc:"rgba(148,163,184,.35)", transition:"background .15s ease" }}>
+        <span style={{ position:"absolute", top:3, insetInlineStart:on?21:3, width:18, height:18, borderRadius:"50%",
+          background:"#fff", transition:"inset-inline-start .15s ease", boxShadow:"0 1px 3px rgba(0,0,0,.25)" }}/>
+      </span>
+    </button>
+  );
+}
+
 export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, onSignOut, tier, onBilling,
   onBillingHistory, onReferral, onIntegrations, onNotifications, onMFA, onChangePassword, onHelp,
   lang, setLang, darkMode, setDarkMode, AccountSwitcher, onSwitchAccount, onDevPortal, onInsurance, setShowCertModal,
@@ -2014,12 +2046,33 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
   );
 
   const tabs = [
-    { id:"profile",  en:"Profile",      ar:"الملف الشخصي" },
-    { id:"accounts", en:"Accounts",     ar:"الحسابات المرتبطة" },
-    { id:"billing",  en:"Subscription", ar:"الاشتراك" },
-    { id:"security", en:"Security",     ar:"الأمان" },
-    { id:"notifications", en:"Notifications", ar:"الإشعارات" },
+    { id:"profile",    en:"Profile",           ar:"حسابي",              ico:"user" },
+    { id:"appearance", en:"Appearance",        ar:"المظهر واللغة",       ico:"sun" },
+    { id:"billing",    en:"Subscription",      ar:"الاشتراك",           ico:"wallet" },
+    { id:"notifications", en:"Notifications",  ar:"الإشعارات",          ico:"bell" },
+    { id:"security",   en:"Security",          ar:"الأمان",             ico:"shield" },
+    { id:"privacy",    en:"Privacy & data",    ar:"الخصوصية وبياناتك",   ico:"lock" },
+    { id:"accounts",   en:"Linked accounts",   ar:"الحسابات المرتبطة",   ico:"key" },
   ];
+  // Privacy tab: cookie choice (from the cookie card, changeable here) and
+  // the marketing-email opt-in given at sign-up.
+  const [cookieAnalytics, setCookieAnalytics] = useState(()=>getStoredConsent()?.analytics===true);
+  const [savingMkt, setSavingMkt] = useState(false);
+  const [legalDocKey, setLegalDoc] = useState(null);
+  async function setMarketing(v){
+    if(!user?.uid) return;
+    setSavingMkt(true);
+    const prev = !!profile?.newsletter;
+    setProfile(p=>({...(p||{}), newsletter:v}));
+    try {
+      await updateUserProfile(user.uid, { newsletter:v, newsletter_changed_at:new Date().toISOString() });
+      addToast(isAr?(v?"هنبعتلك الأخبار والعروض":"مش هنبعتلك رسائل تسويقية"):(v?"You will get news and offers":"No marketing emails"),"success");
+    } catch {
+      setProfile(p=>({...(p||{}), newsletter:prev}));
+      addToast(isAr?"ماتحفظش، جرّب تاني":"Couldn't save, try again","error");
+    }
+    setSavingMkt(false);
+  }
 
   return (
     // Was maxWidth:600 with no centring, so on a 1440px screen every Settings
@@ -2128,13 +2181,14 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
         border:`1px solid ${cs.border}`, borderRadius:10, padding:4,
         overflowX:"auto", scrollbarWidth:"none" }}>
         {tabs.map(t=>(
-          <button key={t.id} onClick={()=>setTab(t.id)}
-            style={{ flex:"1 0 auto", padding:"8px 12px", border:"none", borderRadius:7,
-              cursor:"pointer", whiteSpace:"nowrap",
+          <button key={t.id} onClick={()=>setTab(t.id)} aria-current={tab===t.id?"page":undefined}
+            style={{ flex:"1 0 auto", padding:"9px 13px", border:"none", borderRadius:8,
+              cursor:"pointer", whiteSpace:"nowrap", fontFamily:"inherit",
+              display:"inline-flex", alignItems:"center", justifyContent:"center", gap:7,
               background:tab===t.id?`${ACC_SOFT}`:"transparent",
               color:tab===t.id?ACC:cs.muted,
-              fontSize:13, fontWeight:tab===t.id?700:500, transition:"background .15s ease, color .15s ease" }}>
-            {isAr?t.ar:t.en}
+              fontSize:13.5, fontWeight:tab===t.id?700:500, transition:"background .15s ease, color .15s ease" }}>
+            <NavIcon name={t.ico} size={14} color={tab===t.id?ACC:cs.muted}/>{isAr?t.ar:t.en}
           </button>
         ))}
       </div>
@@ -2212,41 +2266,6 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               {saving?(isAr?"جاري الحفظ...":"Saving..."):(isAr?"حفظ الاسم":"Save Name")}
             </button>
 
-            {/* Preferences */}
-            <div style={{ marginTop:8, paddingTop:16, borderTop:`1px solid ${cs.border}` }}>
-              <div style={{ fontSize:12.5, color:cs.muted, fontWeight:600, marginBottom:10,
-                letterSpacing:0 }}>
-                {isAr?"التفضيلات":"Preferences"}
-              </div>
-              <div style={{ display:"grid", gap:10 }}>
-                {[
-                  { label: isAr?"اللغة":"Language", value: lang==="ar"?"ar":"en",
-                    set: v=>{ if(v!==lang) setLang?.(v); },
-                    opts: [["ar","العربية"],["en","English"]] },
-                  { label: isAr?"المظهر":"Appearance", value: darkMode?"dark":"light",
-                    set: v=>{ if((v==="dark")!==!!darkMode) setDarkMode?.(v==="dark"); },
-                    opts: [["light", isAr?"فاتح":"Light", "sun"],["dark", isAr?"غامق":"Dark", "moon"]] },
-                ].map(row=>(
-                  <div key={row.label} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap" }}>
-                    <span style={{ fontSize:13.5, fontWeight:600, color:cs.text }}>{row.label}</span>
-                    <div role="group" aria-label={row.label} style={{ display:"inline-flex", gap:4, padding:4, borderRadius:10,
-                      background:cs.inp, border:`1px solid ${cs.border}` }}>
-                      {row.opts.map(([v,t,ic])=>{
-                        const on = row.value===v;
-                        return (
-                          <button key={v} type="button" aria-pressed={on} onClick={()=>row.set(v)} className="pk-btn"
-                            style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"7px 14px", borderRadius:7,
-                              border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:13, fontWeight:on?700:500,
-                              background:on?ACC_SOFT:"transparent", color:on?ACC:cs.muted }}>
-                            {ic && <NavIcon name={ic} size={14} color={on?ACC:cs.muted}/>}{t}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       )}
@@ -2257,6 +2276,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
             {isCompanyAcctS ? (isAr?"النمو والتكاملات":"Growth & Integrations") : (isAr?"المزيد":"More")}
           </div>
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+            {REFERRAL_OPEN && (
             <button onClick={onReferral} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
               <span style={{ display:"flex", alignItems:"center", gap:10 }}>
                 <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="users" size={18} color={ACC}/></span>
@@ -2267,6 +2287,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               </span>
               <span style={{ color:cs.muted }}>›</span>
             </button>
+            )}
             {isCompanyAcctS && (
             <button onClick={onIntegrations} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
               <span style={{ display:"flex", alignItems:"center", gap:10 }}>
@@ -2279,6 +2300,30 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               <span style={{ color:cs.muted }}>›</span>
             </button>
             )}
+            {/* Help & Support.
+                The Help Center is a complete panel that was mounted and had no
+                opener anywhere in the app — setShowHelp(true) was called from
+                nowhere — while failure toasts elsewhere told users to "contact
+                support". There was no support to contact. */}
+            <div onClick={()=>onHelp?.()} role="button" tabIndex={0}
+              onKeyDown={e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); onHelp?.(); } }}
+              style={{ padding:"14px 16px", background:cs.inp,
+              borderRadius:10, border:`1px solid ${cs.border}`, cursor:"pointer", marginBottom:10,
+              display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <div style={{ display:"flex", gap:12, alignItems:"center" }}>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="chat" size={20} color={ACC}/></span>
+                <div>
+                  <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
+                    {isAr?"المساعدة والدعم":"Help & Support"}
+                  </div>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
+                    {isAr?"أسئلة شائعة، أدلة، وطريقة التواصل معنا":"Guides, FAQs, and how to reach us"}
+                  </div>
+                </div>
+              </div>
+              <span style={{ fontSize:16, color:cs.muted }}>{isAr?"‹":"›"}</span>
+            </div>
+
             <button onClick={onNotifications} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", textAlign:isAr?"right":"left" }}>
               <span style={{ display:"flex", alignItems:"center", gap:10 }}>
                 <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="bell" size={18} color={ACC}/></span>
@@ -2290,6 +2335,206 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               <span style={{ color:cs.muted }}>›</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Tab: Appearance and language — was two small segmented rows at the
+          bottom of the Profile card, easy to miss; the owner reported the
+          theme switch as hard to find. Now a tab of its own with clear
+          choices and a preview of each theme. */}
+      {tab==="appearance"&&(
+        <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+          <SettingsCard cs={cs} title={isAr?"المظهر":"Theme"} sub={isAr?"اختار الشكل اللي مريح لعينك. بيتطبق على التطبيق كله.":"Pick what is easy on your eyes. It applies to the whole app."}>
+            <div role="radiogroup" aria-label={isAr?"المظهر":"Theme"} style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:12 }}>
+              {[["light", isAr?"فاتح":"Light", "sun"],["dark", isAr?"غامق":"Dark", "moon"]].map(([v,label,ic])=>{
+                const on = (v==="dark")===!!darkMode;
+                const pv = v==="dark"
+                  ? { bg:"#030b14", card:"#0b1526", line:"rgba(148,163,184,.25)", bar:"#2dd4bf" }
+                  : { bg:"#f1f5f9", card:"#ffffff", line:"#cbd5e1", bar:"#0f766e" };
+                return (
+                  <button key={v} type="button" role="radio" aria-checked={on} className="pk-btn"
+                    onClick={()=>{ if(!on) setDarkMode?.(v==="dark"); }}
+                    style={{ textAlign:"start", padding:12, borderRadius:12, cursor:"pointer", fontFamily:"inherit",
+                      background:cs.inp, border:`2px solid ${on?ACC:cs.border}` }}>
+                    <div aria-hidden="true" style={{ height:84, borderRadius:8, background:pv.bg, border:`1px solid ${pv.line}`,
+                      padding:8, display:"flex", gap:6, boxSizing:"border-box" }}>
+                      <div style={{ width:"28%", borderRadius:5, background:pv.card, border:`1px solid ${pv.line}` }}/>
+                      <div style={{ flex:1, display:"flex", flexDirection:"column", gap:6 }}>
+                        <div style={{ height:10, width:"60%", borderRadius:4, background:pv.bar }}/>
+                        <div style={{ flex:1, borderRadius:5, background:pv.card, border:`1px solid ${pv.line}` }}/>
+                      </div>
+                    </div>
+                    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginTop:10 }}>
+                      <span style={{ display:"inline-flex", alignItems:"center", gap:8, fontSize:14.5, fontWeight:700, color:cs.text }}>
+                        <NavIcon name={ic} size={16} color={on?ACC:cs.muted}/>{label}
+                      </span>
+                      <span aria-hidden="true" style={{ width:18, height:18, borderRadius:"50%", border:`2px solid ${on?ACC:cs.border}`,
+                        display:"inline-flex", alignItems:"center", justifyContent:"center" }}>
+                        {on && <span style={{ width:8, height:8, borderRadius:"50%", background:ACC }}/>}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </SettingsCard>
+          <SettingsCard cs={cs} title={isAr?"اللغة":"Language"} sub={isAr?"لغة التطبيق والتقارير.":"The language of the app and your reports."}>
+            <div role="radiogroup" aria-label={isAr?"اللغة":"Language"} style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))", gap:10 }}>
+              {[["ar","العربية"],["en","English"]].map(([v,label])=>{
+                const on = (lang==="ar"?"ar":"en")===v;
+                return (
+                  <button key={v} type="button" role="radio" aria-checked={on} className="pk-btn" onClick={()=>{ if(!on) setLang?.(v); }}
+                    style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, padding:"14px 16px", borderRadius:12,
+                      cursor:"pointer", fontFamily:"inherit", background:on?ACC_SOFT:cs.inp, border:`1.5px solid ${on?ACC:cs.border}`,
+                      color:on?ACC:cs.text, fontSize:14.5, fontWeight:on?700:600 }}>
+                    <span dir={v==="ar"?"rtl":"ltr"}>{label}</span>
+                    {on && <NavIcon name="checkCircle" size={16} color={ACC}/>}
+                  </button>
+                );
+              })}
+            </div>
+          </SettingsCard>
+        </div>
+      )}
+
+      {/* Tab: Privacy & your data — every right in Egypt Law 151/2020 art. 2
+          (and GDPR) that a user can use themselves, in one place. These rows
+          used to sit at the bottom of Security. See docs/PRIVACY_RIGHTS.md. */}
+      {tab==="privacy"&&(
+        <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+          <SettingsCard cs={cs} title={isAr?"حقوقك على بياناتك":"Your rights over your data"}
+            sub={isAr?"من حقك تعرف بياناتك وتاخد نسخة منها، تصححها، تمسحها، تسحب موافقتك، أو تعترض على استخدامها. أغلبها تعمله بنفسك من هنا، والباقي ابعتلنا ونرد خلال 6 أيام عمل.":"You can see and copy your data, correct it, delete it, withdraw consent or object to its use. Most of it you can do here; for the rest, email us and we reply within 6 working days."}>
+            <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
+              <button type="button" className="pk-btn" onClick={()=>setLegalDoc("privacy")}
+                style={{ padding:"9px 16px", borderRadius:9, border:`1px solid ${cs.border}`, background:cs.inp, color:cs.text,
+                  fontSize:13.5, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
+                {isAr?"اقرأ سياسة الخصوصية":"Read the privacy policy"}
+              </button>
+              <a href={`mailto:${LEGAL_CONTACT}?subject=${encodeURIComponent(isAr?"طلب خاص ببياناتي":"Request about my data")}`} className="pk-btn"
+                style={{ padding:"9px 16px", borderRadius:9, border:`1px solid ${cs.border}`, background:"transparent", color:ACC,
+                  fontSize:13.5, fontWeight:600, textDecoration:"none" }}>
+                {isAr?"اطلب حق تاني بالإيميل":"Email a request"}
+              </a>
+            </div>
+          </SettingsCard>
+
+          <SettingsCard cs={cs} title={isAr?"موافقاتك":"Your consents"} sub={isAr?"تقدر تغيّر أي موافقة في أي وقت.":"You can change any consent at any time."}>
+            <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+              <SettingSwitch cs={cs} acc={ACC} on={cookieAnalytics}
+                title={isAr?"ملفات الإحصاءات (الكوكيز)":"Statistics cookies"}
+                sub={isAr?"أرقام مجمّعة عن استخدام الموقع بتساعدنا نحسّنه. من غيرها كل حاجة شغالة عادي.":"Aggregated numbers on how the site is used. Everything works without them."}
+                onChange={v=>{ setCookieChoice({ analytics:v }); setCookieAnalytics(v); addToast(isAr?(v?"اتفعلت":"اتقفلت"):(v?"Turned on":"Turned off"),"success"); }}/>
+              <SettingSwitch cs={cs} acc={ACC} on={!!profile?.newsletter} busy={savingMkt}
+                title={isAr?"رسائل الأخبار والعروض":"News and offers by email"}
+                sub={isAr?"بنبعتها بس لو وافقت، وكل رسالة فيها طريقة تلغي بيها.":"Sent only if you agree; every email has an unsubscribe link."}
+                onChange={setMarketing}/>
+            </div>
+          </SettingsCard>
+
+          <SettingsCard cs={cs} title={isAr?"بياناتك":"Your data"}>
+            {/* Withdraw camera consent. The consent dialog promises this is
+                possible "at any time in Settings"; this is that control. */}
+            {onRevokeCameraConsent && (
+            <div style={{ padding:"14px 16px", background:cs.card||"rgba(255,255,255,.02)",
+              borderRadius:10, border:`1px solid ${cs.border}`, marginBottom:12,
+              display:"flex", justifyContent:"space-between", alignItems:"center", gap:12 }}>
+              <div style={{ display:"flex", gap:12, alignItems:"center" }}>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="camera" size={20} color="#f59e0b"/></span>
+                <div>
+                  <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
+                    {isAr?"موافقة الكاميرا":"Camera consent"}
+                  </div>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
+                    {isAr?"اسحب الموافقة. هنطلبها منك تاني قبل أي جلسة جديدة.":"Withdraw it. We will ask again before your next session."}
+                  </div>
+                </div>
+              </div>
+              <button onClick={()=>onRevokeCameraConsent()}
+                style={{ padding:"7px 14px", background:"rgba(245,158,11,.12)",
+                  border:"1px solid rgba(245,158,11,.25)", borderRadius:7,
+                  color:"#f59e0b", fontSize:12, fontWeight:600, cursor:"pointer", whiteSpace:"nowrap" }}>
+                {isAr?"سحب الموافقة":"Withdraw"}
+              </button>
+            </div>
+            )}
+
+            {/* Export my data — GDPR right of access. Sits directly above
+                erasure because they are the same pair of rights and a user
+                looking for one is usually looking for both. */}
+            <div style={{ padding:"14px 16px", background:cs.card||"rgba(255,255,255,.02)",
+              borderRadius:10, border:`1px solid ${cs.border}`, marginBottom:12 }}>
+              <div style={{ display:"flex", gap:12, alignItems:"flex-start" }}>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="download" size={20} color={ACC}/></span>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
+                    {isAr?"تنزيل بياناتي":"Download my data"}
+                  </div>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
+                    {isAr
+                      ?"ملف JSON فيه ملفك الشخصي، كل جلساتك، وسجل موافقتك — طبقاً لحقك في الوصول للبيانات (GDPR)."
+                      :"A JSON file containing your profile, every session, and your consent record — per your GDPR right of access."}
+                  </div>
+                  <button onClick={exporting?undefined:exportMyData} disabled={exporting}
+                    style={{ marginTop:10, padding:"8px 14px",
+                      background:"transparent", border:`1px solid ${cs.border}`,
+                      borderRadius:8, color:cs.text, fontSize:12, fontWeight:600,
+                      cursor:exporting?"default":"pointer", opacity:exporting?.6:1 }}>
+                    {exporting?(isAr?"جاري التجهيز…":"Preparing…"):(isAr?"تنزيل (JSON)":"Download (JSON)")}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Delete account — GDPR right to erasure */}
+            <div style={{ padding:"14px 16px", background:"rgba(239,68,68,.04)",
+              borderRadius:10, border:"1px solid rgba(239,68,68,.15)" }}>
+              <div style={{ display:"flex", gap:12, alignItems:"flex-start" }}>
+                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="alertTriangle" size={20} color={DANGER_T}/></span>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontSize:13, fontWeight:600, color:DANGER_T }}>
+                    {isAr?"حذف الحساب":"Delete Account"}
+                  </div>
+                  <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
+                    {isAr
+                      ?"هيتم حذف كل بياناتك نهائياً (الجلسات، المدفوعات، الإشعارات، الملف الشخصي) طبقاً للحق في المحو (GDPR). الإجراء ده لا يمكن التراجع عنه."
+                      :"Permanently deletes all your data — sessions, payments, notifications, profile — per your GDPR right to erasure. This cannot be undone."}
+                  </div>
+                  {!showDeleteBox ? (
+                    <button onClick={()=>setShowDeleteBox(true)} style={{ marginTop:10, padding:"7px 14px",
+                      background:"rgba(239,68,68,.1)", border:"1px solid rgba(239,68,68,.25)",
+                      borderRadius:7, color:DANGER_T2, fontSize:12, fontWeight:700, cursor:"pointer" }}>
+                      {isAr?"حذف الحساب نهائياً":"Delete My Account"}
+                    </button>
+                  ) : (
+                    <div style={{ marginTop:12 }}>
+                      <div style={{ fontSize:11.5, fontWeight:600, color:DANGER_T2, marginBottom:8 }}>
+                        {isAr?'اكتب "DELETE" في الخانة تحت للتأكيد:':'Type "DELETE" below to confirm:'}
+                      </div>
+                      <input value={deleteConfirmText} onChange={e=>setDeleteConfirmText(e.target.value)} placeholder="DELETE"
+                        style={{ width:"100%", maxWidth:220, padding:"8px 10px", background:cs.inp,
+                          border:`1px solid ${cs.border}`, borderRadius:7, color:cs.text, fontSize:12,
+                          outline:"none", boxSizing:"border-box" }}/>
+                      <div style={{ display:"flex", gap:8, marginTop:10 }}>
+                        <button onClick={()=>{setShowDeleteBox(false);setDeleteConfirmText("");}} disabled={deleting}
+                          style={{ padding:"7px 14px", background:"rgba(148,163,184,.1)",
+                            border:"1px solid rgba(148,163,184,.2)", borderRadius:7, color:cs.muted,
+                            fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                          {isAr?"إلغاء":"Cancel"}
+                        </button>
+                        <button onClick={deleteAccount} disabled={deleting||deleteConfirmText.trim().toUpperCase()!=="DELETE"}
+                          style={{ padding:"7px 14px", background:"rgba(239,68,68,.15)",
+                            border:"1px solid rgba(239,68,68,.4)", borderRadius:7, color:DANGER_T2,
+                            fontSize:12, fontWeight:700, cursor:"pointer",
+                            opacity:(deleting||deleteConfirmText.trim().toUpperCase()!=="DELETE")?.5:1 }}>
+                          {deleting?"...":(isAr?"تأكيد الحذف النهائي":"Confirm Permanent Delete")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </SettingsCard>
         </div>
       )}
 
@@ -2585,30 +2830,6 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                 setShowMFASetup here was a bare undeclared identifier: not a
                 silent no-op, an actual ReferenceError the moment this row
                 was clicked. */}
-            {/* Help & Support.
-                The Help Center is a complete panel that was mounted and had no
-                opener anywhere in the app — setShowHelp(true) was called from
-                nowhere — while failure toasts elsewhere told users to "contact
-                support". There was no support to contact. */}
-            <div onClick={()=>onHelp?.()} role="button" tabIndex={0}
-              onKeyDown={e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); onHelp?.(); } }}
-              style={{ padding:"14px 16px", background:cs.inp,
-              borderRadius:10, border:`1px solid ${cs.border}`, cursor:"pointer", marginBottom:10,
-              display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-              <div style={{ display:"flex", gap:12, alignItems:"center" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="chat" size={20} color={ACC}/></span>
-                <div>
-                  <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
-                    {isAr?"المساعدة والدعم":"Help & Support"}
-                  </div>
-                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
-                    {isAr?"أسئلة شائعة، أدلة، وطريقة التواصل معنا":"Guides, FAQs, and how to reach us"}
-                  </div>
-                </div>
-              </div>
-              <span style={{ fontSize:16, color:cs.muted }}>{isAr?"‹":"›"}</span>
-            </div>
-
             <div onClick={()=>onMFA?.()} style={{ padding:"14px 16px", background:cs.inp,
               borderRadius:10, border:`1px solid ${cs.border}`, cursor:"pointer",
               display:"flex", justifyContent:"space-between", alignItems:"center" }}>
@@ -2717,108 +2938,6 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               </button>
             </div>
 
-            {/* Withdraw camera consent. The consent dialog promises this is
-                possible "at any time in Settings"; this is that control. */}
-            {onRevokeCameraConsent && (
-            <div style={{ padding:"14px 16px", background:cs.card||"rgba(255,255,255,.02)",
-              borderRadius:10, border:`1px solid ${cs.border}`, marginBottom:12,
-              display:"flex", justifyContent:"space-between", alignItems:"center", gap:12 }}>
-              <div style={{ display:"flex", gap:12, alignItems:"center" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="camera" size={20} color="#f59e0b"/></span>
-                <div>
-                  <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
-                    {isAr?"موافقة الكاميرا":"Camera consent"}
-                  </div>
-                  <div style={{ fontSize:12, color:cs.muted, marginTop:2 }}>
-                    {isAr?"اسحب الموافقة. هنطلبها منك تاني قبل أي جلسة جديدة.":"Withdraw it. We will ask again before your next session."}
-                  </div>
-                </div>
-              </div>
-              <button onClick={()=>onRevokeCameraConsent()}
-                style={{ padding:"7px 14px", background:"rgba(245,158,11,.12)",
-                  border:"1px solid rgba(245,158,11,.25)", borderRadius:7,
-                  color:"#f59e0b", fontSize:12, fontWeight:600, cursor:"pointer", whiteSpace:"nowrap" }}>
-                {isAr?"سحب الموافقة":"Withdraw"}
-              </button>
-            </div>
-            )}
-
-            {/* Export my data — GDPR right of access. Sits directly above
-                erasure because they are the same pair of rights and a user
-                looking for one is usually looking for both. */}
-            <div style={{ padding:"14px 16px", background:cs.card||"rgba(255,255,255,.02)",
-              borderRadius:10, border:`1px solid ${cs.border}`, marginBottom:12 }}>
-              <div style={{ display:"flex", gap:12, alignItems:"flex-start" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="download" size={20} color={ACC}/></span>
-                <div style={{ flex:1 }}>
-                  <div style={{ fontSize:13, fontWeight:600, color:cs.text }}>
-                    {isAr?"تنزيل بياناتي":"Download my data"}
-                  </div>
-                  <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
-                    {isAr
-                      ?"ملف JSON فيه ملفك الشخصي، كل جلساتك، وسجل موافقتك — طبقاً لحقك في الوصول للبيانات (GDPR)."
-                      :"A JSON file containing your profile, every session, and your consent record — per your GDPR right of access."}
-                  </div>
-                  <button onClick={exporting?undefined:exportMyData} disabled={exporting}
-                    style={{ marginTop:10, padding:"8px 14px",
-                      background:"transparent", border:`1px solid ${cs.border}`,
-                      borderRadius:8, color:cs.text, fontSize:12, fontWeight:600,
-                      cursor:exporting?"default":"pointer", opacity:exporting?.6:1 }}>
-                    {exporting?(isAr?"جاري التجهيز…":"Preparing…"):(isAr?"تنزيل (JSON)":"Download (JSON)")}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Delete account — GDPR right to erasure */}
-            <div style={{ padding:"14px 16px", background:"rgba(239,68,68,.04)",
-              borderRadius:10, border:"1px solid rgba(239,68,68,.15)" }}>
-              <div style={{ display:"flex", gap:12, alignItems:"flex-start" }}>
-                <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="alertTriangle" size={20} color={DANGER_T}/></span>
-                <div style={{ flex:1 }}>
-                  <div style={{ fontSize:13, fontWeight:600, color:DANGER_T }}>
-                    {isAr?"حذف الحساب":"Delete Account"}
-                  </div>
-                  <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
-                    {isAr
-                      ?"هيتم حذف كل بياناتك نهائياً (الجلسات، المدفوعات، الإشعارات، الملف الشخصي) طبقاً للحق في المحو (GDPR). الإجراء ده لا يمكن التراجع عنه."
-                      :"Permanently deletes all your data — sessions, payments, notifications, profile — per your GDPR right to erasure. This cannot be undone."}
-                  </div>
-                  {!showDeleteBox ? (
-                    <button onClick={()=>setShowDeleteBox(true)} style={{ marginTop:10, padding:"7px 14px",
-                      background:"rgba(239,68,68,.1)", border:"1px solid rgba(239,68,68,.25)",
-                      borderRadius:7, color:DANGER_T2, fontSize:12, fontWeight:700, cursor:"pointer" }}>
-                      {isAr?"حذف الحساب نهائياً":"Delete My Account"}
-                    </button>
-                  ) : (
-                    <div style={{ marginTop:12 }}>
-                      <div style={{ fontSize:11.5, fontWeight:600, color:DANGER_T2, marginBottom:8 }}>
-                        {isAr?'اكتب "DELETE" في الخانة تحت للتأكيد:':'Type "DELETE" below to confirm:'}
-                      </div>
-                      <input value={deleteConfirmText} onChange={e=>setDeleteConfirmText(e.target.value)} placeholder="DELETE"
-                        style={{ width:"100%", maxWidth:220, padding:"8px 10px", background:cs.inp,
-                          border:`1px solid ${cs.border}`, borderRadius:7, color:cs.text, fontSize:12,
-                          outline:"none", boxSizing:"border-box" }}/>
-                      <div style={{ display:"flex", gap:8, marginTop:10 }}>
-                        <button onClick={()=>{setShowDeleteBox(false);setDeleteConfirmText("");}} disabled={deleting}
-                          style={{ padding:"7px 14px", background:"rgba(148,163,184,.1)",
-                            border:"1px solid rgba(148,163,184,.2)", borderRadius:7, color:cs.muted,
-                            fontSize:12, fontWeight:600, cursor:"pointer" }}>
-                          {isAr?"إلغاء":"Cancel"}
-                        </button>
-                        <button onClick={deleteAccount} disabled={deleting||deleteConfirmText.trim().toUpperCase()!=="DELETE"}
-                          style={{ padding:"7px 14px", background:"rgba(239,68,68,.15)",
-                            border:"1px solid rgba(239,68,68,.4)", borderRadius:7, color:DANGER_T2,
-                            fontSize:12, fontWeight:700, cursor:"pointer",
-                            opacity:(deleting||deleteConfirmText.trim().toUpperCase()!=="DELETE")?.5:1 }}>
-                          {deleting?"...":(isAr?"تأكيد الحذف النهائي":"Confirm Permanent Delete")}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       )}
@@ -2852,6 +2971,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
       {/* Terms, privacy, refund and DPA, reachable from inside the app. */}
       <div style={{ marginTop:16 }}>
         <LegalFooter cs={cs} isAr={isAr} />
+        {legalDocKey && <LegalModal doc={legalDocKey} cs={cs} isAr={isAr} onClose={()=>setLegalDoc(null)}/>}
       </div>
     </div>
   );
@@ -3276,6 +3396,10 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
   // single place to see "what's not live yet and why" instead of
   // stumbling into disabled features one at a time.
   const [showRoadmap, setShowRoadmap] = useState(false);
+  // One accent for the whole app: the sidebar was still on the old blue
+  // (#3b82f6) while every page it opens uses the teal of PanelKit.
+  const SACC = isLight(cs) ? ACCENT : "#2dd4bf";
+  const SACC_SOFT = isLight(cs) ? ACCENT_SOFT : "rgba(45,212,191,.12)";
   const nav = (()=>{
     if(userRole==="hr_admin"||userRole==="platform_admin") return [
       { id:"home",      icon:"⊞", ico:"grid",  en:"Overview",   ar:"النظرة العامة" },
@@ -3403,7 +3527,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
       left:isAr?"auto":0, right:isAr?0:"auto",
       background:cs.card, borderRight:isAr?"none":`1px solid ${cs.border}`,
       borderLeft:isAr?`1px solid ${cs.border}`:"none", zIndex:50,
-      display:"flex", flexDirection:"column" }}>
+      display:"flex", flexDirection:"column", fontFamily:FONT }}>
 
       {/* Logo */}
       <div style={{ padding:"16px 14px 12px", borderBottom:`1px solid ${cs.border}`, flexShrink:0 }}>
@@ -3453,13 +3577,13 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                 // Arabic (see `right:isAr?0:"auto"` on the <aside> above), so
                 // an un-mirrored left accent landed on the sidebar's OUTER
                 // edge in RTL instead of its inner edge next to the content.
-                borderLeft:(!isAr&&tab===item.id)?"2px solid #3b82f6":"2px solid transparent",
-                borderRight:(isAr&&tab===item.id)?"2px solid #3b82f6":"2px solid transparent",
-                background:tab===item.id?"rgba(59,130,246,.1)":hov===item.id?cs.inp:"transparent",
-                color:tab===item.id?"#3b82f6":cs.muted,
-                fontSize:14, fontWeight:tab===item.id?700:500, textAlign:isAr?"right":"left", transition:"background .1s" }}>
-              <span style={{ width:18, display:"inline-flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                <ItemIcon item={item} size={16} color={tab===item.id?"#3b82f6":cs.muted} />
+                borderLeft:(!isAr&&tab===item.id)?`3px solid ${SACC}`:"3px solid transparent",
+                borderRight:(isAr&&tab===item.id)?`3px solid ${SACC}`:"3px solid transparent",
+                background:tab===item.id?SACC_SOFT:hov===item.id?cs.inp:"transparent",
+                color:tab===item.id?SACC:cs.text,
+                fontSize:14.5, fontWeight:tab===item.id?700:500, textAlign:isAr?"right":"left", transition:"background .12s" }}>
+              <span style={{ width:20, display:"inline-flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                <ItemIcon item={item} size={17} color={tab===item.id?SACC:cs.muted} />
               </span>
               <span style={{ flex:1 }}>
                 {isAr?item.ar:item.en}
@@ -3474,9 +3598,9 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
             never buried behind auxiliary links like Admin or Marketplace */}
         <div style={{ padding:"4px 8px 8px" }}>
           <button onClick={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}
-            style={{ width:"100%", minHeight:40, padding:"9px", border:"none", borderRadius:8,
-              background:"#1a56db", color:"#fff", fontFamily:"inherit",
-              fontSize:14, fontWeight:700, cursor:"pointer",
+            style={{ width:"100%", minHeight:42, padding:"10px", border:"none", borderRadius:10,
+              background:ACCENT, color:"#fff", fontFamily:"inherit",
+              fontSize:14.5, fontWeight:700, cursor:"pointer", boxShadow:"0 2px 8px rgba(15,118,110,.25)",
               display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
             <NavIcon name="play" size={13} color="#fff" /> {isAr?"ابدأ جلسة":"Start session"}
           </button>
@@ -3487,8 +3611,8 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
             items together */}
         {toolGroups.map(g=>({ ...g, items:g.items.filter(t=>!HIDDEN_TOOLS.has(t.id)) })).filter(g=>g.items.length).map(group=>(
           <div key={group.id}>
-            <div style={{ borderTop:`1px solid ${cs.border}`, margin:"0 8px", padding:"8px 3px 4px" }}>
-              <div style={{ fontSize:12, fontWeight:600, color:cs.muted, paddingInlineStart:8 }}>
+            <div style={{ borderTop:`1px solid ${cs.border}`, margin:"4px 12px 0", padding:"12px 0 6px" }}>
+              <div style={{ fontSize:12, fontWeight:700, color:cs.muted, paddingInlineStart:8, letterSpacing:isAr?0:".02em" }}>
                 {isAr?group.header.ar:group.header.en}
               </div>
             </div>
@@ -3497,13 +3621,13 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                 <button key={tool.id} onClick={tool.onClick}
                   onMouseEnter={()=>setHov(tool.id)} onMouseLeave={()=>setHov(null)}
                   style={{ display:"flex", alignItems:"center", gap:9, width:"100%",
-                    minHeight:38, padding:"7px 12px", border:"none", borderRadius:8, cursor:"pointer", fontFamily:"inherit",
+                    minHeight:40, padding:"8px 12px", border:"none", borderRadius:8, cursor:"pointer", fontFamily:"inherit",
                     background:hov===tool.id?cs.inp:"transparent",
                     color:tool.locked?cs.muted:cs.text,
-                    fontSize:13.5, fontWeight:500, textAlign:isAr?"right":"left", transition:"background .1s" }}>
-                  <span style={{ width:18, display:"inline-flex", alignItems:"center", justifyContent:"center",
+                    fontSize:14, fontWeight:500, textAlign:isAr?"right":"left", transition:"background .12s" }}>
+                  <span style={{ width:20, display:"inline-flex", alignItems:"center", justifyContent:"center",
                     flexShrink:0, opacity:tool.locked?.55:1 }}>
-                    <ItemIcon item={tool} size={15} color={tool.locked?cs.muted:cs.text} />
+                    <ItemIcon item={tool} size={16} color={tool.locked?cs.muted:SACC} />
                   </span>
                   <span style={{ flex:1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
                     {isAr&&tool.ar ? tool.ar : tool.en}

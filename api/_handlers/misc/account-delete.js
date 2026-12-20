@@ -101,7 +101,7 @@ export default async function handler(req, res) {
     await deleteCollection(db, userRef.collection("sessions"), true);
     await Promise.all([
       "payments","ai_insights","notifications",
-      "calibration","reports","api_keys","ai_usage"
+      "calibration","reports","api_keys","ai_usage","symptom_logs"
     ].map(col => deleteCollection(db, userRef.collection(col))));
 
     // 2. Delete top-level collections with uid field (GDPR: all personal data)
@@ -110,6 +110,9 @@ export default async function handler(req, res) {
       deleteByUid(db, "payments",      uid),
       deleteByUid(db, "notifications", uid),
       deleteByUid(db, "reports",       uid),
+      // Symptom check-ins (health data) are written top-level by the backend
+      // as symptom_logs/{uid}_{day}; erasure left them behind.
+      deleteByUid(db, "symptom_logs",  uid),
     ]);
 
     // 3. If user is org_owner, mark company as owner_deleted (don't orphan silently)

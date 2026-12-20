@@ -114,3 +114,10 @@ export function planHighlights(planId, isAr) {
   return FEATURES.filter(f => f.plan === planId || (f.value && f.value[planId] && f.plan !== planId))
     .map(f => (f.value?.[planId] ? `${f[L]}: ${f.value[planId][L]}` : f[L]));
 }
+
+/**
+ * The referral program promises an EGP credit, but subscriptions are paid by
+ * hand over WhatsApp, so nothing can apply that credit yet. Hidden until online
+ * payment is live (decision 2026-12-20). The backend keeps tracking ?ref= links.
+ */
+export const REFERRAL_OPEN = false;

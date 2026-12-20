@@ -928,6 +928,27 @@ function _roundRect(ctx,x,y,w,h,r){
 
 
 // ── Auth ──────────────────────────────────────────────────────────
+/**
+ * Instant posture reading, next to the session score. The score is a 10 s
+ * average so it stays steady; this chip answers within about a second, so a
+ * person who straightens up sees it at once.
+ */
+function NowChip({ v, isAr, light = false, withHint = false }) {
+  if (!Number.isFinite(v)) return null;
+  const good = v >= 70, fair = v >= 55;
+  const col = good ? (light ? "#15803d" : "#34d399") : fair ? (light ? "#b45309" : "#fbbf24") : (light ? "#b91c1c" : "#f87171");
+  const word = good ? (isAr ? "مظبوط" : "Good") : fair ? (isAr ? "خلّي بالك" : "Watch it") : (isAr ? "عدّل قعدتك" : "Adjust now");
+  return (
+    <span aria-live="polite" title={isAr ? "وضعك دلوقتي، بيتحدث كل ثانية" : "Your posture right now, updated every second"}
+      style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 99,
+        background: `${col}1f`, border: `1px solid ${col}55`, color: col, fontSize: 12.5, fontWeight: 700, whiteSpace: "nowrap" }}>
+      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: col }} />
+      {isAr ? "دلوقتي: " : "Now: "}{word}
+      {withHint && <span style={{ fontWeight: 500, opacity: .8 }}>{isAr ? " · الدرجة متوسط آخر 10 ثواني" : " · score = last 10 s"}</span>}
+    </span>
+  );
+}
+
 function Auth({cs,t,darkMode,setDarkMode,lang,setLang,onAuth}){
   const[tab,setTab]=useState("login");
   const[email,setEmail]=useState(""),[pass,setPass]=useState("");
@@ -2575,6 +2596,11 @@ export default function App(){
   // Score smoothing
   const { push: pushScore, reset: resetScore } = useScoreSmoothing(10000, 6000);
   const shownScoreRef = useRef(null);
+  // The last ~1.2 s of per-frame scores, for the instant "Now" reading. The
+  // shown score is a 10 s average on purpose (a glance away must not crash
+  // it), so on its own it answered a correction several seconds late. The
+  // owner asked for an instant answer when someone fixes their posture.
+  const recentRawRef = useRef([]);
 
   // Break timer
   const { showBreak, dismiss: dismissBreak, snooze: snoozeBreak } =
@@ -2874,6 +2900,11 @@ export default function App(){
               <li>{isAr?"الكاميرا هتشتغل عشان تحلّل وضعية جسمك أثناء الجلسة.":"Your camera is used to analyse your posture during a session."}</li>
               <li>{isAr?"التحليل بيتم على جهازك. مفيش صور ولا فيديو بيترفع أو يتخزن.":"Analysis runs on your device. No image or video is uploaded or stored."}</li>
               <li>{isAr?"اللي بيتحفظ هو أرقام بس: درجة الوضعية وقياسات الزوايا.":"What is saved is numbers only: your posture score and angle measurements."}</li>
+              {/* Egypt Law 151/2020: health-related data is sensitive (art. 12,
+                  explicit consent) and leaving Egypt needs explicit consent
+                  too (art. 15). Both are stated here, where the user agrees. */}
+              <li>{isAr?"الأرقام دي بيانات صحية، ومش هنستخدمها غير عشان نقدملك الخدمة.":"These numbers are health data; we use them only to provide the service to you."}</li>
+              <li>{isAr?"بتتحفظ على خوادم Google Firebase برا مصر (غالباً في أمريكا).":"They are stored on Google Firebase servers outside Egypt (mostly in the US)."}</li>
               <li>{isAr?"تقدر تسحب الموافقة في أي وقت من الإعدادات.":"You can withdraw this consent at any time in Settings."}</li>
             </ul>
           </div>
@@ -4103,6 +4134,14 @@ export default function App(){
               : (smoothed1 ?? finalResult.overall);
             const prevShown = shownScoreRef.current;
             const nowShown = performance.now();
+            // Instant reading: the median of the last 1.2 s of frames. A median
+            // ignores one bad frame (a blink, a hand crossing the face) but
+            // follows a real change within about a second.
+            const rr = recentRawRef.current;
+            rr.push({ t: nowShown, v: finalResult.overall });
+            while (rr.length && nowShown - rr[0].t > 1200) rr.shift();
+            const _srt = rr.map(x => x.v).sort((a, b) => a - b);
+            const nowScore = _srt.length ? Math.round(_srt[Math.floor(_srt.length / 2)]) : finalResult.overall;
             let displayScore = floorTarget;
             if(prevShown && floorTarget < prevShown.v){
               const maxDrop = ((nowShown - prevShown.t)/1000) * 8;
@@ -4174,7 +4213,7 @@ export default function App(){
               // of a good angle spiked it several points and it fell straight
               // back. `overall_raw` is kept for anything that genuinely wants
               // the instantaneous value.
-              const uiResult = { ...finalResult, overall: displayScore, overall_raw: finalResult.overall, W, H };
+              const uiResult = { ...finalResult, overall: displayScore, overall_raw: finalResult.overall, now_score: nowScore, W, H };
               startTransition(()=>{ setHistory([...histRef.current]);setAnalysis(uiResult); });
             }
             // Privacy: pixelate the face first so the skeleton draws on top of it.
@@ -5025,6 +5064,7 @@ export default function App(){
       enhancerRef.current?.seedNeutral?.(entryNeutralRef.current); // measured at the entry, or none
       resetScore();
       shownScoreRef.current = null;
+      recentRawRef.current = [];
       resetPainPrediction();
       insightsRef.current=null;setSessionInsights([]);
       backendFailRef.current=0;backendFailShownRef.current=false;setBackendDown(false);
@@ -7708,6 +7748,11 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <ScoreGauge cs={cs} score={score} grade={isAr?gradeScoreAr(score):gradeScore(score)}/>
           </div>
         )}
+        {analysis && score>0 && Number.isFinite(analysis?.now_score) && (
+          <div style={{display:"flex",justifyContent:"center",padding:"0 14px 6px"}}>
+            <NowChip v={analysis.now_score} isAr={isAr} light={!darkMode} withHint/>
+          </div>
+        )}
 
         {/* AI Coach — short, actionable live guidance. Reuses the same
             `aiInsight` data + Elite tier-gate already used by the left
@@ -9033,6 +9078,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:"#f0f6ff",
               fontVariantNumeric:"tabular-nums"}}>{score}</div>
             <div style={{fontSize:13,fontWeight:700,color:scoreTierColor(score)}}>{isAr?gradeScoreAr(score):gradeScore(score)}</div>
+            <NowChip v={analysis?.now_score} isAr={isAr}/>
           </div>
         )}
           {/* (Removed the redundant bottom-left score box — the score already
