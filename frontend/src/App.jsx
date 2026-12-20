@@ -2574,6 +2574,7 @@ export default function App(){
 
   // Score smoothing
   const { push: pushScore, reset: resetScore } = useScoreSmoothing(10000, 6000);
+  const shownScoreRef = useRef(null);
 
   // Break timer
   const { showBreak, dismiss: dismissBreak, snooze: snoozeBreak } =
@@ -4094,9 +4095,20 @@ export default function App(){
             // 10-second head tilt back that the engine already scored as severe. While a
             // severe fault is sustained, show the engine's floored score at once; the
             // average takes over again when the fault ends.
-            const displayScore = (finalResult.severeSustained && smoothed1!=null)
+            // The floor still wins over the average, but the number walks down to it
+            // at most 8 points a second instead of jumping 25 points in one frame,
+            // which read as the score crashing. Going up is not limited.
+            const floorTarget = (finalResult.severeSustained && smoothed1!=null)
               ? Math.min(smoothed1, finalResult.overall)
               : (smoothed1 ?? finalResult.overall);
+            const prevShown = shownScoreRef.current;
+            const nowShown = performance.now();
+            let displayScore = floorTarget;
+            if(prevShown && floorTarget < prevShown.v){
+              const maxDrop = ((nowShown - prevShown.t)/1000) * 8;
+              displayScore = Math.round(Math.max(floorTarget, prevShown.v - maxDrop));
+            }
+            if(!prevShown || displayScore !== prevShown.v) shownScoreRef.current = { v: displayScore, t: nowShown };
             // A SECOND beep system used to fire here: useSoundFeedback calls
             // playPostureAlert() on every frame where the score is under 60, on
             // its own 45s cooldown, with no idea which fault is responsible and
@@ -5012,6 +5024,7 @@ export default function App(){
       enhancerRef.current?.resetSession?.(); // new session: relearn the head-pitch neutral
       enhancerRef.current?.seedNeutral?.(entryNeutralRef.current); // measured at the entry, or none
       resetScore();
+      shownScoreRef.current = null;
       resetPainPrediction();
       insightsRef.current=null;setSessionInsights([]);
       backendFailRef.current=0;backendFailShownRef.current=false;setBackendDown(false);

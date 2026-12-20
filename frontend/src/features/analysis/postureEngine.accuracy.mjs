@@ -754,7 +754,7 @@ console.log("\nPRECISION — repeated readings of one pose under landmark noise"
           (lean?.spine_lean?.signed ?? 0) > 0 && (leanL?.spine_lean?.signed ?? 0) < 0);
     { resetProportions(); _startFakeClock(); let r = null; const ext = { trunkLean: true, moderateCap: true };
       for (let i = 0; i < 130; i++) { _tick(); r = analyzeMP(noHips(renderSubject({}, {}, { distCm: 60 })), W, H, "front", null, null, null, null, ext); }
-      for (let i = 0; i < 60;  i++) { _tick(); r = analyzeMP(noHips(renderSubject({ lateralLeanDeg: 10 }, {}, { distCm: 60 })), W, H, "front", null, null, null, null, ext); }
+      for (let i = 0; i < 100; i++) { _tick(); r = analyzeMP(noHips(renderSubject({ lateralLeanDeg: 10 }, {}, { distCm: 60 })), W, H, "front", null, null, null, null, ext); }
       _stopFakeClock();
       check("modcap: a held moderate trunk lean cannot score as Excellent", (r?.score ?? 100) <= 84, `score ${r?.score}`); }
     check("trunklean: one raised shoulder with a level head is still a shoulder finding",
@@ -1010,7 +1010,8 @@ console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
   // Looking up must move the overall score, not only the 6%-weight head-pitch row:
   // ISO 11226 accepts no neck extension without head support. Neutral measured at
   // the session entry is passed as neutralDeg, as App.jsx now does.
-  const ov = d => readPitch(d, { neutralDeg: 0, settle: 30 })?.score;
+  // Held 5 s: the cap waits for SCORE_FLOOR_DWELL_MS (4 s, ISO 11226's static posture).
+  const ov = d => readPitch(d, { neutralDeg: 0, settle: 30, hold: 100 })?.score;
   const lvl = ov(0), up10 = ov(-10), up15 = ov(-15);
   check("Looking up 10° held (moderate) keeps the overall under Excellent", up10 <= 84, `level ${lvl}, up 10° ${up10}`);
   check("Looking up 15° held (severe) keeps the overall under Good", up15 <= 69, `up 15° ${up15}`);
@@ -1039,10 +1040,15 @@ console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
     _stopFakeClock();
     return r;
   };
-  const mod = isolated(22), mild = isolated(17), norm = isolated(8), sev = isolated(30);
+  const mod = isolated(22, 100), mild = isolated(17, 100), norm = isolated(8, 100), sev = isolated(30, 100);
   if (VERBOSE) console.log(`    head only: 8° → ${norm?.score}, 17° → ${mild?.score}, 22° → ${mod?.score}, 30° → ${sev?.score}`);
   check("A head held 22° down (moderate) cannot read as Excellent", mod?.score <= 84 && mod?.score >= 70, `score ${mod?.score}`);
   check("A head held 30° down (severe, past the ISO limit) is capped at 69", sev?.score <= 69, `score ${sev?.score}`);
+  // A glance is not a posture. The cap waits for a 4-second hold (ISO 11226 static
+  // posture), so looking down at a phone for 2 seconds leaves the grade alone.
+  const glance = isolated(30, 40), justOver = isolated(30, 70);
+  check("Looking 30° down for 2 s does not cap the overall score", glance?.score >= 85, `score ${glance?.score}`);
+  check("The cap waits until the hold passes 4 s", justOver?.score >= 85 && sev?.score <= 69, `3.5 s ${justOver?.score}, 5 s ${sev?.score}`);
   check("A mild or normal head pitch is not capped", mild?.score >= 85 && norm?.score >= 85, `17° → ${mild?.score}, 8° → ${norm?.score}`);
   check("The moderate cap is opt-in: without it the score is what the weights give", isolated(22, 40, false)?.score >= 85, `score ${isolated(22, 40, false)?.score}`);
   check("A brief moderate reading (under the dwell time) is not capped", isolated(22, 6)?.score >= 85, `score ${isolated(22, 6)?.score}`);

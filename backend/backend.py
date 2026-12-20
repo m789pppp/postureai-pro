@@ -1872,6 +1872,11 @@ ALERT_DWELL_SECONDS = 1.2  # matches postureEngine.js's ALERT_DWELL_MS
 # gets more confirmation time before it's acted on.
 _reclined_dwell_state = {}
 RECLINE_DWELL_SECONDS = 1.8  # matches postureEngine.js's _checkReclined's 1800ms
+# How long a severe fault must hold before it caps the overall score at 69.
+# Matches postureEngine.js's SCORE_FLOOR_DWELL_MS: ISO 11226 rates a posture
+# as static once it is held for more than 4 s; shorter movements are ordinary
+# work and should not mark the grade. Alerts keep ALERT_DWELL_SECONDS.
+SCORE_FLOOR_DWELL_SECONDS = 4.0
 
 # ── Session self-baselines for trunk rotation / torso flexion ───────
 # {session_id: {"skipped": int, "samples": [float,...], "value": float|None}}
@@ -2186,7 +2191,7 @@ def apply_severity_floor(session_id, overall, severe_candidates, now_ts=None):
             if first_seen is None:
                 bucket[key] = now
                 first_seen = now
-            if now - first_seen >= ALERT_DWELL_SECONDS:
+            if now - first_seen >= SCORE_FLOOR_DWELL_SECONDS:
                 any_sustained = True
         # Not severe (or not reliable) this frame — no entry is kept for it
         # below, so its dwell clock starts over next time it does read severe.

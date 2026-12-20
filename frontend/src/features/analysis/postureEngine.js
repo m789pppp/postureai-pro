@@ -147,6 +147,15 @@ const RELIABILITY_HYSTERESIS_FRAMES = 5;
  * a genuinely sustained bad posture is still caught well inside a second.
  */
 const ALERT_DWELL_MS = 1200;
+// How long a fault must hold before it caps the OVERALL score (the 69 and 84
+// ceilings below). Alerts still use ALERT_DWELL_MS: a cue to sit up can come
+// early. The score is a different thing — it is the user's grade, and with the
+// 1.2 s dwell a glance down at a phone or a turn toward a colleague dropped it
+// from the 90s to 69 almost at once (user report, 20 Dec 2026: "the score
+// drops too fast"). ISO 11226:2000 treats a posture as static, and so worth
+// rating, once it is held for more than 4 seconds; shorter movements are
+// ordinary work and should not mark the grade.
+const SCORE_FLOOR_DWELL_MS = 4000;
 // Upper bound for a seated forward-head reading under the `fhpguard` switch.
 // A maximal chin poke is roughly 10-12 cm; past 15 cm the number is noise.
 const FHP_MAX_PLAUSIBLE_CM = 15;
@@ -3247,7 +3256,7 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
     const _m = _severeCandidates[_k];
     if (_m?.reliable && _m?.severity === "severe") {
       if (_severeDwell[_k] == null) _severeDwell[_k] = _nowMs;
-      if (_nowMs - _severeDwell[_k] >= ALERT_DWELL_MS) _anySevereSustained = true;
+      if (_nowMs - _severeDwell[_k] >= SCORE_FLOOR_DWELL_MS) _anySevereSustained = true;
     } else {
       _severeDwell[_k] = null;
     }
@@ -3267,7 +3276,7 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
     const _m = _severeCandidates[_k];
     if (_m?.reliable && (_m?.severity === "moderate" || _m?.severity === "severe")) {
       if (_moderateDwell[_k] == null) _moderateDwell[_k] = _nowMs;
-      if (_nowMs - _moderateDwell[_k] >= ALERT_DWELL_MS) _anyModerateSustained = true;
+      if (_nowMs - _moderateDwell[_k] >= SCORE_FLOOR_DWELL_MS) _anyModerateSustained = true;
     } else {
       _moderateDwell[_k] = null;
     }
@@ -3282,7 +3291,7 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
   // the synthetic subject, a head tipped back far enough to read "moderate" still
   // scored 93-94 overall, because head pitch carries 6% of the weighted score.
   const _extensionSustained = monitor?.reliable && monitor?.direction === "above" &&
-    _moderateDwell.monitor != null && _nowMs - _moderateDwell.monitor >= ALERT_DWELL_MS;
+    _moderateDwell.monitor != null && _nowMs - _moderateDwell.monitor >= SCORE_FLOOR_DWELL_MS;
   const overall = _anySevereSustained ? Math.min(_rawOverall, 69)
     : ((_anyModerateSustained && ext?.moderateCap) || _extensionSustained) ? Math.min(_rawOverall, 84) : _rawOverall;   // moderateCap opt-in: see experiments.js
 
