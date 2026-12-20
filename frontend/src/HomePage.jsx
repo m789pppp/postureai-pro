@@ -2177,9 +2177,8 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
           Five equal flex:1 columns inside 390px gave "Notifications" ~66px, so
           it wrapped or clipped. The row scrolls horizontally on narrow screens
           instead, with each tab keeping its natural width. */}
-      <div style={{ display:"flex", gap:4, background:cs.card,
-        border:`1px solid ${cs.border}`, borderRadius:10, padding:4,
-        overflowX:"auto", scrollbarWidth:"none" }}>
+      <div style={{ display:"flex", gap:4, background:cs.card, flexWrap:"wrap",
+        border:`1px solid ${cs.border}`, borderRadius:12, padding:5 }}>
         {tabs.map(t=>(
           <button key={t.id} onClick={()=>setTab(t.id)} aria-current={tab===t.id?"page":undefined}
             style={{ flex:"1 0 auto", padding:"9px 13px", border:"none", borderRadius:8,
@@ -2285,7 +2284,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                   <div style={{ fontSize:12, color:cs.muted }}>{isAr?"اكسب رصيد لما أصحابك يشتركوا":"Earn credit when friends sign up"}</div>
                 </span>
               </span>
-              <span style={{ color:cs.muted }}>›</span>
+              <span style={{ color:cs.muted }}>{isAr?"‹":"›"}</span>
             </button>
             )}
             {isCompanyAcctS && (
@@ -2297,7 +2296,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                   <div style={{ fontSize:12, color:cs.muted }}>Slack, Webhooks</div>
                 </span>
               </span>
-              <span style={{ color:cs.muted }}>›</span>
+              <span style={{ color:cs.muted }}>{isAr?"‹":"›"}</span>
             </button>
             )}
             {/* Help & Support.
@@ -2332,7 +2331,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                   <div style={{ fontSize:12, color:cs.muted }}>{isAr?"إنجازات، رؤى AI، تنبيهات":"Achievements, AI insights, alerts"}</div>
                 </span>
               </span>
-              <span style={{ color:cs.muted }}>›</span>
+              <span style={{ color:cs.muted }}>{isAr?"‹":"›"}</span>
             </button>
           </div>
         </div>
@@ -2471,8 +2470,8 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                   </div>
                   <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
                     {isAr
-                      ?"ملف JSON فيه ملفك الشخصي، كل جلساتك، وسجل موافقتك — طبقاً لحقك في الوصول للبيانات (GDPR)."
-                      :"A JSON file containing your profile, every session, and your consent record — per your GDPR right of access."}
+                      ?"ملف JSON فيه ملفك الشخصي، كل جلساتك، سجل الأعراض، وسجل موافقتك. ده حقك في الحصول على نسخة من بياناتك."
+                      :"A JSON file with your profile, every session, your symptom log and your consent record: your right to a copy of your data."}
                   </div>
                   <button onClick={exporting?undefined:exportMyData} disabled={exporting}
                     style={{ marginTop:10, padding:"8px 14px",
@@ -2496,8 +2495,8 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                   </div>
                   <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.6 }}>
                     {isAr
-                      ?"هيتم حذف كل بياناتك نهائياً (الجلسات، المدفوعات، الإشعارات، الملف الشخصي) طبقاً للحق في المحو (GDPR). الإجراء ده لا يمكن التراجع عنه."
-                      :"Permanently deletes all your data — sessions, payments, notifications, profile — per your GDPR right to erasure. This cannot be undone."}
+                      ?"هيتم حذف كل بياناتك نهائياً: الجلسات، سجل الأعراض، المدفوعات، الإشعارات، والملف الشخصي. ده حقك في المحو، ومينفعش نرجّعها بعد كده."
+                      :"Permanently deletes all your data: sessions, symptom log, payments, notifications and profile. This is your right to erasure and cannot be undone."}
                   </div>
                   {!showDeleteBox ? (
                     <button onClick={()=>setShowDeleteBox(true)} style={{ marginTop:10, padding:"7px 14px",
@@ -2677,7 +2676,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="fileText" size={18} color={ACC}/></span>
               <span style={{ fontSize:13, fontWeight:700, color:cs.text }}>{isAr?"الفواتير والاستخدام":"Invoices & Usage"}</span>
             </span>
-            <span style={{ color:cs.muted }}>›</span>
+            <span style={{ color:cs.muted }}>{isAr?"‹":"›"}</span>
           </button>
 
           {/* Developer API + Insurance Partnership — used to sit near the

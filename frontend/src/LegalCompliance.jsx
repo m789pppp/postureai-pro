@@ -3,6 +3,7 @@
  * Cookie consent banner, ToS, Privacy Policy, DPA — GDPR/CCPA compliant
  */
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import { legalDoc, LEGAL_UPDATED, LEGAL_CONTACT } from "./lib/legalDocs.js";
 
@@ -185,7 +186,10 @@ export function LegalModal({ doc, cs, onClose, isAr: isArProp }) {
   if (!content) return null;
   const date = new Date(LEGAL_UPDATED + "T00:00:00").toLocaleDateString(isAr ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-  return (
+  // Portalled to <body>: inside Settings the modal sat in an animated card,
+  // and a transform on an ancestor turns position:fixed into "fixed to that
+  // card", so the dialog opened half off-screen with no dimmed backdrop.
+  const node = (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(2,6,23,0.6)", zIndex: 3000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div role="dialog" aria-modal="true" aria-label={content.title} dir={isAr ? "rtl" : "ltr"} onClick={(e) => e.stopPropagation()}
         style={{ background: C.card, color: C.text, borderRadius: 18, width: "100%", maxWidth: 720, height: "88dvh", display: "flex", flexDirection: "column", overflow: "hidden", border: `1px solid ${C.line}`, boxShadow: "0 32px 80px rgba(0,0,0,0.35)", fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif" }}>
@@ -214,6 +218,7 @@ export function LegalModal({ doc, cs, onClose, isAr: isArProp }) {
       </div>
     </div>
   );
+  return typeof document !== "undefined" ? createPortal(node, document.body) : node;
 }
 
 function readPageAr() {
