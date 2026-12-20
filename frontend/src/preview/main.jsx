@@ -46,13 +46,7 @@ function App() {
   if (page === "insights") return <AIInsights profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} dark={q.get("theme") !== "light"} />;
   if (page === "predict") return <PredictiveAI profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} dark={q.get("theme") !== "light"} />;
   if (page === "symptom") return <SymptomCorrelation cs={cs} lang={lang} onClose={back} />;
-  if (page === "settings") return (
-    <div dir={lang === "ar" ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, padding: 20 }}>
-      <PanelSettings user={{ uid: "preview", email: "sample@example.com", providerData: [] }} profile={{ name: "Sample", email: "sample@example.com" }}
-        setProfile={() => {}} cs={cs} isAr={lang === "ar"} addToast={() => {}} onSignOut={() => {}} tier="professional"
-        onBilling={() => {}} lang={lang} setLang={() => {}} darkMode={cs === DARK} setDarkMode={() => {}} />
-    </div>
-  );
+  if (page === "settings") return <SettingsPreview />;
   if (page === "coach") return <AICoach profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="professional" onClose={back} />;
   return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, padding: 20, fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif" }}>
@@ -62,6 +56,21 @@ function App() {
           onComparisonPDF={async () => {}} onLongitudinalPDF={async () => {}} onPostureDNA={async () => {}} onShareReport={async () => {}}
           onDeleteSession={async () => {}} onTrend={() => {}} tier="elite" addToast={() => {}} />
       </div>
+    </div>
+  );
+}
+
+// Settings with a working theme and language switch, so both can be checked.
+function SettingsPreview() {
+  const [dark, setDark] = useState(q.get("theme") !== "light");
+  const [lg, setLg] = useState(lang);
+  const [profile, setProfile] = useState({ name: "Sample", email: "sample@example.com", newsletter: false });
+  const c = dark ? DARK : LIGHT;
+  return (
+    <div dir={lg === "ar" ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: c.bg, padding: 20 }}>
+      <PanelSettings user={{ uid: "preview", email: "sample@example.com", providerData: [] }} profile={profile}
+        setProfile={setProfile} cs={c} isAr={lg === "ar"} addToast={() => {}} onSignOut={() => {}} tier="professional"
+        onBilling={() => {}} lang={lg} setLang={setLg} darkMode={dark} setDarkMode={setDark} onRevokeCameraConsent={() => {}} />
     </div>
   );
 }

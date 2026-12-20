@@ -8350,6 +8350,12 @@ def gdpr_delete_all_data():
             doc.reference.delete()
         deleted_counts["api_keys"] = len(keys)
 
+        # Symptom check-ins are health data; they were left behind.
+        symp = db.collection("symptom_logs").where("uid", "==", uid).get()
+        for doc in symp:
+            doc.reference.delete()
+        deleted_counts["symptom_logs"] = len(symp)
+
         # Anonymise payment records (keep for accounting, remove PII)
         payments = db.collection("payments").where("uid", "==", uid).get()
         for doc in payments:
@@ -13571,11 +13577,42 @@ def user_export():
         except Exception:
             consent = {}
 
+        # Symptom check-ins are health data the person typed in themselves.
+        # They were neither exported nor erased, so the right of access (Egypt
+        # Law 151/2020 art. 2, GDPR art. 15) silently left them out. They are
+        # written top-level (symptom_logs/{uid}_{day}); older builds also used
+        # users/{uid}/symptom_logs, so both are read.
+        symptom_logs = []
+        try:
+            for d in db.collection("symptom_logs").where("uid", "==", uid).limit(2000).stream():
+                symptom_logs.append({k: _ser(v) for k, v in (d.to_dict() or {}).items()})
+        except Exception as _e:
+            app.logger.warning("export symptom_logs read failed: %s", _e)
+
+        # Everything else kept under the user's own document.
+        extra = {}
+        for _col in ("symptom_logs", "calibration", "reports", "ai_insights",
+                     "notifications", "payments"):
+            rows = []
+            try:
+                for d in db.collection("users").document(uid).collection(_col).limit(2000).stream():
+                    row = d.to_dict() or {}
+                    row["id"] = d.id
+                    rows.append({k: _ser(v) for k, v in row.items()})
+            except Exception:
+                rows = []
+            if rows:
+                extra[_col] = rows
+        if extra.get("symptom_logs"):
+            symptom_logs.extend(extra.pop("symptom_logs"))
+
         return jsonify({
             "uid":            uid,
             "exported_at":    datetime.now().isoformat(),
             "profile":        {k: _ser(v) for k, v in profile.items()},
             "consent":        consent,
+            "symptom_logs":   symptom_logs,
+            **extra,
             "sessions_count": len(user_sessions),
             "sessions":       user_sessions,
         })

@@ -364,7 +364,9 @@ if (POSTHOG_KEY && typeof window !== "undefined") {
   };
   const startIfConsented = () => {
     import("./LegalCompliance.jsx").then(({ hasAnalyticsConsent }) => {
-      if (!hasAnalyticsConsent()) return;
+      // Withdrawn later from Settings: stop sending at once, not on next load.
+      if (!hasAnalyticsConsent()) { try { window._posthog?.opt_out_capturing(); } catch {} return; }
+      if (_posthogStarted) { try { window._posthog?.opt_in_capturing(); } catch {} return; }
       if ("requestIdleCallback" in window) {
         requestIdleCallback(initPostHog, { timeout: 3000 });
       } else {

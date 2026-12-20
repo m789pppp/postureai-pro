@@ -24,7 +24,6 @@ const front = b => `
   <div class="fin" style="padding:${b+5.5}mm ${b+6}mm ${b+5}mm">
     <div class="top">
       <div class="mark"><span class="dot"></span>Posmoz</div>
-      <div class="by en">by Corvus Health Intelligence</div>
     </div>
     <div class="ar head">مدرّبك الذكي لوضعية الجسم<br>في الشغل والمذاكرة</div>
     <div class="en sub">AI posture coaching for work and study</div>
@@ -65,7 +64,6 @@ body{font-family:Plex,Inter,sans-serif;-webkit-print-color-adjust:exact;print-co
 .top{display:flex;justify-content:space-between;align-items:baseline;direction:ltr}
 .mark{font-family:Inter;font-weight:800;font-size:14pt;display:flex;align-items:center;gap:1.8mm}
 .dot{width:2.8mm;height:2.8mm;border-radius:50%;background:linear-gradient(135deg,${BLUE},${TEAL});box-shadow:0 0 3mm rgba(47,107,255,.7)}
-.by{font-size:5.4pt;color:#8ea3c4;letter-spacing:.04em}
 .head{font-weight:700;font-size:9.6pt;line-height:1.45;margin-top:3.2mm;text-align:right}
 .sub{font-size:6.3pt;color:#9fb3d1;margin-top:1mm;text-align:right;font-weight:600}
 .pills{display:flex;gap:1.2mm;margin-top:2.8mm;flex-wrap:nowrap;justify-content:flex-start}

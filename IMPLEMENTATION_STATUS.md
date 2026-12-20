@@ -1,4 +1,4 @@
-# Corvus Posture AI — implementation status
+# Posmoz — implementation status
 
 Last updated 2026-12-13. Branch `feat/live-engine-completion` (on top of PR #33, merged to
 `main` and live in production on 2026-12-13).
