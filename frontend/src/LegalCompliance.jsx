@@ -33,86 +33,118 @@ function persistConsent(consent) {
 }
 
 // ── Cookie Consent Banner ───────────────────────────────────────
+// Where the banner may appear: the public marketing pages only. On the sign-in
+// and sign-up screens and inside the app it covered the form a visitor came
+// to use, on the very first visit (owner's report, 20 Dec 2026). Analytics
+// stay off until someone answers, so not asking there costs nothing.
+const MARKETING_PATHS = new Set(["/", "/pricing", "/faq"]);
+const MARKETING_HASHES = new Set(["", "landing", "features", "casestudies", "how", "faq", "pricing", "schools"]);
+function onMarketingPage() {
+  try {
+    const path = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (!MARKETING_PATHS.has(path)) return false;
+    if (path !== "/") return true;
+    if (new URLSearchParams(window.location.search).get("try")) return false;
+    const h = (window.location.hash || "").replace(/^#\/?/, "");
+    return MARKETING_HASHES.has(h);
+  } catch { return false; }
+}
+
 export function CookieConsent({ cs }) {
-  const [show, setShow]     = useState(false);
+  const [answered, setAnswered] = useState(() => {
+    try { return !!localStorage.getItem(COOKIE_KEY); } catch { return true; }
+  });
+  const [here, setHere] = useState(onMarketingPage);
+  // Not on first paint: the visitor sees the page first. The card comes after
+  // a short wait or the first scroll, whichever is sooner.
+  const [ready, setReady] = useState(false);
   const [detail, setDetail] = useState(false);
   const [prefs, setPrefs]   = useState({ necessary: true, analytics: false, marketing: false });
   const [showPrivacy, setShowPrivacy] = useState(false);
-  // The banner showed in English on Arabic pages. It follows the page's
-  // language: the <html lang> the page sets, else the saved choice.
+  // Follows the page's language: the <html lang> the page sets, else the saved choice.
   const readAr = () => {
     try { return (document.documentElement.lang || localStorage.getItem("lang") || "") === "ar"; } catch { return false; }
   };
   const [ar, setAr] = useState(readAr);
 
   useEffect(() => {
-    const stored = (()=>{try{return localStorage.getItem(COOKIE_KEY);}catch(e){return null;}})();
-    if (!stored) setShow(true);
     const mo = new MutationObserver(() => setAr(readAr()));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "dir"] });
-    return () => mo.disconnect();
+    const onNav = () => setHere(onMarketingPage());
+    window.addEventListener("hashchange", onNav);
+    window.addEventListener("popstate", onNav);
+    const show = () => setReady(true);
+    const t = setTimeout(show, 4000);
+    window.addEventListener("scroll", show, { once: true, passive: true });
+    return () => {
+      mo.disconnect();
+      window.removeEventListener("hashchange", onNav);
+      window.removeEventListener("popstate", onNav);
+      window.removeEventListener("scroll", show);
+      clearTimeout(t);
+    };
   }, []);
 
-  const acceptAll = () => {
-    const consent = { necessary: true, analytics: true, marketing: true, ts: Date.now() };
-    persistConsent(consent);
-    setShow(false);
-  };
+  const finish = (consent) => { persistConsent({ ...consent, ts: Date.now() }); setAnswered(true); };
+  const acceptAll      = () => finish({ necessary: true, analytics: true, marketing: true });
+  const acceptSelected = () => finish({ ...prefs });
+  const rejectAll      = () => finish({ necessary: true, analytics: false, marketing: false });
 
-  const acceptSelected = () => {
-    persistConsent({ ...prefs, ts: Date.now() });
-    setShow(false);
-  };
+  if (answered || !here || !ready) return null;
 
-  const rejectAll = () => {
-    const consent = { necessary: true, analytics: false, marketing: false, ts: Date.now() };
-    persistConsent(consent);
-    setShow(false);
-  };
-
-  if (!show) return null;
-
+  const text = cs?.text || "#e8f0ff";
+  const dim  = cs?.textDim || "#94a3b8";
+  const side = ar ? { right: 16 } : { left: 16 };
   return (
-    <div dir={ar ? "rtl" : "ltr"} style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 9999, padding: 16, pointerEvents: "none" }}>
-      <div style={{ maxWidth: 680, margin: "0 auto", background: cs?.card || "#1e293b", borderRadius: 16, padding: 20, border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 -8px 40px rgba(0,0,0,0.4)", pointerEvents: "all" }}>
-        <div style={{ fontWeight: 700, color: cs?.text || "#fff", marginBottom: 8, fontSize: 15 }}>{ar ? "تفضيلات ملفات تعريف الارتباط" : "Cookie preferences"}</div>
-        <p style={{ fontSize: 13, color: cs?.textDim || "#94a3b8", marginBottom: 14, lineHeight: 1.6 }}>
-          {ar
-            ? "نستخدم ملفات تعريف الارتباط لفهم الاستخدام وتحسين تجربتك. الملفات الضرورية لا يمكن إيقافها. التفاصيل في "
-            : "We use cookies to analyse usage and improve your experience. Necessary cookies cannot be disabled. See our "}
-          <button onClick={() => setShowPrivacy(true)} style={{ background: "none", border: "none", padding: 0, color: "#6366f1", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>{ar ? "سياسة الخصوصية" : "Privacy Policy"}</button>.
-        </p>
-        {showPrivacy && <LegalModal doc="privacy" cs={cs} onClose={() => setShowPrivacy(false)} />}
+    <div dir={ar ? "rtl" : "ltr"} role="region" aria-label={ar ? "ملفات تعريف الارتباط" : "Cookies"}
+      style={{ position: "fixed", bottom: 16, ...side, zIndex: 9999, width: "min(340px, calc(100vw - 32px))",
+        background: cs?.card || "rgba(15,23,42,.97)", borderRadius: 14, padding: "14px 16px",
+        border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 8px 30px rgba(0,0,0,0.35)",
+        fontFamily: "'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif" }}>
+      <p style={{ fontSize: 12.5, color: dim, margin: "0 0 10px", lineHeight: 1.6 }}>
+        {ar ? "نستخدم ملفات تعريف الارتباط لفهم الاستخدام. " : "We use cookies to understand usage. "}
+        <button onClick={() => setShowPrivacy(true)} style={{ background: "none", border: "none", padding: 0, color: "#60a5fa", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>{ar ? "سياسة الخصوصية" : "Privacy policy"}</button>
+      </p>
+      {showPrivacy && <LegalModal doc="privacy" cs={cs} onClose={() => setShowPrivacy(false)} />}
 
-        {detail && (
-          <div style={{ marginBottom: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-            {[
-              { key: "necessary", label: ar ? "ضرورية" : "Necessary", desc: ar ? "تسجيل الدخول والأمان، تعمل دائمًا" : "Session auth, security, always on", locked: true },
-              { key: "analytics", label: ar ? "تحليلات" : "Analytics",  desc: ar ? "إحصاءات الاستخدام وتتبع الأخطاء (Sentry)" : "Usage stats, error tracking (Sentry)" },
-              { key: "marketing", label: ar ? "تسويق" : "Marketing",  desc: ar ? "تتبع الإحالات وإعادة الاستهداف" : "Affiliate tracking, retargeting" },
-            ].map(cat => (
-              <div key={cat.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 8 }}>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: cs?.text || "#fff" }}>{cat.label}</div>
-                  <div style={{ fontSize: 11, color: cs?.textDim || "#94a3b8" }}>{cat.desc}</div>
-                </div>
-                <div onClick={() => !cat.locked && setPrefs(p => ({ ...p, [cat.key]: !p[cat.key] }))}
-                  style={{ width: 40, height: 22, borderRadius: 11, background: (prefs[cat.key] || cat.locked) ? "#6366f1" : "rgba(255,255,255,0.1)", cursor: cat.locked ? "default" : "pointer", position: "relative", flexShrink: 0, transition: "background .2s", opacity: cat.locked ? 0.6 : 1 }}>
-                  <div style={{ position: "absolute", top: 3, left: (prefs[cat.key] || cat.locked) ? 20 : 3, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button onClick={acceptAll} style={{ background: "linear-gradient(135deg,#6366f1,#0ea5e9)", border: "none", color: "#fff", borderRadius: 9, padding: "9px 18px", cursor: "pointer", fontWeight: 700, fontSize: 13 }}>{ar ? "قبول الكل" : "Accept all"}</button>
-          <button onClick={acceptSelected} style={{ background: "transparent", border: "1px solid rgba(99,102,241,0.4)", color: "#6366f1", borderRadius: 9, padding: "9px 18px", cursor: "pointer", fontWeight: 600, fontSize: 13 }}>{ar ? "قبول المحدد" : "Accept selected"}</button>
-          <button onClick={rejectAll} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: cs?.textDim || "#94a3b8", borderRadius: 9, padding: "9px 14px", cursor: "pointer", fontSize: 13 }}>{ar ? "رفض الكل" : "Reject all"}</button>
-          <button onClick={() => setDetail(p => !p)} style={{ background: "transparent", border: "none", color: cs?.textDim || "#94a3b8", cursor: "pointer", fontSize: 12, marginInlineStart: "auto", textDecoration: "underline" }}>
-            {detail ? (ar ? "إخفاء التفاصيل" : "Hide details") : (ar ? "تخصيص" : "Customise")}
-          </button>
+      {detail && (
+        <div style={{ marginBottom: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+          {[
+            { key: "necessary", label: ar ? "ضرورية" : "Necessary", desc: ar ? "تسجيل الدخول والأمان، تعمل دائمًا" : "Sign-in and security, always on", locked: true },
+            { key: "analytics", label: ar ? "تحليلات" : "Analytics", desc: ar ? "إحصاءات الاستخدام وتتبع الأخطاء" : "Usage stats and error tracking" },
+            { key: "marketing", label: ar ? "تسويق" : "Marketing", desc: ar ? "تتبع الإحالات" : "Referral tracking" },
+          ].map(cat => {
+            const on = prefs[cat.key] || cat.locked;
+            return (
+              <button key={cat.key} type="button" role="switch" aria-checked={on} disabled={cat.locked}
+                onClick={() => setPrefs(p => ({ ...p, [cat.key]: !p[cat.key] }))}
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "7px 10px",
+                  background: "rgba(255,255,255,0.04)", border: "none", borderRadius: 8, cursor: cat.locked ? "default" : "pointer",
+                  textAlign: "start", font: "inherit" }}>
+                <span>
+                  <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: text }}>{cat.label}</span>
+                  <span style={{ display: "block", fontSize: 11, color: dim }}>{cat.desc}</span>
+                </span>
+                <span aria-hidden="true" style={{ width: 34, height: 19, borderRadius: 10, background: on ? "#0f766e" : "rgba(255,255,255,0.15)",
+                  position: "relative", flexShrink: 0, opacity: cat.locked ? 0.6 : 1 }}>
+                  <span style={{ position: "absolute", top: 2.5, insetInlineStart: on ? 17 : 3, width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "inset-inline-start .2s" }} />
+                </span>
+              </button>
+            );
+          })}
         </div>
+      )}
+
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <button onClick={detail ? acceptSelected : acceptAll} style={{ background: "#0f766e", border: "none", color: "#fff", borderRadius: 8, padding: "7px 14px", cursor: "pointer", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit" }}>
+          {detail ? (ar ? "حفظ" : "Save") : (ar ? "موافق" : "Accept")}
+        </button>
+        <button onClick={rejectAll} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.15)", color: dim, borderRadius: 8, padding: "7px 12px", cursor: "pointer", fontSize: 12.5, fontFamily: "inherit" }}>
+          {ar ? "رفض" : "Decline"}
+        </button>
+        <button onClick={() => setDetail(p => !p)} style={{ background: "transparent", border: "none", color: dim, cursor: "pointer", fontSize: 12, marginInlineStart: "auto", textDecoration: "underline", fontFamily: "inherit" }}>
+          {detail ? (ar ? "إخفاء" : "Hide") : (ar ? "تخصيص" : "Options")}
+        </button>
       </div>
     </div>
   );
