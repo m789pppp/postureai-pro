@@ -2357,7 +2357,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                           {c.popular && <div style={{marginBottom:6}}>
                             <span style={{fontSize:9,fontWeight:700,color:"#fff",letterSpacing:".05em",
                               background:c.color,borderRadius:99,padding:"2.5px 9px",whiteSpace:"nowrap"}}>
-                              {ar?"ننصح بها":"POPULAR"}
+                              {ar?"ننصح بها":"RECOMMENDED"}
                             </span>
                           </div>}
                           {c.label}

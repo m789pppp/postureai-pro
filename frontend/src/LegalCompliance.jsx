@@ -38,10 +38,19 @@ export function CookieConsent({ cs }) {
   const [detail, setDetail] = useState(false);
   const [prefs, setPrefs]   = useState({ necessary: true, analytics: false, marketing: false });
   const [showPrivacy, setShowPrivacy] = useState(false);
+  // The banner showed in English on Arabic pages. It follows the page's
+  // language: the <html lang> the page sets, else the saved choice.
+  const readAr = () => {
+    try { return (document.documentElement.lang || localStorage.getItem("lang") || "") === "ar"; } catch { return false; }
+  };
+  const [ar, setAr] = useState(readAr);
 
   useEffect(() => {
     const stored = (()=>{try{return localStorage.getItem(COOKIE_KEY);}catch(e){return null;}})();
     if (!stored) setShow(true);
+    const mo = new MutationObserver(() => setAr(readAr()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "dir"] });
+    return () => mo.disconnect();
   }, []);
 
   const acceptAll = () => {
@@ -64,21 +73,23 @@ export function CookieConsent({ cs }) {
   if (!show) return null;
 
   return (
-    <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 9999, padding: 16, pointerEvents: "none" }}>
+    <div dir={ar ? "rtl" : "ltr"} style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 9999, padding: 16, pointerEvents: "none" }}>
       <div style={{ maxWidth: 680, margin: "0 auto", background: cs?.card || "#1e293b", borderRadius: 16, padding: 20, border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 -8px 40px rgba(0,0,0,0.4)", pointerEvents: "all" }}>
-        <div style={{ fontWeight: 700, color: cs?.text || "#fff", marginBottom: 8, fontSize: 15 }}>🍪 Cookie Preferences</div>
+        <div style={{ fontWeight: 700, color: cs?.text || "#fff", marginBottom: 8, fontSize: 15 }}>{ar ? "تفضيلات ملفات تعريف الارتباط" : "Cookie preferences"}</div>
         <p style={{ fontSize: 13, color: cs?.textDim || "#94a3b8", marginBottom: 14, lineHeight: 1.6 }}>
-          We use cookies to analyse usage and improve your experience. Necessary cookies cannot be disabled. See our{" "}
-          <button onClick={() => setShowPrivacy(true)} style={{ background: "none", border: "none", padding: 0, color: "#6366f1", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Privacy Policy</button>.
+          {ar
+            ? "نستخدم ملفات تعريف الارتباط لفهم الاستخدام وتحسين تجربتك. الملفات الضرورية لا يمكن إيقافها. التفاصيل في "
+            : "We use cookies to analyse usage and improve your experience. Necessary cookies cannot be disabled. See our "}
+          <button onClick={() => setShowPrivacy(true)} style={{ background: "none", border: "none", padding: 0, color: "#6366f1", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>{ar ? "سياسة الخصوصية" : "Privacy Policy"}</button>.
         </p>
         {showPrivacy && <LegalModal doc="privacy" cs={cs} onClose={() => setShowPrivacy(false)} />}
 
         {detail && (
           <div style={{ marginBottom: 14, display: "flex", flexDirection: "column", gap: 10 }}>
             {[
-              { key: "necessary", label: "Necessary", desc: "Session auth, security — always on", locked: true },
-              { key: "analytics", label: "Analytics",  desc: "Usage stats, error tracking (Sentry)" },
-              { key: "marketing", label: "Marketing",  desc: "Affiliate tracking, retargeting" },
+              { key: "necessary", label: ar ? "ضرورية" : "Necessary", desc: ar ? "تسجيل الدخول والأمان، تعمل دائمًا" : "Session auth, security, always on", locked: true },
+              { key: "analytics", label: ar ? "تحليلات" : "Analytics",  desc: ar ? "إحصاءات الاستخدام وتتبع الأخطاء (Sentry)" : "Usage stats, error tracking (Sentry)" },
+              { key: "marketing", label: ar ? "تسويق" : "Marketing",  desc: ar ? "تتبع الإحالات وإعادة الاستهداف" : "Affiliate tracking, retargeting" },
             ].map(cat => (
               <div key={cat.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 8 }}>
                 <div>
@@ -95,11 +106,11 @@ export function CookieConsent({ cs }) {
         )}
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button onClick={acceptAll} style={{ background: "linear-gradient(135deg,#6366f1,#0ea5e9)", border: "none", color: "#fff", borderRadius: 9, padding: "9px 18px", cursor: "pointer", fontWeight: 700, fontSize: 13 }}>Accept All</button>
-          <button onClick={acceptSelected} style={{ background: "transparent", border: "1px solid rgba(99,102,241,0.4)", color: "#6366f1", borderRadius: 9, padding: "9px 18px", cursor: "pointer", fontWeight: 600, fontSize: 13 }}>Accept Selected</button>
-          <button onClick={rejectAll} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: cs?.textDim || "#94a3b8", borderRadius: 9, padding: "9px 14px", cursor: "pointer", fontSize: 13 }}>Reject All</button>
-          <button onClick={() => setDetail(p => !p)} style={{ background: "transparent", border: "none", color: cs?.textDim || "#94a3b8", cursor: "pointer", fontSize: 12, marginLeft: "auto", textDecoration: "underline" }}>
-            {detail ? "Hide details" : "Customise"}
+          <button onClick={acceptAll} style={{ background: "linear-gradient(135deg,#6366f1,#0ea5e9)", border: "none", color: "#fff", borderRadius: 9, padding: "9px 18px", cursor: "pointer", fontWeight: 700, fontSize: 13 }}>{ar ? "قبول الكل" : "Accept all"}</button>
+          <button onClick={acceptSelected} style={{ background: "transparent", border: "1px solid rgba(99,102,241,0.4)", color: "#6366f1", borderRadius: 9, padding: "9px 18px", cursor: "pointer", fontWeight: 600, fontSize: 13 }}>{ar ? "قبول المحدد" : "Accept selected"}</button>
+          <button onClick={rejectAll} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: cs?.textDim || "#94a3b8", borderRadius: 9, padding: "9px 14px", cursor: "pointer", fontSize: 13 }}>{ar ? "رفض الكل" : "Reject all"}</button>
+          <button onClick={() => setDetail(p => !p)} style={{ background: "transparent", border: "none", color: cs?.textDim || "#94a3b8", cursor: "pointer", fontSize: 12, marginInlineStart: "auto", textDecoration: "underline" }}>
+            {detail ? (ar ? "إخفاء التفاصيل" : "Hide details") : (ar ? "تخصيص" : "Customise")}
           </button>
         </div>
       </div>

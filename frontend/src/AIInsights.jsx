@@ -846,7 +846,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
                   {[
                     { icon:"🎯", lbl:isAr?"متوسط كل الجلسات":"All-session avg", val:`${avgScore}/100`, sub: scoreBand(avgScore, isAr), col:sc(avgScore) },
-                    { icon:"📅", lbl:isAr?"جلسات هذا الأسبوع":"Sessions/Week", val:`${_wk.thisWeek.n}`,    sub:isAr?"هذا الأسبوع":"this week", col:"#60a5fa" },
+                    { icon:"📅", lbl:isAr?"جلسات هذا الأسبوع":"Sessions/Week", val:`${_wk.thisWeek.n}`,    sub:isAr?"هذا الأسبوع":"this week", col:"#3b82f6" },
                     { icon:"📈", lbl:isAr?"التغير الأسبوعي":"Weekly Change",  val:trendPct==null?"—":(trendPct>0?"+":"")+trendPct+"%", sub:trendPct==null?(isAr?"محتاج جلسات في الأسبوعين":"needs sessions in both weeks"):(isAr?"مقارنة بالأسبوع الماضي":"vs last week"), col:trendPct==null?D.c.muted:trendPct>=0?D.c.success:D.c.danger },
                     { icon:"⚡", lbl:isAr?"تراجع داخل الجلسة":"Within-session decline", val:fatigueDecline==null?"—":`${fatigueDecline}${isAr?" نقطة":" pts"}`, sub:fatigueDecline==null?(isAr?"مش متقاس":"Not measured"):fatigueDecline>=15?(isAr?"تراجع كبير":"Marked"):fatigueDecline>=5?(isAr?"تراجع بسيط":"Mild"):(isAr?"بتحافظ على وضعيتك":"Holds position"), col:fatigueDecline==null?D.c.muted:fatigueDecline>=15?D.c.danger:fatigueDecline>=5?D.c.warning:D.c.success },
                   ].map((m,i)=>(

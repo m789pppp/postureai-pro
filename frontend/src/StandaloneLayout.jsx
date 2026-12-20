@@ -373,6 +373,12 @@ export function SharedFooter({ lang }) {
 // PageShell — wraps every standalone page
 // ═══════════════════════════════════════════════════════════════════
 export function PageShell({ lang, setLang, activePage, children }) {
+  // Same as the home page: the document's own lang and dir follow the choice,
+  // so screen readers and the cookie banner read the right language.
+  useEffect(() => {
+    document.documentElement.lang = lang === "ar" ? "ar" : "en";
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [lang]);
   return (
     <>
       <style>{`

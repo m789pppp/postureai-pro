@@ -1023,7 +1023,7 @@ Max 180 words. Start immediately.`,
     : forecastTrend === "declining"
     ? (isAr ? "تراجع ▼" : "Declining ▼")
     : (isAr ? "مستقر →" : "Stable →");
-  const trendColor = forecastTrend === "improving" ? "#10b981" : forecastTrend === "declining" ? "#ef4444" : "#60a5fa";
+  const trendColor = forecastTrend === "improving" ? "#10b981" : forecastTrend === "declining" ? "#ef4444" : "#3b82f6";
 
   return (
     <div role="dialog" aria-modal="true" aria-label={isAr ? "توقعات AI" : "AI forecast"} style={{
@@ -1135,7 +1135,7 @@ Max 180 words. Start immediately.`,
                 <RiskCard
                   title={isAr ? "جلسات الأسبوع" : "Weekly Sessions"}
                   score={thisWeek.length} unit="" icon="📅" isAr={isAr}
-                  color="#60a5fa"
+                  color="#3b82f6"
                   desc={isAr ? "جلسة هذا الأسبوع" : "sessions this week"} />
               </div>
               <RiskBreakdown factors={riskFactors} total={riskScore} isAr={isAr} />
