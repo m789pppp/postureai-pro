@@ -2034,7 +2034,8 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                               ${billing==="monthly"
                                 ? (p.priceUSD.monthly ?? 0)
                                 : p.priceUSD.yearly
-                                  ? +(p.priceUSD.yearly/12).toFixed(2)
+                                  // "$5.00", not "$5"; "$12.50", not "$12.5". Whole-dollar team prices stay whole.
+                                  ? (Number.isInteger(p.priceUSD.monthly) ? Math.round(p.priceUSD.yearly/12) : (p.priceUSD.yearly/12).toFixed(2))
                                   : (p.priceUSD.monthly ?? "—")}
                             </span>
                             <span style={{ fontSize:14.5, color:LPV7_TOKENS.muted }}>
