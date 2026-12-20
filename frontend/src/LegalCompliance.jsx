@@ -249,15 +249,18 @@ export function LegalModal({ doc, cs, onClose }) {
 }
 
 // ── Footer links that open legal modals ────────────────────────
-export function LegalFooter({ cs }) {
+export function LegalFooter({ cs, isAr = false }) {
   const [open, setOpen] = useState(null);
+  const links = isAr
+    ? [["tos","شروط الاستخدام"],["privacy","سياسة الخصوصية"],["refund","سياسة الاسترداد"],["dpa","اتفاقية معالجة البيانات"]]
+    : [["tos","Terms of Service"],["privacy","Privacy Policy"],["refund","Refund Policy"],["dpa","DPA"]];
   return (
     <>
-      <div style={{ display: "flex", gap: 16, justifyContent: "center", padding: "12px 0", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-        {[["tos","Terms of Service"],["privacy","Privacy Policy"],["refund","Refund Policy"],["dpa","DPA"]].map(([k,l]) => (
-          <button key={k} onClick={() => setOpen(k)} style={{ background: "none", border: "none", color: cs?.textDim || "#94a3b8", fontSize: 11, cursor: "pointer", textDecoration: "underline", padding: 0 }}>{l}</button>
+      <div style={{ display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap", padding: "12px 0", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+        {links.map(([k,l]) => (
+          <button key={k} onClick={() => setOpen(k)} style={{ background: "none", border: "none", color: cs?.textDim || "#94a3b8", fontSize: 11, cursor: "pointer", textDecoration: "underline", padding: 0, fontFamily: "inherit" }}>{l}</button>
         ))}
-        <a href={`mailto:${CONTACT_EMAIL}?subject=Privacy%20request`} style={{ color: cs?.textDim || "#94a3b8", fontSize: 11, textDecoration: "underline" }}>Privacy Requests</a>
+        <a href={`mailto:${CONTACT_EMAIL}?subject=Privacy%20request`} style={{ color: cs?.textDim || "#94a3b8", fontSize: 11, textDecoration: "underline" }}>{isAr ? "طلبات الخصوصية" : "Privacy requests"}</a>
       </div>
       {open && <LegalModal doc={open} cs={cs} onClose={() => setOpen(null)} />}
     </>

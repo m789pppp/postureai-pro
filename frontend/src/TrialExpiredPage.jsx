@@ -93,8 +93,8 @@ export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, o
           </h1>
           <p style={{fontSize:15,color:t.muted,lineHeight:1.6,maxWidth:480,margin:"0 auto"}}>
             {isAr
-              ?`مرحباً ${profile?.name?.split(" ")[0]||""}! لقد استمتعت بـ 7 أيام كاملة من الوصول الاحترافي. اختر خطتك للمتابعة.`
-              :`Hey ${profile?.name?.split(" ")[0]||"there"}! You've enjoyed 7 days of full professional access. Choose a plan to keep going.`}
+              ?`مرحباً ${profile?.name?.split(" ")[0]||""}! لقد استمتعت بـ 7 أيام كاملة بكل مميزات باقة Pro. اختر باقتك عشان تكمّل.`
+              :`Hey ${profile?.name?.split(" ")[0]||"there"}! You've enjoyed 7 days of full Pro access. Choose a plan to keep going.`}
           </p>
         </div>
 

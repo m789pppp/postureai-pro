@@ -332,8 +332,8 @@ function TierBadge({ tier, isAr }) {
   // saw their plan badge in English regardless. Same tier names used on
   // the landing page / FeatureTier label above.
   const map = isAr
-    ? { elite:["#10b981","إيليت "], professional:["#3b82f6","احترافي"],
-        basic:["#a855f7","أساسي"], standard:["#64748b","مجاني"] }
+    ? { elite:["#10b981","Elite"], professional:["#3b82f6","Pro"],
+        basic:["#a855f7","Basic"], standard:["#64748b","بدون باقة"] }
     : { elite:["#10b981","Elite "], professional:["#3b82f6","Pro"],
         basic:["#a855f7","Basic"], standard:["#64748b","Free"] };
   // Was a raw lookup on the literal `tier` string, so any B2B account
@@ -2195,7 +2195,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                 <option value="other">{isAr?"عام / أخرى":"General / Other"}</option>
               </select>
               <div style={{ fontSize:11.5, color:cs.subtle||cs.muted, marginTop:5 }}>
-                {isAr?"بيستخدم في تقرير بصمة الوضعية (إيليت) للمقارنة بمعايير مهنتك":"Used in your Posture DNA report (Elite) to benchmark against your profession"}
+                {isAr?"بيستخدم في تقرير بصمة الوضعية (Elite) للمقارنة بمعايير مهنتك":"Used in your Posture DNA report (Elite) to benchmark against your profession"}
               </div>
             </div>
             <div>
@@ -2851,7 +2851,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
 
       {/* Terms, privacy, refund and DPA, reachable from inside the app. */}
       <div style={{ marginTop:16 }}>
-        <LegalFooter cs={cs} />
+        <LegalFooter cs={cs} isAr={isAr} />
       </div>
     </div>
   );
@@ -3099,11 +3099,11 @@ function FamilyPartnerSettings({ cs, isAr, tier, onUpgrade, addToast }) {
       ) : !isPro ? (
         <div style={{ display:"flex", alignItems:"center", gap:14 }}>
           <div style={{ flex:1, fontSize:11.5, color:cs.muted, lineHeight:1.5 }}>
-            {isAr?"رقّي لاحترافي عشان تشارك باقتك مع شخص واحد (شريك/فرد من العيلة) مجانًا":"Upgrade to Pro to share your plan with one family member or partner, free"}
+            {isAr?"رقّي لـ Pro عشان تشارك باقتك مع شخص واحد (شريك/فرد من العيلة) مجانًا":"Upgrade to Pro to share your plan with one family member or partner, free"}
           </div>
           <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"#1a56db", border:"none",
             borderRadius:8, color:"#fff", fontSize:12, fontWeight:700, cursor:"pointer", flexShrink:0 }}>
-            {isAr?"احترافي":"Pro"}
+            {"Pro"}
           </button>
         </div>
       ) : data.partner ? (
@@ -3163,7 +3163,7 @@ function EarlyAccessPanel({ cs, isAr, tier, onUpgrade }) {
         <div style={{ fontSize:28 }}>🚀</div>
         <div style={{ flex:1 }}>
           <div style={{ fontSize:13, fontWeight:700, color:cs.text, marginBottom:3 }}>
-            {isAr?"وصول مبكر — إيليت":"Elite Early Access"}
+            {isAr?"وصول مبكر لمزايا Elite":"Elite Early Access"}
           </div>
           <div style={{ fontSize:11.5, color:cs.muted, lineHeight:1.5 }}>
             {data.count > 0
@@ -3173,7 +3173,7 @@ function EarlyAccessPanel({ cs, isAr, tier, onUpgrade }) {
         </div>
         <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"linear-gradient(135deg,#d4af37,#b8860b)",
           border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:700, cursor:"pointer", flexShrink:0 }}>
-          {isAr?"إيليت":"Elite"}
+          {"Elite"}
         </button>
       </div>
     );
@@ -3423,8 +3423,8 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                   for paying users. Routed through the same featureTier()
                   ladder. */}
               {(()=>{const ft=featureTier(tier);
-                return ft==="elite"?(isAr?"إيليت":"Elite"):ft==="professional"?(isAr?"برو":"Pro")
-                      :ft==="basic"?(isAr?"أساسي":"Basic"):(isAr?"مجاني":"Free");})()}
+                return ft==="elite"?"Elite":ft==="professional"?"Pro"
+                      :ft==="basic"?"Basic":(isAr?"بدون باقة":"No plan");})()}
               {" · "}
               {/* Was an emoji per role — 🛡 🏢 👤 🧑‍💻 — inside a 9px uppercase
                   label, where a full-colour sticker at that size is just

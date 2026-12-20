@@ -2551,7 +2551,7 @@ function SchoolsSection({ lang, onCTA }) {
 
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:20, marginBottom:48 }}>
           {[
-            { icon:"star", en:"Full Pro features", ar:"كل مميزات الباقة الاحترافية" },
+            { icon:"star", en:"Full Pro features", ar:"كل مميزات باقة Pro" },
             { icon:"building", en:"Academic dashboard", ar:"لوحة إدارة أكاديمية" },
             { icon:"barChart", en:"Periodic wellness reports", ar:"تقارير صحية دورية" },
             { icon:"trophy", en:"Certificates for graduates", ar:"شهادات للخريجين" },

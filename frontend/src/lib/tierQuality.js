@@ -104,7 +104,7 @@ export const QUALITY = {
     aiCoach: { monthlyLimit: 5, maxTokens: 550, depth: "brief" },
   },
   basic: {
-    label: { en: "Basic", ar: "أساسي" },
+    label: { en: "Basic", ar: "Basic" },
     smoothingAlpha: 0.80,       // Bug #12 fix: was 0.45
     outlierMaxConsecutive: 3,
     sessionInsights: { creep: false, asymmetry: false, breathing: false },
@@ -114,7 +114,7 @@ export const QUALITY = {
     aiCoach: { monthlyLimit: 10, maxTokens: 650, depth: "brief" },
   },
   professional: {
-    label: { en: "Professional", ar: "احترافي" },
+    label: { en: "Pro", ar: "Pro" },
     smoothingAlpha: 0.75,       // Bug #12 fix: was 0.4 — smoother than basic
     outlierMaxConsecutive: 3,
     sessionInsights: { creep: true, asymmetry: true, breathing: false },
@@ -124,7 +124,7 @@ export const QUALITY = {
     aiCoach: { monthlyLimit: 30, maxTokens: 900, depth: "standard" },
   },
   elite: {
-    label: { en: "Elite", ar: "إيليت" },
+    label: { en: "Elite", ar: "Elite" },
     smoothingAlpha: 0.65,       // Bug #12 fix: was 0.3 — steadiest feel with good responsiveness
     outlierMaxConsecutive: 4,
     sessionInsights: { creep: true, asymmetry: true, breathing: true },

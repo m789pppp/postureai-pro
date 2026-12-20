@@ -55,7 +55,7 @@ export const PLANS = {
     limit: -1,
   },
   basic: {
-    id:"basic", name:"Basic", nameAr:"أساسي",
+    id:"basic", name:"Basic", nameAr:"Basic",
     priceEGP: { monthly: PLAN_PRICES.basic.egp_monthly, yearly: PLAN_PRICES.basic.egp_yearly },
     priceUSD: { monthly: PLAN_PRICES.basic.usd_monthly, yearly: PLAN_PRICES.basic.usd_yearly },
     stripePriceId: {
@@ -68,7 +68,7 @@ export const PLANS = {
     limit: -1,
   },
   professional: {
-    id:"professional", name:"Pro", nameAr:"احترافي",
+    id:"professional", name:"Pro", nameAr:"Pro",
     priceEGP: { monthly: PLAN_PRICES.professional.egp_monthly, yearly: PLAN_PRICES.professional.egp_yearly },
     priceUSD: { monthly: PLAN_PRICES.professional.usd_monthly, yearly: PLAN_PRICES.professional.usd_yearly },
     stripePriceId: {
@@ -81,7 +81,7 @@ export const PLANS = {
     limit: -1,
   },
   elite: {
-    id:"elite", name:"Elite", nameAr:"إيليت",
+    id:"elite", name:"Elite", nameAr:"Elite",
     priceEGP: { monthly: PLAN_PRICES.elite.egp_monthly, yearly: PLAN_PRICES.elite.egp_yearly },
     priceUSD: { monthly: PLAN_PRICES.elite.usd_monthly, yearly: PLAN_PRICES.elite.usd_yearly },
     stripePriceId: {

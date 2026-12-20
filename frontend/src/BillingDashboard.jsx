@@ -26,7 +26,7 @@ const PLAN_META = {
   standard:     { color:"#64748b", label:"Free",         labelAr:"مجاني"     },
   basic:        { color:"#8b5cf6", label:"Basic",         labelAr:"بيسك"      },
   professional: { color:"#38bdf8", label:"Pro",           labelAr:"برو"       },
-  elite:        { color:"#10b981", label:"Elite",         labelAr:"إيليت"     },
+  elite:        { color:"#10b981", label:"Elite",         labelAr:"Elite"     },
 };
 
 const PLAN_ORDER = ["standard","basic","professional","elite"];
