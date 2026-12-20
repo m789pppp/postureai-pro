@@ -85,6 +85,10 @@ def load_samples(paths):
         cam = d.get("camera") or {}
         W, H = cam.get("width") or 1280, cam.get("height") or 720
         for s in d["steps"]:
+            # A step recorded without a hand measurement only checks detection
+            # (replay-bench.mjs); it carries nothing to learn a correction from.
+            if s.get("measured") is None:
+                continue
             out.append({"subject": d.get("subject", os.path.basename(p)), "target": s["target"],
                         "step": s.get("id"), "pipeline": s.get("pipeline") or d.get("pipeline") or "unknown",
                         "measure_version": d.get("measure_version") or "unknown",
