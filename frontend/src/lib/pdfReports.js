@@ -519,7 +519,7 @@ export async function generateSessionPDF({ session, profile, user, lang = "en", 
   const vsAll = allAvg != null ? avg - allAvg : null;
   R.stats([
     { value: `${Math.round(session.good_pct || 0)}%`, label: ar ? "وقت الجلوس الجيد" : "Time in good posture", color: scoreInk(session.good_pct) },
-    { value: session.alerts_count || 0, label: ar ? "تنبيهات القوام" : "Posture alerts", color: C.ink },
+    { value: session.alerts_count || 0, label: ar ? "تنبيهات الوضعية" : "Posture alerts", color: C.ink },
     { value: ar ? `${flagged}/${measured.length}` : `${flagged} of ${measured.length}`, label: ar ? "بأولوية عالية" : "Flagged high priority", color: flagged ? C.low : C.good },
     vsAll != null ? { value: `${vsAll > 0 ? "+" : ""}${vsAll}`, label: ar ? `مقارنة بمتوسطك (${allAvg})` : `vs all-time average (${allAvg})`, color: vsAll >= 0 ? C.good : C.low }
                   : { value: fmtDur(dur, ar), label: ar ? "المدة" : "Duration", color: C.ink },
@@ -1146,7 +1146,7 @@ const DNA_COPY = {
 };
 
 export async function generatePostureDNAReport({ sessions = [], profile, user, profession = "other", lang = "en" }) {
-  const R = await createReport({ lang, title: lang === "ar" ? "تقرير بصمة القوام" : "Posture DNA Report", short: lang === "ar" ? "بصمة القوام" : "Posture DNA Report" });
+  const R = await createReport({ lang, title: lang === "ar" ? "تقرير بصمة الوضعية" : "Posture DNA Report", short: lang === "ar" ? "بصمة الوضعية" : "Posture DNA Report" });
   const ar = R.isAr;
   const A = _dnaAnalyze(sessions);
   const name = _nameOf(profile, user, ar);
