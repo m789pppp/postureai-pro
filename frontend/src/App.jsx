@@ -7176,11 +7176,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
       {healthConsentModalEl}
       {showOnboardingAnalytics&&<ErrorBoundary key="onboardinganalytics"><Suspense fallback={null}><OnboardingAnalytics token={authToken} onClose={()=>setShowOnboardingAnalytics(false)}/></Suspense></ErrorBoundary>}
       </ModalPortal>
-      {authToken && (
-        <div style={{maxWidth:960,margin:"0 auto",padding:"12px 20px 0"}}>
-          <AnnouncementsBar token={authToken}/>
-        </div>
-      )}
+      {/* The bar brings its own spacing; an empty wrapper with padding left a
+          12 px grey strip above the dashboard's top bar. */}
+      {authToken && <AnnouncementsBar token={authToken}/>}
       {/* HomePage's `tier` prop below was `tier={tier}` — the raw tier
           state, not the `effectiveTier` this same file's own comment (a few
           hundred lines up, at its definition) says every feature gate
