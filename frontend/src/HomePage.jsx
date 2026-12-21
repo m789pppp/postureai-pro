@@ -3,7 +3,7 @@
  * Complete rewrite: proper role separation, working tools, real data, tier gates
  */
 import { openSideCheck } from "./SideCheckHost.jsx";
-import { canUse, PLAN_PRICES, planHighlights, REFERRAL_OPEN } from "./lib/plans.js";
+import { canUse, PLAN_PRICES, planHighlights, REFERRAL_OPEN, FREE_SESSIONS, freeSessionsLeft } from "./lib/plans.js";
 import { arDays } from "./lib/arDays.js";
 import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals, sessionDurationS } from "./lib/sessionStats.js";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
@@ -26,13 +26,26 @@ import { BasicDashboard, HabitScoreCard, WhatsAppReminder } from "./BasicFeature
 // glyphs with full-colour OS stickers that render differently on Windows,
 // macOS and Android. Icon() is the same stroke-only set the Live page uses.
 import { Icon as NavIcon } from "./LiveUI.jsx";
+import { LayoutDashboard, History, ChartSpline, HeartPulse, Sparkles, GitCompareArrows, BrainCircuit, Telescope, Trophy, FileText, ChartLine, Users, Bell, Factory, ScrollText, Plug, Tag, Rocket, Lightbulb, TrendingDown, Building2, Wrench, Play, Settings as SettingsIcon, ChevronRight, ChevronLeft, Lock, Smartphone, Stethoscope, Briefcase, GraduationCap, Award, X as XIcon } from "lucide-react";
 import { BackButton } from "./ui/BackButton.jsx";
 import { usePanelKitCSS, isLight, ACCENT, ACCENT_SOFT, FONT } from "./ui/PanelKit.jsx";
 import SetupGuide from "./SetupGuide.jsx";
 
 // Emoji stayed as the fallback for anything not yet mapped, so an unmapped
 // entry degrades to what it showed before instead of rendering nothing.
+// Sidebar icons come from one drawn set (Lucide, 24 px grid, 1.8 stroke) so
+// every row has the same weight and corner style.
+const SIDE_ICONS = {
+  grid: LayoutDashboard, list: History, barChart: ChartSpline, heartPulse: HeartPulse,
+  sparkle: Sparkles, compare: GitCompareArrows, brain: BrainCircuit, crystal: Telescope,
+  trophy: Trophy, fileText: FileText, trend: ChartLine, users: Users, bell: Bell,
+  factory: Factory, scroll: ScrollText, plug: Plug, tag: Tag, rocket: Rocket,
+  bulb: Lightbulb, trendDown: TrendingDown, building: Building2, wrench: Wrench,
+  play: Play,
+};
 function ItemIcon({ item, size, color, style }) {
+  const L = item?.ico && SIDE_ICONS[item.ico];
+  if (L) return <L size={size} color={color} strokeWidth={1.8} style={style} aria-hidden="true" />;
   if (item?.ico) return <NavIcon name={item.ico} size={size} color={color} style={style} />;
   return <span style={{ fontSize:size, ...style }}>{item?.icon}</span>;
 }
@@ -2632,52 +2645,78 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
       {/* Tab: Billing */}
       {tab==="billing"&&(
         <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:14, padding:"20px 22px" }}>
-          <div style={{ fontSize:15, fontWeight:800, color:cs.text, marginBottom:16 }}>
-            {isAr?"خطتك الحالية":"Current Plan"}
+          <div style={{ fontSize:15, fontWeight:800, color:cs.text, marginBottom:14 }}>
+            {isAr?"خطتك الحالية":"Current plan"}
           </div>
-          <div style={{ display:"flex", alignItems:"center", gap:16, padding:"16px",
-            background:cs.inp, borderRadius:10,
-            border:`1px solid ${cs.border}`, marginBottom:16 }}>
-            {/* Was raw string equality on `tier`, so every B2B plan
-                (b2b_starter/b2b_growth/b2b_enterprise) and every legacy alias
-                (pro/premium/personal_elite/growth…) fell through to the final
-                "Free" branch — a paying customer opened Settings → Subscription
-                and read "🆓 Free — Limited daily sessions" right next to a
-                <TierBadge> that correctly said "Pro", because that component
-                already routes through featureTier(). Same fix here: use the
-                canonical 4-rung ladder, which also covers "basic" — a tier this
-                card had no branch for at all. */}
-            <div aria-hidden="true" style={{ width:44, height:44, borderRadius:12, flexShrink:0,
-              background:ACC_SOFT, color:ACC, display:"flex", alignItems:"center", justifyContent:"center",
-              fontSize:15, fontWeight:800 }}>
-              {(()=>{const f=featureTier(tier);
-                return f==="elite"?"E":f==="professional"?"P":f==="basic"?"B":"—";})()}
-            </div>
-            <div style={{ flex:1 }}>
-              <div style={{ fontSize:16, fontWeight:800, color:cs.text }}>
-                {/* Same plan names as the pricing page (Basic, Pro, Elite in both
-                    languages). There is no free plan: a new account is on the
-                    trial, and after it on no plan. */}
-                {(()=>{const f=featureTier(tier);
-                  const name=f==="elite"?"Elite":f==="professional"?"Pro":f==="basic"?"Basic":null;
-                  if(profile?.is_trial) return isAr?`تجربة مجانية${name?` (${name})`:""}`:`Free trial${name?` (${name})`:""}`;
-                  return name || (isAr?"بدون باقة":"No plan");})()}
+          {(()=>{
+            // One summary card: plan, price, and the one line that says how
+            // long it lasts (paid until a date, free sessions left, or none).
+            const f = featureTier(tier);
+            const paid = f==="elite"||f==="professional"||f==="basic";
+            const name = f==="elite"?"Elite":f==="professional"?"Pro":f==="basic"?"Basic":null;
+            const price = paid ? PLAN_PRICES[f]?.egp_monthly : null;
+            const exp = profile?.tier_expires?.toDate?.() || (profile?.tier_expires?.seconds ? new Date(profile.tier_expires.seconds*1000) : (profile?.tier_expires ? new Date(profile.tier_expires) : null));
+            const expOk = exp && !Number.isNaN(exp.getTime());
+            const left = profile?.is_trial ? freeSessionsLeft(profile) : null;
+            const status = profile?.is_trial
+              ? (left!==null
+                  ? (isAr?`باقي ${left} من ${FREE_SESSIONS} جلسات مجانية`:`${left} of ${FREE_SESSIONS} free sessions left`)
+                  : (isAr?"تجربة مجانية":"Free trial"))
+              : paid
+                ? (expOk
+                    ? (isAr?`مفعّلة لحد ${exp.toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"})}`
+                           :`Active until ${exp.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}`)
+                    : (isAr?"مفعّلة":"Active"))
+                : (isAr?"مفيش باقة مفعّلة":"No active plan");
+            const good = paid && !profile?.is_trial;
+            return (
+              <div style={{ border:`1px solid ${cs.border}`, borderRadius:12, overflow:"hidden", marginBottom:16 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:14, padding:"16px 18px", flexWrap:"wrap" }}>
+                  <div aria-hidden="true" style={{ width:44, height:44, borderRadius:12, flexShrink:0,
+                    background:ACC_SOFT, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                    <Sparkles size={20} color={ACC} strokeWidth={1.8}/>
+                  </div>
+                  <div style={{ flex:1, minWidth:180 }}>
+                    <div style={{ display:"flex", alignItems:"baseline", gap:8, flexWrap:"wrap" }}>
+                      <span style={{ fontSize:18, fontWeight:800, color:cs.text }}>
+                        {profile?.is_trial ? (isAr?"تجربة مجانية":"Free trial") : (name || (isAr?"بدون باقة":"No plan"))}
+                      </span>
+                      {price && !profile?.is_trial && (
+                        <span style={{ fontSize:13, color:cs.muted }}>
+                          {isAr?`${price} جنيه / شهر`:`${price} EGP / month`}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:4, fontSize:12.5,
+                      color: good ? "#16a34a" : cs.muted, fontWeight:600 }}>
+                      <span aria-hidden="true" style={{ width:7, height:7, borderRadius:99, background: good ? "#16a34a" : "#d97706" }}/>
+                      {status}
+                    </div>
+                  </div>
+                </div>
+                {paid && (
+                  <div style={{ padding:"12px 18px", borderTop:`1px solid ${cs.border}`, background:cs.inp,
+                    fontSize:12.5, color:cs.muted, lineHeight:1.6 }}>
+                    {planHighlights(f,isAr).slice(0,3).join(" · ")}
+                  </div>
+                )}
+                <div style={{ display:"flex", gap:8, padding:"12px 18px", borderTop:`1px solid ${cs.border}`, flexWrap:"wrap" }}>
+                  <button type="button" className="pk-btn" onClick={()=>onBilling?.()}
+                    style={{ flex:"1 1 160px", minHeight:40, borderRadius:10, border:"none", background:ACCENT, color:"#fff",
+                      fontSize:13.5, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>
+                    {paid&&!profile?.is_trial ? (isAr?"تغيير الباقة":"Change plan") : (isAr?"اختر باقة":"Choose a plan")}
+                  </button>
+                  <button type="button" className="pk-btn" onClick={onBillingHistory}
+                    style={{ flex:"1 1 160px", minHeight:40, borderRadius:10, border:`1px solid ${cs.border}`, background:cs.card,
+                      color:cs.text, fontSize:13.5, fontWeight:700, cursor:"pointer", fontFamily:"inherit",
+                      display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+                    <FileText size={16} color={ACC} strokeWidth={1.8} aria-hidden="true"/>
+                    {isAr?"الفواتير والاستخدام":"Invoices and usage"}
+                  </button>
+                </div>
               </div>
-              <div style={{ fontSize:12, color:cs.muted, marginTop:3 }}>
-                {(()=>{const f=featureTier(tier);
-                  if(f==="elite"||f==="professional"||f==="basic") return planHighlights(f,isAr).slice(0,3).join(" · ");
-                  return isAr?"اختر باقة لتكمل الجلسات بعد التجربة":"Choose a plan to keep using sessions after the trial";})()}
-              </div>
-            </div>
-            <TierBadge tier={tier} isAr={isAr}/>
-          </div>
-          <button onClick={onBillingHistory} style={{ width:"100%", background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:10, padding:"12px 16px", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
-            <span style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <span style={{ display:"inline-flex", alignItems:"center", flexShrink:0 }}><NavIcon name="fileText" size={18} color={ACC}/></span>
-              <span style={{ fontSize:13, fontWeight:700, color:cs.text }}>{isAr?"الفواتير والاستخدام":"Invoices & Usage"}</span>
-            </span>
-            <span style={{ color:cs.muted }}>{isAr?"‹":"›"}</span>
-          </button>
+            );
+          })()}
 
           {/* Developer API + Insurance Partnership — used to sit near the
               top of the main dashboard, which is the one place a user is
@@ -2705,22 +2744,24 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                 so the discount it promised does not exist. */}
 
             {/* Certificate badge — also moved out of the main dashboard. */}
-            <div style={{ background:cs.card, border:profile?.has_cert?"1px solid rgba(245,158,11,.3)":"1px dashed rgba(245,158,11,.25)",
-              borderRadius:12, padding:"12px 14px", display:"flex", flexDirection:"column", gap:7 }}>
-              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                <div style={{fontSize:12,fontWeight:700,color:cs.text}}>
-                  {isAr?"شهادة Posmoz":"Posmoz Certificate"}
+            <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"14px 16px",
+              display:"flex", alignItems:"center", gap:12, gridColumn:"1 / -1", flexWrap:"wrap" }}>
+              <span aria-hidden="true" style={{ width:36, height:36, borderRadius:10, background:"rgba(217,119,6,.12)", flexShrink:0,
+                display:"inline-flex", alignItems:"center", justifyContent:"center" }}>
+                <Award size={18} color="#d97706" strokeWidth={1.8}/>
+              </span>
+              <div style={{ flex:1, minWidth:180 }}>
+                <div style={{ fontSize:13.5, fontWeight:700, color:cs.text }}>{isAr?"شهادة Posmoz":"Posmoz Certificate"}</div>
+                <div style={{ fontSize:12, color:cs.muted, marginTop:2, lineHeight:1.5 }}>
+                  {profile?.has_cert
+                    ?(isAr?"شهادتك صالحة · "+profile.cert_id:"Valid · "+profile.cert_id)
+                    :(isAr?"شهادة تثبت إن مكان شغلك صحي، تقدر تحطها على LinkedIn":"Shows your workspace is set up well. You can add it to LinkedIn.")}
                 </div>
               </div>
-              <div style={{fontSize:10.5,color:cs.muted,lineHeight:1.5}}>
-                {profile?.has_cert
-                  ?(isAr?"شهادتك صالحة · "+profile.cert_id:"Valid · "+profile.cert_id)
-                  :(isAr?"أثبت بيئة عملك الصحية على LinkedIn":"Prove healthy workspace on LinkedIn")}
-              </div>
-              <button onClick={()=>setShowCertModal?.(true)}
-                style={{padding:"6px 0",background:"rgba(245,158,11,.12)",border:"1px solid rgba(245,158,11,.3)",
-                  borderRadius:7,color:"#f59e0b",fontSize:11,fontWeight:700,cursor:"pointer"}}>
-                {profile?.has_cert?(isAr?"تحميل":"Download"):(isAr?"احصل عليها":"Get Badge")}
+              <button type="button" className="pk-btn" onClick={()=>setShowCertModal?.(true)}
+                style={{ minHeight:36, padding:"0 14px", borderRadius:9, border:`1px solid ${cs.border}`, background:cs.inp,
+                  color:cs.text, fontSize:12.5, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>
+                {profile?.has_cert?(isAr?"تحميل":"Download"):(isAr?"احصل عليها":"Get it")}
               </button>
             </div>
           </div>
@@ -3529,7 +3570,8 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
       display:"flex", flexDirection:"column", fontFamily:FONT }}>
 
       {/* Logo */}
-      <div style={{ padding:"16px 14px 12px", borderBottom:`1px solid ${cs.border}`, flexShrink:0 }}>
+      <div style={{ height:56, boxSizing:"border-box", padding:"0 14px", borderBottom:`1px solid ${cs.border}`, flexShrink:0,
+        display:"flex", alignItems:"center" }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
           <div style={{ width:30, height:30, background:"linear-gradient(135deg,#1a56db,#0891b2)",
             borderRadius:7, display:"flex", alignItems:"center", justifyContent:"center",
@@ -3576,13 +3618,11 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                 // Arabic (see `right:isAr?0:"auto"` on the <aside> above), so
                 // an un-mirrored left accent landed on the sidebar's OUTER
                 // edge in RTL instead of its inner edge next to the content.
-                borderLeft:(!isAr&&tab===item.id)?`3px solid ${SACC}`:"3px solid transparent",
-                borderRight:(isAr&&tab===item.id)?`3px solid ${SACC}`:"3px solid transparent",
                 background:tab===item.id?SACC_SOFT:hov===item.id?cs.inp:"transparent",
                 color:tab===item.id?SACC:cs.text,
                 fontSize:14.5, fontWeight:tab===item.id?700:500, textAlign:isAr?"right":"left", transition:"background .12s" }}>
               <span style={{ width:20, display:"inline-flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                <ItemIcon item={item} size={17} color={tab===item.id?SACC:cs.muted} />
+                <ItemIcon item={item} size={18} color={tab===item.id?SACC:cs.muted} />
               </span>
               <span style={{ flex:1 }}>
                 {isAr?item.ar:item.en}
@@ -3601,7 +3641,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
               background:ACCENT, color:"#fff", fontFamily:"inherit",
               fontSize:14.5, fontWeight:700, cursor:"pointer", boxShadow:"0 2px 8px rgba(26,86,219,.25)",
               display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
-            <NavIcon name="play" size={13} color="#fff" /> {isAr?"ابدأ جلسة":"Start session"}
+            <Play size={15} color="#fff" fill="#fff" strokeWidth={1.8} aria-hidden="true" /> {isAr?"ابدأ جلسة":"Start session"}
           </button>
         </div>
 
@@ -3626,7 +3666,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                     fontSize:14, fontWeight:500, textAlign:isAr?"right":"left", transition:"background .12s" }}>
                   <span style={{ width:20, display:"inline-flex", alignItems:"center", justifyContent:"center",
                     flexShrink:0, opacity:tool.locked?.55:1 }}>
-                    <ItemIcon item={tool} size={16} color={tool.locked?cs.muted:SACC} />
+                    <ItemIcon item={tool} size={17} color={cs.muted} />
                   </span>
                   <span style={{ flex:1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
                     {isAr&&tool.ar ? tool.ar : tool.en}
@@ -3635,7 +3675,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                     <span style={{ fontSize:11, display:"inline-flex", alignItems:"center", gap:3,
                       color:cs.muted, border:`1px solid ${cs.border}`,
                       padding:"1px 6px", borderRadius:99, fontWeight:600, flexShrink:0 }}>
-                      <NavIcon name="lock" size={10} color={cs.muted}/>{tool.lockLabel==="ELITE"?"Elite":"Pro"}
+                      <Lock size={10} color={cs.muted} strokeWidth={2} aria-hidden="true"/>{tool.lockLabel==="ELITE"?"Elite":"Pro"}
                     </span>
                   )}
                 </button>
@@ -3647,31 +3687,29 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
 
       {/* Footer — Settings entry point */}
       <div style={{ padding:"8px 8px 12px", borderTop:`1px solid ${cs.border}`, flexShrink:0 }}>
+        {/* Language and theme live in Settings > Appearance only. */}
         {!isHR && (
           <button type="button" onClick={()=>setShowRoadmap(true)}
-            style={{ width:"100%", minHeight:32, marginBottom:6, background:"transparent", border:"none",
-              color:cs.muted, fontSize:12.5, cursor:"pointer", fontFamily:"inherit",
-              textAlign:isAr?"right":"left", padding:"4px 12px" }}>
-            {isAr?"قريباً على Posmoz":"What's coming"}
+            onMouseEnter={()=>setHov("roadmap")} onMouseLeave={()=>setHov(null)}
+            style={{ width:"100%", display:"flex", alignItems:"center", gap:10, marginBottom:8,
+              padding:"9px 10px", borderRadius:10, cursor:"pointer", fontFamily:"inherit",
+              background:hov==="roadmap"?cs.inp:"transparent", border:`1px solid ${cs.border}`,
+              textAlign:isAr?"right":"left", transition:"background .12s" }}>
+            <span style={{ width:28, height:28, borderRadius:8, background:SACC_SOFT, flexShrink:0,
+              display:"inline-flex", alignItems:"center", justifyContent:"center" }}>
+              <Rocket size={15} color={SACC} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <span style={{ flex:1, minWidth:0 }}>
+              <span style={{ display:"block", fontSize:13, fontWeight:600, color:cs.text }}>
+                {isAr?"قريباً على Posmoz":"What's coming"}
+              </span>
+              <span style={{ display:"block", fontSize:11.5, color:cs.muted, marginTop:1 }}>
+                {isAr?`${ROADMAP_ITEMS.length} مزايا في الطريق`:`${ROADMAP_ITEMS.length} features on the way`}
+              </span>
+            </span>
+            {isAr ? <ChevronLeft size={15} color={cs.muted} aria-hidden="true"/> : <ChevronRight size={15} color={cs.muted} aria-hidden="true"/>}
           </button>
         )}
-        {/* Lang + Dark mode row */}
-        <div style={{ display:"flex", gap:6, marginBottom:8 }}>
-          <button onClick={()=>setLang(lang==="ar"?"en":"ar")}
-            style={{ flex:1, minHeight:34, padding:"5px", background:cs.inp, fontFamily:"inherit",
-              border:`1px solid ${cs.border}`, borderRadius:8, color:cs.muted, fontSize:12.5, cursor:"pointer",
-              display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}
-            aria-label={lang==="ar"?"Switch to English":"التبديل إلى العربية"}>
-            <NavIcon name="globe" size={12} color={cs.muted} />{lang==="ar"?"EN":"عربي"}
-          </button>
-          <button onClick={()=>setDarkMode(!darkMode)}
-            style={{ minHeight:34, padding:"5px 10px", background:cs.inp,
-              border:`1px solid ${cs.border}`, borderRadius:8, color:cs.muted, fontSize:12.5, cursor:"pointer",
-              display:"flex", alignItems:"center" }}
-            aria-label={darkMode?(isAr?"الوضع الفاتح":"Light mode"):(isAr?"الوضع الداكن":"Dark mode")}>
-            <NavIcon name={darkMode?"sun":"moon"} size={13} color={cs.muted} />
-          </button>
-        </div>
         {/* User card — click → Settings */}
         <button onClick={()=>setTab("settings")}
           style={{ width:"100%", display:"flex", alignItems:"center", gap:8,
@@ -3689,12 +3727,12 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
             <div style={{ fontSize:12, color:cs.muted,
               overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
               <span style={{ display:"inline-flex", alignItems:"center", gap:4 }}>
-                <NavIcon name="settings" size={12} color={cs.muted} />
+                <SettingsIcon size={12} color={cs.muted} strokeWidth={1.8} aria-hidden="true" />
                 {isAr?"الإعدادات":"Settings"}
               </span>
             </div>
           </div>
-          <span style={{ fontSize:11, color:cs.muted, flexShrink:0 }}>›</span>
+          {isAr ? <ChevronLeft size={14} color={cs.muted} aria-hidden="true"/> : <ChevronRight size={14} color={cs.muted} aria-hidden="true"/>}
         </button>
       </div>
     </aside>
@@ -3705,55 +3743,83 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
   );
 }
 
+// What is built but not switched on yet. `now` is what a person can do today
+// instead, so the list never reads as a dead end.
+const ROADMAP_ITEMS = [
+  { Icon: Smartphone, en:"WhatsApp session reminders", ar:"تذكير بالجلسة على واتساب",
+    stage:{ en:"Being set up", ar:"بنجهّزه" },
+    enDesc:"A short daily message that reminds you to start your session.",
+    arDesc:"رسالة قصيرة كل يوم تفكّرك تبدأ جلستك.",
+    now:{ en:"For now: browser notifications in Settings", ar:"دلوقتي: إشعارات المتصفح من الإعدادات" } },
+  { Icon: Stethoscope, en:"Book a physiotherapist", ar:"احجز مع أخصائي علاج طبيعي",
+    stage:{ en:"After clinic partners", ar:"بعد اتفاق العيادات" },
+    enDesc:"Booking with partner physiotherapy clinics from inside the app.",
+    arDesc:"حجز مع عيادات علاج طبيعي شريكة من جوه التطبيق.",
+    now:{ en:"For now: share your PDF report with your therapist", ar:"دلوقتي: ابعت تقرير الـ PDF لأخصائيك" } },
+  { Icon: Briefcase, en:"Company sign-up", ar:"تسجيل الشركات",
+    stage:{ en:"Pilot", ar:"تجربة أولى" },
+    enDesc:"A team workspace you can open yourself in a few minutes.",
+    arDesc:"مساحة لفريقك تفتحها بنفسك في دقايق.",
+    now:{ en:"For now: message us and we set it up", ar:"دلوقتي: كلّمنا وإحنا نجهّزها" } },
+  { Icon: GraduationCap, en:"Posmoz for universities", ar:"Posmoz للجامعات",
+    stage:{ en:"Pilot", ar:"تجربة أولى" },
+    enDesc:"Posture programmes for students, priced per student.",
+    arDesc:"برامج للوضعية للطلبة، بسعر لكل طالب.",
+    now:{ en:"For now: book a demo with us", ar:"دلوقتي: احجز عرض معانا" } },
+];
+
 function RoadmapModal({ isAr, cs, onClose }) {
-  const items = [
-    { icon:"📱", en:"WhatsApp session reminders", ar:"تذكيرات الجلسة عبر واتساب",
-      enDesc:"Automatic daily reminders to start your session — focusing on the physiotherapy side first.",
-      arDesc:"تذكير يومي تلقائي لبدء جلستك — بنركّز الأول على جانب العلاج الطبيعي." },
-    { icon:"🩺", en:"Physiotherapist booking", ar:"حجز أخصائي علاج طبيعي",
-      enDesc:"Booking with physiotherapy clinics, once partners are confirmed.",
-      arDesc:"حجز مع عيادات علاج طبيعي بعد ما الشراكات تتأكد." },
-    { icon:"👔", en:"Self-serve company signup", ar:"تسجيل شركتك بنفسك",
-      enDesc:"Spin up your own company workspace instantly. For now, contact us and we'll set it up for you.",
-      arDesc:"أنشئ مساحة شركتك فوراً بنفسك. لحد دلوقتي، كلّمنا وهنظبطهالك." },
-    { icon:"🎓", en:"Posmoz for Education", ar:"Posmoz للمؤسسات التعليمية",
-      enDesc:"Posture programs for schools and universities. Book a demo to talk to us directly.",
-      arDesc:"برامج وضعية للمدارس والجامعات. احجز عرض للتواصل معانا مباشرة." },
-  ];
+  usePanelKitCSS();
+  const light = isLight(cs);
+  const acc = light ? ACCENT : "#60a5fa";
+  const accSoft = light ? ACCENT_SOFT : "rgba(96,165,250,.12)";
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
-    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.6)",
-      display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:20 }}>
-      <div onClick={e=>e.stopPropagation()} style={{ background:cs.card, border:`1px solid ${cs.border}`,
-        borderRadius:16, maxWidth:480, width:"100%", maxHeight:"85vh", overflowY:"auto", padding:"24px 22px" }}>
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:4 }}>
-          <div style={{ fontSize:18, fontWeight:800, color:cs.text, display:"flex", alignItems:"center", gap:8 }}>
-            🗺️ {isAr?"قريباً على Posmoz":"What's Coming to Posmoz"}
+    <div onClick={onClose} style={{ position:"fixed", inset:0, background:light?"rgba(15,23,42,.35)":"rgba(0,0,0,.6)",
+      backdropFilter:"blur(2px)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:20,
+      fontFamily:FONT, direction:isAr?"rtl":"ltr" }}>
+      <div role="dialog" aria-modal="true" aria-label={isAr?"قريباً على Posmoz":"What's coming"}
+        onClick={e=>e.stopPropagation()} className="pk-in"
+        style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:16, maxWidth:520, width:"100%",
+          maxHeight:"85vh", overflowY:"auto", boxShadow:light?"0 20px 50px rgba(15,23,42,.18)":"0 20px 50px rgba(0,0,0,.5)" }}>
+        <div style={{ display:"flex", alignItems:"flex-start", gap:12, padding:"20px 22px 14px" }}>
+          <span style={{ width:38, height:38, borderRadius:10, background:accSoft, flexShrink:0,
+            display:"inline-flex", alignItems:"center", justifyContent:"center" }}>
+            <Rocket size={19} color={acc} strokeWidth={1.8} aria-hidden="true"/>
+          </span>
+          <div style={{ flex:1 }}>
+            <div style={{ fontSize:17, fontWeight:800, color:cs.text }}>{isAr?"قريباً على Posmoz":"What's coming to Posmoz"}</div>
+            <div style={{ fontSize:12.5, color:cs.muted, marginTop:3, lineHeight:1.6 }}>
+              {isAr ? "مزايا جاهزة وهنشغّلها على مراحل. لكل واحدة طريقة تستخدمها من دلوقتي."
+                    : "Built and switching on in stages. Each one has something you can use today."}
+            </div>
           </div>
-          <button onClick={onClose} style={{ background:"none", border:"none", color:cs.muted,
-            fontSize:18, cursor:"pointer", padding:4 }}>✕</button>
+          <button type="button" onClick={onClose} aria-label={isAr?"إغلاق":"Close"} className="pk-btn"
+            style={{ width:32, height:32, borderRadius:8, border:`1px solid ${cs.border}`, background:"transparent",
+              display:"inline-flex", alignItems:"center", justifyContent:"center", cursor:"pointer", flexShrink:0 }}>
+            <XIcon size={16} color={cs.muted} aria-hidden="true"/>
+          </button>
         </div>
-        <div style={{ fontSize:12.5, color:cs.muted, marginBottom:18, lineHeight:1.6 }}>
-          {isAr
-            ? "هذه الميزات جاهزة من ناحية المنتج، وبنفعّلها على مراحل. كل حاجة فيها بديل تقدر تستخدمه دلوقتي."
-            : "These are built and on the way — we're rolling them out in stages. Every one has a way to reach us right now instead."}
-        </div>
-        <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          {items.map((it,i)=>(
-            <div key={i} style={{ display:"flex", gap:12, padding:"12px 14px",
-              background:cs.inp, border:`1px solid ${cs.border}`, borderRadius:12 }}>
-              <span style={{ fontSize:22, flexShrink:0 }}>{it.icon}</span>
-              <div style={{ flex:1 }}>
-                <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:3 }}>
-                  <span style={{ fontSize:13, fontWeight:700, color:cs.text }}>{isAr?it.ar:it.en}</span>
-                  <span style={{ fontSize:9, fontWeight:800, padding:"2px 7px", borderRadius:99,
-                    background:"rgba(217,119,6,.15)", border:"1px solid rgba(217,119,6,.35)",
-                    color:"#d97706", letterSpacing:".03em", whiteSpace:"nowrap" }}>
-                    {isAr?"قريباً":"COMING SOON"}
-                  </span>
+        <div style={{ padding:"0 22px 22px", display:"flex", flexDirection:"column", gap:10 }}>
+          {ROADMAP_ITEMS.map((it,i)=>(
+            <div key={i} style={{ display:"flex", gap:12, padding:"14px", background:cs.inp,
+              border:`1px solid ${cs.border}`, borderRadius:12 }}>
+              <span style={{ width:34, height:34, borderRadius:9, background:cs.card, border:`1px solid ${cs.border}`,
+                flexShrink:0, display:"inline-flex", alignItems:"center", justifyContent:"center" }}>
+                <it.Icon size={17} color={acc} strokeWidth={1.8} aria-hidden="true"/>
+              </span>
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                  <span style={{ fontSize:14, fontWeight:700, color:cs.text }}>{isAr?it.ar:it.en}</span>
+                  <span style={{ fontSize:11, fontWeight:600, padding:"2px 8px", borderRadius:99,
+                    background:accSoft, color:acc, whiteSpace:"nowrap" }}>{isAr?it.stage.ar:it.stage.en}</span>
                 </div>
-                <div style={{ fontSize:11.5, color:cs.muted, lineHeight:1.5 }}>
-                  {isAr?it.arDesc:it.enDesc}
-                </div>
+                <div style={{ fontSize:12.5, color:cs.muted, lineHeight:1.55, marginTop:4 }}>{isAr?it.arDesc:it.enDesc}</div>
+                <div style={{ fontSize:12, color:cs.text, marginTop:8, fontWeight:600 }}>{isAr?it.now.ar:it.now.en}</div>
               </div>
             </div>
           ))}
@@ -4229,8 +4295,11 @@ export default function HomePage({
         {/* Topbar */}
         <header style={{ position:"sticky", top:0, zIndex:100,
           background:cs.card, borderBottom:`1px solid ${cs.border}`,
-          padding:"0 24px", height:56,
-          display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
+          height:56, boxSizing:"border-box" }}>
+          {/* Same width and side padding as the page below, so the title
+              sits on the left edge of the cards instead of floating apart. */}
+          <div style={{ height:"100%", maxWidth:1080, margin:"0 auto", padding:mobile?"0 14px":"0 28px", boxSizing:"border-box",
+            display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
           {mobile&&(
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
               <div style={{ width:26, height:26, background:"linear-gradient(135deg,#1a56db,#0891b2)",
@@ -4271,9 +4340,10 @@ export default function HomePage({
               </button>
             )}
           </div>
+          </div>
         </header>
 
-        <div style={{ padding:mobile?"16px 14px":"24px 28px", maxWidth:1080, margin:"0 auto" }}>
+        <div style={{ padding:mobile?"16px 14px":"24px 28px", maxWidth:1080, margin:"0 auto", boxSizing:"border-box" }}>
           {settingsContent || content}
         </div>
         </div>

@@ -506,8 +506,7 @@ export function LiveHeader({
             {isAr?"ترقية":"Upgrade"}
           </Btn>
         )}
-        <IconBtn name={darkMode?"sun":"moon"} label={isAr?"تبديل السمة":"Toggle theme"} onClick={onToggleDark} cs={cs}/>
-        <IconBtn name="globe" label={isAr?"اللغة":"Language"} onClick={onToggleLang} cs={cs}/>
+        {/* Theme and language are set in Settings only. */}
         {onOpenSettings && <IconBtn name="settings" label={isAr?"الإعدادات":"Settings"} onClick={onOpenSettings} cs={cs}/>}
       </div>
     </div>
