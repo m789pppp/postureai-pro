@@ -6,6 +6,7 @@
  *   CertBadgeModal    — buy + download badge modal (in-app)
  *   generateCertPDF   — jsPDF badge generator
  */
+import { BackButton } from "./ui/BackButton.jsx";
 import React, { useState, useEffect } from "react";
 import { ONLINE_PAYMENT_LIVE, openWhatsapp, activationPromise, SALES_WHATSAPP_DISPLAY } from "./lib/salesWhatsapp.js";
 
@@ -243,7 +244,7 @@ export function CertVerifyPage({ certId: propCertId }) {
         )}
 
         <div style={{marginTop:24,paddingTop:16,borderTop:"1px solid rgba(255,255,255,.06)"}}>
-          <a href="/" style={{fontSize:11,color:"#1a56db",textDecoration:"none"}}>← Back to Posmoz PostureAI</a>
+          <BackButton isAr={isAr} dark onClick={() => window.location.assign("/")} label={isAr ? "ارجع لـ Posmoz" : "Back to Posmoz"} />
         </div>
       </div>
     </div>

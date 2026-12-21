@@ -49,7 +49,7 @@ function mkT(cs) {
     subtle: cs?.muted || T_DARK.subtle,
     inp:    cs?.inp   || "rgba(148,163,184,.08)",
     blue:   ACCENT,
-    teal:   light ? "#0f766e" : "#2dd4bf",
+    teal:   light ? "#1a56db" : "#60a5fa",
     green:  light ? "#047857" : "#34d399",
     userBg: ACCENT,
     userText: "#ffffff",
@@ -207,8 +207,8 @@ function Bubble({ msg, isAr, index, onReact, onRegenerate }) {
         <div aria-hidden="true" style={{
           width:28,height:28,borderRadius:9,flexShrink:0,marginTop:2,
           display:"flex",alignItems:"center",justifyContent:"center",
-          background:T.light?"rgba(15,118,110,.1)":"rgba(45,212,191,.12)",
-          border:`1px solid ${T.light?"rgba(15,118,110,.25)":"rgba(45,212,191,.25)"}`,
+          background:T.light?"rgba(26,86,219,.1)":"rgba(96,165,250,.12)",
+          border:`1px solid ${T.light?"rgba(26,86,219,.25)":"rgba(96,165,250,.25)"}`,
         }}>
           <svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 3c.8 3.8 3.2 6.2 7 7-3.8.8-6.2 3.2-7 7-.8-3.8-3.2-6.2-7-7 3.8-.8 6.2-3.2 7-7z" fill={T.teal}/></svg>
         </div>
@@ -738,7 +738,7 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
       <style>{`
         @keyframes bIn{from{opacity:0}to{opacity:1}}
         .cInput{transition:border-color .15s,box-shadow .15s!important}
-        .cInput:focus{border-color:${ACCENT}!important;box-shadow:0 0 0 3px rgba(15,118,110,.18)!important}
+        .cInput:focus{border-color:${ACCENT}!important;box-shadow:0 0 0 3px rgba(26,86,219,.18)!important}
         .cSend:not(:disabled):active{transform:scale(.96)}
         .cChip:hover{border-color:${ACCENT}!important}
         @media (prefers-reduced-motion:reduce){.cChip,.cSend{transition:none!important}}
@@ -801,8 +801,8 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
             <div style={{display:"flex",gap:10,alignItems:"flex-start",
               animation:"msgIn .26s "+T.spring+" both"}}>
               <div aria-hidden="true" style={{width:28,height:28,borderRadius:9,flexShrink:0,marginTop:2,
-                background:T.light?"rgba(15,118,110,.1)":"rgba(45,212,191,.12)",
-                border:`1px solid ${T.light?"rgba(15,118,110,.25)":"rgba(45,212,191,.25)"}`}}/>
+                background:T.light?"rgba(26,86,219,.1)":"rgba(96,165,250,.12)",
+                border:`1px solid ${T.light?"rgba(26,86,219,.25)":"rgba(96,165,250,.25)"}`}}/>
               <div style={{background:T.aiBg,border:`1px solid ${T.border}`,
                 borderRadius:"16px 4px 16px 16px"}}>
                 <TypingDots/>

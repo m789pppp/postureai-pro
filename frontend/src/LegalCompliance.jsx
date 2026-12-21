@@ -142,7 +142,7 @@ export function CookieConsent({ cs }) {
                   <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: text }}>{cat.label}</span>
                   <span style={{ display: "block", fontSize: 11, color: dim }}>{cat.desc}</span>
                 </span>
-                <span aria-hidden="true" style={{ width: 34, height: 19, borderRadius: 10, background: on ? "#0f766e" : "rgba(255,255,255,0.15)",
+                <span aria-hidden="true" style={{ width: 34, height: 19, borderRadius: 10, background: on ? "#1a56db" : "rgba(255,255,255,0.15)",
                   position: "relative", flexShrink: 0, opacity: cat.locked ? 0.6 : 1 }}>
                   <span style={{ position: "absolute", top: 2.5, insetInlineStart: on ? 17 : 3, width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "inset-inline-start .2s" }} />
                 </span>
@@ -153,7 +153,7 @@ export function CookieConsent({ cs }) {
       )}
 
       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-        <button onClick={detail ? acceptSelected : acceptAll} style={{ background: "#0f766e", border: "none", color: "#fff", borderRadius: 8, padding: "7px 14px", cursor: "pointer", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit" }}>
+        <button onClick={detail ? acceptSelected : acceptAll} style={{ background: "#1a56db", border: "none", color: "#fff", borderRadius: 8, padding: "7px 14px", cursor: "pointer", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit" }}>
           {detail ? (ar ? "حفظ" : "Save") : (ar ? "موافق" : "Accept")}
         </button>
         <button onClick={rejectAll} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.15)", color: dim, borderRadius: 8, padding: "7px 12px", cursor: "pointer", fontSize: 12.5, fontFamily: "inherit" }}>
@@ -175,8 +175,8 @@ export function LegalModal({ doc, cs, onClose, isAr: isArProp }) {
   // Light or dark from the theme passed in, else from the page itself.
   const light = cs?.bg ? /^#(f|e)/i.test(String(cs.bg)) : readPageLight();
   const C = light
-    ? { card: "#ffffff", text: "#0f172a", sub: "#475569", line: "#e2e8f0", soft: "#f1f5f9", acc: "#0f766e" }
-    : { card: "#0b1526", text: "#f1f5f9", sub: "#a3b1c6", line: "rgba(148,163,184,.18)", soft: "rgba(148,163,184,.08)", acc: "#2dd4bf" };
+    ? { card: "#ffffff", text: "#0f172a", sub: "#475569", line: "#e2e8f0", soft: "#f1f5f9", acc: "#1a56db" }
+    : { card: "#0b1526", text: "#f1f5f9", sub: "#a3b1c6", line: "rgba(148,163,184,.18)", soft: "rgba(148,163,184,.08)", acc: "#60a5fa" };
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
     window.addEventListener("keydown", onKey);

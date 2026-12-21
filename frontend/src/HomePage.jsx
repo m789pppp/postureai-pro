@@ -1669,7 +1669,7 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
       <style>{`@keyframes ps-spin{to{transform:rotate(360deg)}}@keyframes ps-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
         .ps-row{animation:ps-in .22s ease both}.ps-row:hover{border-color:${cs.inpB||cs.border}!important}
-        .ps-act{transition:border-color .15s ease}.ps-act:hover:not(:disabled){border-color:#0f766e!important}
+        .ps-act{transition:border-color .15s ease}.ps-act:hover:not(:disabled){border-color:#1a56db!important}
         @media (prefers-reduced-motion:reduce){.ps-row{animation:none}}`}</style>
 
       {/* Summary */}
@@ -1698,7 +1698,7 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
               <button key={r.key} type="button" className="ps-act" onClick={r.run} disabled={busy}
                 style={{ ...tile, display:"flex", alignItems:"center", gap:12, textAlign:"start", cursor:busy?"wait":"pointer", fontFamily:"inherit", color:cs.text }}>
                 <span style={{ width:38, height:38, borderRadius:10, background:cs.inp, display:"inline-flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                  {busy ? spinner : <NavIcon name={r.ico} size={19} color={r.key==="lock"?cs.muted:"#0f766e"}/>}
+                  {busy ? spinner : <NavIcon name={r.ico} size={19} color={r.key==="lock"?cs.muted:"#1a56db"}/>}
                 </span>
                 <span style={{ minWidth:0 }}>
                   <span style={{ display:"block", fontSize:13.5, fontWeight:700 }}>{r.t}</span>
@@ -1855,8 +1855,8 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
   lang, setLang, darkMode, setDarkMode, AccountSwitcher, onSwitchAccount, onDevPortal, onInsurance, setShowCertModal,
   onRevokeCameraConsent }) {
   usePanelKitCSS();
-  const ACC = isLight(cs) ? ACCENT : "#2dd4bf";
-  const ACC_SOFT = isLight(cs) ? ACCENT_SOFT : "rgba(45,212,191,.14)";
+  const ACC = isLight(cs) ? ACCENT : "#60a5fa";
+  const ACC_SOFT = isLight(cs) ? ACCENT_SOFT : "rgba(96,165,250,.14)";
   // Red, indigo and violet text that is readable on both the light and the
   // dark card: the light-on-dark shades (#f87171, #fca5a5, #a5b4fc, #a78bfa)
   // were near-invisible on a white card.
@@ -2259,7 +2259,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               {inp(user?.email||"", ()=>{}, "", true)}
             </div>
             <button onClick={save} disabled={saving}
-              style={{ marginTop:4, padding:"11px", background:saving?"rgba(15,118,110,.5)":ACCENT,
+              style={{ marginTop:4, padding:"11px", background:saving?"rgba(26,86,219,.5)":ACCENT,
                 color:"#fff", border:"none", borderRadius:8, fontSize:13,
                 fontWeight:700, cursor:saving?"not-allowed":"pointer" }}>
               {saving?(isAr?"جاري الحفظ...":"Saving..."):(isAr?"حفظ الاسم":"Save Name")}
@@ -2348,8 +2348,8 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               {[["light", isAr?"فاتح":"Light", "sun"],["dark", isAr?"غامق":"Dark", "moon"]].map(([v,label,ic])=>{
                 const on = (v==="dark")===!!darkMode;
                 const pv = v==="dark"
-                  ? { bg:"#030b14", card:"#0b1526", line:"rgba(148,163,184,.25)", bar:"#2dd4bf" }
-                  : { bg:"#f1f5f9", card:"#ffffff", line:"#cbd5e1", bar:"#0f766e" };
+                  ? { bg:"#030b14", card:"#0b1526", line:"rgba(148,163,184,.25)", bar:"#60a5fa" }
+                  : { bg:"#f1f5f9", card:"#ffffff", line:"#cbd5e1", bar:"#1a56db" };
                 return (
                   <button key={v} type="button" role="radio" aria-checked={on} className="pk-btn"
                     onClick={()=>{ if(!on) setDarkMode?.(v==="dark"); }}
@@ -2686,7 +2686,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               look for "what else does this account unlock". */}
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:10, marginBottom:16 }}>
             {isCompanyAcctS && (
-            <div style={{ background:cs.card, border:"1px dashed rgba(15,118,110,.3)",
+            <div style={{ background:cs.card, border:"1px dashed rgba(26,86,219,.3)",
               borderRadius:12, padding:"12px 14px", display:"flex", flexDirection:"column", gap:7 }}>
               <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                 <div style={{fontSize:12,fontWeight:700,color:cs.text}}>Posture API</div>
@@ -2695,7 +2695,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                 {isAr?"ادمج تحليل الوضعية في أي تطبيق":"Integrate posture analysis into any app"}
               </div>
               <button onClick={()=>onDevPortal?.()}
-                style={{padding:"6px 0",background:"rgba(15,118,110,.12)",border:"1px solid rgba(15,118,110,.25)",
+                style={{padding:"6px 0",background:"rgba(26,86,219,.12)",border:"1px solid rgba(26,86,219,.25)",
                   borderRadius:7,color:ACC,fontSize:11,fontWeight:700,cursor:"pointer"}}>
                 {isAr?"عرض التوثيق":"View Docs"}
               </button>
@@ -3344,7 +3344,7 @@ function VoiceCoachUpsell({ cs, isAr, onUpgrade }) {
           {isAr?"بينبّهك بالصوت أثناء الجلسة، حتى وانت شغال في نافذة تانية. في باقة Pro وElite.":"Spoken cues during a session, even while you work in another window. On Pro and Elite."}
         </div>
       </div>
-      <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"#0f766e",
+      <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"#1a56db",
         border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:700, cursor:"pointer", flexShrink:0 }}>
         {isAr?"اشترك في Pro":"Get Pro"}
       </button>
@@ -3395,10 +3395,10 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
   // single place to see "what's not live yet and why" instead of
   // stumbling into disabled features one at a time.
   const [showRoadmap, setShowRoadmap] = useState(false);
-  // One accent for the whole app: the sidebar was still on the old blue
-  // (#3b82f6) while every page it opens uses the teal of PanelKit.
-  const SACC = isLight(cs) ? ACCENT : "#2dd4bf";
-  const SACC_SOFT = isLight(cs) ? ACCENT_SOFT : "rgba(45,212,191,.12)";
+  // One accent for the whole site: the brand blue of the landing page and
+  // PanelKit (ACCENT), lighter in dark mode so it reads on the dark sidebar.
+  const SACC = isLight(cs) ? ACCENT : "#60a5fa";
+  const SACC_SOFT = isLight(cs) ? ACCENT_SOFT : "rgba(96,165,250,.12)";
   const nav = (()=>{
     if(userRole==="hr_admin"||userRole==="platform_admin") return [
       { id:"home",      icon:"⊞", ico:"grid",  en:"Overview",   ar:"النظرة العامة" },
@@ -3599,7 +3599,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
           <button onClick={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}
             style={{ width:"100%", minHeight:42, padding:"10px", border:"none", borderRadius:10,
               background:ACCENT, color:"#fff", fontFamily:"inherit",
-              fontSize:14.5, fontWeight:700, cursor:"pointer", boxShadow:"0 2px 8px rgba(15,118,110,.25)",
+              fontSize:14.5, fontWeight:700, cursor:"pointer", boxShadow:"0 2px 8px rgba(26,86,219,.25)",
               display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
             <NavIcon name="play" size={13} color="#fff" /> {isAr?"ابدأ جلسة":"Start session"}
           </button>

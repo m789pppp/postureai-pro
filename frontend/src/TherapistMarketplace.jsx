@@ -2,6 +2,7 @@
  * Posmoz — Physiotherapist Marketplace v2
  * Polished UI + fixed demo-mode chat + specialty filter + better cards
  */
+import { BackButton } from "./ui/BackButton.jsx";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ONLINE_PAYMENT_LIVE, openWhatsapp } from "./lib/salesWhatsapp.js";
 import { MarketplaceAPI } from "./services/api.js";
@@ -955,14 +956,7 @@ export function TherapistMarketplace({ cs, t, darkMode, lang="en", user, isAdmin
             </div>
           </div>
           {onBack && (
-            <button onClick={onBack} style={{ display:"flex", alignItems:"center", gap:6,
-              background:cs.inp, border:`0.5px solid ${BORDER}`, borderRadius:9,
-              padding:"8px 15px", fontSize:12, fontWeight:600, color:MUTED, cursor:"pointer",
-              flexShrink:0, transition:"color .15s, border-color .15s" }}
-              onMouseEnter={e=>{e.currentTarget.style.color=TEXT;e.currentTarget.style.borderColor="rgba(13,148,136,.4)";}}
-              onMouseLeave={e=>{e.currentTarget.style.color=MUTED;e.currentTarget.style.borderColor=BORDER;}}>
-              <span>{isAr?"→":"←"}</span>{isAr?"رجوع":"Back"}
-            </button>
+            <BackButton onClick={onBack} isAr={isAr} dark={!/^#(f|e)/i.test(String(cs.bg||""))} style={{ flexShrink:0 }} />
           )}
         </div>
       </div>
