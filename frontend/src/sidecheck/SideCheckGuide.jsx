@@ -24,7 +24,7 @@ const TXT = {
       "Measure in the same place with the same setup each time, so two results can be compared.",
     ],
     howTitle: "Setting up the photo",
-    dist: "2 to 3 m", shoulder: "Shoulder height",
+    dist: "2 to 3 m", shoulder: "At shoulder height", desk: "Desk", phone: "Phone", topView: "Seen from above",
     stepsTitle: "The steps",
     steps: ["Take a photo or choose one", "The model places two points", "Check both points and drag them if needed", "Save. The angle is kept on this device"],
     sources: "Sources: Mahmoud et al. 2019 (doi 10.1007/s12178-019-09594-y); Sheikhhoseini et al. 2018 (doi 10.1016/j.jmpt.2018.02.002).",
@@ -42,7 +42,7 @@ const TXT = {
       "قيس في نفس المكان وبنفس الإعداد كل مرة، عشان تقدر تقارن الأرقام ببعض.",
     ],
     howTitle: "إزاي تجهّز الصورة",
-    dist: "2 لـ 3 متر", shoulder: "في مستوى الكتف",
+    dist: "2 لـ 3 متر", shoulder: "في مستوى الكتف", desk: "المكتب", phone: "الموبايل", topView: "منظر من فوق",
     stepsTitle: "الخطوات",
     steps: ["صوّر أو اختار صورة", "الموديل بيحط نقطتين", "راجع النقطتين واسحبهم لو محتاج", "احفظ، والزاوية بتتسجل على جهازك"],
     sources: "المصادر: Mahmoud et al. 2019 (doi 10.1007/s12178-019-09594-y)، Sheikhhoseini et al. 2018 (doi 10.1016/j.jmpt.2018.02.002).",
@@ -60,7 +60,9 @@ function AngleFigure({ deg, label, th }) {
     <figure style={{ margin: 0, textAlign: "center" }}>
       <svg viewBox="0 0 170 190" width="100%" style={{ maxWidth: 190, display: "block", marginInline: "auto" }} role="img" aria-label={`${label}, CVA ${deg}°`}>
         <path d={`M40 186 C38 160 40 138 ${c7[0] - 4} ${c7[1] - 2} L${c7[0] + 40} ${c7[1] + 6} C122 138 126 160 126 186 Z`} fill={th.soft} stroke={th.line} strokeWidth="1.5" />
-        <line x1={c7[0] + 6} y1={c7[1] - 2} x2={head[0] - 6} y2={head[1] + 14} stroke={th.soft} strokeWidth="20" strokeLinecap="round" />
+        <line x1={c7[0] + 8} y1={c7[1] + 2} x2={head[0] - 4} y2={head[1] + 12} stroke={th.line} strokeWidth="23" strokeLinecap="round" />
+        <line x1={c7[0] + 8} y1={c7[1] + 2} x2={head[0] - 4} y2={head[1] + 12} stroke={th.card} strokeWidth="20" strokeLinecap="round" />
+        <line x1={c7[0] + 8} y1={c7[1] + 2} x2={head[0] - 4} y2={head[1] + 12} stroke={th.soft} strokeWidth="20" strokeLinecap="round" />
         <circle cx={head[0]} cy={head[1]} r="27" fill={th.soft} stroke={th.line} strokeWidth="1.5" />
         <path d={`M${head[0] + 25} ${head[1] - 4} l7 6 l-6 3`} fill="none" stroke={th.line} strokeWidth="1.5" strokeLinejoin="round" />
         <line x1={c7[0]} y1={c7[1]} x2={c7[0] + 92} y2={c7[1]} stroke={th.muted} strokeWidth="1.5" strokeDasharray="4 4" />
@@ -77,28 +79,31 @@ function AngleFigure({ deg, label, th }) {
   );
 }
 
-/** Phone on a stand at shoulder height, 2 to 3 m from a person sitting side-on. */
-function SetupFigure({ t, th, isAr }) {
+/**
+ * Seen from above: the person faces their desk, the phone stands at their side, 2 to 3 m
+ * away, so the photo shows the ear and the neck in profile. A view from the side cannot
+ * show "side-on" (the camera would sit where the viewer is), so this is a plan view.
+ */
+function SetupFigure({ t, th }) {
+  const head = [96, 112];
   return (
-    <svg viewBox="0 0 320 170" width="100%" style={{ maxWidth: 420, display: "block", marginInline: "auto", transform: isAr ? "scaleX(-1)" : "none" }} role="img" aria-label={t.howTitle}>
-      <line x1="10" y1="158" x2="310" y2="158" stroke={th.line} strokeWidth="1.5" />
-      <path d="M44 100 L30 158 M44 100 L58 158 M44 100 L44 158" stroke={th.muted} strokeWidth="2" strokeLinecap="round" />
-      <rect x="35" y="70" width="18" height="30" rx="3" fill={th.card} stroke={th.acc} strokeWidth="2" />
-      <circle cx="44" cy="76" r="2" fill={th.acc} />
-      <line x1="53" y1="80" x2="222" y2="80" stroke={th.acc} strokeWidth="1.5" strokeDasharray="5 5" />
-      <path d="M262 124 L262 74 M210 124 L268 124 M214 124 L214 158 M262 124 L262 158" stroke={th.muted} strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="228" cy="56" r="15" fill={th.soft} stroke={th.line} strokeWidth="1.5" />
-      <circle cx="231" cy="58" r="3" fill={th.acc} />
-      <path d="M230 72 C238 88 240 104 240 120 L208 120 L206 154" fill="none" stroke={th.line} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />
-      <path d="M226 78 L196 98" stroke={th.line} strokeWidth="7" strokeLinecap="round" opacity=".55" />
-      <line x1="56" y1="144" x2="196" y2="144" stroke={th.text} strokeWidth="1.5" />
-      <path d="M56 144 l7 -4 v8 z M196 144 l-7 -4 v8 z" fill={th.text} />
-      <g transform={isAr ? "translate(252 0) scale(-1 1)" : undefined}>
-        <text x="126" y="138" fontSize="12" fill={th.text} fontFamily="inherit" textAnchor="middle" fontWeight="700">{t.dist}</text>
-      </g>
-      <g transform={isAr ? "translate(276 0) scale(-1 1)" : undefined}>
-        <text x="138" y="74" fontSize="11" fill={th.acc} fontFamily="inherit" textAnchor="middle">{t.shoulder}</text>
-      </g>
+    <svg viewBox="0 0 320 200" width="100%" style={{ maxWidth: 420, display: "block", marginInline: "auto" }} role="img" aria-label={t.howTitle}>
+      <rect x="36" y="22" width="120" height="30" rx="6" fill={th.soft} stroke={th.line} strokeWidth="1.5" />
+      <rect x="72" y="30" width="48" height="6" rx="2" fill={th.muted} opacity=".5" />
+      <text x="96" y="16" fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="middle">{t.desk}</text>
+      <ellipse cx={head[0]} cy={head[1] + 22} rx="46" ry="17" fill={th.soft} stroke={th.line} strokeWidth="1.5" />
+      <circle cx={head[0]} cy={head[1]} r="20" fill={th.card} stroke={th.line} strokeWidth="1.5" />
+      <path d={`M${head[0] - 6} ${head[1] - 19} L${head[0]} ${head[1] - 28} L${head[0] + 6} ${head[1] - 19}`} fill={th.card} stroke={th.line} strokeWidth="1.5" strokeLinejoin="round" />
+      <ellipse cx={head[0] + 20} cy={head[1]} rx="3.5" ry="6" fill={th.acc} />
+      <line x1={head[0] + 26} y1={head[1]} x2="262" y2={head[1]} stroke={th.acc} strokeWidth="1.5" strokeDasharray="5 5" />
+      <rect x="262" y={head[1] - 16} width="16" height="32" rx="3" fill={th.card} stroke={th.acc} strokeWidth="2" />
+      <circle cx="265" cy={head[1]} r="2.2" fill={th.acc} />
+      <text x="270" y={head[1] + 32} fontSize="11" fill={th.acc} fontFamily="inherit" textAnchor="middle">{t.phone}</text>
+      <line x1={head[0] + 26} y1="172" x2="262" y2="172" stroke={th.text} strokeWidth="1.5" />
+      <path d={`M${head[0] + 26} 172 l7 -4 v8 z M262 172 l-7 -4 v8 z`} fill={th.text} />
+      <text x={(head[0] + 288) / 2} y="190" fontSize="12" fill={th.text} fontFamily="inherit" textAnchor="middle" fontWeight="700">{t.dist}</text>
+      <text x="200" y={head[1] - 8} fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="middle">{t.shoulder}</text>
+      <text x="300" y="20" fontSize="10.5" fill={th.muted} fontFamily="inherit" textAnchor="end">{t.topView}</text>
     </svg>
   );
 }
@@ -134,7 +139,7 @@ export default function SideCheckGuide({ isAr, th, howList }) {
         </button>
       </div>
       <p style={{ ...p, marginBlockStart: 8 }}>{t.what}</p>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBlockStart: 12, direction: "ltr" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBlockStart: 12 }}>
         <AngleFigure deg={55} label={t.upright} th={th} />
         <AngleFigure deg={40} label={t.forward} th={th} />
       </div>
@@ -143,7 +148,7 @@ export default function SideCheckGuide({ isAr, th, howList }) {
       <ul style={{ ...p, paddingInlineStart: 20, display: "grid", gap: 4 }}>{t.why.map(w => <li key={w}>{w}</li>)}</ul>
 
       <h3 style={h}>{t.howTitle}</h3>
-      <SetupFigure t={t} th={th} isAr={isAr} />
+      <SetupFigure t={t} th={th} />
       <ol style={{ ...p, paddingInlineStart: 20, display: "grid", gap: 4, marginBlockStart: 8 }}>{howList.map(x => <li key={x}>{x}</li>)}</ol>
 
       <h3 style={h}>{t.stepsTitle}</h3>
