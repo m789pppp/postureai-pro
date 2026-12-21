@@ -46,6 +46,10 @@ service cloud.firestore {
     function noPrivilegeEscalation() {
       return !request.resource.data.diff(resource.data).affectedKeys()
         .hasAny(['is_admin', 'tier', 'is_hr', 'is_org_owner', 'user_type', 'company_id',
+                 // The free trial: a client that could set is_trial or trial_tier
+                 // again would give itself Pro for free. Ending a trial goes
+                 // through isTrialExpiry below.
+                 'is_trial', 'trial_tier', 'trial_expires_at',
                  'referral_credits', 'referral_count', 'subscription_status',
                  'subscription_expiry', 'payment_method',
                  // Family/Partner Mode tier inheritance (auth/middleware.py)
