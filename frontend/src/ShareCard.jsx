@@ -35,6 +35,58 @@ function rr(ctx, x, y, w, h, r = 10) {
   }
 }
 
+// The address the card points to is the one the app is served from. It was
+// hardcoded to posmoz.com, which has no DNS yet, so every shared card sent
+// people to a dead link.
+const siteHost = () => { try { return window.location.host || "posmoz.com"; } catch { return "posmoz.com"; } };
+
+// ── Story (9:16) card for Instagram, TikTok and WhatsApp status ──────────
+function drawStory(canvas, data) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  const W = 1080, H = 1920;
+  canvas.width = W; canvas.height = H;
+  try {
+    ctx.fillStyle = "#070b18"; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W * 0.85, -100, 50, W * 0.85, -100, 1400);
+    g.addColorStop(0, "rgba(29,78,216,0.55)"); g.addColorStop(1, "rgba(29,78,216,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const score = Math.min(100, Math.max(0, Math.round(data.score || 0)));
+    const color = score >= 80 ? "#22c55e" : score >= 60 ? "#f59e0b" : "#ef4444";
+    const font = (w, px) => `${w} ${px}px -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif`;
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#ffffff"; ctx.font = font("bold", 64); ctx.fillText("Posmoz", 90, 190);
+    ctx.fillStyle = "#94a3b8"; ctx.font = font("", 38);
+    ctx.fillText(data.isAr ? "قعدتي النهارده" : "My posture today", 90, 260);
+    const cx = W / 2, cy = 820, r = 300;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 40; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (score / 100) * Math.PI * 2);
+    ctx.strokeStyle = color; ctx.lineWidth = 40; ctx.lineCap = "round"; ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff"; ctx.font = font("bold", 220); ctx.fillText(String(score), cx, cy - 10);
+    ctx.fillStyle = "#94a3b8"; ctx.font = font("", 44); ctx.fillText("/100", cx, cy + 130);
+    const stats = [
+      [String(data.sessions || 0), data.isAr ? "جلسات" : "Sessions"],
+      [String(data.avg_score || score), data.isAr ? "المتوسط" : "Average"],
+      [`${data.streak || 0}`, data.isAr ? "أيام ورا بعض" : "Day streak"],
+    ];
+    stats.forEach(([v, l], i) => {
+      const x = 90 + i * 320 + 130;
+      ctx.fillStyle = "#ffffff"; ctx.font = font("bold", 84); ctx.fillText(v, x, 1330);
+      ctx.fillStyle = "#94a3b8"; ctx.font = font("", 34); ctx.fillText(l, x, 1410);
+    });
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#ffffff"; ctx.font = font("bold", 52);
+    ctx.fillText(data.isAr ? "جرّب 5 جلسات مجانًا" : "Try 5 free sessions", 90, 1680);
+    ctx.fillStyle = "#60a5fa"; ctx.font = font("", 40); ctx.fillText(siteHost(), 90, 1750);
+    return true;
+  } catch (err) {
+    console.error("[ShareCard] Story draw error:", err);
+    return false;
+  }
+}
+
 // ── Pure canvas draw — no external images ─────────────────────────
 function drawCard(canvas, data) {
   const ctx = canvas.getContext("2d");
@@ -161,7 +213,7 @@ function drawCard(canvas, data) {
     ctx.font = "13px -apple-system,sans-serif";
     ctx.fillStyle = "#a5b4fc";
     ctx.textAlign = "center";
-    ctx.fillText("🌐 posmoz.com", rx + 155, ctaY + 24);
+    ctx.fillText(`🌐 ${siteHost()}`, rx + 155, ctaY + 24);
 
     // Date
     ctx.textAlign = "right"; ctx.textBaseline = "alphabetic";
@@ -194,15 +246,16 @@ export function ShareCard({ score, sessions, avgScore, streak, name, lang, onClo
   const [copied,   setCopied]   = useState(false);
   const [sharing,  setSharing]  = useState(false);
   const [canvasFailed, setCanvasFailed] = useState(false);
+  const [format, setFormat] = useState("story");
   const isAr = lang === "ar";
 
   const data = { score, sessions, avg_score: avgScore, streak, name, isAr };
 
   const render = useCallback(() => {
     if (!canvasRef.current) return;
-    const ok = drawCard(canvasRef.current, data);
+    const ok = (format === "story" ? drawStory : drawCard)(canvasRef.current, data);
     if (!ok) setCanvasFailed(true);
-  }, [score, sessions, avgScore, streak, name, isAr]);
+  }, [score, sessions, avgScore, streak, name, isAr, format]);
 
   useEffect(() => { render(); }, [render]);
 
@@ -232,8 +285,8 @@ export function ShareCard({ score, sessions, avgScore, streak, name, lang, onClo
   const share = async () => {
     setSharing(true);
     const text = isAr
-      ? `حققت نتيجة ${score}/100 في وضعية الجسم على Posmoz 🧠💪\nجرّب مجاناً: posmoz.com`
-      : `I scored ${score}/100 on posture health with Posmoz 🧠💪\nTry free: posmoz.com`;
+      ? `حققت نتيجة ${score}/100 في وضعية الجسم على Posmoz\nجرّب 5 جلسات مجانًا: https://${siteHost()}`
+      : `I scored ${score}/100 on posture with Posmoz\nTry 5 free sessions: https://${siteHost()}`;
     try {
       const url  = getDataURL();
       if (url && navigator.canShare) {
@@ -271,10 +324,21 @@ export function ShareCard({ score, sessions, avgScore, streak, name, lang, onClo
           </button>
         </div>
 
+        {/* Story for Instagram, TikTok and WhatsApp status, or the wide card */}
+        <div style={{ display:"flex",gap:6,marginBottom:12 }}>
+          {[["story", isAr?"ستوري":"Story"], ["wide", isAr?"عريضة":"Wide"]].map(([id, label]) => (
+            <button key={id} onClick={() => setFormat(id)} aria-pressed={format===id}
+              style={{ padding:"6px 14px",borderRadius:99,fontSize:12,fontWeight:700,cursor:"pointer",
+                border:`1px solid ${format===id?"rgba(59,130,246,.6)":"rgba(148,163,184,.2)"}`,
+                background:format===id?"rgba(59,130,246,.15)":"transparent",color:format===id?"#60a5fa":"#94a3b8" }}>
+              {label}
+            </button>
+          ))}
+        </div>
         {/* Canvas / Fallback */}
         {canvasFailed
           ? <FallbackCard score={score} isAr={isAr}/>
-          : <canvas ref={canvasRef} style={{ width:"100%",height:"auto",borderRadius:12,border:"1px solid rgba(148,163,184,.08)",display:"block" }}/>
+          : <canvas ref={canvasRef} style={{ width:format==="story"?"auto":"100%",height:format==="story"?"min(56vh,520px)":"auto",maxWidth:"100%",margin:"0 auto",borderRadius:12,border:"1px solid rgba(148,163,184,.08)",display:"block" }}/>
         }
 
         {/* Actions */}
