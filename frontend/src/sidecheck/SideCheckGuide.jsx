@@ -1,0 +1,161 @@
+/**
+ * The "what is this, why, and how" card at the top of Side check.
+ *
+ * Three drawings, made here in SVG so they follow the page's light or dark theme
+ * and carry no licence question: the angle itself (upright head vs head forward),
+ * how to set up the photo, and the four steps. The claims are sourced:
+ * - adults with neck pain show more forward head posture, and it correlates with pain
+ *   (Mahmoud et al. 2019, 15 studies, doi 10.1007/s12178-019-09594-y);
+ * - exercise changes the CVA (Sheikhhoseini et al. 2018, 7 RCTs, 627 people,
+ *   doi 10.1016/j.jmpt.2018.02.002).
+ */
+import { useState } from "react";
+
+const TXT = {
+  en: {
+    title: "What Side check does",
+    what: "It measures your neck angle (CVA) from one side photo: the angle between a line from the C7 vertebra to the ear opening (tragus) and the horizontal. The smaller the angle, the further forward the head sits.",
+    upright: "Head over the shoulders", forward: "Head forward",
+    whyTitle: "Why measure it",
+    why: [
+      "It is how forward head posture is measured in research, and exercise changes it (7 trials, 627 people).",
+      "Adults with neck pain have their head further forward on average, and the angle falls as pain rises (15 studies).",
+      "The laptop camera sees you from the front, so it cannot measure this angle closely. A side photo can.",
+      "Measure in the same place with the same setup each time, so two results can be compared.",
+    ],
+    howTitle: "Setting up the photo",
+    dist: "2 to 3 m", shoulder: "Shoulder height",
+    stepsTitle: "The steps",
+    steps: ["Take a photo or choose one", "The model places two points", "Check both points and drag them if needed", "Save. The angle is kept on this device"],
+    sources: "Sources: Mahmoud et al. 2019 (doi 10.1007/s12178-019-09594-y); Sheikhhoseini et al. 2018 (doi 10.1016/j.jmpt.2018.02.002).",
+    show: "What is Side check?", hide: "Hide",
+  },
+  ar: {
+    title: "Side check بيعمل إيه؟",
+    what: "بيقيس زاوية الرقبة CVA من صورة جانبية واحدة: الزاوية بين خط من فقرة C7 لفتحة الودن (tragus) والخط الأفقي. كل ما الزاوية تصغر، كل ما الراس تكون لقدام أكتر.",
+    upright: "الراس فوق الكتف", forward: "الراس لقدام",
+    whyTitle: "ليه تقيسها؟",
+    why: [
+      "دي الطريقة اللي بيتقاس بيها ميل الراس لقدام في الأبحاث، والتمارين بتحسّنها (7 تجارب، 627 شخص).",
+      "الكبار اللي عندهم ألم رقبة راسهم لقدام أكتر في المتوسط، والزاوية بتقل كل ما الألم يزيد (15 دراسة).",
+      "كاميرا اللابتوب بتشوفك من قدام، فمتقدرش تقيس الزاوية دي بدقة. الصورة الجانبية هي اللي بتقيسها.",
+      "قيس في نفس المكان وبنفس الإعداد كل مرة، عشان تقدر تقارن الأرقام ببعض.",
+    ],
+    howTitle: "إزاي تجهّز الصورة",
+    dist: "2 لـ 3 متر", shoulder: "في مستوى الكتف",
+    stepsTitle: "الخطوات",
+    steps: ["صوّر أو اختار صورة", "الموديل بيحط نقطتين", "راجع النقطتين واسحبهم لو محتاج", "احفظ، والزاوية بتتسجل على جهازك"],
+    sources: "المصادر: Mahmoud et al. 2019 (doi 10.1007/s12178-019-09594-y)، Sheikhhoseini et al. 2018 (doi 10.1016/j.jmpt.2018.02.002).",
+    show: "يعني إيه Side check؟", hide: "اخفي",
+  },
+};
+
+/** One person in profile, facing right, with C7, tragus and the angle between them. */
+function AngleFigure({ deg, label, th }) {
+  const c7 = [62, 124], len = 62, a = (deg * Math.PI) / 180;
+  const tr = [c7[0] + len * Math.cos(a), c7[1] - len * Math.sin(a)];
+  const head = [tr[0] + 9, tr[1] - 9];
+  const r = 24, arcEnd = [c7[0] + r * Math.cos(a), c7[1] - r * Math.sin(a)];
+  return (
+    <figure style={{ margin: 0, textAlign: "center" }}>
+      <svg viewBox="0 0 170 190" width="100%" style={{ maxWidth: 190, display: "block", marginInline: "auto" }} role="img" aria-label={`${label}, CVA ${deg}°`}>
+        <path d={`M40 186 C38 160 40 138 ${c7[0] - 4} ${c7[1] - 2} L${c7[0] + 40} ${c7[1] + 6} C122 138 126 160 126 186 Z`} fill={th.soft} stroke={th.line} strokeWidth="1.5" />
+        <line x1={c7[0] + 6} y1={c7[1] - 2} x2={head[0] - 6} y2={head[1] + 14} stroke={th.soft} strokeWidth="20" strokeLinecap="round" />
+        <circle cx={head[0]} cy={head[1]} r="27" fill={th.soft} stroke={th.line} strokeWidth="1.5" />
+        <path d={`M${head[0] + 25} ${head[1] - 4} l7 6 l-6 3`} fill="none" stroke={th.line} strokeWidth="1.5" strokeLinejoin="round" />
+        <line x1={c7[0]} y1={c7[1]} x2={c7[0] + 92} y2={c7[1]} stroke={th.muted} strokeWidth="1.5" strokeDasharray="4 4" />
+        <line x1={c7[0]} y1={c7[1]} x2={tr[0]} y2={tr[1]} stroke={th.acc} strokeWidth="2.5" />
+        <path d={`M${c7[0] + r} ${c7[1]} A${r} ${r} 0 0 0 ${arcEnd[0].toFixed(1)} ${arcEnd[1].toFixed(1)}`} fill="none" stroke={th.acc} strokeWidth="2" />
+        <circle cx={c7[0]} cy={c7[1]} r="5" fill={th.acc} stroke={th.card} strokeWidth="2" />
+        <circle cx={tr[0]} cy={tr[1]} r="5" fill={th.acc} stroke={th.card} strokeWidth="2" />
+        <text x={c7[0] - 8} y={c7[1] + 18} fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="middle">C7</text>
+        <text x={tr[0] - 12} y={tr[1] - 8} fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="end">tragus</text>
+        <text x={c7[0] + r + 10} y={c7[1] - 6} fontSize="13" fontWeight="700" fill={th.acc} fontFamily="inherit">{deg}°</text>
+      </svg>
+      <figcaption style={{ fontSize: 13, color: th.muted, marginBlockStart: 4 }}>{label}</figcaption>
+    </figure>
+  );
+}
+
+/** Phone on a stand at shoulder height, 2 to 3 m from a person sitting side-on. */
+function SetupFigure({ t, th, isAr }) {
+  return (
+    <svg viewBox="0 0 320 170" width="100%" style={{ maxWidth: 420, display: "block", marginInline: "auto", transform: isAr ? "scaleX(-1)" : "none" }} role="img" aria-label={t.howTitle}>
+      <line x1="10" y1="158" x2="310" y2="158" stroke={th.line} strokeWidth="1.5" />
+      <path d="M44 100 L30 158 M44 100 L58 158 M44 100 L44 158" stroke={th.muted} strokeWidth="2" strokeLinecap="round" />
+      <rect x="35" y="70" width="18" height="30" rx="3" fill={th.card} stroke={th.acc} strokeWidth="2" />
+      <circle cx="44" cy="76" r="2" fill={th.acc} />
+      <line x1="53" y1="80" x2="222" y2="80" stroke={th.acc} strokeWidth="1.5" strokeDasharray="5 5" />
+      <path d="M262 124 L262 74 M210 124 L268 124 M214 124 L214 158 M262 124 L262 158" stroke={th.muted} strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="228" cy="56" r="15" fill={th.soft} stroke={th.line} strokeWidth="1.5" />
+      <circle cx="231" cy="58" r="3" fill={th.acc} />
+      <path d="M230 72 C238 88 240 104 240 120 L208 120 L206 154" fill="none" stroke={th.line} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />
+      <path d="M226 78 L196 98" stroke={th.line} strokeWidth="7" strokeLinecap="round" opacity=".55" />
+      <line x1="56" y1="144" x2="196" y2="144" stroke={th.text} strokeWidth="1.5" />
+      <path d="M56 144 l7 -4 v8 z M196 144 l-7 -4 v8 z" fill={th.text} />
+      <g transform={isAr ? "translate(252 0) scale(-1 1)" : undefined}>
+        <text x="126" y="138" fontSize="12" fill={th.text} fontFamily="inherit" textAnchor="middle" fontWeight="700">{t.dist}</text>
+      </g>
+      <g transform={isAr ? "translate(276 0) scale(-1 1)" : undefined}>
+        <text x="138" y="74" fontSize="11" fill={th.acc} fontFamily="inherit" textAnchor="middle">{t.shoulder}</text>
+      </g>
+    </svg>
+  );
+}
+
+export default function SideCheckGuide({ isAr, th, howList }) {
+  const t = isAr ? TXT.ar : TXT.en;
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem("posmoz_sidecheck_guide_seen") !== "1"; } catch { return true; }
+  });
+  const toggle = () => {
+    setOpen(o => {
+      if (o) { try { localStorage.setItem("posmoz_sidecheck_guide_seen", "1"); } catch { /* private mode */ } }
+      return !o;
+    });
+  };
+  const h = { fontSize: 15, fontWeight: 800, margin: "16px 0 8px", color: th.text };
+  const p = { fontSize: 14, lineHeight: 1.7, color: th.sub, margin: 0 };
+  if (!open) {
+    return (
+      <button type="button" onClick={toggle} className="pk-btn"
+        style={{ justifySelf: "start", padding: "8px 14px", borderRadius: 999, border: `1px solid ${th.line}`, background: th.card, color: th.acc, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>
+        {t.show}
+      </button>
+    );
+  }
+  return (
+    <section style={{ background: th.card, border: `1px solid ${th.line}`, borderRadius: 14, padding: 16 }} aria-label={t.title}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: th.text }}>{t.title}</h2>
+        <button type="button" onClick={toggle} className="pk-btn"
+          style={{ padding: "6px 12px", borderRadius: 999, border: `1px solid ${th.line}`, background: "transparent", color: th.muted, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>
+          {t.hide}
+        </button>
+      </div>
+      <p style={{ ...p, marginBlockStart: 8 }}>{t.what}</p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBlockStart: 12, direction: "ltr" }}>
+        <AngleFigure deg={55} label={t.upright} th={th} />
+        <AngleFigure deg={40} label={t.forward} th={th} />
+      </div>
+
+      <h3 style={h}>{t.whyTitle}</h3>
+      <ul style={{ ...p, paddingInlineStart: 20, display: "grid", gap: 4 }}>{t.why.map(w => <li key={w}>{w}</li>)}</ul>
+
+      <h3 style={h}>{t.howTitle}</h3>
+      <SetupFigure t={t} th={th} isAr={isAr} />
+      <ol style={{ ...p, paddingInlineStart: 20, display: "grid", gap: 4, marginBlockStart: 8 }}>{howList.map(x => <li key={x}>{x}</li>)}</ol>
+
+      <h3 style={h}>{t.stepsTitle}</h3>
+      <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+        {t.steps.map((s, i) => (
+          <li key={s} style={{ display: "flex", gap: 10, alignItems: "center", background: th.soft, borderRadius: 12, padding: "10px 12px", fontSize: 13.5, color: th.text, lineHeight: 1.5 }}>
+            <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 999, background: th.acc, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 13 }}>{i + 1}</span>
+            {s}
+          </li>
+        ))}
+      </ol>
+      <p style={{ fontSize: 12, color: th.muted, marginBlock: "12px 0 0", lineHeight: 1.6 }}>{t.sources}</p>
+    </section>
+  );
+}

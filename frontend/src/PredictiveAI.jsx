@@ -656,7 +656,7 @@ function AIBlock({ loading, data, error, onRetry, isAr }) {
     }}>
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: TOKENS.sp2, marginBottom: TOKENS.sp3 }}>
-        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: "#0f766e", flexShrink: 0 }} />
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: "#1a56db", flexShrink: 0 }} />
         <span style={{ fontSize: 13, fontWeight: TOKENS.bold, color: TOKENS.accentL }}>
           {isAr ? "تحليل الذكاء التنبؤي" : "Predictive AI Analysis"}
         </span>

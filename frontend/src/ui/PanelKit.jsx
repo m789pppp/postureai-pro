@@ -20,8 +20,8 @@ export const PANEL_FALLBACK = {
   bg: "#030b14", card: "#05101f", card2: "#080f1e", border: "rgba(148,163,184,.14)",
   text: "#f0f4f8", muted: "#8b9ab3", inp: "rgba(148,163,184,.08)", inpB: "rgba(148,163,184,.15)", blue: "#1a56db",
 };
-export const ACCENT = "#0f766e";
-export const ACCENT_SOFT = "rgba(15,118,110,.12)";
+export const ACCENT = "#1a56db";
+export const ACCENT_SOFT = "rgba(26,86,219,.12)";
 export const FONT = "'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif";
 
 /** Theme object with every key a panel reads, whatever the caller passed. */

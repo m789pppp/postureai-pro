@@ -18,8 +18,18 @@ import {
 } from "../features/analysis/sideCheck.js";
 import { loadRefineModel, refinePoints, toGray, REFINE_VERSION } from "../features/analysis/c7Refine.js";
 import { putPhoto, getPhoto, deletePhoto } from "./photoStore.js";
+import SideCheckGuide from "./SideCheckGuide.jsx";
+import { BackButton } from "../ui/BackButton.jsx";
+import { ACCENT, FONT, usePanelKitCSS } from "../ui/PanelKit.jsx";
 
 const LS_KEY = "posmoz_sidecheck_trials_v1";
+
+// The app's own colours (App.jsx), so Side check looks like every other page.
+const THEMES = {
+  dark: { bg: "#030b14", card: "#05101f", card2: "#080f1e", line: "rgba(148,163,184,.14)", text: "#f0f4f8", sub: "#b6c2d4", muted: "#7b8aa3", acc: "#60a5fa", soft: "rgba(96,165,250,.10)", inp: "rgba(148,163,184,.08)", warn: "#fbbf24", warnBg: "rgba(245,158,11,.12)" },
+  light: { bg: "#f1f5f9", card: "#ffffff", card2: "#f8fafc", line: "rgba(100,116,139,.18)", text: "#0f172a", sub: "#334155", muted: "#5b6b80", acc: ACCENT, soft: "rgba(26,86,219,.08)", inp: "#ffffff", warn: "#b45309", warnBg: "rgba(245,158,11,.12)" },
+};
+const isDarkTheme = () => { try { return localStorage.getItem("darkMode") !== "false"; } catch { return true; } };
 const MAX_SIDE = 3000;          // longest side of the stored photo, in pixels
 const HIT_CSS = 32;             // how close a finger has to land to pick up a point
 const TILT_OK = 1, TILT_WARN = 2;
@@ -58,6 +68,8 @@ const T = {
     localOnly: "Photos and results stay on this device. Nothing is uploaded.",
     readErr: "This photo could not be read. Try another photo or a JPEG.",
     back: "Back to Posmoz", close: "Close",
+    start: "Measure now", saveFor: "Each photo is saved on this device so you can compare later.",
+    studyTitle: "Study details",
   },
   ar: {
     title: "Side check", sub: "زاوية الرقبة CVA من صورة جانبية",
@@ -92,6 +104,8 @@ const T = {
     localOnly: "الصور والنتائج بتفضل على الجهاز ده. مفيش حاجة بتترفع.",
     readErr: "الصورة دي ما اتقرتش. جرّب صورة تانية أو JPEG.",
     back: "ارجع لـ Posmoz", close: "قفل",
+    start: "ابدأ القياس", saveFor: "كل صورة بتتحفظ على جهازك عشان تقارن بعدين.",
+    studyTitle: "بيانات الدراسة",
   },
 };
 
@@ -153,6 +167,8 @@ function download(name, blob) {
 export default function SideCheck({ embedded = false, onClose } = {}) {
   const [lang, setLang] = useState(() => (localStorage.getItem("lang") === "en" ? "en" : "ar"));
   const t = T[lang], isAr = lang === "ar";
+  const th = isDarkTheme() ? THEMES.dark : THEMES.light;
+  usePanelKitCSS();
   const [participantId, setParticipantId] = useState("");
   const [rater, setRater] = useState(() => localStorage.getItem("posmoz_sidecheck_rater") || "");
   const [posture, setPosture] = useState("standing");
@@ -223,8 +239,11 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
     } finally { setBusy(false); }
   }, [t, posture]);
 
+  // In the app a person measures themselves, so the study fields are not asked for.
+  const pid = embedded ? (participantId.trim() || "me") : participantId.trim();
+  const who = embedded ? "self" : rater.trim();
   const ready = () => {
-    if (!participantId.trim() || !rater.trim()) { setNote(t.needId); return false; }
+    if (!pid || !who) { setNote(t.needId); return false; }
     return true;
   };
 
@@ -374,8 +393,8 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
   // ── Save, export, re-measure ──────────────────────────────────────────────
   const save = async () => {
     const trial = makeTrial({
-      participantId: participantId.trim(), rater: rater.trim(), posture,
-      trial: nextTrialNo(trials, participantId.trim(), posture), capturedAt: new Date().toISOString(),
+      participantId: pid, rater: who, posture,
+      trial: nextTrialNo(trials, pid, posture), capturedAt: new Date().toISOString(),
       image: photo, photoId: photo.photoId, rollDeg: photo.rollDeg, pipeline: model.pipeline || "",
       auto: auto ? { tragus: auto.tragus, c7: auto.c7, ok: auto.ok, checks: auto.checks, refined: !!auto.refined } : null, manual: pts,
     });
@@ -418,64 +437,60 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
   const tiltColor = tilt == null ? "#94a3b8" : tilt <= TILT_OK ? "#22c55e" : tilt <= TILT_WARN ? "#f59e0b" : "#ef4444";
 
   const S = {
-    page: { minHeight: embedded ? "100%" : "100vh", background: "#0b1220", color: "#e2e8f0", fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,-apple-system,sans-serif", paddingBlock: 16, paddingInline: 12 },
-    wrap: { maxWidth: 760, marginInline: "auto", display: "grid", gap: 12 },
-    card: { background: "#111a2e", border: "1px solid #1e293b", borderRadius: 14, padding: 14 },
-    label: { fontSize: 13, color: "#94a3b8", display: "block", marginBlockEnd: 4 },
-    input: { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid #334155", background: "#0b1220", color: "#e2e8f0", fontSize: 15 },
-    btn: { padding: "10px 14px", borderRadius: 10, border: "1px solid #334155", background: "#1e293b", color: "#e2e8f0", fontSize: 15, cursor: "pointer" },
-    primary: { padding: "10px 16px", borderRadius: 10, border: "none", background: "#22d3ee", color: "#04111d", fontWeight: 700, fontSize: 15, cursor: "pointer" },
+    page: { minHeight: embedded ? "100%" : "100vh", background: th.bg, color: th.text, fontFamily: FONT, paddingBlockEnd: 24 },
+    wrap: { maxWidth: 760, marginInline: "auto", display: "grid", gap: 12, paddingInline: 12, paddingBlockStart: 12 },
+    card: { background: th.card, border: `1px solid ${th.line}`, borderRadius: 14, padding: 16 },
+    label: { fontSize: 13, color: th.muted, display: "block", marginBlockEnd: 4 },
+    input: { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: `1px solid ${th.line}`, background: th.inp, color: th.text, fontSize: 15, fontFamily: "inherit" },
+    btn: { padding: "10px 14px", borderRadius: 10, border: `1px solid ${th.line}`, background: th.card2, color: th.text, fontSize: 14.5, cursor: "pointer", fontFamily: "inherit" },
+    primary: { padding: "11px 18px", borderRadius: 10, border: "none", background: ACCENT, color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: "inherit" },
     row: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" },
-    small: { fontSize: 13, color: "#94a3b8", lineHeight: 1.6 },
+    small: { fontSize: 13, color: th.muted, lineHeight: 1.6 },
   };
-  const chip = on => ({ ...S.btn, background: on ? "#22d3ee" : "#1e293b", color: on ? "#04111d" : "#e2e8f0", fontWeight: on ? 700 : 400 });
+  const chip = on => ({ ...S.btn, background: on ? ACCENT : th.card2, color: on ? "#fff" : th.text, border: `1px solid ${on ? ACCENT : th.line}`, fontWeight: on ? 700 : 500 });
+  const goBack = () => { if (embedded) onClose?.(); else window.location.assign("/"); };
+  const flipLang = () => { const n = isAr ? "en" : "ar"; setLang(n); localStorage.setItem("lang", n); };
 
   return (
     <div dir={isAr ? "rtl" : "ltr"} lang={lang} style={S.page}>
-      <div style={S.wrap}>
-        <div style={{ ...S.row, justifyContent: "space-between" }}>
-          <div>
-            {embedded ? (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                <img src="/posmoz-mark-128.png" alt="" width={34} height={34} style={{ borderRadius: 9 }} />
-                <span style={{ fontSize: 20, fontWeight: 800 }}>{t.title}</span>
-              </span>
-            ) : (
-            <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: 10, color: "inherit", textDecoration: "none" }}>
-              <img src="/posmoz-mark-128.png" alt="" width={34} height={34} style={{ borderRadius: 9 }} />
-              <span style={{ fontSize: 20, fontWeight: 800 }}>Posmoz · {t.title}</span>
-            </a>
-            )}
-            <div style={{ ...S.small, marginBlockStart: 4 }}>{t.sub}</div>
-            <div style={{ ...S.small, marginBlockStart: 6, maxWidth: 560, lineHeight: 1.6 }}>{t.basis}</div>
+      <header style={{ position: "sticky", top: 0, zIndex: 5, background: th.bg, borderBlockEnd: `1px solid ${th.line}` }}>
+        <div style={{ maxWidth: 760, marginInline: "auto", padding: "10px 12px", display: "flex", alignItems: "center", gap: 10 }}>
+          <BackButton onClick={goBack} isAr={isAr} dark={th === THEMES.dark} label={embedded ? undefined : t.back} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h1 style={{ margin: 0, fontSize: 17, fontWeight: 800, lineHeight: 1.3 }}>{embedded ? t.title : `Posmoz · ${t.title}`}</h1>
+            <div style={{ fontSize: 12.5, color: th.muted }}>{t.sub}</div>
           </div>
-          <div style={S.row}>
-            {embedded
-              ? <button type="button" style={S.btn} onClick={() => onClose?.()}>{t.close}</button>
-              : <a href="/" style={{ ...S.btn, textDecoration: "none" }}>{t.back}</a>}
-            <button style={S.btn} onClick={() => { const n = isAr ? "en" : "ar"; setLang(n); localStorage.setItem("lang", n); }}>{isAr ? "English" : "العربية"}</button>
-          </div>
+          <button type="button" className="pk-btn" onClick={flipLang}
+            style={{ height: 36, padding: "0 14px", borderRadius: 999, border: `1px solid ${th.line}`, background: th.card, color: th.text, fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+            {isAr ? "English" : "العربية"}
+          </button>
         </div>
+      </header>
+      <div style={S.wrap}>
+        {!photo && !camera && <SideCheckGuide isAr={isAr} th={th} howList={embedded ? t.how.filter((_, i) => i !== 2) : t.how} />}
 
         {!photo && !camera && (
           <div style={S.card}>
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-              <label><span style={S.label}>{t.participant}</span><input style={S.input} value={participantId} onChange={e => setParticipantId(e.target.value)} dir="ltr" /></label>
-              <label><span style={S.label}>{t.rater}</span><input style={S.input} value={rater} onChange={e => setRater(e.target.value)} /></label>
-            </div>
-            <div style={{ ...S.row, marginBlockStart: 10 }}>
+            {!embedded && (
+              <>
+                <div style={{ fontWeight: 700, marginBlockEnd: 8 }}>{t.studyTitle}</div>
+                <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginBlockEnd: 10 }}>
+                  <label><span style={S.label}>{t.participant}</span><input style={S.input} value={participantId} onChange={e => setParticipantId(e.target.value)} dir="ltr" /></label>
+                  <label><span style={S.label}>{t.rater}</span><input style={S.input} value={rater} onChange={e => setRater(e.target.value)} /></label>
+                </div>
+              </>
+            )}
+            <div style={S.row}>
               <span style={S.small}>{t.posture}:</span>
-              <button style={chip(posture === "standing")} onClick={() => setPosture("standing")}>{t.standing}</button>
-              <button style={chip(posture === "sitting")} onClick={() => setPosture("sitting")}>{t.sitting}</button>
+              <button type="button" className="pk-btn" style={chip(posture === "standing")} onClick={() => setPosture("standing")}>{t.standing}</button>
+              <button type="button" className="pk-btn" style={chip(posture === "sitting")} onClick={() => setPosture("sitting")}>{t.sitting}</button>
             </div>
             <label style={{ ...S.row, marginBlockStart: 10, ...S.small }}>
-              <input type="checkbox" checked={keepPhoto} onChange={e => setKeepPhoto(e.target.checked)} /> {t.keep}
+              <input type="checkbox" checked={keepPhoto} onChange={e => setKeepPhoto(e.target.checked)} /> {embedded ? t.saveFor : t.keep}
             </label>
-            <div style={{ marginBlockStart: 12, fontWeight: 700 }}>{t.howTitle}</div>
-            <ol style={{ ...S.small, marginBlock: 6, paddingInlineStart: 20 }}>{t.how.map(h => <li key={h}>{h}</li>)}</ol>
-            <div style={{ ...S.row, marginBlockStart: 8 }}>
-              <button style={S.primary} onClick={openCamera} disabled={busy}>{t.camera}</button>
-              <button style={S.btn} onClick={() => ready() && fileRef.current?.click()} disabled={busy}>{t.choose}</button>
+            <div style={{ ...S.row, marginBlockStart: 12 }}>
+              <button type="button" className="pk-btn" style={S.primary} onClick={openCamera} disabled={busy}>{t.camera}</button>
+              <button type="button" className="pk-btn" style={S.btn} onClick={() => ready() && fileRef.current?.click()} disabled={busy}>{t.choose}</button>
               <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onFile} />
             </div>
             <div style={{ ...S.small, marginBlockStart: 8 }}>
@@ -483,6 +498,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
               {busy ? t.finding : ""}
             </div>
             <div style={{ ...S.small, marginBlockStart: 4 }}>{t.localOnly}</div>
+            {!embedded && <div style={{ ...S.small, marginBlockStart: 8 }}>{t.basis}</div>}
           </div>
         )}
 
@@ -506,7 +522,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
         {photo && pts && (
           <div style={S.card}>
             <div style={{ ...S.small, marginBlockEnd: 8 }}>{t.drag}</div>
-            <div style={{ fontSize: 14, marginBlockEnd: 8, color: "#fbbf24" }}>{t.earTip}</div>
+            <div style={{ fontSize: 14, marginBlockEnd: 8, padding: "8px 10px", borderRadius: 10, background: th.warnBg, color: th.warn }}>{t.earTip}</div>
             <div ref={boxRef} style={{ width: "100%" }}>
               <canvas ref={canvasRef} style={{ width: view.w, height: view.h, display: "block", marginInline: "auto", touchAction: "none", borderRadius: 8 }}
                 onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
@@ -532,7 +548,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
               </div>
             </div>
             {failed.length > 0 && (
-              <div style={{ marginBlockStart: 10, padding: 10, borderRadius: 10, background: "rgba(245,158,11,0.12)", color: "#fbbf24", fontSize: 14 }}>
+              <div style={{ marginBlockStart: 10, padding: 10, borderRadius: 10, background: th.warnBg, color: th.warn, fontSize: 14 }}>
                 <div style={{ fontWeight: 700 }}>{t.checkTitle}</div>
                 {failed.map(c => <div key={c.id}>{t.checks[c.id]}</div>)}
               </div>
@@ -546,7 +562,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
           </div>
         )}
 
-        {note && <div style={{ ...S.card, color: "#fde68a" }}>{note}</div>}
+        {note && <div role="status" style={{ ...S.card, color: th.warn }}>{note}</div>}
 
         <div style={S.card}>
           <div style={{ ...S.row, justifyContent: "space-between" }}>
@@ -559,7 +575,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
           {!trials.length && <div style={{ ...S.small, marginBlockStart: 8 }}>{t.none}</div>}
           <div style={{ display: "grid", gap: 6, marginBlockStart: 8 }}>
             {[...trials].reverse().map(tr => (
-              <div key={tr.capturedAt + tr.rater} style={{ ...S.row, justifyContent: "space-between", borderBlockStart: "1px solid #1e293b", paddingBlockStart: 6 }}>
+              <div key={tr.capturedAt + tr.rater} style={{ ...S.row, justifyContent: "space-between", borderBlockStart: `1px solid ${th.line}`, paddingBlockStart: 6 }}>
                 <div style={{ fontSize: 14 }}>
                   <bdi>{tr.participantId}</bdi> · {tr.posture === "sitting" ? t.sitting : t.standing} · {t.trial} <bdi dir="ltr">{tr.trial}</bdi> · <bdi>{tr.rater}</bdi>
                   <div style={S.small}>
@@ -569,7 +585,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
                 <div style={S.row}>
                   <button style={S.btn} onClick={() => again(tr)}>{t.again}</button>
                   <button style={S.btn} onClick={() => downloadPhoto(tr)}>{t.photo}</button>
-                  <button style={{ ...S.btn, color: armed === tr.capturedAt + tr.rater ? "#f87171" : S.btn.color }} onClick={() => remove(tr)}>
+                  <button style={{ ...S.btn, color: armed === tr.capturedAt + tr.rater ? "#ef4444" : S.btn.color }} onClick={() => remove(tr)}>
                     {armed === tr.capturedAt + tr.rater ? t.sure : t.del}
                   </button>
                 </div>

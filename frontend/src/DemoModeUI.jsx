@@ -16,6 +16,7 @@
  *   3. Dashboard — shows demo session history from localStorage, with a
  *      persistent banner explaining this is a demo and inviting signup.
  */
+import { BackButton } from "./ui/BackButton.jsx";
 import { openSideCheck } from "./SideCheckHost.jsx";
 import { useState, useEffect } from "react";
 import { Icon } from "./LiveUI.jsx";
@@ -84,13 +85,7 @@ export function DemoWelcome({ isAr, onStart, onBack }) {
     }}>
       <div style={{ maxWidth: 440, width: "100%" }}>
         {onBack && (
-          <button onClick={onBack} style={{
-            background: "none", border: "none", color: DEMO_TOKENS.muted, cursor: "pointer",
-            fontSize: 13, fontWeight: 600, marginBottom: 24, display: "flex",
-            alignItems: "center", gap: 6,
-          }}>
-            {isAr ? "→" : "←"} {isAr ? "رجوع" : "Back"}
-          </button>
+          <BackButton onClick={onBack} isAr={isAr} dark style={{ marginBottom: 24 }} />
         )}
 
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: isAr ? 0 : "0.14em",
