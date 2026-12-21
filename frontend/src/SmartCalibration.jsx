@@ -41,9 +41,20 @@ const storeIrisMm = (uid, mm) => { if (!uid || !okIris(mm)) return; try { localS
 // Clean up the device-wide key an earlier version wrote.
 try { localStorage.removeItem("posmoz_iris_mm"); } catch { /* ignore */ }
 import { openPrintableCard } from "./features/analysis/printCard.js";
+import qrcode from "qrcode-generator";
+
 
 // runtime + models: self-hosted first, CDN second; CPU delegate where WebGL is software
 import { loadVision, createTask, MP_SOURCES } from "./features/analysis/mediapipeLoader.js";
+
+/** QR code for the phone calibration page, as an SVG string (no external service). */
+function qrSvg(text) {
+  if (!text) return "";
+  try {
+    const q = qrcode(0, "M"); q.addData(text); q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch { return ""; }
+}
 
 const CAPTURE_MS = 3000;       // seconds of *good* (all-green) time we measure
 const TARGET_FRAMES = 30;      // frames expected in that time even on a slow CPU-only laptop
@@ -84,6 +95,12 @@ const TXT = {
     introTitle: "Let's set you up", introSub: "About 30 seconds, once. After this every number is in real degrees and centimetres.",
     introSteps: [["🪑", "Sit the way you work", "Laptop where it usually is, light in front of you"], ["🪪", "Card on your forehead", "Slowly nod and turn your head"], ["🧍", "Sit tall for 3 seconds", "This becomes your own neutral"]],
     go: "Let's start", noCardNow: "I don't have the card now", printLink: "Print the card",
+    phoneLink: "No card? Use your phone",
+    phone: { title: "Show the code on your phone", sub: "Scan this with your phone's camera, or open the link on the phone. Turn the brightness all the way up.",
+      start: "The code is on my phone", back: "Back",
+      note: "The phone gives your camera's lens, so the distance from your eye is in real cm. Your eye size is taken as the adult average (11.7 mm), which puts the distance within about 4 % for most people.",
+      hint: "Hold the phone flat on your forehead, screen facing the camera",
+      onHead: "Phone on your forehead", flat: "Optional: lay the phone flat on the desk, screen up, where the camera can see it, to measure the camera's tilt", stall: "Can't see the code yet: turn the phone's brightness up and tilt it a little if light reflects off the screen." },
     stallCard: "Can't see the card yet: make sure the whole black square is visible and there's no glare on it.",
     noCardInstead: "Continue without the card",
     frameTitle: "Fit yourself in the outline", cardTitle: "Card on your forehead", neutralTitle: "Sit tall and look at the screen",
@@ -132,6 +149,12 @@ const TXT = {
     introTitle: "يلا نظبطك", introSub: "حوالي ٣٠ ثانية ومرة واحدة بس. بعدها كل رقم بيطلع بالدرجة والسم الحقيقيين.",
     introSteps: [["🪑", "اقعد زي ما بتشتغل", "اللابتوب في مكانه والنور قدامك"], ["🪪", "الكارت على جبهتك", "هز راسك بالراحة فوق وتحت ويمين وشمال"], ["🧍", "اقعد مفرود ٣ ثواني", "ده هيبقى وضعك الطبيعي"]],
     go: "يلا نبدأ", noCardNow: "مش معايا الكارت دلوقتي", printLink: "اطبع الكارت",
+    phoneLink: "مفيش كارت؟ استخدم موبايلك",
+    phone: { title: "اعرض الكود على موبايلك", sub: "صوّر الكود ده بكاميرا الموبايل، أو افتح الرابط على الموبايل. علّي الإضاءة للآخر.",
+      start: "الكود ظاهر على موبايلي", back: "رجوع",
+      note: "الموبايل بيعرّفنا عدسة الكاميرا، فالمسافة من عينك بتطلع بالسم الحقيقي. مقاس عينك بيتحسب من متوسط الكبار (11.7 مم)، وده بيخلي المسافة مضبوطة في حدود 4% تقريبًا لمعظم الناس.",
+      hint: "امسك الموبايل مفرود على جبهتك والشاشة ناحية الكاميرا",
+      onHead: "الموبايل على جبهتك", flat: "اختياري: حط الموبايل نايم على الترابيزة والشاشة لفوق في مكان الكاميرا شايفاه، عشان نعرف ميل الكاميرا", stall: "لسه مش شايف الكود: علّي إضاءة الموبايل، وميّله شوية لو فيه نور بيعكس على الشاشة." },
     stallCard: "لسه مش شايف الكارت: اتأكد إن المربع الأسود باين كله ومفيش نور بيعكس عليه.",
     noCardInstead: "كمّل من غير كارت",
     frameTitle: "خلّي نفسك جوه الإطار", cardTitle: "الكارت على جبهتك", neutralTitle: "اقعد مفرود وبص للشاشة",
@@ -190,7 +213,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
 
   // quick = the 5-second re-check after a change of place: frame + sit tall, no intro and
   // no card (the lens and the person's iris size did not change)
-  const [step, setStep] = useState(quick ? "setup" : "intro");           // intro | setup | card | capture | done
+  const [step, setStep] = useState(quick ? "setup" : "intro");           // intro | phone | setup | card | capture | done
   const [modelsReady, setModelsReady] = useState(false);
   const [checks, setChecks] = useState(null);
   const [live, setLive] = useState({ distCm: NaN, distSource: "estimated" });
@@ -412,7 +435,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       const stored = loadFocal(s.camKey);
       s.focal = stored?.focalPx || focalFromHfov(s.W);
       s.focalSource = stored ? "stored" : "estimated";
-      s.card = createCardSession(s.W, s.H, { mode: "face" });
+      s.card = createCardSession(s.W, s.H, { mode: "face", sized: !s.phoneTag });
       s.irisMm = loadIrisMm(uid) ?? (uid && okIris(priorIrisMm) ? priorIrisMm : null);
       s.irisSource = s.irisMm ? "stored" : "population";
       setModelsReady(true);
@@ -523,7 +546,16 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const title = quick ? t.quickTitle : t.title;
   const shownIdx = wantCard ? stepIdx : (stepIdx >= 2 ? 1 : stepIdx === 3 ? 2 : stepIdx);
   const autoContinue = step === "done" && result && !(result.quality_warnings?.length) && result.calib_quality?.grade !== "low";
-  const begin = withCard => { st.current.wantCard = withCard; startTilt(); setCardState(null); setStep("setup"); };
+  const begin = (withCard, phone = false) => {
+    const s = st.current;
+    s.wantCard = withCard;
+    if (!!s.phoneTag !== phone) {
+      s.phoneTag = phone;
+      if (s.W && !s.cardResult) s.card = createCardSession(s.W, s.H, { mode: "face", sized: !phone });
+    }
+    startTilt(); setCardState(null); setStep("setup");
+  };
+  const tagUrl = typeof window !== "undefined" ? `${window.location.origin}/tag.html${lang === "en" ? "?lang=en" : ""}` : "";
 
   // the one instruction that matters right now
   let headline = "", subline = "", good = false;
@@ -532,8 +564,11 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     subline = checks?.ready ? `✓ ${t.readyMsg}` : (firstHint || t.setup);
     good = !!checks?.ready;
   } else if (step === "card") {
-    headline = cardState?.phase === "flat" ? t.card.flat : t.cardTitle;
-    subline = cardState?.stall ? t.stallCard : t.card.hints[cardState?.hint || "show"];
+    const phone = !!st.current.phoneTag;
+    headline = cardState?.phase === "flat" ? (phone ? t.phone.flat : t.card.flat) : phone ? t.phone.onHead : t.cardTitle;
+    const h = cardState?.hint || "show";
+    // with the phone the person holds a phone, not a card: the "show" and "look straight" hints say so
+    subline = cardState?.stall ? (phone ? t.phone.stall : t.stallCard) : phone && h === "show" ? t.phone.hint : t.card.hints[h];
     good = cardState?.hint === "good" || cardState?.hint === "holdFlat";
   } else if (step === "capture") {
     headline = t.neutralTitle;
@@ -591,8 +626,22 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
             <button onClick={() => begin(true)} style={{ ...btn("linear-gradient(135deg,#1a56db,#0ea5e9)"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.go}</button>
             <div style={{ display: "flex", justifyContent: "center", gap: 18, flexWrap: "wrap", fontSize: 13 }}>
               <button onClick={() => begin(false)} style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.noCardNow}</button>
+              <button onClick={() => setStep("phone")} style={{ background: "none", border: "none", color: "#93c5fd", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.phoneLink}</button>
               <button onClick={() => openPrintableCard(lang)} style={{ background: "none", border: "none", color: "#6ee7b7", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.printLink}</button>
             </div>
+          </div>
+        )}
+
+        {step === "phone" && (
+          <div className="pz-fade" style={{ width: "min(460px, 100%)", textAlign: "center" }}>
+            <div style={{ fontSize: embedded ? 19 : 23, fontWeight: 800, marginBottom: 6 }}>{t.phone.title}</div>
+            <div style={{ fontSize: 13.5, color: "#94a3b8", lineHeight: 1.7, marginBottom: 14 }}>{t.phone.sub}</div>
+            <div style={{ background: "#fff", borderRadius: 14, padding: 12, width: 200, height: 200, margin: "0 auto 10px", boxSizing: "border-box" }}
+              aria-label={tagUrl} dangerouslySetInnerHTML={{ __html: qrSvg(tagUrl) }} />
+            <div dir="ltr" style={{ fontSize: 12.5, color: "#cbd5e1", marginBottom: 14, wordBreak: "break-all", userSelect: "all" }}>{tagUrl}</div>
+            <div style={{ fontSize: 12.5, color: "#94a3b8", lineHeight: 1.7, marginBottom: 16, textAlign: "start" }}>{t.phone.note}</div>
+            <button onClick={() => begin(true, true)} style={{ ...btn("linear-gradient(135deg,#1a56db,#0ea5e9)"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.phone.start}</button>
+            <button onClick={() => setStep("intro")} style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.phone.back}</button>
           </div>
         )}
 
