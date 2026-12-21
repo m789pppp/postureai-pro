@@ -36,7 +36,7 @@ const fmtDate = (ts, isAr) => {
 };
 const egp = (n, isAr) => (Number.isFinite(Number(n)) ? `${Number(n).toLocaleString("en-US")} ${isAr ? "جنيه" : "EGP"}` : "-");
 
-function Meter({ cs, icon: Icon, label, used, limit, unit, isAr, note }) {
+function Meter({ cs, icon: Icon, label, used, limit, unit, isAr, note, plain }) {
   const unlimited = limit == null || limit < 0;
   const pct = unlimited ? 0 : limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100;
   const light = isLight(cs);
@@ -53,7 +53,7 @@ function Meter({ cs, icon: Icon, label, used, limit, unit, isAr, note }) {
           <span style={{ fontSize: 13.5, fontWeight: 700, color: cs.text, whiteSpace: "nowrap" }}>
             <bdi>{used}</bdi>
             <span style={{ color: cs.muted, fontWeight: 500 }}>
-              {unlimited ? (isAr ? ` ${unit} · بلا حد` : ` ${unit} · no limit`) : ` / ${limit} ${unit}`}
+              {plain ? ` ${unit}` : unlimited ? (isAr ? ` ${unit} · بلا حد` : ` ${unit} · no limit`) : ` / ${limit} ${unit}`}
             </span>
           </span>
         </div>
@@ -208,7 +208,7 @@ export function BillingDashboard({ profile, user, cs: csIn, isAr, onClose, onUpg
               note={coachLimit > 0 && coachUsed >= coachLimit ? (isAr ? "وصلت لحد باقتك الشهر ده، وبيرجع أول الشهر الجاي." : "You have reached this month's limit. It resets on the 1st.") : null} />
             <Meter cs={cs} isAr={isAr} icon={Timer}
               label={isAr ? "وقت القياس" : "Time measured"}
-              used={monthMinutes} limit={-1} unit={isAr ? "دقيقة" : "min"} />
+              used={monthMinutes} limit={-1} plain unit={isAr ? "دقيقة" : "min"} />
           </div>
         )}
       </Card>

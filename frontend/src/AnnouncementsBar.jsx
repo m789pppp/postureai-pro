@@ -36,7 +36,7 @@ export default function AnnouncementsBar({ token }) {
   if (!announcements.length) return null;
 
   return (
-    <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:16 }}>
+    <div style={{ display:"flex", flexDirection:"column", gap:6, maxWidth:960, margin:"0 auto 16px", padding:"12px 20px 0" }}>
       {announcements.map(ann => {
         const cfg = TYPE_CONFIG[ann.type] || TYPE_CONFIG.tip;
         return (
