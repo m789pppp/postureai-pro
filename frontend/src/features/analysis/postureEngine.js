@@ -3685,13 +3685,16 @@ export function playBreakChime() {
   } catch { return false; }
 }
 
-export function sendDesktopNotif(msg, score, { lang = "en", onClick } = {}) {
+export function sendDesktopNotif(msg, score, { lang = "en", onClick, kind = "alert" } = {}) {
   try {
     if (typeof window === "undefined" || !("Notification" in window)) return false;
     if (Notification.permission !== "granted") return false;
-    const icon  = score < 50 ? "🔴" : score < 65 ? "🟡" : "🟢";
+    const icon  = kind === "good" ? "🟢" : kind === "test" ? "🔔" : score < 50 ? "🔴" : score < 65 ? "🟡" : "🟢";
     const isAr  = lang === "ar";
-    const n = new Notification(isAr ? "تنبيه الوضعية" : "Posture alert", {
+    const title = kind === "good" ? (isAr ? "قعدتك اتظبطت" : "Posture fixed")
+      : kind === "test" ? (isAr ? "Posmoz: تجربة إشعار" : "Posmoz: test notification")
+      : (isAr ? "تنبيه الوضعية" : "Posture alert");
+    const n = new Notification(title, {
       body: `${icon} ${msg}`,
       icon: "/icon-192.png",
       // One replaceable alert, never a stack of them — but re-notify so a NEW

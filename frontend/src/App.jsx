@@ -11,6 +11,7 @@ if (typeof window !== 'undefined') {
 import { openSideCheck, setSideCheckAccess } from "./SideCheckHost.jsx";
 import { arDays } from "./lib/arDays.js";
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo, startTransition } from "react";
+import { createPortal } from "react-dom";
 import { withSessionStats, computeSessionStats, isScoredSession } from "./lib/sessionStats.js";
 import { API_BASE_URL } from "./config/api.js";
 import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent, ageFromDob } from "./lib/consent.js";
@@ -57,6 +58,8 @@ import { PLAN_PRICES, planHighlights, canUse, freeSessionsLeft, FREE_SESSIONS } 
 import { LT, Icon, Btn as LiveBtn, SectionCard, StatTile, LiveHeader, ScoreGauge, AICoachCard, CameraOverlay, StartingRing, CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha, Switch, SettingsRow, SettingsDivider } from "./LiveUI.jsx";
 import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions, estimateDistanceCm } from "./features/analysis/postureEngine.js";
 import { createEscalation, loudText } from "./lib/alertEscalation.js";
+import { createGoodPoseCapture, drawGoodPose, captureGoodPose, blurForScore } from "./lib/goodPose.js";
+import { pipSupported, useMiniWindow, MiniWindowView } from "./features/live/MiniWindow.jsx";
 import { nextFrame, cancelFrame } from "./lib/bgTicker.js";
 import { speakCoach, setVoiceCoachEnabled, stopSpeaking, isVoiceCoachEnabled, primeSpeech, hasVoiceFor, resetSpeechCooldown } from "./lib/voiceCoach.js";
 // Rendered inline in the Live session-settings panel (and, as a full card, on
@@ -2338,6 +2341,38 @@ export default function App(){
     : alertSensitivity==="relaxed"
     ? { gate:55, dwellMs:30000, base:12*60*1000, mildBeeps:false }
     : { gate:65, dwellMs:15000, base:5*60*1000, mildBeeps:false };
+  // "Away" means the person cannot see this tab: hidden, or the window has lost
+  // focus to Word, Zoom or another app. document.hidden alone missed the second
+  // case, so someone working in Word with the browser behind it got no
+  // notification at all.
+  const isAway = () => typeof document !== "undefined" && (document.hidden || (typeof document.hasFocus === "function" && !document.hasFocus()));
+  // A posture alert went out as a desktop notification and the fault has not
+  // been fixed yet. When posture is good again for a few seconds while the
+  // person is still away, one calm "back to good" notification replaces it.
+  const awayNotifiedRef = useRef(false);
+  const BACK_TO_GOOD_MS = 5000;
+  // Line of your good posture (lib/goodPose.js), the floating mini window and
+  // the "blur when you slouch" demo mode.
+  const[goodLine,setGoodLine]=useState(()=>{try{return localStorage.getItem("posmoz_good_line")!=="0";}catch{return true;}});
+  useEffect(()=>{try{localStorage.setItem("posmoz_good_line",goodLine?"1":"0");}catch{}},[goodLine]);
+  const goodLineRef = useRef(goodLine); goodLineRef.current = goodLine;
+  const goodPoseRef = useRef(null);
+  const goodPoseCapRef = useRef(null);
+  const lastLmsRef = useRef(null);
+  const[blurMode,setBlurMode]=useState(()=>{try{return localStorage.getItem("posmoz_blur_mode")==="1";}catch{return false;}});
+  useEffect(()=>{try{localStorage.setItem("posmoz_blur_mode",blurMode?"1":"0");}catch{}},[blurMode]);
+  const mini = useMiniWindow();
+  const miniCanvasRef = useRef(null);
+  const paintMini = useCallback((res, lms, isArNow)=>{
+    const mc = miniCanvasRef.current;
+    if(!mc || !res) return;
+    try{
+      const c = mc.getContext("2d");
+      c.fillStyle = "#0b1430"; c.fillRect(0,0,mc.width,mc.height);
+      if(goodLineRef.current && goodPoseRef.current) drawGoodPose(c, goodPoseRef.current, mc.width, mc.height, { scale: .7 });
+      if(lms) drawFront(c, { ...res, lms }, mc.width, mc.height, isArNow, { skeleton:true, angles:false });
+    }catch{}
+  },[]);
   // Elite voice coach — persisted preference; actual enablement is tier-gated below
   const[voiceCoach,setVoiceCoach]=useState(()=>{try{return localStorage.getItem("posmoz_voice_coach")==="1";}catch{return false;}});
   const[faceBlur,setFaceBlur]=useState(()=>{try{return localStorage.getItem("posmoz_face_blur")==="1";}catch{return false;}});
@@ -3092,8 +3127,10 @@ export default function App(){
     shownRef.current = { lms, t: now };
     const c = ov.getContext("2d");
     c.clearRect(0, 0, o.W, o.H);
+    if (goodLineRef.current && goodPoseRef.current) drawGoodPose(c, goodPoseRef.current, o.W, o.H);
     drawFront(c, { ...o.res, lms }, o.W, o.H, o.isAr, o.opts);
-  }, []);
+    paintMini(o.res, lms, o.isAr);
+  }, [paintMini]);
   const pipelineRef     = useRef(null);   // id of the models that produced the current reading
   // Score v2 (ISO 11226 exposure, from liveMeasurements). Behind the "scorev2" experiment
   // (?exp=scorev2) until it is checked on real people: the head3d experiment showed that a
@@ -3191,6 +3228,35 @@ export default function App(){
     if(now - goodSinceRef.current < ALERT_CLEAR_MS) return;
     setAlertMsg(m => (m?.type==="warn"||m?.type==="bad") ? {text:"",type:"info"} : m);
   },[]);
+  // After a desktop notification about a fault: once posture has been good for
+  // BACK_TO_GOOD_MS and the person is still away, say so once. Back in the tab,
+  // the on-screen banner already tells them, so nothing is sent.
+  // "Test" next to the notifications switch: proves the whole path works on
+  // this computer, and says where to look when the browser sends it but the
+  // system hides it (Windows Focus Assist, macOS Focus or the browser switched
+  // off in the system's notification settings).
+  const sendTestNotification = async () => {
+    let perm = notificationState();
+    if(perm === "default"){ perm = await requestNotificationPermission(); setNotifPerm(perm); if(perm==="granted") setDesktopNotifs(true); }
+    if(perm !== "granted"){
+      addToast(isAr?"الإشعارات مقفولة من المتصفح. افتحها من إعدادات الموقع":"Notifications are blocked in the browser. Allow them in site settings","info");
+      return;
+    }
+    const ok = sendDesktopNotif(isAr?"لو شايف الرسالة دي، الإشعارات شغالة":"If you can see this, notifications work", 100,
+      { lang: isAr?"ar":"en", kind: "test" });
+    addToast(ok
+      ? (isAr?"اتبعت إشعار تجربة. لو ما ظهرش، افتح إشعارات المتصفح من إعدادات الجهاز واقفل وضع التركيز":"Test sent. If it didn't appear, allow your browser in the computer's notification settings and turn off Focus mode")
+      : (isAr?"المتصفح ما بعتش الإشعار":"The browser did not send the notification"), ok?"success":"error");
+  };
+  const notifyBackToGood = (now, score) => {
+    if(!awayNotifiedRef.current) return;
+    if(!isAway()){ awayNotifiedRef.current = false; return; }
+    if(!goodSinceRef.current || now - goodSinceRef.current < BACK_TO_GOOD_MS) return;
+    awayNotifiedRef.current = false;
+    if(!desktopNotifs) return;
+    sendDesktopNotif(isAr ? "رجعت لقعدة كويسة، كمّل كده" : "You're back in good posture. Keep it up", score,
+      { lang: isAr?"ar":"en", kind: "good" });
+  };
   const startingCameraRef = useRef(false); // sync guard — see startCamera()
   const calibOfferedRef = useRef(false);   // calibration offered before the first session this visit
   const calibFirstRef = useRef(false);     // the preview that is opening should calibrate first
@@ -4258,7 +4324,17 @@ export default function App(){
               // with face blur on, the overlay is only redrawn on analysed frames (the blur
               // patch is drawn from the video there), exactly as before
               overlayRef.current={res:finalResult,W,H,isAr,opts:_drawOpts,blur:!!faceBlur,at:_t};
+              // Line of your good posture: taken from the first few seconds of
+              // clearly good posture in each session, drawn under the skeleton.
+              lastLmsRef.current = finalResult.lms;
+              if(!goodPoseCapRef.current) goodPoseCapRef.current = createGoodPoseCapture();
+              if(!goodPoseRef.current){
+                const _ref = goodPoseCapRef.current.update(finalResult.overall, finalResult.lms, _t);
+                if(_ref) goodPoseRef.current = _ref;
+              }
+              if(goodLineRef.current && goodPoseRef.current && !faceBlur) drawGoodPose(ctx, goodPoseRef.current, W, H);
               drawFront(ctx,{...finalResult,lms:_lms},W,H,isAr,_drawOpts); // Side mode removed app-wide
+              paintMini(finalResult, _lms, isAr);
             }
             const now=Date.now();
 
@@ -4448,7 +4524,7 @@ export default function App(){
                   // The banner and the alert log are not channels in this sense
                   // — they are silent, on-screen, and dismissible by looking
                   // away. The noisy ones are the three below.
-                  const tabHidden = typeof document !== "undefined" && document.hidden;
+                  const tabHidden = isAway();
                   const voiceOn   = isVoiceCoachEnabled();
                   // `displayMsg`, not `msg`. The OS notification was the one
                   // channel still hardcoded to the English string, so an
@@ -4459,8 +4535,8 @@ export default function App(){
                     // Third reminder for a fault that is still there: both loud
                     // channels at once, then the shared 10-minute cap applies.
                     const loudMsg = loudText(displayMsg, isAr);
-                    if(desktopNotifs) sendDesktopNotif(loudMsg, finalResult.overall,
-                      { lang: isAr?"ar":"en", onClick: ()=>{} });
+                    if(desktopNotifs && sendDesktopNotif(loudMsg, finalResult.overall,
+                      { lang: isAr?"ar":"en", onClick: ()=>{} }) && tabHidden) awayNotifiedRef.current = true;
                     const spokeLoud = voiceOn
                       ? speakCoach(loudMsg, isAr?"ar":"en", {severity:sev, force:true}) === "spoken"
                       : false;
@@ -4470,6 +4546,7 @@ export default function App(){
                   if(!handled && tabHidden && desktopNotifs){
                     handled = sendDesktopNotif(displayMsg, finalResult.overall,
                       { lang: isAr?"ar":"en", onClick: ()=>{} });
+                    if(handled) awayNotifiedRef.current = true;
                     // Working in another window is exactly when the voice is
                     // needed: a notification can be hidden by Windows Focus
                     // Assist or macOS Focus without any sign to the page.
@@ -4514,6 +4591,7 @@ export default function App(){
               badRef.current=null;
               escRef.current.markGood(now);
               clearStaleAlert(now);
+              notifyBackToGood(now, finalResult.overall);
               // Good posture — silent status update only, no alert box noise
               // NOTE: was `grade(finalResult.overall,t)` — `grade()` reads
               // t.excellent/t.good/t.fair/t.poor, which this translations
@@ -4737,12 +4815,12 @@ export default function App(){
                 // speech + OS-notification pile-up.
                 {
                   const _sevFb = smoothed<40?"severe":smoothed<55?"moderate":"mild";
-                  const _hidden = typeof document !== "undefined" && document.hidden;
+                  const _hidden = isAway();
                   let _handledFb = false;
                   const _escFb = escRef.current.onReminder(causeKeyBE, now);
                   if(_escFb.loud){
                     const _loudFb = loudText(msgFb, isAr);
-                    if(desktopNotifs) sendDesktopNotif(_loudFb, smoothed, { lang: isAr?"ar":"en" });
+                    if(desktopNotifs && sendDesktopNotif(_loudFb, smoothed, { lang: isAr?"ar":"en" }) && _hidden) awayNotifiedRef.current = true;
                     const _spokeLoud = isVoiceCoachEnabled()
                       ? speakCoach(_loudFb, isAr?"ar":"en", {severity:_sevFb, force:true}) === "spoken"
                       : false;
@@ -4751,6 +4829,7 @@ export default function App(){
                   }
                   if(!_handledFb && _hidden && desktopNotifs){
                     _handledFb = sendDesktopNotif(msgFb, smoothed, { lang: isAr?"ar":"en" });
+                    if(_handledFb) awayNotifiedRef.current = true;
                     if(_handledFb && isVoiceCoachEnabled()) speakCoach(msgFb, isAr?"ar":"en", {severity:_sevFb});
                   }
                   if(!_handledFb){
@@ -4769,6 +4848,7 @@ export default function App(){
               badRef.current=null;
               escRef.current.markGood(now);
               clearStaleAlert(now);
+              notifyBackToGood(now, smoothed);
               startTransition(()=>setScoreStatus({score:smoothed,grade:isAr?gradeScoreAr(smoothed):gradeScore(smoothed)}));
             }
           }
@@ -5053,6 +5133,7 @@ export default function App(){
       noBodyStreakRef.current = null; personAbsentShownRef.current = false; setPersonAbsent(false);
       hipsHintShownRef.current = false;
       devTrackerRef.current = createDeviationTracker(); devMsgRef.current = { recovered: 0, sustained: {} }; setDevActive([]);
+      goodPoseRef.current = null; goodPoseCapRef.current = createGoodPoseCapture(); awayNotifiedRef.current = false;
       stoppingRef.current = false; // clears stopCamera()'s reentrancy guard for this new session
       // Per-session counters. These were NOT reset here, and stopCamera didn't
       // reset them either (the only reset lived in a switchMode() that had no
@@ -9258,7 +9339,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   ? (<><Icon name="refresh" size={14} color="currentColor"/>{isAr?"حاول تاني — لو وصّلت كاميرا":"Retry — if you've connected one"}</>)
                   : (<><Icon name="play" size={15} color="currentColor"/>{isAr?"ابدأ جلسة":"Start session"}</>)}
               </button>
-            : <div style={{display:"flex",gap:8}}>
+            : <div>
+              <div style={{display:"flex",gap:8}}>
                 <button className="liveui-focusable" onClick={isPaused?resumeSession:pauseSession}
                   disabled={resumingCam} style={{
                   flex:1,
@@ -9291,6 +9373,45 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     : (<><Icon name="stop" size={14} color="currentColor"/>{isAr?"إيقاف وحفظ":"Stop & Save"}</>)}
                 </button>
               </div>
+              {/* Floating mini window and "this is my good posture". */}
+              <div style={{display:"flex",gap:8,marginTop:8}}>
+                {pipSupported() && (
+                  <button className="liveui-focusable" onClick={()=>mini.win?mini.close():mini.open()} style={{
+                    flex:1,padding:"9px 0",borderRadius:10,fontSize:12,fontWeight:700,cursor:"pointer",
+                    border:`1px solid ${mini.win?"rgba(59,130,246,.55)":cs.border}`,
+                    background:mini.win?"rgba(59,130,246,.14)":"transparent",color:mini.win?"#60a5fa":cs.text,
+                    display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
+                    <Icon name="eye" size={13} color="currentColor"/>
+                    {mini.win?(isAr?"اقفل النافذة الصغيرة":"Close mini window"):(isAr?"نافذة صغيرة فوق أي برنامج":"Mini window on top")}
+                  </button>
+                )}
+                <button className="liveui-focusable" onClick={()=>{
+                    const ref = captureGoodPose(lastLmsRef.current);
+                    if(ref){ goodPoseRef.current = ref; setGoodLine(true);
+                      addToast(isAr?"تمام، دي بقت قعدتك الصح":"Saved as your good posture","success"); }
+                    else addToast(isAr?"مش شايف راسك وكتافك كويس. اقعد قدام الكاميرا وجرب تاني":"Can't see your head and shoulders clearly. Face the camera and try again","info");
+                  }} style={{
+                  flex:1,padding:"9px 0",borderRadius:10,fontSize:12,fontWeight:700,cursor:"pointer",
+                  border:`1px solid ${cs.border}`,background:"transparent",color:cs.text,
+                  display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
+                  <Icon name="target" size={13} color="currentColor"/>
+                  {isAr?"دي قعدتي الصح":"This is my good posture"}
+                </button>
+              </div>
+              <MiniWindowView win={mini.win} score={analysis?.overall??null} gate={SENS.gate}
+                message={alertMsg?.type==="warn"||alertMsg?.type==="bad"?alertMsg.text:""}
+                isAr={isAr} canvasRef={miniCanvasRef} onClose={mini.close}/>
+              {blurMode && !isPaused && camActive && blurForScore(analysis?.overall, SENS.gate) > 0 && createPortal(
+                <div aria-hidden="true" style={{position:"fixed",inset:0,zIndex:9000,pointerEvents:"none",
+                  backdropFilter:`blur(${blurForScore(analysis?.overall, SENS.gate)}px)`,
+                  WebkitBackdropFilter:`blur(${blurForScore(analysis?.overall, SENS.gate)}px)`,
+                  transition:"backdrop-filter .4s ease",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                  <div style={{background:"rgba(7,11,24,.78)",color:"#fff",padding:"12px 20px",borderRadius:99,
+                    fontSize:15,fontWeight:700,border:"1px solid rgba(239,68,68,.6)"}}>
+                    {isAr?"اتعدل والشاشة هترجع واضحة":"Sit up and the screen clears"}
+                  </div>
+                </div>, document.body)}
+            </div>
           }
         </div>
 
@@ -9371,7 +9492,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               <div style={{display:"flex",gap:6}}>
                 {[
                   {id:"relaxed", en:"Relaxed", ar:"مرن"},
-                  {id:"balanced",en:"Balanced",ar:"متوازن"},
+                  {id:"balanced",en:"Balanced",ar:"عادي"},
                   {id:"strict",  en:"Strict",  ar:"صارم"},
                 ].map(o=>(
                   <button key={o.id} className="liveui-focusable"
@@ -9409,8 +9530,15 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     ? (isAr?"المتصفح ده مش بيدعمها":"Not supported by this browser")
                     : (isAr?"لما تكون في تاب تاني، أو لو نفس الغلطة اتكررت 3 مرات من غير ما تتصلح":"When you're in another tab, or when one fault repeats 3 times without being fixed")}
               right={notifPerm==="granted"
-                ? <Switch cs={cs} on={desktopNotifs} label={isAr?"إشعارات النظام":"Desktop notifications"}
-                    onChange={()=>setDesktopNotifs(v=>!v)}/>
+                ? <div style={{display:"flex",alignItems:"center",gap:8}}>
+                    <button className="liveui-focusable" onClick={sendTestNotification}
+                      style={{padding:"5px 10px",borderRadius:99,fontSize:10.5,fontWeight:700,cursor:"pointer",
+                        border:`1px solid ${cs.border}`,background:"transparent",color:cs.muted,whiteSpace:"nowrap"}}>
+                      {isAr?"جرّب":"Test"}
+                    </button>
+                    <Switch cs={cs} on={desktopNotifs} label={isAr?"إشعارات النظام":"Desktop notifications"}
+                      onChange={()=>setDesktopNotifs(v=>!v)}/>
+                  </div>
                 : notifPerm==="default"
                 ? <button className="liveui-focusable" onClick={async()=>{
                     const r=await requestNotificationPermission();
@@ -9466,27 +9594,15 @@ async function downloadPDF(sessionOverride, isClinical=false){
               </Suspense>
             )}
             <SettingsDivider cs={cs}/>
-            {/* Desktop notification permission — show a one-tap enable row so
-                users don't have to wait for a bad-posture alert to get prompted. */}
-            {"Notification" in window && (() => {
-              const perm = Notification.permission;
-              if (perm === "granted") return (
-                <SettingsRow cs={cs} icon="bell" label={isAr?"إشعارات سطح المكتب":"Desktop notifications"}
-                  sub={isAr?"مفعّلة — ستصلك تنبيهات عند إخفاء التبويب":"Enabled — alerts sent when tab is hidden"}
-                  right={<span style={{fontSize:10,color:"#10b981",fontWeight:600}}>✓ {isAr?"مفعّل":"On"}</span>}/>
-              );
-              if (perm === "denied") return (
-                <SettingsRow cs={cs} icon="bellOff" label={isAr?"إشعارات سطح المكتب":"Desktop notifications"}
-                  sub={isAr?"محظورة — افتح إعدادات المتصفح للسماح":"Blocked — allow in browser settings"}
-                  right={<span style={{fontSize:10,color:"#ef4444",fontWeight:600}}>✗ {isAr?"محظور":"Blocked"}</span>}/>
-              );
-              return (
-                <SettingsRow cs={cs} icon="bell" label={isAr?"إشعارات سطح المكتب":"Desktop notifications"}
-                  sub={isAr?"تنبيهات عند إخفاء التبويب":"Alerts when the tab is hidden"}
-                  onClick={()=>requestNotificationPermission()}
-                  right={<span style={{fontSize:10,background:"rgba(245,158,11,.15)",color:"#fbbf24",padding:"2px 7px",borderRadius:8,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap"}}>{isAr?"تفعيل":"Enable"}</span>}/>
-              );
-            })()}
+            {/* Line of your good posture and the demo blur. The duplicate
+                "Desktop notifications" row that stood here is gone: the row
+                above already covers permission, the switch and a test. */}
+            <SettingsRow cs={cs} icon="target" label={isAr?"خط القعدة الصح":"Good posture line"}
+              sub={isAr?"خط متقطع لمكان راسك وكتافك وانت قاعد كويس":"A dashed outline of where your head and shoulders sit when you sit well"}
+              right={<Switch cs={cs} tone="teal" on={goodLine} label={isAr?"خط القعدة الصح":"Good posture line"} onChange={()=>setGoodLine(v=>!v)}/>}/>
+            <SettingsRow cs={cs} icon="eye" label={isAr?"غبّش الشاشة لما تتكسّل":"Blur the screen when you slouch"}
+              sub={isAr?"صفحة Posmoz بتتغبّش وترجع واضحة لما تتعدل. مناسبة للعرض":"The Posmoz page blurs and clears when you sit up. Good for demos"}
+              right={<Switch cs={cs} tone="purple" on={blurMode} label={isAr?"غبّش الشاشة":"Blur mode"} onChange={()=>setBlurMode(v=>!v)}/>}/>
             <SettingsDivider cs={cs}/>
             <SettingsRow cs={cs} icon={faceBlur?"eyeOff":"eye"} label={isAr?"إخفاء الوجه":"Face blur"}
               right={<Switch cs={cs} tone="purple" on={faceBlur} label={isAr?"إخفاء الوجه":"Face blur"} onChange={()=>{ setFaceBlur(v=>{ const nv=!v; try{localStorage.setItem("posmoz_face_blur",nv?"1":"0");}catch{} return nv; }); }}/>}/>
