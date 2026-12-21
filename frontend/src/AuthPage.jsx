@@ -709,7 +709,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                     borderRadius:99,padding:"5px 14px"}}>
                     <span style={{width:5,height:5,borderRadius:"50%",background:"#10d9a0",flexShrink:0}}/>
                     <span style={{fontSize:11.5,color:"#10d9a0",fontWeight:600}}>
-                      {isAr?"7 أيام مجانية · بدون بطاقة بنكية":"7-day free trial · No credit card"}
+                      {isAr?"5 جلسات مجانية · بدون بطاقة بنكية":"5 free sessions · No credit card"}
                     </span>
                   </div>
                 : <p style={{fontSize:13,color:t.textSub,margin:0}}>

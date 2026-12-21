@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback } from "react";
 import { BackButton } from "./ui/BackButton.jsx";
 import { BillingAPI } from "./services/api.js";
 import { ONLINE_PAYMENT_LIVE, openWhatsapp, activationPromise, SALES_WHATSAPP_DISPLAY } from "./lib/salesWhatsapp.js";
+import { freeSessionsLeft, FREE_SESSIONS } from "./lib/plans.js";
 import { COLORS as C, SPACE as SP, RADIUS as R, GLOBAL_CSS } from "./DesignSystem.js";
 import { Skeleton, EmptyState, ProgressBar, Badge, Btn, Divider } from "./ui/index.jsx";
 
@@ -443,6 +444,19 @@ export function BillingDashboard({ profile, user, payments:initialPayments=[], i
                   )}
                 </div>
                 {profile?.is_trial && (() => {
+                  const left = freeSessionsLeft(profile);
+                  if (left !== null) {
+                    return (
+                      <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:SP[2],
+                        padding:"8px 12px", borderRadius:R.md, background:`${left <= 1 ? TOKENS.red : TOKENS.amber}10`,
+                        border:`1px solid ${left <= 1 ? TOKENS.red : TOKENS.amber}30` }}>
+                        <span style={{ fontSize:12.5, fontWeight:700, color: left <= 1 ? TOKENS.red : TOKENS.amber }}>
+                          {isAr_ ? `باقي ${left} من ${FREE_SESSIONS} جلسات مجانية` : `${left} of ${FREE_SESSIONS} free sessions left`}
+                        </span>
+                        <Btn onClick={()=>setTab("change")} size="sm">{isAr_?"اختار باقة":"Choose a plan"}</Btn>
+                      </div>
+                    );
+                  }
                   const d = daysLeft(profile?.trial_expires_at);
                   if (d === null) return null;
                   const urgent = d <= 2;

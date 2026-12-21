@@ -356,7 +356,7 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
             borderRadius: 10, padding: "12px 22px", color: "#fff", fontSize: 13,
             fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
           }}>
-            {isAr ? "إنشاء حساب مجاني" : "Create Free Account"}
+            {isAr ? "ابدأ بـ 5 جلسات مجانية" : "Start with 5 free sessions"}
           </button>
         </div>
       </div>

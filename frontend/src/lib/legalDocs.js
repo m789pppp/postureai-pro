@@ -13,7 +13,7 @@
  * TERMS_VERSION / CAMERA_VERSION in lib/consent.js if users must agree again.
  */
 export const LEGAL_CONTACT = import.meta.env?.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
-export const LEGAL_UPDATED = "2026-12-20";
+export const LEGAL_UPDATED = "2026-12-21";
 
 const E = LEGAL_CONTACT;
 
@@ -72,7 +72,7 @@ export const LEGAL_DOCS = {
         ["السن", "يجب أن يكون عمرك 18 سنة أو أكثر لتستخدم Posmoz."],
         ["حسابك", "أنت مسؤول عن الحفاظ على سرية بيانات الدخول، وعن أي نشاط يتم من حسابك. لا تشارك حسابك مع غيرك."],
         ["الاستخدام المسموح", "لا يجوز استخدام الخدمة في مخالفة القانون، أو التعدي على حقوق الملكية الفكرية، أو نشر برامج ضارة، أو محاولة تفكيك النماذج أو الكود، أو جمع البيانات آلياً دون إذن."],
-        ["الاشتراك والدفع", "تبدأ بفترة تجربة مجانية مدتها 7 أيام، وبعدها تختار باقة. السعر الذي تراه قبل الدفع هو السعر النهائي، ولا توجد رسوم إضافية حسب الاستخدام. حالياً يتم تفعيل الاشتراك عن طريق واتساب، والدفع بتحويل بنكي أو فودافون كاش أو إنستاباي. الاسترداد حسب سياسة الاسترداد."],
+        ["الاشتراك والدفع", "تبدأ بـ 5 جلسات مجانية بكل مميزات Pro دون مدة محددة، وبعدها تختار باقة. السعر الذي تراه قبل الدفع هو السعر النهائي، ولا توجد رسوم إضافية حسب الاستخدام. حالياً يتم تفعيل الاشتراك عن طريق واتساب، والدفع بتحويل بنكي أو فودافون كاش أو إنستاباي. الاسترداد حسب سياسة الاسترداد."],
         ["توفر الخدمة", "نبذل جهداً معقولاً لتكون الخدمة متاحة، لكننا لا نضمن عملها دون انقطاع. تحليل الوضعية يعمل على جهازك ويستمر أثناء أي عطل في خوادمنا، ويتأثر فقط حفظ الجلسات والتقارير."],
         ["الملكية الفكرية", "كل حقوق الخدمة والكود والنماذج مملوكة لـ Posmoz. نمنحك حق استخدام شخصي غير حصري حسب باقتك. بياناتك تظل ملكك."],
         ["حدود المسؤولية", "في حدود ما يسمح به القانون المصري، لا تتحمل Posmoz مسؤولية الأضرار غير المباشرة، ولا يتجاوز إجمالي مسؤوليتها ما دفعته خلال الأشهر الثلاثة السابقة للمطالبة. لا ينتقص ذلك من أي حق يمنحه لك قانون حماية المستهلك رقم 181 لسنة 2018."],
@@ -90,7 +90,7 @@ export const LEGAL_DOCS = {
         ["Age", "You must be 18 or older to use Posmoz."],
         ["Your account", "You are responsible for keeping your sign-in details secret and for activity on your account. Do not share your account."],
         ["Acceptable use", "You may not use the service to break the law, infringe intellectual property, spread malware, reverse-engineer our models or code, or scrape data without permission."],
-        ["Subscription and payment", "You start with a 7-day free trial, then choose a plan. The price shown before you pay is final, with no usage charges. A subscription is currently activated over WhatsApp and paid by bank transfer, Vodafone Cash or InstaPay. Refunds follow the Refund Policy."],
+        ["Subscription and payment", "You start with 5 free sessions with every Pro feature and no time limit, then choose a plan. The price shown before you pay is final, with no usage charges. A subscription is currently activated over WhatsApp and paid by bank transfer, Vodafone Cash or InstaPay. Refunds follow the Refund Policy."],
         ["Availability", "We make reasonable efforts to keep the service available but do not guarantee it will run without interruption. Posture analysis runs on your device and keeps working during a server outage; only saving sessions and reports is affected."],
         ["Intellectual property", "All rights in the service, code and models belong to Posmoz. We grant you a personal, non-exclusive right to use it under your plan. Your data stays yours."],
         ["Liability", "To the extent Egyptian law allows, Posmoz is not liable for indirect damages, and its total liability does not exceed what you paid in the 3 months before the claim. This does not limit any right you have under Consumer Protection Law No. 181 of 2018."],
@@ -106,7 +106,7 @@ export const LEGAL_DOCS = {
     ar: {
       title: "سياسة الاسترداد",
       sections: [
-        ["القاعدة العامة", "مدفوعات الاشتراك نهائية، إلا في الحالات المذكورة هنا. ولذلك نعطيك 7 أيام تجربة مجانية قبل أن تدفع."],
+        ["القاعدة العامة", "مدفوعات الاشتراك نهائية، إلا في الحالات المذكورة هنا. ولذلك نعطيك 5 جلسات مجانية قبل أن تدفع."],
         ["متى نرد المبلغ", "نرد المبلغ إذا: (أ) منعك عطل من جهتنا من استخدام ما دفعت ثمنه ولم نصلحه في وقت معقول، أو (ب) دفعت بالخطأ، مثل الدفع مرتين أو بمبلغ خاطئ أو بعد إلغاء الاشتراك، أو (ج) منحك قانون حماية المستهلك المصري رقم 181 لسنة 2018 حقاً في الاسترداد."],
         ["ما لا يشمله الاسترداد", "تغيير الرأي، أو قلة الاستخدام، أو عدم الرضا عن دقة النتائج، أو الإلغاء في منتصف المدة. الإلغاء يوقف التجديد القادم ولا يرد المدة الحالية."],
         ["طريقة الطلب", `راسلنا على ${E} أو على واتساب خلال 14 يوماً من الدفع، واذكر بريد حسابك ورقم مرجع التحويل وسبب الطلب. نرد خلال 3 أيام عمل.`],
@@ -116,7 +116,7 @@ export const LEGAL_DOCS = {
     en: {
       title: "Refund Policy",
       sections: [
-        ["General rule", "Subscription payments are final except in the cases below. That is why you get a 7-day free trial before you pay."],
+        ["General rule", "Subscription payments are final except in the cases below. That is why you get 5 free sessions before you pay."],
         ["When we refund", "We refund if: (a) a fault on our side stopped you from using what you paid for and we did not fix it in reasonable time, (b) you paid by mistake, such as paying twice, the wrong amount, or after cancelling, or (c) Egypt's Consumer Protection Law No. 181 of 2018 gives you a right to a refund."],
         ["What is not refunded", "A change of mind, little use, dissatisfaction with the accuracy of results, or cancelling partway through a period. Cancelling stops the next renewal and does not refund the current period."],
         ["How to ask", `Email ${E} or message us on WhatsApp within 14 days of paying, with your account email, the transfer reference and the reason. We reply within 3 working days.`],

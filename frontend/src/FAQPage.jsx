@@ -20,7 +20,7 @@ const CATEGORIES = [
   {
     id:"general", label:"General", labelAr:"عام", icon:"chat", color:"#4f7cf9",
     faqs:[
-      ["What is Posmoz PostureAI?","Posmoz is an AI-powered workplace posture monitoring platform. It uses your webcam to analyse body posture in real time — no special hardware needed. It's designed for HR teams and individual employees who want to reduce musculoskeletal risk and improve workplace health.","ما هو Posmoz؟","Posmoz منصة تستخدم الذكاء الاصطناعي لمتابعة وضعية الجسم أثناء العمل. تعمل بكاميرا اللابتوب وتحلل الوضعية لحظة بلحظة، دون أي جهاز إضافي. صُممت لفرق الموارد البشرية وللأفراد الذين يريدون تقليل آلام الرقبة والظهر المرتبطة بالجلوس."],
+      ["What is Posmoz?","Posmoz is an AI-powered workplace posture monitoring platform. It uses your webcam to analyse body posture in real time — no special hardware needed. It's designed for HR teams and individual employees who want to reduce musculoskeletal risk and improve workplace health.","ما هو Posmoz؟","Posmoz منصة تستخدم الذكاء الاصطناعي لمتابعة وضعية الجسم أثناء العمل. تعمل بكاميرا اللابتوب وتحلل الوضعية لحظة بلحظة، دون أي جهاز إضافي. صُممت لفرق الموارد البشرية وللأفراد الذين يريدون تقليل آلام الرقبة والظهر المرتبطة بالجلوس."],
       ["Who is Posmoz for?","Posmoz has two audiences: HR admins who manage teams of 10–5,000+ employees and want company-wide ergonomic visibility; and individuals who want to monitor and improve their own posture independently.","لمن صُمم Posmoz؟","لجمهورين: فرق الموارد البشرية التي تدير من 10 إلى أكثر من 5000 موظف وتريد صورة عامة عن بيئة العمل في الشركة، والأفراد الذين يريدون متابعة وضعيتهم وتحسينها بأنفسهم."],
       ["Is it available in Arabic?","Yes. Posmoz is fully bilingual — Arabic and English. The AI coach, dashboard, reports, and all UI elements switch language instantly. Arabic is the primary language for MENA markets.","هل يدعم اللغة العربية؟","نعم. Posmoz يعمل بالعربية والإنجليزية بالكامل: المدرب الذكي ولوحة المتابعة والتقارير وكل الشاشات تتحول بين اللغتين فورًا. العربية هي اللغة الأساسية لأسواق الشرق الأوسط وشمال أفريقيا."],
       ["Which countries is Posmoz available in?","Posmoz is available globally. Pricing is displayed in EGP for Egypt and USD for all other markets. We're currently focused on Egypt, Saudi Arabia, and UAE.","في أي الدول يتوفر Posmoz؟","Posmoz متاح في كل الدول. تظهر الأسعار بالجنيه المصري داخل مصر وبالدولار الأمريكي في باقي الدول. تركيزنا الحالي على مصر والسعودية والإمارات."],
@@ -63,9 +63,8 @@ const CATEGORIES = [
   {
     id:"pricing", label:"Pricing & Plans", labelAr:"الأسعار والباقات", icon:"wallet", color:"#f59e0b",
     faqs:[
-      // 7 days, not 14 — the real trial length is set in firebase.js
-      // (trialExpires.setDate(+7)) and every other surface says 7.
-      ["Is there a free trial?","Yes. All plans include a 7-day free trial — no credit card required. You get full access to all features for your plan tier during the trial.","هل توجد تجربة مجانية؟","نعم. كل حساب جديد يبدأ بتجربة مجانية لمدة 7 أيام دون بطاقة بنكية، وتحصل خلالها على كل مميزات باقتك."],
+      // The trial is FREE_SESSIONS (5) sessions, set in lib/plans.js and firebase.js.
+      ["Is there a free trial?","Yes. Every new account gets 5 free sessions with every Pro feature, with no credit card and no time limit. After that you choose a plan.","هل توجد تجربة مجانية؟","نعم. كل حساب جديد يحصل على 5 جلسات مجانية بكل مميزات Pro، دون بطاقة بنكية ودون مدة محددة. بعدها تختار باقة."],
       ["What's the difference between Individual and Company plans?","Individual plans are for single users. Company (HR) plans add the HR dashboard, team management, department reporting, bulk user import, weekly auto-reports, and API access.","ما الفرق بين باقات الأفراد وباقات الشركات؟","باقات الأفراد لمستخدم واحد. باقات الشركات تضيف لوحة الموارد البشرية وإدارة الفريق وتقارير الأقسام واستيراد المستخدمين دفعة واحدة والتقارير الأسبوعية التلقائية والربط عبر API."],
       ["Can I change plans later?","Yes. Message us on WhatsApp with the plan you want to move to. We tell you the price before anything changes; a downgrade starts when your current period ends.","هل أستطيع تغيير الباقة لاحقًا؟","نعم. راسلنا على واتساب بالباقة التي تريدها، وسنخبرك بالسعر قبل أي تغيير. النزول لباقة أقل يبدأ بعد انتهاء فترتك الحالية."],
       ["Do you offer discounts for NGOs or universities?","Yes, for verified schools, universities and NGOs. Contact us with your organisation details and we will tell you the price.","هل توجد خصومات للجمعيات والجامعات؟","نعم، للمدارس والجامعات والجمعيات الموثقة. تواصل معنا ببيانات مؤسستك وسنخبرك بالسعر."],
@@ -294,7 +293,7 @@ export default function FAQPage() {
           <h2 style={{ fontSize:"clamp(24px,3vw,38px)", fontWeight:800, color:T.text,
             margin:"0 0 14px", fontFamily:FD }}>{ar ? "هل أنت جاهز للبدء؟" : "Ready to get started?"}</h2>
           <p style={{ fontSize:16, color:T.sub, margin:"0 auto 32px", maxWidth:400, lineHeight:1.7 }}>
-            {ar ? "تجربة مجانية 7 أيام، دون بطاقة بنكية." : "7-day free trial. No credit card needed."}
+            {ar ? "5 جلسات مجانية، دون بطاقة بنكية." : "5 free sessions. No credit card needed."}
           </p>
           <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
             <a href="/auth?mode=signup" style={{

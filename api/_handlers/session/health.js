@@ -7,7 +7,7 @@ export default function handler(req, res) {
   return res.status(200).json({
     ok: true,
     status: "healthy",
-    service: "Posmoz PostureAI Pro API",
+    service: "Posmoz API",
     ts: new Date().toISOString(),
     version: "v52.0",
   });

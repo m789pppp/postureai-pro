@@ -26,7 +26,7 @@ function getAdminAuth() {
 }
 
 const RESEND_KEY   = process.env.RESEND_API_KEY || "";
-const FROM_EMAIL   = process.env.EMAIL_FROM     || "Posmoz PostureAI <noreply@posmoz.com>";
+const FROM_EMAIL   = process.env.EMAIL_FROM     || "Posmoz <noreply@posmoz.com>";
 const SUPPORT_EMAIL_TO = process.env.SUPPORT_EMAIL || "m789pppp@gmail.com";
 const APP_URL      = process.env.VITE_APP_URL   || "https://postureai-pro-omega-nine.vercel.app";
 
@@ -81,7 +81,7 @@ function baseLayout(content) {
   <div class="logo">Posmoz <span>PostureAI</span></div>
   <div class="card">${content}</div>
   <div class="footer">
-    Posmoz PostureAI Pro · <a href="${APP_URL}" style="color:#388bfd;">Open Dashboard</a><br>
+    Posmoz · <a href="${APP_URL}" style="color:#388bfd;">Open Dashboard</a><br>
     You're receiving this because you have an account at posmoz.com
   </div>
 </div></body></html>`;
@@ -149,7 +149,7 @@ function sequenceTemplate({ name, step, subject: subj, body }) {
   return baseLayout(`
     <h1>${subj || "A message from Posmoz"}</h1>
     <p>Hi <span class="highlight">${name || "there"}</span>,</p>
-    <p>${body || "We wanted to check in and make sure you're getting the most out of Posmoz PostureAI."}</p>
+    <p>${body || "We wanted to check in and make sure you're getting the most out of Posmoz."}</p>
     <a class="btn" href="${APP_URL}">Open Posmoz →</a>
   `);
 }
@@ -196,13 +196,13 @@ export default async function handler(req, res) {
 
     if (path.endsWith("/welcome")) {
       to      = body.email;
-      subject = "Welcome to Posmoz PostureAI 👋";
+      subject = "Welcome to Posmoz 👋";
       html    = welcomeTemplate(body);
     } else if (path.endsWith("/invoice")) {
       to      = body.email;
       subject = body.billing === "cancelled"
         ? "Your Posmoz subscription has been cancelled"
-        : "Payment confirmed — Posmoz PostureAI";
+        : "Payment confirmed — Posmoz";
       html    = invoiceTemplate(body);
     } else if (path.endsWith("/weekly-report") || path.endsWith("/weekly-progress")) {
       to      = body.email;

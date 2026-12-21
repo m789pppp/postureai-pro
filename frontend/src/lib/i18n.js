@@ -70,7 +70,7 @@ export const translations = {
     elite:        "Business",
     enterprise:   "Enterprise",
     free:         "Free",
-    freeTrial:    "7-day free trial",
+    freeTrial:    "5 free sessions",
 
     // ── Dashboard actions ─────────────────────────────────────────
     download:       "Export Wellness Report",
@@ -275,7 +275,7 @@ export const translations = {
     elite:        "بيزنس",
     enterprise:   "إنتربرايز",
     free:         "مجاني",
-    freeTrial:    "تجربة مجانية 7 أيام",
+    freeTrial:    "5 جلسات مجانية",
 
     // ── Dashboard actions ─────────────────────────────────────────
     download:       "تصدير تقرير الصحة",

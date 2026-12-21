@@ -209,7 +209,7 @@ export default async function handler(req, res) {
       serverWebhook:     webhookUrl,
       display:      "en",
       // Optional metadata
-      description:  "Posmoz PostureAI — " + tier + " plan (" + billing + ")",
+      description:  "Posmoz — " + tier + " plan (" + billing + ")",
       // Shopper info (optional but improves UX)
       shopperReference: uid,
       ...(billing_data.email && { email: billing_data.email }),

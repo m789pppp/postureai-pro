@@ -46,7 +46,7 @@ const IND_PLANS = PLANS.map(pl => {
     price: { egp: pl.price.egp_monthly, usd: pl.price.usd_monthly },
     priceYearly: { egp: pl.price.egp_yearly, usd: pl.price.usd_yearly }, period: "month",
     desc: pl.forWho, features: feats,
-    cta: { en: "Start 7-day trial", ar: "ابدأ تجربة 7 أيام" },
+    cta: { en: "Start with 5 free sessions", ar: "ابدأ بـ 5 جلسات مجانية" },
     href: `/auth?mode=signup&plan=${pl.id}`,
   };
 });
@@ -368,7 +368,7 @@ export default function PricingPageStandalone() {
         </div>
 
         <div className="pp-facts">
-          {["7-day free trial on paid plans", "No credit card", "Cancel anytime"].map(t => (
+          {["5 free sessions to start", "No credit card", "Cancel anytime"].map(t => (
             <span key={t}>{L(t, ar)}</span>
           ))}
         </div>

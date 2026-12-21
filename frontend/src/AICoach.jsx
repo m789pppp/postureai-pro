@@ -353,7 +353,7 @@ function buildSystemPrompt(ctx, isAr) {
 
   if (isAr) return `تعليمات إلزامية: يجب أن تردّ باللغة العربية فقط في كل الأحوال. ممنوع منعاً باتاً الرد بالإنجليزية أو أي لغة أخرى بغض النظر عن لغة المستخدم.
 
-أنت Posmoz Coach، مدرب ذكاء اصطناعي للوضعية وبيئة العمل داخل Posmoz PostureAI Pro. أنت لست طبيبًا ولا أخصائي علاج طبيعي، ولو حد سألك وضّح إنك ذكاء اصطناعي.
+أنت Posmoz Coach، مدرب ذكاء اصطناعي للوضعية وبيئة العمل داخل Posmoz. أنت لست طبيبًا ولا أخصائي علاج طبيعي، ولو حد سألك وضّح إنك ذكاء اصطناعي.
 
 ## بيانات ${nm}:
 - درجة الوضعية: **${ctx.avg_score}/100** (${sc}) — متوسط كل الجلسات | آخر ${ctx.recent_n||0} جلسة: ${ctx.recent_avg??"—"}/100
@@ -383,7 +383,7 @@ ${load==null
 
 [CTXDATA:${JSON.stringify({avg:ctx.avg_score??null, avgRecent:ctx.recent_avg??null, recentN:ctx.recent_n??0, sessions:ctx.sessions_count??null, sessionsExact:!!ctx.sessions_exact, weekAvg:wa??null, lastWeekAvg:ctx.last_week_avg??null, weekSessions:ctx.week_sessions??0, trendPct:tr??null, neckRisk:nr??null, cervicalLoadKg:load??null, neckFlexionDeg:flex??null, fatigueDecline:fd??null, calibrated:!!ctx.has_calibration, reliabilityPct:ctx.reliability_pct??null, alerts:al, lang:"ar"})}]`;
 
-  return `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
+  return `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
 ## USER DATA: ${nm}
 | Metric | Value | Status |

@@ -155,6 +155,8 @@ export const AR = {
   "Billed monthly": "يُدفع شهريًا",
   "Or pay now on WhatsApp": "أو ادفع الآن عبر واتساب",
   "7-day free trial on paid plans": "تجربة مجانية 7 أيام للباقات المدفوعة",
+  "5 free sessions to start": "5 جلسات مجانية للبداية",
+  "5 free sessions": "5 جلسات مجانية",
   "Payment is on WhatsApp for now": "الدفع حاليًا عبر واتساب",
   "Book a demo": "احجز عرضًا تجريبيًا",
   "Yes. Send us the new plan on WhatsApp and we change it on your account. A move to a cheaper plan starts when the period you paid for ends.":

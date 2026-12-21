@@ -22,6 +22,7 @@ import {
 } from "firebase/auth";
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, setDoc, updateDoc, addDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp as _serverTimestamp, runTransaction } from "firebase/firestore";
 import { tierAtLeast } from "./lib/tierQuality.js";
+import { trialIsOver } from "./lib/plans.js";
 import { bySessionTimeDesc } from "./lib/clinicalMetrics.js";
 
 const firebaseConfig = {
@@ -231,12 +232,10 @@ export async function createUserProfile(uid, data, referredBy = null) {
   const isAuto  = isAutoApproveEmail(data.email);
   const isAdmin = false; // SECURITY: is_admin is set ONLY by server-side admin action, never on signup
   const isCoDom = isCompanyDomain(data.email);
-  const trialExpires = new Date();
-  trialExpires.setDate(trialExpires.getDate() + 7); // 7-day trial
 
   // Tier logic:
   // - Auto-approve domain (e.g. tkh.edu.eg) → elite (also elevated server-side)
-  // - Everyone else → standard with the 7-day trial set above
+  // - Everyone else → standard, with FREE_SESSIONS full sessions to try (lib/plans.js)
   // Previously was 'professional' + is_trial=true which was contradictory
   const baseTier = isAuto ? "elite" : "standard";
 
@@ -264,7 +263,7 @@ export async function createUserProfile(uid, data, referredBy = null) {
     is_admin: isAdmin, auto_approved: isAuto,
     is_trial: !isAuto,
     trial_tier: "professional",  // what they experience during trial
-    trial_expires_at: isAuto ? null : trialExpires,
+    trial_expires_at: null,           // the trial ends by sessions used, not by date
     setup_complete: false,
     onboarding_done: [], sessions_count: 0, avg_score: 0,
     email_day2_sent: false, email_day5_sent: false,
@@ -403,8 +402,7 @@ export async function checkAndDowngradeTrial(uid) {
     // stripped the elevation and locked Elite features right after login.
     const data = _applyEliteElevation({ id: snap.id, ...snap.data() });
     if (!data.is_trial) return data;
-    const expires = data.trial_expires_at?.toDate?.() || new Date(0);
-    if (new Date() > expires) {
+    if (trialIsOver(data)) {
       // End the trial experience, but NEVER wipe a paid/elevated tier —
       // a stale is_trial flag on an elite/professional account must not
       // hard-downgrade it to standard.

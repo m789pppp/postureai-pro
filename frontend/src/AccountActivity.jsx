@@ -57,7 +57,7 @@ export function AccountActivity({ profile, cs, lang, onClose }) {
         // Seed a welcome event if no audit log yet
         setActivity([{
           id:"welcome", ts: new Date().toISOString(), type:"info", icon:"🎉",
-          title:"Account Created", detail:"Welcome to Posmoz PostureAI!", severity:"info",
+          title:"Account Created", detail:"Welcome to Posmoz!", severity:"info",
         }]);
       }
     } catch(e) { console.warn("[AccountActivity]", e.message); setLoadError(true); }

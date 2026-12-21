@@ -89,6 +89,7 @@ await t("consent record CANNOT be deleted", () => assertFails(deleteDoc(doc(alic
 console.log("\nPrivilege escalation — why the paid-tier write is denied by design");
 await t("user CANNOT raise own tier",   () => assertFails(updateDoc(doc(alice, "users/alice"), { tier: "elite" })));
 await t("user CANNOT make self HR",     () => assertFails(updateDoc(doc(alice, "users/alice"), { is_hr: true })));
+await t("user CANNOT restart a free trial", () => assertFails(updateDoc(doc(alice, "users/alice"), { is_trial: true, trial_tier: "elite" })));
 await t("user CANNOT make self admin",  () => assertFails(updateDoc(doc(alice, "users/alice"), { is_admin: true })));
 await t("user CANNOT join a company",   () => assertFails(updateDoc(doc(alice, "users/alice"), { company_id: "acme2" })));
 await t("user CAN edit own name",       () => assertSucceeds(updateDoc(doc(alice, "users/alice"), { name: "Alice B" })));
