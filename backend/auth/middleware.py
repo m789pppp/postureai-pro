@@ -355,6 +355,14 @@ def _get_user_role(uid: str, verified_email: str = "") -> dict:
                     trial_tier_raw = data.get("trial_tier")
                     trial_expires_raw = data.get("trial_expires_at")
                     trial_active = True
+                    if not trial_expires_raw:
+                        # Accounts made from 21 Dec 2026 get FREE_SESSIONS (5) sessions
+                        # instead of 7 days (frontend/src/lib/plans.js): the trial ends
+                        # when that many sessions are saved, whatever the client says.
+                        try:
+                            trial_active = int(data.get("sessions_count") or 0) < 5
+                        except (TypeError, ValueError):
+                            trial_active = True
                     if trial_expires_raw:
                         try:
                             trial_expiry_dt = datetime.fromisoformat(str(trial_expires_raw).replace("Z", "+00:00"))

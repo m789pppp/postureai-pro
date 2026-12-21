@@ -219,7 +219,7 @@ export function AIReports({ profile, sessions = [], allUsers = [], cs, lang = "e
   const cervLoad  = cervicalLoadKg(sessions);
   const cervAngle = neckFlexionDeg(sessions);
 
-  const system = `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
+  const system = `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
 USER: ${_name} | Tier: ${_tier}
 Period: ${_periodL} (${filteredSessions.length} sessions)

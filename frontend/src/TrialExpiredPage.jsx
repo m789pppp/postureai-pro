@@ -1,5 +1,5 @@
 /**
- * TrialExpiredPage — shown when 7-day trial ends and user hasn't paid
+ * TrialExpiredPage — shown when the free sessions are used (or an older 7-day trial ends) and the user hasn't paid
  * Blocks access to app until user subscribes
  */
 import { useState } from "react";
@@ -84,7 +84,7 @@ export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, o
           }}>
             <span style={{fontSize:16}}>⏰</span>
             <span style={{fontSize:13,fontWeight:600,color:"#f59e0b"}}>
-              {isAr?"انتهت فترة التجربة المجانية":"Your free trial has ended"}
+              {isAr?"خلصت التجربة المجانية":"Your free trial is over"}
             </span>
           </div>
 
@@ -93,8 +93,8 @@ export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, o
           </h1>
           <p style={{fontSize:15,color:t.muted,lineHeight:1.6,maxWidth:480,margin:"0 auto"}}>
             {isAr
-              ?`مرحباً ${profile?.name?.split(" ")[0]||""}! لقد استمتعت بـ 7 أيام كاملة بكل مميزات باقة Pro. اختر باقتك عشان تكمّل.`
-              :`Hey ${profile?.name?.split(" ")[0]||"there"}! You've enjoyed 7 days of full Pro access. Choose a plan to keep going.`}
+              ?`أهلاً ${profile?.name?.split(" ")[0]||""}! جربت Posmoz بكل مميزات Pro. اختار باقة عشان تكمّل جلساتك وتحتفظ بتاريخك.`
+              :`Hi ${profile?.name?.split(" ")[0]||"there"}! You've tried Posmoz with every Pro feature. Choose a plan to keep your sessions going.`}
           </p>
         </div>
 

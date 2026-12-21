@@ -93,7 +93,10 @@ export default async function handler(req, res) {
       // An active trial grants the trial tier. Previously neither is_trial
       // nor trial_tier was consulted here, so a user inside their 7-day
       // trial was still metered as free.
-      else if (userData.is_trial && userData.trial_tier) tier = userData.trial_tier;
+      // Accounts made from 21 Dec 2026 have no trial_expires_at: their trial is
+      // FREE_SESSIONS (5) saved sessions (frontend/src/lib/plans.js).
+      else if (userData.is_trial && userData.trial_tier
+        && (userData.trial_expires_at || (Number(userData.sessions_count) || 0) < 5)) tier = userData.trial_tier;
 
       db_available = true;
     } catch(e) {

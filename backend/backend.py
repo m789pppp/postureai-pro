@@ -14185,7 +14185,7 @@ def _session_to_fhir_observation(session_data, uid, session_id):
         "issued": iso_ts,
         "performer": [{
             "reference": "Device/posmoz-posture-ai",
-            "display":   "Posmoz PostureAI Pro",
+            "display":   "Posmoz",
         }],
         "valueInteger": avg_score,
         "interpretation": [{"coding":[_fhir_score_interpretation(avg_score)]}],
@@ -14366,7 +14366,7 @@ def emr_patient_summary(patient_uid):
                 "end":   report_date,
             },
             "issued": report_date,
-            "performer": [{"display":"Posmoz PostureAI Pro","reference":"Device/posmoz-posture-ai"}],
+            "performer": [{"display":"Posmoz","reference":"Device/posmoz-posture-ai"}],
             "result": [{"reference":f"Observation/{s['id']}"} for s in sessions[:5]],
             "conclusion": (
                 f"AI posture analysis over {days} days ({len(sessions)} sessions). "
@@ -14935,7 +14935,7 @@ def coach_chat():
         _streak      = context.get("streak_days", 0)
         _week_sess   = context.get("week_sessions", 0)
 
-        sys_prompt = f"""You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
+        sys_prompt = f"""You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
 IDENTITY: AI posture and ergonomics coach. Not a doctor, physiotherapist or licensed clinician, and never claims a qualification. Not a generic chatbot.
 If asked, say clearly that you are an AI.
@@ -15193,7 +15193,7 @@ def coach_daily_checkin():
         _alerts_str = ", ".join(top_alerts[:3]) if top_alerts else "none recorded"
         _pain_line  = f"\nSelf-reported pain area: {pain_area}." if pain_area and pain_area != "none" else ""
 
-        sys_prompt = f"""You are Posmoz Coach, an AI posture coach in Posmoz PostureAI Pro (not a doctor or licensed clinician), running a
+        sys_prompt = f"""You are Posmoz Coach, an AI posture coach in Posmoz (not a doctor or licensed clinician), running a
 30-second DAILY CHECK-IN (not a free-form chat).
 
 PATIENT DATA: posture score {avg_score}/100, streak {streak} days, {_neck_line},
@@ -18950,7 +18950,7 @@ def llm_proxy():
     try:
         data = request.get_json(force=True) or {}
         messages     = data.get("messages", [])
-        system_prompt = data.get("system_prompt", "You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.")
+        system_prompt = data.get("system_prompt", "You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.")
         max_tokens   = int(data.get("max_tokens", 700))
         temperature  = float(data.get("temperature", 0.5))
 

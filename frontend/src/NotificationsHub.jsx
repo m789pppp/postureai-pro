@@ -995,7 +995,7 @@ function AlertsTab({ sessions=[], allUsers=[], isAr }) {
     try {
       const avgScore = sessions.length
         ? Math.round(sessions.reduce((a,s)=>a+(s.avg_score||0),0)/sessions.length) : 72;
-      const prompt = `Generate exactly 3 smart alert rules for Posmoz PostureAI workforce health platform.
+      const prompt = `Generate exactly 3 smart alert rules for Posmoz workforce health platform.
 Context: ${sessions.length} sessions, ${allUsers.length} employees, avg posture score ${avgScore}/100.
 Respond ONLY with a valid JSON array (no markdown, no explanation):
 [

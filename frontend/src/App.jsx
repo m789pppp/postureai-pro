@@ -53,7 +53,7 @@ import { getLocalAIStatus, onLocalAIStatus } from "./localAI.js";
 import { useToasts, useOnline } from "./hooks/index.js";
 import { Toasts, EmptyState, Btn, BarChart, OfflineBanner, ModalPortal } from "./ui/index.jsx";
 import { BackButton } from "./ui/BackButton.jsx";
-import { PLAN_PRICES, planHighlights, canUse } from "./lib/plans.js";
+import { PLAN_PRICES, planHighlights, canUse, freeSessionsLeft, FREE_SESSIONS } from "./lib/plans.js";
 import { LT, Icon, Btn as LiveBtn, SectionCard, StatTile, LiveHeader, ScoreGauge, AICoachCard, CameraOverlay, StartingRing, CountdownRing, GuidanceHint, useLiveUICSS, fmtTime, scoreTierColor, alpha as liveAlpha, Switch, SettingsRow, SettingsDivider } from "./LiveUI.jsx";
 import { gradeScore, gradeScoreAr, gradeContext, playBeep, playBreakChime, primeAudio, sendDesktopNotif, requestNotificationPermission, notificationState, MODES, analyzeMP as _engAnalyzeMP, createLandmarkSmoother, createFrameBuffer, createDistanceSmoother, resetProportions, estimateDistanceCm } from "./features/analysis/postureEngine.js";
 import { createEscalation, loudText } from "./lib/alertEscalation.js";
@@ -1653,6 +1653,7 @@ function NavAvatarDropdown({user,profile,cs,lang,isAr,isAdmin,isHRAdmin,onProfil
   // subtraction never ran — so this divided the raw expiry timestamp
   // itself (milliseconds since epoch) by ms-per-day, showing something
   // like "20757 days left" instead of the actual ~7.
+  const sessionsLeft = freeSessionsLeft(profile);
   const trialDaysLeft = profile?.is_trial && profile?.trial_expires_at
     ? Math.max(0, Math.ceil(((profile.trial_expires_at.toDate?.()?.getTime?.() || 0) - Date.now()) / 86400000))
     : null;
@@ -1702,6 +1703,11 @@ function NavAvatarDropdown({user,profile,cs,lang,isAr,isAdmin,isHRAdmin,onProfil
             {profile?.is_trial&&trialDaysLeft!==null&&(
               <div style={{marginTop:4,fontSize:9.5,color:"#D6A24C",fontWeight:600}}>
                 {isAr?`باقي ${arDays(trialDaysLeft)}`:`${trialDaysLeft} days left`}
+              </div>
+            )}
+            {sessionsLeft!==null&&(
+              <div style={{marginTop:4,fontSize:9.5,color:"#D6A24C",fontWeight:600}}>
+                {isAr?`باقي ${sessionsLeft} من ${FREE_SESSIONS} جلسات مجانية`:`${sessionsLeft} of ${FREE_SESSIONS} free sessions left`}
               </div>
             )}
           </div>
@@ -2066,6 +2072,15 @@ export default function App(){
     try { if (localStorage.getItem("posmoz_was_logged") === "1") return "auth"; } catch {}
     return "landing";
   });
+  // The free trial ends by sessions used (lib/plans.js FREE_SESSIONS): once the
+  // last free session is saved, end the trial now rather than at the next sign-in,
+  // so the plans screen comes up on the way back to the dashboard.
+  useEffect(()=>{
+    if(!user?.uid || freeSessionsLeft(profile)!==0) return;
+    checkAndDowngradeTrial(user.uid).then(checked=>{ if(checked){ setProfile(checked); if(checked.tier) setTier(normalizeTier(checked.tier)); } }).catch(()=>{});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[user?.uid, profile?.sessions_count, profile?.is_trial]);
+
   // ── White Label: load company branding and apply to cs ──────────────
   useEffect(()=>{
     if(!user?.uid) return;

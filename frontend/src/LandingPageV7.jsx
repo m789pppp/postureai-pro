@@ -20,7 +20,7 @@ import { Icon } from "./LiveUI.jsx";
 import ExerciseFigure from "./components/ExerciseFigure.jsx";
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
-const CALENDLY_URL  = import.meta.env.VITE_CALENDLY_URL  || `mailto:${import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com"}?subject=Demo%20Request%20—%20Posmoz%20PostureAI&body=Hi%2C%20I%27d%20like%20to%20book%20a%20demo.%0A%0ACompany%3A%0ATeam%20size%3A%0ACountry%3A`;
+const CALENDLY_URL  = import.meta.env.VITE_CALENDLY_URL  || `mailto:${import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com"}?subject=Demo%20Request%20—%20Posmoz&body=Hi%2C%20I%27d%20like%20to%20book%20a%20demo.%0A%0ACompany%3A%0ATeam%20size%3A%0ACountry%3A`;
 
 // ── SPA navigation — dispatches event instead of full-page reload ─
 function navTo(path) {
@@ -834,13 +834,13 @@ function Hero({ lang, onCTA, mode, setMode }) {
                   {ar ? "احجز عرضاً لفريقك" : "Book a demo for my team"}
                 </a>
               ) : (
-                // No ?plan= here. Every new account already starts a 7-day
-                // trial (firebase.js createUserProfile), and a plan in the
+                // No ?plan= here. Every new account already starts with 5 free
+                // sessions (firebase.js createUserProfile, lib/plans.js FREE_SESSIONS), and a plan in the
                 // link made the signup form say "Selected plan: Pro · monthly"
                 // and sent the new user to the pricing page after setup,
                 // which reads as "pay now" under a button that says free.
                 <button type="button" className="lp-btn lp-btn-primary" onClick={(e)=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup")}} style={btn("primary","lg")}>
-                  {ar ? "ابدأ تجربة مجانية 7 أيام" : "Start 7-day free trial"}
+                  {ar ? "ابدأ بـ 5 جلسات مجانية" : "Start with 5 free sessions"}
                 </button>
               )}
               {/* Was an in-page "#pricing" scroll to this same page's embedded
@@ -860,8 +860,8 @@ function Hero({ lang, onCTA, mode, setMode }) {
             {/* Trust micro-badges — address common objections immediately under CTA */}
             <div style={{ display:"flex", gap:"6px 18px", flexWrap:"wrap", alignItems:"center" }}>
               {(ar
-                ? ["✓ مجاني 7 أيام","✓ بدون بطاقة بنكية","✓ بدون تحميل برنامج","✓ أي كاميرا لابتوب"]
-                : ["✓ 7-day free trial","✓ No credit card","✓ No software to install","✓ Any laptop camera"]
+                ? ["✓ 5 جلسات مجانية","✓ بدون بطاقة بنكية","✓ بدون تحميل برنامج","✓ أي كاميرا لابتوب"]
+                : ["✓ 5 free sessions","✓ No credit card","✓ No software to install","✓ Any laptop camera"]
               ).map(tr=>(
                 <span key={tr} style={{ fontSize:12, color:LPV7_TOKENS.muted, fontWeight:500 }}>{tr}</span>
               ))}
@@ -1242,9 +1242,9 @@ function Features({ lang }) {
     // Put the card back once reminders really go out.
     {
       icon:"barChart", accentColor:"#10b981",
-      badge:{ en:"B2B", ar:"B2B" }, badgeC:"#10b981",
+      badge:{ en:"Company pilot", ar:"تجربة الشركات" }, badgeC:"#10b981",
       title:{ en:"HR Intelligence Dashboard", ar:"لوحة HR الذكية" },
-      sub:{ en:"Team posture analytics for HR managers", ar:"تحليلات وضعية الفريق لمدراء الموارد البشرية" },
+      sub:{ en:"For our first company pilot, being prepared now", ar:"لأول تجربة مع شركة، ونجهّزها الآن" },
       bullets:{
         en:["Department-level risk maps and 30-day posture trends",
             "Automatic weekly PDF wellness reports per employee",
@@ -1262,7 +1262,7 @@ function Features({ lang }) {
     },
     {
       icon:"shield", accentColor:"#f59e0b",
-      badge:{ en:"Enterprise", ar:"إنتربرايز" }, badgeC:"#f59e0b",
+      badge:{ en:"Company pilot", ar:"تجربة الشركات" }, badgeC:"#f59e0b",
       title:{ en:"Enterprise Security", ar:"أمان المستوى المؤسسي" },
       sub:{ en:"SSO · RBAC · MFA · AES-256", ar:"SSO · RBAC · MFA · AES-256" },
       bullets:{
@@ -1465,9 +1465,9 @@ function Features({ lang }) {
       <div className="lp-wrap">
         <SectionHead
           eyebrow={ar ? "المنصة" : "Platform"}
-          title={ar ? "كل ما تحتاجه — فرداً كنت أو شركة" : "Everything you need — individual or enterprise"}
-          sub={ar ? "من تحليل الوضعية الفوري إلى لوحات HR المؤسسية — منصة واحدة تخدم الجميع"
-                  : "From real-time posture analysis to enterprise HR dashboards — one platform for everyone"}
+          title={ar ? "مصمم لك على مكتبك، وجاهز للفرق" : "Built for you at your desk, ready for teams"}
+          sub={ar ? "تحليل الوضعية الفوري متاح لك اليوم، ولوحات الفرق نجهّزها مع أول شركة تجريبية."
+                  : "Live posture analysis is yours today. Team dashboards are being prepared with our first pilot company."}
         />
 
         <div className="lp-features-wrap">
@@ -1642,8 +1642,8 @@ function SessionMock({ ar }) {
 function SessionJourney({ lang, id }) {
   const ar = lang === "ar";
   const steps = [
-    { fig:"setup_card", t: ar ? "البطاقة على جبهتك" : "Card on your forehead",
-      d: ar ? "15 ثانية مرة واحدة: تتعرّف الكاميرا على المسافة الحقيقية ومقاس عينك." : "15 seconds, once: the camera learns your real distance and your own eye size." },
+    { fig:"setup_card", t: ar ? "البطاقة أو موبايلك على جبهتك" : "Card or phone on your forehead",
+      d: ar ? "15 ثانية مرة واحدة: تتعرّف الكاميرا على المسافة الحقيقية. لا تحتاج طابعة، يكفي عرض الكود على موبايلك." : "15 seconds, once: the camera learns your real distance. No printer needed, the code can be shown on your phone." },
     { fig:"setup_tall", t: ar ? "اجلس واعمل كالمعتاد" : "Sit and work as usual",
       d: ar ? "يتم القياس على جهازك، والفيديو لا يغادره." : "Measuring happens on your device. The video never leaves it." },
     { mock:true, t: ar ? "ترى موضع رأسك بالدرجات" : "See where your head is, in degrees",
@@ -1873,7 +1873,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
               {ar ? "أسعار بسيطة وشفافة" : "Simple, transparent pricing"}
             </h2>
             <p style={{ ...TYPE.body, color:LPV7_TOKENS.sub, marginBottom:30 }}>
-              {ar ? "تجربة مجانية 7 أيام · لا بطاقة ائتمان" : "7-day free trial · No credit card required"}
+              {ar ? "5 جلسات مجانية · دون بطاقة بنكية" : "5 free sessions · No credit card required"}
             </p>
 
             {/* Individual/Company and Monthly/Yearly used to sit side by
@@ -2505,8 +2505,8 @@ function FinalCTA({ lang, onCTA, mode }) {
               {/* Was "50+ teams" — same contradiction as the FinalCTA above.
                   The Arabic side already avoided the number; both now do. */}
               {ar
-                ? "متابعة الوضعية من كاميرا اللابتوب، والفيديو لا يغادر جهازك. تجربة مجانية 7 أيام، دون بطاقة بنكية."
-                : "Posture coaching from the laptop camera, with the video kept on your device. 7-day free trial, no credit card."}
+                ? "متابعة الوضعية من كاميرا اللابتوب، والفيديو لا يغادر جهازك. 5 جلسات مجانية، دون بطاقة بنكية."
+                : "Posture coaching from the laptop camera, with the video kept on your device. 5 free sessions, no credit card."}
             </p>
             <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
               <button type="button" className="lp-btn lp-btn-primary"

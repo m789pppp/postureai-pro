@@ -518,8 +518,8 @@ Laptops are ergonomically flawed by design — screen and keyboard are linked, s
     : `**For Medical Questions:**\n\nI'm Posmoz AI Coach — specialized in posture guidance and ergonomics, not medical diagnosis.\n\n**For diagnosis and medical treatment:** consult a doctor or physiotherapist.\n\nFor help with:\n- Correct workstation setup\n- Preventive posture exercises\n- Understanding your Posmoz results\n\n→ I'm here! 💪`,
 
   product: ar
-    ? `**عن Posmoz:**\n\nPosmoz PostureAI هو نظام مراقبة وضعية ذكي يستخدم الكاميرا لتحليل وضعيتك في الوقت الفعلي.\n\n**المميزات الرئيسية:**\n- تحليل وضعية فوري (Neck، Spine، Shoulders، Head)\n- AI Coach شخصي — أنا! 🤖\n- تقارير أسبوعية وتوقعات\n- معايرة شخصية لجسمك\n\nللأسئلة عن الأسعار والباقات → راجع صفحة Pricing في التطبيق.`
-    : `**About Posmoz:**\n\nPosmoz PostureAI is an intelligent posture monitoring system using your camera to analyze posture in real-time.\n\n**Key features:**\n- Real-time posture analysis (Neck, Spine, Shoulders, Head)\n- Personal AI Coach — that's me! 🤖\n- Weekly reports and predictions\n- Personal calibration to your body\n\nFor pricing and plan questions → check the Pricing page in the app.`,
+    ? `**عن Posmoz:**\n\nPosmoz هو نظام مراقبة وضعية ذكي يستخدم الكاميرا لتحليل وضعيتك في الوقت الفعلي.\n\n**المميزات الرئيسية:**\n- تحليل وضعية فوري (Neck، Spine، Shoulders، Head)\n- AI Coach شخصي — أنا! 🤖\n- تقارير أسبوعية وتوقعات\n- معايرة شخصية لجسمك\n\nللأسئلة عن الأسعار والباقات → راجع صفحة Pricing في التطبيق.`
+    : `**About Posmoz:**\n\nPosmoz is an intelligent posture monitoring system using your camera to analyze posture in real-time.\n\n**Key features:**\n- Real-time posture analysis (Neck, Spine, Shoulders, Head)\n- Personal AI Coach — that's me! 🤖\n- Weekly reports and predictions\n- Personal calibration to your body\n\nFor pricing and plan questions → check the Pricing page in the app.`,
 
   offtopic: ar
     ? `سؤال ممتاز! كـ Posmoz Coach، تخصصي الأساسي هو الوضعية والإرجونوميكس وصحة الجهاز العضلي الهيكلي.\n\nلو سؤالك عن صحة عامة أو رياضة أو تغذية — أقدر أساعدك بس من زاوية تأثيرها على جسمك وعمودك الفقري.\n\n💬 إيه السؤال بالتحديد؟ أو لو عندك ألم أو مشكلة في وضعيتك — أنا هنا! 💪`
@@ -1139,7 +1139,7 @@ async function callLLM7Direct(messages, systemPrompt, maxTokens) {
     providers.push(
       go("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENROUTER_KEY}`, "HTTP-Referer": "https://postureai-pro-omega-nine.vercel.app", "X-Title": "Posmoz PostureAI" },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENROUTER_KEY}`, "HTTP-Referer": "https://postureai-pro-omega-nine.vercel.app", "X-Title": "Posmoz" },
         body: JSON.stringify({ model: "meta-llama/llama-3.1-8b-instruct:free", messages: allMsgs, max_tokens: toks }),
       }, parsePOST, 14000)
     );
@@ -1229,7 +1229,7 @@ function buildLLMSystemPrompt(systemPrompt, forAnalysis = false) {
     : "LANGUAGE: Respond in clear, professional English.";
 
   if (forAnalysis) {
-    return `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
+    return `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
 ROLE: Posture analytics engine. Generate structured, evidence-based clinical reports.
 
@@ -1253,7 +1253,7 @@ ${dataLines || "No session data available."}
 ${langLine}`;
   }
 
-  return `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz PostureAI Pro. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
+  return `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
 IDENTITY: AI posture and ergonomics coach. Not a doctor, physiotherapist or licensed clinician.
 If asked, say clearly that you are an AI.

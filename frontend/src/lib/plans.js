@@ -121,3 +121,28 @@ export function planHighlights(planId, isAr) {
  * payment is live (decision 2026-12-20). The backend keeps tracking ?ref= links.
  */
 export const REFERRAL_OPEN = false;
+
+/**
+ * New accounts start with this many full sessions (Pro features), with no card
+ * and no time limit, then choose a plan (founder's call, 21 Dec 2026, so people
+ * can try Posmoz before paying). Accounts made before this keep their 7-day
+ * trial, which still ends on its date.
+ */
+export const FREE_SESSIONS = 5;
+
+/** Free sessions left, or null when the account is not on the session trial (paid, or an older 7-day trial). */
+export function freeSessionsLeft(profile) {
+  if (!profile?.is_trial || profile?.trial_expires_at) return null;
+  return Math.max(0, FREE_SESSIONS - (Number(profile.sessions_count) || 0));
+}
+
+/** True once a trial is over: the 5 sessions are used, or an older 7-day trial has passed its date. */
+export function trialIsOver(profile, now = Date.now()) {
+  if (!profile?.is_trial) return false;
+  const exp = profile.trial_expires_at;
+  if (exp) {
+    const t = exp.toDate?.()?.getTime?.() ?? (exp instanceof Date ? exp.getTime() : new Date(exp).getTime());
+    return Number.isFinite(t) ? now > t : true;
+  }
+  return (Number(profile.sessions_count) || 0) >= FREE_SESSIONS;
+}

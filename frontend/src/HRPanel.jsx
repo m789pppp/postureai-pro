@@ -625,7 +625,7 @@ export function HRPanel({ user, profile, companyId: cid, cs, t, addToast, onBack
                     WhatsApp
                   </a>
                   <button onClick={function() {
-                    var subject = encodeURIComponent(isAr?"دعوة لـ Posmoz PostureAI":"Join our Posmoz workspace");
+                    var subject = encodeURIComponent(isAr?"دعوة لـ Posmoz":"Join our Posmoz workspace");
                     var body = encodeURIComponent((isAr?"انضم: ":"Join: ")+inviteLink);
                     window.open("mailto:?subject=" + subject + "&body=" + body);
                   }} style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:6,
