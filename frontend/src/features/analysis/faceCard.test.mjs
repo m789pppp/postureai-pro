@@ -27,11 +27,11 @@ let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
 
 /** One frame: head pose (rx + = chin down, ry = turn) → tag corners + MediaPipe-like face reading. */
-function frame(rx, ry, { mpGain = 1, noisePx = 0.25 } = {}) {
+function frame(rx, ry, { mpGain = 1, noisePx = 0.25, tagMm = TAG_BORDER_MM } = {}) {
   const R = rot(rx, ry);
   const centre = apply(R, CARD_LOCAL).map((v, i) => v + HEAD[i]);
   const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([X, Y]) => {
-    const local = [(X - 0.5) * TAG_BORDER_MM, (Y - 0.5) * TAG_BORDER_MM, 0];
+    const local = [(X - 0.5) * tagMm, (Y - 0.5) * tagMm, 0];
     const P = apply(R, local).map((v, i) => v + centre[i]);
     return { x: F * P[0] / P[2] + W / 2 + rnd() * noisePx, y: F * P[1] / P[2] + H / 2 + rnd() * noisePx };
   });
@@ -41,9 +41,9 @@ function frame(rx, ry, { mpGain = 1, noisePx = 0.25 } = {}) {
 
 const MOVES = [[0, 0], [0, 0], [1, -1], [24, 0], [-22, 4], [2, 26], [-4, -27], [20, 20], [-20, -18], [26, -14], [-16, 22], [0, 0]];
 
-function run(opts) {
+function run(opts, sessionOpts = {}) {
   seed = 7;
-  const s = createCardSession(W, H, { mode: "face" });
+  const s = createCardSession(W, H, { mode: "face", ...sessionOpts });
   for (const [rx, ry] of MOVES) {
     for (let k = 0; k < 6; k++) {        // the head pauses at each pose: steady detections
       const f = frame(rx, ry, opts);
@@ -102,4 +102,25 @@ test("face mode waits for straight-on frames when the nods gave none", () => {
   for (let k = 0; k < 10; k++) { const f = frame(0, 0); s.feed(f.tag, f.face); }
   assert.equal(s.state.phase, "flat");
   near(s.skipFlat().result.irisMm, IRIS_MM, 0.35);
+});
+
+test("code on a phone screen (size unknown): focal still right, no personal iris, distance from the average iris", () => {
+  const PHONE_TAG_MM = 57;                  // whatever size the phone happens to draw it
+  const s = run({ tagMm: PHONE_TAG_MM }, { sized: false });
+  assert.equal(s.state.phase, "flat", "no wait for straight-on frames");
+  const r = s.skipFlat().result;
+  near(r.focalPx, F, 0.03 * F, "focal does not depend on the code's size");
+  assert.equal(r.irisMm, undefined, "no personal iris from a code of unknown size");
+  assert.equal(r.sized, false);
+  // the app then reads distance as focal × 11.7 mm / iris px; this person's iris is 12.3 mm
+  const distCm = r.focalPx * 11.7 / (F * IRIS_MM / HEAD[2]) / 10;
+  near(distCm, HEAD[2] / 10 * 11.7 / IRIS_MM, 1.5, "distance (cm)");
+  console.log(`# phone code: focal ${(100 * (r.focalPx / F - 1)).toFixed(2)} %, distance ${distCm.toFixed(1)} cm (true ${HEAD[2] / 10}, iris 12.3 vs 11.7 mm average)`);
+});
+
+test("the same phone code read as a printed card would give a wrong personal iris", () => {
+  const s = run({ tagMm: 57 });             // sized (default): assumes the 40 mm print
+  const st = s.state.phase === "iris" ? null : s.skipFlat();
+  const iris = st?.result?.irisMm;
+  assert.ok(iris === undefined || Math.abs(iris - IRIS_MM) > 1, `iris ${iris}`);
 });

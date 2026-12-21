@@ -51,7 +51,10 @@ const meanMove = (a, b) => a.reduce((s, p, i) => s + Math.hypot(p.x - b[i].x, p.
 const sd = xs => { const m = xs.reduce((s, x) => s + x, 0) / xs.length; return Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / xs.length); };
 const med = xs => [...xs].sort((a, b) => a - b)[xs.length >> 1];
 
-export function createCardSession(W, H, { mode = "hand" } = {}) {
+// sized: false when the tag's printed size is unknown, e.g. shown on a phone screen
+// (tag.html). The focal length and the angles do not depend on the tag's size, so
+// they still come out; only the person's own iris size needs it and is skipped.
+export function createCardSession(W, H, { mode = "hand", sized = true } = {}) {
   const face_ = mode === "face";
   const minSide = face_ ? MIN_SIDE_FRAC_FACE : MIN_SIDE_FRAC;
   const need = face_ ? NEED_VIEWS_FACE : NEED_VIEWS;
@@ -64,7 +67,7 @@ export function createCardSession(W, H, { mode = "hand" } = {}) {
   const guess = focalGuess(W);
 
   function faceResult() {
-    const iris = personalIris(samples, focal);
+    const iris = sized ? personalIris(samples, focal) : null;
     const check = headAngleCheck(samples, focal);
     extra = { ...(iris ? { irisMm: iris.irisMm, faceDistCm: iris.distCm, irisSamples: iris.n } : {}),
               ...(check ? { headCheck: check } : {}) };
@@ -91,7 +94,7 @@ export function createCardSession(W, H, { mode = "hand" } = {}) {
     get state() {
       return { phase, hint, error, views: views.length, need,
         result: phase === "done" ? { focalPx: focal, reprojPx: reproj, views: views.length,
-          ...(tilt ? { pitchDeg: tilt.pitchDeg } : {}), ...extra } : null, mode };
+          ...(tilt ? { pitchDeg: tilt.pitchDeg } : {}), ...extra, sized } : null, mode };
     },
     /**
      * @param {{corners:Array<{x,y}>}|null} tag  detection in full-resolution pixels
@@ -128,7 +131,7 @@ export function createCardSession(W, H, { mode = "hand" } = {}) {
         hint = "good"; error = null;
         if (views.length >= need) {
           if (solve()) {
-            if (mode === "face" && !extra.irisMm) { phase = "iris"; hint = "lookStraight"; irisWait = 0; }
+            if (mode === "face" && sized && !extra.irisMm) { phase = "iris"; hint = "lookStraight"; irisWait = 0; }
             else { phase = "flat"; hint = "layFlat"; settle = 0; }
           }
           else if (views.length >= maxViews) { views = []; samples = []; error = "retry"; hint = "show"; }
