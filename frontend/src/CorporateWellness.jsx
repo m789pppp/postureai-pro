@@ -352,7 +352,7 @@ export function SchoolsModal({ cs, isAr, onClose, addToast }) {
               style={{ width:"100%",padding:"13px",
                 background:"linear-gradient(135deg,#6366f1,#4f46e5)",
                 border:"none",borderRadius:12,color:"#fff",fontSize:14,fontWeight:800,cursor:"pointer" }}>
-              {isAr ? "🎓 احجز عرض لمؤسستك" : "🎓 Book a Demo for Your Institution"}
+              {isAr ? "احجز عرضًا لمؤسستك" : "Book a demo for your institution"}
             </button>
           </>
         ) : (

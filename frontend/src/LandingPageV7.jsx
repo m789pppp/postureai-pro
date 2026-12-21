@@ -1709,7 +1709,7 @@ function CaseStudies({ lang }) {
             that university has approved it, is the kind of thing an ethics
             committee is entitled to be unhappy about — and it is also simply
             false. Rewritten to describe the actual state. */}
-        <SectionHead eyebrow={ar ? "أين نحن الآن" : "Where we are"}
+        <SectionHead eyebrow={ar ? "أين وصلنا" : "Where we are"}
           eyebrowColor={LPV7_TOKENS.green} eyebrowBg="rgba(16,217,160,.08)" eyebrowBorder="rgba(16,217,160,.2)"
           title={ar ? "نُجهّز أول تجربة ميدانية" : "We're preparing our first field pilot"}
           sub={ar
@@ -2598,7 +2598,7 @@ function SchoolsSection({ lang, onCTA }) {
             background:"linear-gradient(135deg,#6366f1,#4f46e5)",
             border:"none", borderRadius:12, color:"#fff", cursor:"pointer",
             boxShadow:"0 8px 30px rgba(99,102,241,.35)" }}>
-            {ar ? "احجز عرض لمؤسستك التعليمية" : "Book a demo for your institution"}
+            {ar ? "احجز عرضًا لمؤسستك التعليمية" : "Book a demo for your institution"}
           </button>
           <div style={{ fontSize:11, color:"#8896ac", marginTop:12 }}>
             {ar ? "رد خلال 24 ساعة · لا بطاقة بنكية" : "Response within 24h · No credit card"}
