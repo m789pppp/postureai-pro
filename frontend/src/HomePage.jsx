@@ -26,7 +26,7 @@ import { BasicDashboard, HabitScoreCard, WhatsAppReminder } from "./BasicFeature
 // glyphs with full-colour OS stickers that render differently on Windows,
 // macOS and Android. Icon() is the same stroke-only set the Live page uses.
 import { Icon as NavIcon } from "./LiveUI.jsx";
-import { LayoutDashboard, History, ChartSpline, HeartPulse, Sparkles, GitCompareArrows, BrainCircuit, Telescope, Trophy, FileText, ChartLine, Users, Bell, Factory, ScrollText, Plug, Tag, Rocket, Lightbulb, TrendingDown, Building2, Wrench, Play, Settings as SettingsIcon, ChevronRight, ChevronLeft, Lock, Smartphone, Stethoscope, Briefcase, GraduationCap, Award, X as XIcon } from "lucide-react";
+import { House, History, ChartSpline, HeartPulse, Sparkles, GitCompareArrows, BrainCircuit, Telescope, Trophy, FileText, ChartLine, Users, Bell, Factory, ScrollText, Plug, Tag, Rocket, Lightbulb, TrendingDown, Building2, Wrench, Play, Settings as SettingsIcon, ChevronRight, ChevronLeft, Lock, Smartphone, Stethoscope, Briefcase, GraduationCap, Award, X as XIcon } from "lucide-react";
 import { BackButton } from "./ui/BackButton.jsx";
 import { usePanelKitCSS, isLight, ACCENT, ACCENT_SOFT, FONT } from "./ui/PanelKit.jsx";
 import SetupGuide from "./SetupGuide.jsx";
@@ -36,7 +36,7 @@ import SetupGuide from "./SetupGuide.jsx";
 // Sidebar icons come from one drawn set (Lucide, 24 px grid, 1.8 stroke) so
 // every row has the same weight and corner style.
 const SIDE_ICONS = {
-  grid: LayoutDashboard, list: History, barChart: ChartSpline, heartPulse: HeartPulse,
+  grid: House, list: History, barChart: ChartSpline, heartPulse: HeartPulse,
   sparkle: Sparkles, compare: GitCompareArrows, brain: BrainCircuit, crystal: Telescope,
   trophy: Trophy, fileText: FileText, trend: ChartLine, users: Users, bell: Bell,
   factory: Factory, scroll: ScrollText, plug: Plug, tag: Tag, rocket: Rocket,
@@ -2088,11 +2088,10 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
   }
 
   return (
-    // Was maxWidth:600 with no centring, so on a 1440px screen every Settings
-    // card sat hard against the left edge of a ~1200px content area with half
-    // the page empty. Wider, and centred in the space it has.
-    <div className="pk-in pk-stagger" style={{ display:"flex", flexDirection:"column", gap:16, maxWidth:760,
-      width:"100%", marginInline:"auto", fontFamily:FONT }}>
+    // Starts on the same edge as the page title and the dashboard cards
+    // (next to the sidebar); 880 px keeps form rows a readable length.
+    <div className="pk-in pk-stagger" style={{ display:"flex", flexDirection:"column", gap:16, maxWidth:880,
+      width:"100%", marginInlineStart:0, marginInlineEnd:"auto", fontFamily:FONT }}>
 
       {/* User header
           A four-child flex row with no wrap: avatar, identity, Sign Out and the
@@ -4298,7 +4297,7 @@ export default function HomePage({
           height:56, boxSizing:"border-box" }}>
           {/* Same width and side padding as the page below, so the title
               sits on the left edge of the cards instead of floating apart. */}
-          <div style={{ height:"100%", maxWidth:1080, margin:"0 auto", padding:mobile?"0 14px":"0 28px", boxSizing:"border-box",
+          <div style={{ height:"100%", maxWidth:1240, marginInlineStart:0, marginInlineEnd:"auto", padding:mobile?"0 14px":"0 32px", boxSizing:"border-box",
             display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
           {mobile&&(
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -4343,7 +4342,10 @@ export default function HomePage({
           </div>
         </header>
 
-        <div style={{ padding:mobile?"16px 14px":"24px 28px", maxWidth:1080, margin:"0 auto", boxSizing:"border-box" }}>
+        {/* The page starts next to the sidebar with one fixed gutter (32 px),
+            instead of floating in the middle of the screen with a different
+            empty gap on each side. */}
+        <div style={{ padding:mobile?"16px 14px":"28px 32px", maxWidth:1240, marginInlineStart:0, marginInlineEnd:"auto", boxSizing:"border-box" }}>
           {settingsContent || content}
         </div>
         </div>

@@ -53,7 +53,7 @@ export const COACH_LIMIT = Object.freeze({ basic: 10, professional: 30, elite: -
  */
 export const FEATURES = [
   { id: "sessions", plan: "basic",
-    en: "Unlimited live sessions with posture alerts", ar: "جلسات مباشرة بلا حد مع تنبيهات القوام",
+    en: "Unlimited live sessions with posture alerts", ar: "جلسات مباشرة بلا حد مع تنبيهات الوضعية",
     noteEn: "Slouching, head down and screen distance, from your laptop camera", noteAr: "الانحناء ونزول الرأس والمسافة من الشاشة، بكاميرا اللابتوب" },
   { id: "setup", plan: "basic",
     en: "Desk setup guide and camera checks", ar: "دليل إعداد المكتب وفحص الكاميرا",
@@ -90,7 +90,7 @@ export const FEATURES = [
     en: "AI forecast", ar: "توقعات AI",
     noteEn: "Where your score is heading and the patterns that repeat", noteAr: "اتجاه نتيجتك والأنماط اللي بتتكرر" },
   { id: "dna_report", plan: "elite",
-    en: "Posture DNA report", ar: "تقرير بصمة القوام",
+    en: "Posture DNA report", ar: "تقرير بصمة الوضعية",
     noteEn: "Your patterns across 90 days", noteAr: "أنماطك على مدى 90 يوماً" },
   { id: "share_link", plan: "elite",
     en: "Shareable report links", ar: "روابط مشاركة للتقارير" },

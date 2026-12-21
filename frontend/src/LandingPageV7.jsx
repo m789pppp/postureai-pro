@@ -567,7 +567,7 @@ function Nav({ lang, setLang, onCTA }) {
                 background:"linear-gradient(135deg,#1a56db,#0891b2)",
                 fontSize:13, padding:"0 18px", height:38,
               }}>
-              {ar ? "ابدأ التجربة المجانية" : "Start Free Trial"}
+              {ar ? "ابدأ مجانًا" : "Start free"}
             </button>
           </div>
 
@@ -638,7 +638,7 @@ function Nav({ lang, setLang, onCTA }) {
                 <button type="button" className="lp-btn lp-btn-primary"
                   onClick={e=>{e.preventDefault();setMobileOpen(false);onCTA(e);navTo("/auth?mode=signup");}}
                   style={{ ...btn("primary","md"), flex:1, borderRadius:10, fontSize:14 }}>
-                  {ar ? "ابدأ التجربة المجانية" : "Start Free Trial"}
+                  {ar ? "ابدأ مجانًا" : "Start free"}
                 </button>
               </div>
               <button onClick={() => setLang(ar ? "en" : "ar")} style={{
@@ -756,7 +756,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
             }}>
               {[
                 { id:"individual", en:"Individual", ar:"فردي" },
-                { id:"company",    en:"Company & Teams", ar:"شركات وفرق" },
+                { id:"company",    en:"Company & teams", ar:"شركات وفرق" },
               ].map(m => (
                 <button key={m.id} onClick={()=>setMode(m.id)} style={{
                   padding:"8px 18px", borderRadius:99, border:"none",
@@ -905,7 +905,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                       {ar ? "شاهد كيف يعمل Posmoz" : "See Posmoz in action"}
                     </div>
                     <div style={{ fontSize:11, color:"#8896ac", textAlign:"center", maxWidth:180, lineHeight:1.5 }}>
-                      {ar ? "عرض توضيحي — لا توجد كاميرا حقيقية" : "Simulated demo — no real camera"}
+                      {ar ? "عرض تجريبي، لا يستخدم الكاميرا" : "Simulated demo, your camera stays off"}
                     </div>
                     <button onClick={() => setDemoStarted(true)} style={{
                       background:"linear-gradient(135deg,#1a56db,#0891b2)",
@@ -1051,7 +1051,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
               <span style={{ width:8, height:8, borderRadius:"50%", background:LPV7_TOKENS.green, flexShrink:0,
                 boxShadow:`0 0 8px ${LPV7_TOKENS.green}` }}/>
               <span style={{ fontSize:11.5, color:LPV7_TOKENS.sub, lineHeight:1.4 }}>
-                {ar ? "جلسة 45 دقيقة: تحسن 18 نقطة" : "45 min session: +18 score"}
+                {ar ? "الفيديو يبقى على جهازك" : "The video stays on your device"}
               </span>
             </motion.div>
           </div>
@@ -1137,8 +1137,8 @@ function SocialProof({ lang }) {
                 compete with the stat cards for the same attention. */}
             <div style={{ fontSize:12, color:LPV7_TOKENS.muted, fontFamily:FONT_MONO }}>
               {ar
-                ? "التحليل على جهازك · بدون تثبيت — كله من المتصفح"
-                : "On-device analysis · No install — runs entirely in the browser"}
+                ? "التحليل على جهازك · بدون تثبيت، يعمل من المتصفح"
+                : "On-device analysis · No install, runs in the browser"}
             </div>
           </div>
         </div>
@@ -1221,14 +1221,14 @@ function Features({ lang }) {
     {
       icon:"sparkle", accentColor:"#6366f1",
       badge:{ en:"All plans", ar:"كل الباقات" }, badgeC:"#6366f1",
-      title:{ en:"Posmoz AI Coach", ar:"مدرب AI — Posmoz Coach" },
+      title:{ en:"Posmoz Coach", ar:"Posmoz Coach" },
       sub:{ en:"10, 30 or unlimited messages a month · Arabic & English", ar:"10 أو 30 رسالة شهريًا أو بلا حد · عربي وإنجليزي" },
       bullets:{
-        en:["Remembers your full session history — no re-explaining needed",
+        en:["Knows your session history, so you never explain twice",
             "Stretch & ergonomics tips based on your score",
             "Explains exactly why your score dropped and what to fix first",
             "Not a doctor: it tells you when to see a physiotherapist"],
-        ar:["يحفظ كامل تاريخ جلساتك — لا حاجة للشرح مجدداً",
+        ar:["يعرف تاريخ جلساتك، فلا تحتاج للشرح مرة أخرى",
             "نصائح تمدد وهندسة بيئة عمل مبنية على أدلة بحسب درجتك",
             "يشرح بدقة سبب انخفاض درجتك وأول شيء تصلحه",
             "ليس طبيبًا: يخبرك متى تحتاج إلى أخصائي علاج طبيعي"],
@@ -1267,11 +1267,11 @@ function Features({ lang }) {
       sub:{ en:"SSO · RBAC · MFA · AES-256", ar:"SSO · RBAC · MFA · AES-256" },
       bullets:{
         en:["SAML 2.0 / Azure AD / Okta single sign-on (provisioned with our team)",
-            "Role-based access — HR, Manager & Employee tiers",
+            "Role-based access for HR, managers and employees",
             "AES-256 at rest (Google Cloud) + TLS 1.2+ in transit, zero data sold",
             "Two-step sign-in (MFA), and delete your account and data yourself"],
         ar:["تسجيل دخول موحد SAML 2.0 / Azure AD / Okta (بإعداد من فريقنا)",
-            "تحكم وصول بالأدوار — HR، مدير، موظف",
+            "صلاحيات حسب الدور: HR، المدير، الموظف",
             "AES-256 للبيانات المخزنة (Google Cloud) + TLS 1.2+ أثناء النقل، لا بيانات تُباع",
             "تسجيل دخول بخطوتين (MFA)، واحذف حسابك وبياناتك بنفسك"],
       },
@@ -1389,14 +1389,14 @@ function Features({ lang }) {
       <div style={{ ...s, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.07)", padding:"14px 16px", display:"flex", flexDirection:"column", gap:8 }}>
         <div style={{ alignSelf:"flex-start", background:"rgba(79,124,249,.15)", border:"1px solid rgba(79,124,249,.25)", borderRadius:"14px 14px 14px 4px", padding:"9px 13px", maxWidth:"80%" }}>
           <div style={{ fontSize:10.5, color:"#818cf8", marginBottom:3, fontWeight:600 }}>Posmoz Coach</div>
-          <div style={{ fontSize:11.5, color:"#d1d5db", lineHeight:1.5 }}>{ar?"درجتك انخفضت 8 نقاط — الرقبة في وضع أمامي 47 دقيقة. جرّب تمرين الـ chin tuck الآن.":"Your score dropped 8pts — forward head for 47 min. Try a chin tuck stretch now."}</div>
+          <div style={{ fontSize:11.5, color:"#d1d5db", lineHeight:1.5 }}>{ar?"درجتك انخفضت 8 نقاط، ورقبتك كانت للأمام 47 دقيقة. جرّب تمرين chin tuck الآن.":"Your score dropped 8pts — forward head for 47 min. Try a chin tuck stretch now."}</div>
         </div>
         <div style={{ alignSelf:"flex-end", background:"rgba(255,255,255,.07)", borderRadius:"14px 14px 4px 14px", padding:"9px 13px", maxWidth:"70%" }}>
           <div style={{ fontSize:11.5, color:"#d1d5db" }}>{ar?"كيف أعمل الـ chin tuck صح؟":"How do I do chin tuck correctly?"}</div>
         </div>
         <div style={{ alignSelf:"flex-start", background:"rgba(79,124,249,.15)", border:"1px solid rgba(79,124,249,.25)", borderRadius:"14px 14px 14px 4px", padding:"9px 13px", maxWidth:"85%" }}>
           <div style={{ fontSize:10.5, color:"#818cf8", marginBottom:3, fontWeight:600 }}>Posmoz Coach</div>
-          <div style={{ fontSize:11.5, color:"#d1d5db", lineHeight:1.5 }}>{ar?"اسحب ذقنك للخلف دون خفض رأسك — 10 تكرارات كل ساعة.":"Pull chin straight back without dropping head — 10 reps, every hour."}</div>
+          <div style={{ fontSize:11.5, color:"#d1d5db", lineHeight:1.5 }}>{ar?"اسحب ذقنك للخلف دون خفض رأسك، 10 مرات كل ساعة.":"Pull your chin straight back without dropping your head. 10 reps every hour."}</div>
         </div>
       </div>
     );
@@ -1420,7 +1420,7 @@ function Features({ lang }) {
     );
     if (type === "hr") return (
       <div style={{ ...s, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.07)", padding:"16px 18px" }}>
-        <div style={{ fontSize:11, color:"#8896ac", marginBottom:10 }}>{ar?"متوسط درجة الأقسام — هذا الأسبوع":"Department avg score — this week"}</div>
+        <div style={{ fontSize:11, color:"#8896ac", marginBottom:10 }}>{ar?"متوسط درجة الأقسام هذا الأسبوع":"Department average this week"}</div>
         {[[ar?"هندسة":"Engineering","82",accent],[ar?"تصميم":"Design","76","#f59e0b"],[ar?"مبيعات":"Sales","61","#ef4444"],[ar?"دعم":"Support","88",accent]].map(([d,v,c])=>(
           <div key={d} style={{ marginBottom:6 }}>
             <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
@@ -1433,7 +1433,7 @@ function Features({ lang }) {
           </div>
         ))}
         <div style={{ marginTop:10, padding:"8px 12px", background:"rgba(239,68,68,.08)", border:"1px solid rgba(239,68,68,.2)", borderRadius:9, fontSize:11, color:"#fca5a5" }}>
-          🚨 {ar?"قسم المبيعات — إجهاد وضعية مرتفع":"Sales team — high posture strain"}
+          {ar?"قسم المبيعات: إجهاد وضعية مرتفع":"Sales team: high posture strain"}
         </div>
       </div>
     );
@@ -1713,8 +1713,8 @@ function CaseStudies({ lang }) {
           eyebrowColor={LPV7_TOKENS.green} eyebrowBg="rgba(16,217,160,.08)" eyebrowBorder="rgba(16,217,160,.2)"
           title={ar ? "نُجهّز أول تجربة ميدانية" : "We're preparing our first field pilot"}
           sub={ar
-            ? "نحن في مرحلة مبكرة ونقولها بصراحة: لم يبدأ Posmoz أي تجربة ميدانية بعد. نُجهّز حاليًا لتجربة مع فريق في جامعة كوفنتري، وستبدأ بعد موافقة لجنة أخلاقيات البحث. لا توجد أرقام نتائج هنا لأننا لم نقِس شيئًا بعد، وعندما نقيس سننشر الأرقام الحقيقية، لا التقديرات."
-            : "We're early, and we'd rather say so. Posmoz has not run a field pilot yet. We're preparing one with a team at Coventry University, to begin once research-ethics approval is in place. There are no outcome numbers here because we haven't measured anything yet — when we do, the measured results will appear here, not estimates."}/>
+            ? "نحن في مرحلة مبكرة ونقولها بصراحة: لم يبدأ Posmoz أي تجربة ميدانية بعد. نُجهّز لتجربة مع فريق في جامعة كوفنتري تبدأ بعد موافقة لجنة أخلاقيات البحث، وستظهر النتائج هنا بعد أن نقيسها."
+            : "We're early and we say so. Posmoz has not run a field pilot yet. We're preparing one with a team at Coventry University, to start once research-ethics approval is in place. Results will appear here once we have measured them."}/>
 
         <div style={{ maxWidth:720, margin:"0 auto" }}>
           <div className="lp-lift" style={{ ...card(), padding:"28px 30px" }}>
@@ -1731,7 +1731,7 @@ function CaseStudies({ lang }) {
             <p style={{ ...TYPE.bodySm, color:LPV7_TOKENS.sub, margin:"0 0 20px", lineHeight:1.7 }}>
               {ar
                 ? "نُجهّز مع فريق هناك لتجربة ميدانية لتحليل الوضعية أثناء العمل المكتبي. لم تبدأ بعد، وستبدأ بعد موافقة لجنة الأخلاقيات. الهدف أن نقيس فرقًا حقيقيًا قبل وبعد، لا أن نقتبس رقمًا من أبحاث غيرنا."
-                : "We're preparing a field pilot of workplace posture analysis with a team there. It hasn't started — it begins once the ethics committee approves it. The goal is a measured before/after of our own, not a figure borrowed from someone else's research."}
+                : "We're preparing a field pilot of workplace posture analysis with a team there. It starts once the ethics committee approves it. The goal is a before and after that we measure ourselves, not a figure taken from someone else's research."}
             </p>
             <div style={{ borderTop:`1px solid ${LPV7_TOKENS.border}`, paddingTop:18,
               display:"flex", gap:12, flexWrap:"wrap", alignItems:"center" }}>
@@ -1842,8 +1842,8 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
       priceUSD:{ monthly:null, yearly:null, startingAt:499 }, priceEGP:{ monthly:null, yearly:null },
       isEnterprise:true, color:LPV7_TOKENS.green,
       features: ar
-        ? ["موظفون غير محدودون","كل مزايا جروث","تحليل سردي بالذكاء الاصطناعي","SAML SSO (Azure AD / Okta) — بإعداد من فريقنا","علامة تجارية White-label","وصول API + Webhooks","مدير نجاح مخصص","التزام تشغيل بالاتفاق"]
-        : ["Unlimited employees","Everything in Growth","Posmoz AI clinical narrative","SAML SSO (Azure AD / Okta) — provisioned with our team","White-label branding","API + Webhooks access","Dedicated success manager","Negotiated availability commitment"],
+        ? ["موظفون غير محدودون","كل مزايا جروث","تحليل سردي بالذكاء الاصطناعي","SAML SSO (Azure AD / Okta) بإعداد من فريقنا","علامة تجارية White-label","وصول API + Webhooks","مدير نجاح مخصص","التزام تشغيل بالاتفاق"]
+        : ["Unlimited employees","Everything in Growth","Posmoz AI clinical narrative","SAML SSO (Azure AD / Okta), set up with our team","White-label branding","API + Webhooks access","Dedicated success manager","Negotiated availability commitment"],
     },
   ];
 
@@ -1870,7 +1870,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
         <Reveal>
           <div style={{ textAlign:"center", marginBottom:48 }}>
             <h2 style={{ ...TYPE.h2, color:LPV7_TOKENS.text, margin:"0 0 16px", fontFamily:FONT_DISPLAY }}>
-              {ar ? "أسعار بسيطة وشفافة" : "Simple, transparent pricing"}
+              {ar ? "الباقات والأسعار" : "Plans and prices"}
             </h2>
             <p style={{ ...TYPE.body, color:LPV7_TOKENS.sub, marginBottom:30 }}>
               {ar ? "5 جلسات مجانية · دون بطاقة بنكية" : "5 free sessions · No credit card required"}
@@ -1890,8 +1890,8 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                 padding:4, border:`1px solid ${LPV7_TOKENS.border}`,
               }}>
                 {[
-                  { id:"individual", icon:"users", en:"Individual", ar:"فرد" },
-                  { id:"company",    icon:"building", en:"Company / HR", ar:"شركة / HR" },
+                  { id:"individual", icon:"users", en:"Individual", ar:"فردي" },
+                  { id:"company",    icon:"building", en:"Company & teams", ar:"شركات وفرق" },
                 ].map(seg => (
                   <button key={seg.id} onClick={() => switchLocalMode(seg.id)} style={{
                     display:"inline-flex", alignItems:"center", gap:7,
@@ -2254,10 +2254,10 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
             <div style={{marginTop:56}}>
               <div style={{textAlign:"center",marginBottom:28}}>
                 <h3 style={{fontSize:22,fontWeight:800,color:LPV7_TOKENS.text,margin:"0 0 8px",fontFamily:FONT_DISPLAY}}>
-                  {ar?"قارن كل المميزات":"Compare all features"}
+                  {ar?"قارن الباقات":"Compare plans"}
                 </h3>
                 <p style={{fontSize:13.5,color:LPV7_TOKENS.muted,margin:0}}>
-                  {ar?"كل ما تحتاجه في مكان واحد":"Everything you need, side by side"}
+                  {ar?"كل ميزة وفي أي باقة تجدها":"Every feature and the plan that has it"}
                 </p>
               </div>
 
@@ -2423,7 +2423,7 @@ function Pricing({ lang, onCTA, mode: modeProp, onModeChange, isEgypt, setCurren
                   <a href="/auth?mode=signup" onClick={onCTA}
                     className="lp-btn lp-btn-primary"
                     style={{...btn("primary","md"),minWidth:180}}>
-                    {ar?"ابدأ تجربتك المجانية":"Start your free trial"}
+                    {ar?"ابدأ بـ 5 جلسات مجانية":"Start with 5 free sessions"}
                   </a>
                 )}
                 <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer"
@@ -2512,11 +2512,11 @@ function FinalCTA({ lang, onCTA, mode }) {
               <button type="button" className="lp-btn lp-btn-primary"
                 onClick={(e)=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup")}}
                 style={btn("primary","lg")}>
-                {ar ? "ابدأ تجربتك المجانية" : "Start free trial"}
+                {ar ? "ابدأ بـ 5 جلسات مجانية" : "Start with 5 free sessions"}
               </button>
               <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer"
                 className="lp-btn lp-btn-ghost" style={btn("ghost","lg")}>
-                {ar ? "احجز عرضاً" : "Book Demo"}
+                {ar ? "احجز عرضًا" : "Book a demo"}
               </a>
             </div>
           </div>
@@ -2555,7 +2555,7 @@ function SchoolsSection({ lang, onCTA }) {
             { icon:"building", en:"Academic dashboard", ar:"لوحة إدارة أكاديمية" },
             { icon:"barChart", en:"Periodic wellness reports", ar:"تقارير صحية دورية" },
             { icon:"trophy", en:"Certificates for graduates", ar:"شهادات للخريجين" },
-            { icon:"sparkle", en:"AI Coach for students", ar:"مدرب AI — Posmoz Coach للطلاب" },
+            { icon:"sparkle", en:"Posmoz Coach for students", ar:"Posmoz Coach للطلاب" },
             { icon:"chat", en:"WhatsApp support", ar:"دعم WhatsApp مخصص" },
           ].map(f => (
             <div key={f.en} style={{ background:"rgba(255,255,255,.03)",
@@ -2710,8 +2710,8 @@ function Footer({ lang }) {
                   claim with nothing to the contrary. Rewritten to match the
                   site's actual, honest positioning. */}
               {ar
-                ? "منصة ذكاء اصطناعي لمراقبة وضعية الجسم في بيئات العمل. مبني لفرق MENA."
-                : "AI-powered workplace posture monitoring for healthier, more productive teams."}
+                ? "متابعة الوضعية من كاميرا اللابتوب، والفيديو يبقى على جهازك. صُنع في مصر."
+                : "Posture coaching from your laptop camera. The video stays on your device."}
             </p>
 
             {/* Social icons removed — see note above socials declaration */}
