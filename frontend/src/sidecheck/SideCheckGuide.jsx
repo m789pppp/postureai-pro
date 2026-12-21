@@ -72,7 +72,7 @@ function AngleFigure({ deg, label, th }) {
         <circle cx={tr[0]} cy={tr[1]} r="5" fill={th.acc} stroke={th.card} strokeWidth="2" />
         <text x={c7[0] - 8} y={c7[1] + 18} fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="middle">C7</text>
         <text x={tr[0] - 12} y={tr[1] - 8} fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="end">tragus</text>
-        <text x={c7[0] + r + 10} y={c7[1] - 6} fontSize="13" fontWeight="700" fill={th.acc} fontFamily="inherit">{deg}°</text>
+        <text x={c7[0] + r + 22} y={c7[1] + 17} fontSize="13" fontWeight="700" fill={th.acc} fontFamily="inherit" textAnchor="middle">{deg}°</text>
       </svg>
       <figcaption style={{ fontSize: 13, color: th.muted, marginBlockStart: 4 }}>{label}</figcaption>
     </figure>
@@ -103,7 +103,7 @@ function SetupFigure({ t, th }) {
       <path d={`M${head[0] + 26} 172 l7 -4 v8 z M262 172 l-7 -4 v8 z`} fill={th.text} />
       <text x={(head[0] + 288) / 2} y="190" fontSize="12" fill={th.text} fontFamily="inherit" textAnchor="middle" fontWeight="700">{t.dist}</text>
       <text x="200" y={head[1] - 8} fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="middle">{t.shoulder}</text>
-      <text x="300" y="20" fontSize="10.5" fill={th.muted} fontFamily="inherit" textAnchor="end">{t.topView}</text>
+      <text x="262" y="20" fontSize="10.5" fill={th.muted} fontFamily="inherit" textAnchor="middle">{t.topView}</text>
     </svg>
   );
 }
