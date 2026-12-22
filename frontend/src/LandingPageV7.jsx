@@ -5,6 +5,7 @@
  * Design: Premium dark SaaS, Stripe/Linear/Vercel quality
  * RTL-ready · Mobile-first · Accessibility: WCAG 2.1 AA
  */
+import IntroSplash, { shouldPlayIntro } from "./ui/IntroSplash.jsx";
 import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from "react";
 import { PLAN_PRICES, planHighlights, FEATURES } from "./lib/plans.js";
 import { motion, useReducedMotion } from "framer-motion";
@@ -2795,6 +2796,8 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
   // individual accounts. The toggle is still there for anyone who wants the
   // team pitch.
   const [mode, setMode] = useState("individual"); // "individual" | "company"
+  // Opening scene (ui/IntroSplash.jsx): home page only, once per tab.
+  const [intro, setIntro] = useState(() => section === "home" && shouldPlayIntro());
 
   // Real country detection (IP-based) decides which currency is primary
   // in Pricing — independent of UI language. Falls back to the language
@@ -2851,6 +2854,7 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
   return (
     <div dir={lang==="ar"?"rtl":"ltr"} style={{ background:LPV7_TOKENS.bg, minHeight:"100dvh", color:LPV7_TOKENS.text, fontFamily:FONT_DISPLAY }}>
       <GlobalStyle/>
+      {intro && <IntroSplash lang={lang} onDone={() => setIntro(false)}/>}
       <Nav lang={lang} setLang={setLang} onCTA={handleCTA} mode={mode} setMode={setMode}/>
       <Hero lang={lang} onCTA={handleCTA} mode={mode} setMode={setMode}/>
       <SocialProof lang={lang}/>
