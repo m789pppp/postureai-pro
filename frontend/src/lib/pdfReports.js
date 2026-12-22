@@ -187,12 +187,12 @@ function _exWeekKey(d = new Date()) {
   return `${y}-W${String(Math.ceil(((t - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7)).padStart(2, "0")}`;
 }
 function _exWindowAvg(sessions, fromMs, toMs) {
-  const sc = (sessions || []).filter(s => { const m = _ms(s); return m >= fromMs && m < toMs && (s.avg_score || 0) > 0; }).map(s => s.avg_score);
+  const sc = (sessions || []).filter(s => { const m = _ms(s); return m >= fromMs && m < toMs && isScoredSession(s); }).map(s => s.avg_score);
   return sc.length ? Math.round(_avg(sc)) : null;
 }
 function _exSlopePerDay(sessions, days = 30) {
   const cutoff = Date.now() - days * 86400000;
-  const pts = (sessions || []).map(s => ({ t: _ms(s), y: s.avg_score || 0 })).filter(p => p.t >= cutoff && p.y > 0).sort((a, b) => a.t - b.t);
+  const pts = (sessions || []).filter(isScoredSession).map(s => ({ t: _ms(s), y: s.avg_score })).filter(p => p.t >= cutoff).sort((a, b) => a.t - b.t);
   if (pts.length < 4) return null;
   const xs = pts.map(p => (p.t - pts[0].t) / 86400000), ys = pts.map(p => p.y), n = xs.length;
   const sx = xs.reduce((a, b) => a + b, 0), sy = ys.reduce((a, b) => a + b, 0);
@@ -914,7 +914,9 @@ export async function generateLongitudinalPDF({ sessions = [], profile, user, la
   if (!sessions.length) throw new Error(lang === "ar" ? "لا توجد جلسات لهذا التقرير." : "No sessions available for this report.");
   const R = await createReport({ lang, title: lang === "ar" ? "تقرير التقدم" : "Progress Report", short: lang === "ar" ? "تقرير التقدم" : "Progress Report" });
   const ar = R.isAr;
-  const scored = sessions.filter(s => (s.avg_score || 0) > 0);
+  // Same rule as the app: a session under a minute has no score. These used
+  // avg_score > 0, so the PDF's averages counted sessions the dashboard leaves out.
+  const scored = sessions.filter(isScoredSession);
   const sorted = [...scored].sort((a, b) => _ms(a) - _ms(b));
   const scores = sorted.map(s => Math.round(s.avg_score));
   const avgAll = scores.length ? Math.round(_avg(scores)) : null;
@@ -1228,7 +1230,7 @@ function _dnaAnalyze(sessions) {
   const cutoff = Date.now() - 90 * 24 * 3600 * 1000;
   const recent = (sessions || []).filter(s => {
     const t = (s.created_at?.toDate?.() ?? new Date(s.created_at || 0)).getTime();
-    return t >= cutoff && (s.avg_score || 0) > 0;
+    return t >= cutoff && isScoredSession(s);
   });
 
   const durations = recent.map(s => s.duration_min ?? (s.duration_s || s.duration_sec || 0) / 60).filter(m => m > 0);

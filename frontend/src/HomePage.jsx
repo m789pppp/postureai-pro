@@ -2400,22 +2400,46 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
             <div role="radiogroup" aria-label={isAr?"المظهر":"Theme"} style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:12 }}>
               {[["light", isAr?"فاتح":"Light", "sun"],["dark", isAr?"غامق":"Dark", "moon"]].map(([v,label,ic])=>{
                 const on = (v==="dark")===!!darkMode;
+                // The app's own colours for each theme (App.jsx DARK/LIGHT), so the
+                // picture shows what the dashboard will look like. It used to be
+                // three empty boxes, which read as a blank white page in Light.
                 const pv = v==="dark"
-                  ? { bg:"#030b14", card:"#0b1526", line:"rgba(148,163,184,.25)", bar:"#60a5fa" }
-                  : { bg:"#f1f5f9", card:"#ffffff", line:"#cbd5e1", bar:"#1a56db" };
+                  ? { bg:"#030b14", card:"#05101f", line:"rgba(148,163,184,.18)", text:"#f0f4f8", muted:"rgba(148,163,184,.35)", blue:"#1a56db", ring:"#ef4444" }
+                  : { bg:"#f1f5f9", card:"#ffffff", line:"#dbe3ee", text:"#0f172a", muted:"#cbd5e1", blue:"#1a56db", ring:"#ef4444" };
                 return (
                   <button key={v} type="button" role="radio" aria-checked={on} className="pk-btn"
                     onClick={()=>{ if(!on) setDarkMode?.(v==="dark"); }}
                     style={{ textAlign:"start", padding:12, borderRadius:12, cursor:"pointer", fontFamily:"inherit",
                       background:cs.inp, border:`2px solid ${on?ACC:cs.border}` }}>
-                    <div aria-hidden="true" style={{ height:84, borderRadius:8, background:pv.bg, border:`1px solid ${pv.line}`,
-                      padding:8, display:"flex", gap:6, boxSizing:"border-box" }}>
-                      <div style={{ width:"28%", borderRadius:5, background:pv.card, border:`1px solid ${pv.line}` }}/>
-                      <div style={{ flex:1, display:"flex", flexDirection:"column", gap:6 }}>
-                        <div style={{ height:10, width:"60%", borderRadius:4, background:pv.bar }}/>
-                        <div style={{ flex:1, borderRadius:5, background:pv.card, border:`1px solid ${pv.line}` }}/>
-                      </div>
-                    </div>
+                    <svg aria-hidden="true" viewBox="0 0 240 96" width="100%" height="96" preserveAspectRatio="xMidYMid slice"
+                      style={{ display:"block", borderRadius:8, border:`1px solid ${pv.line}`, direction:"ltr" }}>
+                      <rect width="240" height="96" fill={pv.bg}/>
+                      {/* sidebar */}
+                      <rect x="0" y="0" width="62" height="96" fill={pv.card}/>
+                      <line x1="62" y1="0" x2="62" y2="96" stroke={pv.line}/>
+                      <rect x="8" y="8" width="9" height="9" rx="2" fill={pv.text}/>
+                      <rect x="21" y="10" width="26" height="5" rx="2.5" fill={pv.text} opacity=".8"/>
+                      <rect x="8" y="26" width="46" height="8" rx="3" fill={pv.blue} opacity=".18"/>
+                      <rect x="12" y="28.5" width="28" height="3" rx="1.5" fill={pv.blue}/>
+                      <rect x="12" y="41" width="32" height="3" rx="1.5" fill={pv.muted}/>
+                      <rect x="12" y="50" width="24" height="3" rx="1.5" fill={pv.muted}/>
+                      <rect x="8" y="60" width="46" height="9" rx="3" fill={pv.blue}/>
+                      {/* main */}
+                      <rect x="72" y="9" width="40" height="5" rx="2.5" fill={pv.text} opacity=".85"/>
+                      <rect x="72" y="22" width="158" height="34" rx="5" fill={pv.card} stroke={pv.line}/>
+                      <circle cx="88" cy="39" r="9" fill="none" stroke={pv.line} strokeWidth="3"/>
+                      <path d="M88 30 a9 9 0 0 1 8.6 11.7" fill="none" stroke={pv.ring} strokeWidth="3" strokeLinecap="round"/>
+                      <rect x="104" y="31" width="44" height="4" rx="2" fill={pv.text} opacity=".8"/>
+                      <rect x="104" y="40" width="30" height="7" rx="2.5" fill={pv.blue}/>
+                      <rect x="138" y="40" width="26" height="7" rx="2.5" fill="none" stroke={pv.line}/>
+                      {[72,126,180].map(x=>(
+                        <g key={x}>
+                          <rect x={x} y="62" width="50" height="26" rx="5" fill={pv.card} stroke={pv.line}/>
+                          <rect x={x+6} y="68" width="22" height="3" rx="1.5" fill={pv.muted}/>
+                          <rect x={x+6} y="76" width="14" height="6" rx="2" fill={pv.text} opacity=".85"/>
+                        </g>
+                      ))}
+                    </svg>
                     <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginTop:10 }}>
                       <span style={{ display:"inline-flex", alignItems:"center", gap:8, fontSize:14.5, fontWeight:700, color:cs.text }}>
                         <NavIcon name={ic} size={16} color={on?ACC:cs.muted}/>{label}

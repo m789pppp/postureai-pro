@@ -594,7 +594,7 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
     // pill two inches away therefore displayed different scores. Use the same
     // recent figure the pill uses, and say what it is.
     const s=context.recent_avg, n=context.recent_n;
-    const sl=s>=85?"excellent ":s>=70?"good ":s>=55?"fair — room to improve":"needs attention ";
+    const sl=s>=85?"excellent":s>=70?"good":s>=55?"fair, with room to improve":"needs attention";
     const total=context.sessions_exact?`${context.sessions_count}`:`${context.sessions_count}+`;
     // With [] deps this fired before sessions loaded and permanently rendered
     // "0/100 — needs attention based on 0 sessions": a clinical verdict on
@@ -603,14 +603,14 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
     const unscored = !n && (sessions.length > 0 || context.sessions_count > 0);
     const content=isAr
       ?(unscored
-        ?`أهلاً ${name}! أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nعندك جلسات مسجّلة بس مفيش فيها درجات صالحة — غالباً الكاميرا مشافتش جسمك كويس. اسألني أي حاجة، ولو عايز تقييم للوضعية جرّب جلسة والكاميرا شايفاك من الوسط لفوق.`
+        ?`أهلاً ${name}! أنا **Posmoz Coach**، مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nعندك جلسات مسجّلة بس مفيش فيها درجات صالحة، غالباً الكاميرا مشافتش جسمك كويس. اسألني أي حاجة، ولو عايز تقييم للوضعية جرّب جلسة والكاميرا شايفاك من الوسط لفوق.`
         :n
-        ?`أهلاً ${name}! أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nمتوسط آخر **${n}** جلسة: **${s}/100** (من إجمالي **${total}** جلسة). اسألني أي حاجة عن وضعيتك، ألمك، أو إعداد مكان شغلك.`
-        :`أهلاً ${name}! أنا **Posmoz Coach** — مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nلسه مفيش جلسات مسجّلة، فمقدرش أقيّم وضعيتك لحد ما تعمل أول جلسة. اسألني أي حاجة عن الألم أو إعداد مكان شغلك.`)
+        ?`أهلاً ${name}! أنا **Posmoz Coach**، مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nمتوسط آخر **${n}** جلسة: **${s}/100** (من إجمالي **${total}** جلسة). اسألني أي حاجة عن وضعيتك، ألمك، أو إعداد مكان شغلك.`
+        :`أهلاً ${name}! أنا **Posmoz Coach**، مدرب ذكاء اصطناعي للوضعية وبيئة العمل، مش دكتور.\n\nلسه مفيش جلسات مسجّلة، فمقدرش أقيّم وضعيتك لحد ما تعمل أول جلسة. اسألني أي حاجة عن الألم أو إعداد مكان شغلك.`)
       :(unscored
-        ?`Hey${name?" "+name:""}! I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nYou have sessions recorded but none produced a usable score — usually that means the camera couldn't see enough of you. Ask me anything, and for a posture assessment try a session with your head and shoulders in frame.`
+        ?`Hey${name?" "+name:""}! I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nYou have sessions recorded but none produced a usable score, usually that means the camera couldn't see enough of you. Ask me anything, and for a posture assessment try a session with your head and shoulders in frame.`
         :n
-        ?`Hey${name?" "+name:""}! I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nYour last **${n}** sessions average **${s}/100** — ${sl}\nOut of **${total}** sessions total.\n\nAsk me anything about your posture, pain, or workspace.`
+        ?`Hey${name?" "+name:""}! I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nYour last **${n}** sessions average **${s}/100**, which is ${sl}.\nOut of **${total}** sessions total.\n\nAsk me anything about your posture, pain, or workspace.`
         :`Hey${name?" "+name:""}! I'm **Posmoz Coach**, your AI posture coach. I'm not a doctor.\n\nNo sessions recorded yet, so I can't assess your posture until you run one. Ask me anything about pain or your workspace setup in the meantime.`);
     setMessages(prev => prev.length ? prev : [{role:"assistant",content,ts:Date.now()}]);
     greetedRef.current = true;
