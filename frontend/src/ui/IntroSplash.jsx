@@ -30,6 +30,28 @@ export function shouldPlayIntro() {
   return true;
 }
 
+// Two poses, side view. S shoulder, E top of the neck, H head centre,
+// L landmarks (ear, shoulder). The hip stays at (140, 172).
+const pose = (S, E, H, elbow, hand, back) => ({
+  S, E, H, back,
+  arm: `M${S[0]} ${S[1]} L${elbow[0]} ${elbow[1]} L${hand[0]} ${hand[1]}`,
+  L: [[H[0] + 2, H[1] + 2], S],
+  pts: `${H[0] + 2},${H[1] + 2} ${S[0]},${S[1]} 140,172`,
+});
+const P = {
+  slouch: pose([166, 112], [182, 100], [192, 92], [182, 150], [238, 150], "M140 170 C 122 146, 134 116, 166 112"),
+  up: pose([142, 104], [143, 90], [144, 74], [162, 146], [246, 150], "M140 170 C 136 148, 140 124, 142 104"),
+};
+
+// Hold the slouch for the first 0.65 s, then sit up over 1.45 s.
+function Anim({ attr, vals, spline, times }) {
+  return (
+    <animate attributeName={attr} dur="2.1s" fill="freeze" values={vals.join(";")}
+      keyTimes={times || "0;0.31;1"}
+      {...(spline ? { calcMode: "spline", keySplines: "0 0 1 1;0.4 0 0.2 1" } : {})} />
+  );
+}
+
 export default function IntroSplash({ lang = "en", onDone }) {
   const isAr = lang === "ar";
   const svgRef = useRef(null);
@@ -72,7 +94,6 @@ export default function IntroSplash({ lang = "en", onDone }) {
 
   const upright = score >= 80;
   const tone = upright ? GREEN : AMBER;
-  const ease = "0.4 0 0.2 1";
 
   return (
     <div role="presentation" aria-hidden="true" onClick={finish}
@@ -104,62 +125,66 @@ export default function IntroSplash({ lang = "en", onDone }) {
             <line x1="362" y1="168" x2="362" y2="252" stroke={FURNITURE} strokeWidth="6" strokeLinecap="round" />
 
             {/* laptop: base on the desk, screen facing the person */}
-            <line x1="262" y1="156" x2="322" y2="156" stroke={INK} strokeWidth="4" strokeLinecap="round" />
-            <line x1="322" y1="156" x2="334" y2="112" stroke={INK} strokeWidth="5" strokeLinecap="round" />
-            <circle cx="331" cy="122" r="2.2" fill={BLUE} />
+            <line x1="252" y1="156" x2="312" y2="156" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+            <line x1="312" y1="156" x2="324" y2="112" stroke={INK} strokeWidth="5" strokeLinecap="round" />
+            <circle cx="321" cy="122" r="2.2" fill={BLUE} />
 
             {/* chair */}
-            <rect x="104" y="176" width="72" height="8" rx="3" fill={FURNITURE} />
-            <line x1="108" y1="178" x2="98" y2="112" stroke={FURNITURE} strokeWidth="7" strokeLinecap="round" />
+            <rect x="100" y="176" width="76" height="8" rx="3" fill={FURNITURE} />
+            <line x1="104" y1="178" x2="94" y2="114" stroke={FURNITURE} strokeWidth="7" strokeLinecap="round" />
             <line x1="140" y1="184" x2="140" y2="232" stroke={FURNITURE} strokeWidth="5" strokeLinecap="round" />
             <line x1="112" y1="234" x2="168" y2="234" stroke={FURNITURE} strokeWidth="5" strokeLinecap="round" />
             <circle cx="114" cy="246" r="5" fill={FURNITURE} />
             <circle cx="166" cy="246" r="5" fill={FURNITURE} />
 
+            {/* plumb line from the hip: ear and shoulder belong on it */}
+            <line x1="140" y1="40" x2="140" y2="176" strokeOpacity=".4" strokeWidth="1.5" strokeDasharray="4 5" stroke={AMBER}>
+              <Anim attr="stroke" vals={[AMBER, AMBER, GREEN]} />
+            </line>
+
             {/* legs */}
-            <path d="M136 172 L206 172 L208 238 L228 240" fill="none" stroke={INK} strokeWidth="13"
+            <path d="M134 170 L206 170 L208 238 L228 240" fill="none" stroke={INK} strokeWidth="16"
               strokeLinecap="round" strokeLinejoin="round" />
 
-            {/* upper body: leans forward at the hip, then sits up */}
-            <g>
-              <animateTransform attributeName="transform" type="rotate" values="10 136 172;10 136 172;0 136 172"
-                keyTimes="0;0.31;1" dur="2.1s" fill="freeze" calcMode="spline" keySplines={`0 0 1 1;${ease}`} />
+            {/* back: rounded while slouched, straight once upright */}
+            <path fill="none" stroke={INK} strokeWidth="24" strokeLinecap="round" d={P.slouch.back}>
+              <Anim attr="d" vals={[P.slouch.back, P.slouch.back, P.up.back]} spline />
+            </path>
 
-              {/* Posmoz guide line along the back */}
-              <line x1="122" y1="172" x2="124" y2="70" stroke={AMBER} strokeWidth="2.5" strokeDasharray="5 6"
-                strokeLinecap="round">
-                <animate attributeName="stroke" values={`${AMBER};${AMBER};${GREEN}`} keyTimes="0;0.6;1"
-                  dur="2.1s" fill="freeze" />
-                <animate attributeName="stroke-dashoffset" from="0" to="-44" dur="1.4s" repeatCount="indefinite" />
-              </line>
+            {/* neck and head */}
+            <line x1={P.slouch.S[0]} y1={P.slouch.S[1]} x2={P.slouch.E[0]} y2={P.slouch.E[1]} stroke={INK} strokeWidth="11" strokeLinecap="round">
+              <Anim attr="x1" vals={[P.slouch.S[0], P.slouch.S[0], P.up.S[0]]} spline />
+              <Anim attr="y1" vals={[P.slouch.S[1], P.slouch.S[1], P.up.S[1]]} spline />
+              <Anim attr="x2" vals={[P.slouch.E[0], P.slouch.E[0], P.up.E[0]]} spline />
+              <Anim attr="y2" vals={[P.slouch.E[1], P.slouch.E[1], P.up.E[1]]} spline />
+            </line>
+            <circle r="17" cx={P.slouch.H[0]} cy={P.slouch.H[1]} fill={INK}>
+              <Anim attr="cx" vals={[P.slouch.H[0], P.slouch.H[0], P.up.H[0]]} spline />
+              <Anim attr="cy" vals={[P.slouch.H[1], P.slouch.H[1], P.up.H[1]]} spline />
+              <Anim attr="fill" vals={[INK, INK, BLUE]} times="0;0.8;1" />
+            </circle>
 
-              {/* back: rounded while slouched, straight once upright */}
-              <path fill="none" stroke={INK} strokeWidth="15" strokeLinecap="round"
-                d="M136 172 C 126 146, 132 118, 150 104">
-                <animate attributeName="d" dur="2.1s" fill="freeze" calcMode="spline"
-                  keyTimes="0;0.31;1" keySplines={`0 0 1 1;${ease}`}
-                  values="M136 172 C 126 146, 132 118, 150 104;M136 172 C 126 146, 132 118, 150 104;M136 172 C 136 150, 138 124, 140 102" />
-              </path>
+            {/* arm to the keyboard */}
+            <path fill="none" stroke="#a9b7cc" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" d={P.slouch.arm}>
+              <Anim attr="d" vals={[P.slouch.arm, P.slouch.arm, P.up.arm]} spline />
+            </path>
 
-              {/* arm to the keyboard */}
-              <path fill="none" stroke={INK} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round"
-                d="M150 108 L174 142 L226 138">
-                <animate attributeName="d" dur="2.1s" fill="freeze" calcMode="spline"
-                  keyTimes="0;0.31;1" keySplines={`0 0 1 1;${ease}`}
-                  values="M150 108 L174 142 L226 138;M150 108 L174 142 L226 138;M140 108 L168 146 L264 150" />
-              </path>
-
-              {/* neck and head: the head drops forward, then comes back over the shoulders */}
-              <g>
-                <animateTransform attributeName="transform" type="rotate" values="22 146 102;22 146 102;0 140 100"
-                  keyTimes="0;0.31;1" dur="2.1s" fill="freeze" calcMode="spline" keySplines={`0 0 1 1;${ease}`} />
-                <line x1="142" y1="100" x2="143" y2="88" stroke={INK} strokeWidth="10" strokeLinecap="round" />
-                <circle cx="144" cy="72" r="15" fill={INK}>
-                  <animate attributeName="fill" values={`${INK};${INK};${BLUE}`} keyTimes="0;0.75;1"
-                    dur="2.1s" fill="freeze" />
-                </circle>
-              </g>
-            </g>
+            {/* Posmoz landmarks: ear, shoulder, hip */}
+            <polyline fill="none" strokeWidth="2.5" strokeLinejoin="round" stroke={AMBER} points={P.slouch.pts}>
+              <Anim attr="points" vals={[P.slouch.pts, P.slouch.pts, P.up.pts]} spline />
+              <Anim attr="stroke" vals={[AMBER, AMBER, GREEN]} />
+            </polyline>
+            {[["ear", 0], ["shoulder", 1]].map(([k, i]) => (
+              <circle key={k} r="4.5" stroke={BG} strokeWidth="1.5" fill={AMBER}
+                cx={P.slouch.L[i][0]} cy={P.slouch.L[i][1]}>
+                <Anim attr="cx" vals={[P.slouch.L[i][0], P.slouch.L[i][0], P.up.L[i][0]]} spline />
+                <Anim attr="cy" vals={[P.slouch.L[i][1], P.slouch.L[i][1], P.up.L[i][1]]} spline />
+                <Anim attr="fill" vals={[AMBER, AMBER, GREEN]} />
+              </circle>
+            ))}
+            <circle r="4.5" cx="140" cy="172" stroke={BG} strokeWidth="1.5" fill={AMBER}>
+              <Anim attr="fill" vals={[AMBER, AMBER, GREEN]} />
+            </circle>
           </svg>
 
           {/* read-out under the drawing */}
