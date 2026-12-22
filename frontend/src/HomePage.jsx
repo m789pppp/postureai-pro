@@ -2093,10 +2093,24 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
   }
 
   return (
-    // Starts on the same edge as the page title and the dashboard cards
-    // (next to the sidebar); 880 px keeps form rows a readable length.
-    <div className="pk-in pk-stagger" style={{ display:"flex", flexDirection:"column", gap:16, maxWidth:880,
-      width:"100%", marginInlineStart:0, marginInlineEnd:"auto", fontFamily:FONT }}>
+    // Settings use the whole width the way Vercel, GitHub and Stripe do: a
+    // section list on the side and the content filling the rest. Form fields
+    // stay at a readable width (560 px) inside the wider cards.
+    <div className="pk-in pk-stagger" style={{ display:"flex", flexDirection:"column", gap:16,
+      width:"100%", fontFamily:FONT }}>
+      <style>{`
+        .pz-set-grid{display:grid;grid-template-columns:232px minmax(0,1fr);gap:24px;align-items:start}
+        .pz-set-nav{position:sticky;top:76px;display:flex;flex-direction:column;gap:2px}
+        .pz-set-nav button{justify-content:flex-start !important;flex:0 0 auto !important}
+        .pz-set-main{display:flex;flex-direction:column;gap:16px;min-width:0}
+        .pz-set-main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
+        .pz-set-main select,.pz-set-main textarea{max-width:560px}
+        @media (max-width:900px){
+          .pz-set-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+          .pz-set-nav{position:static;flex-direction:row;flex-wrap:wrap}
+          .pz-set-nav button{flex:1 0 auto !important;justify-content:center !important}
+        }
+      `}</style>
 
       {/* User header
           A four-child flex row with no wrap: avatar, identity, Sign Out and the
@@ -2190,12 +2204,10 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
         )}
       </div>
 
-      {/* Tabs
-          Five equal flex:1 columns inside 390px gave "Notifications" ~66px, so
-          it wrapped or clipped. The row scrolls horizontally on narrow screens
-          instead, with each tab keeping its natural width. */}
-      <div style={{ display:"flex", gap:4, background:cs.card, flexWrap:"wrap",
-        border:`1px solid ${cs.border}`, borderRadius:12, padding:5 }}>
+      {/* Sections: a list on the side on wide screens, a wrapping row on phones. */}
+      <div className="pz-set-grid">
+      <nav className="pz-set-nav" aria-label={isAr?"أقسام الإعدادات":"Settings sections"} style={{ background:cs.card,
+        border:`1px solid ${cs.border}`, borderRadius:12, padding:6 }}>
         {tabs.map(t=>(
           <button key={t.id} onClick={()=>setTab(t.id)} aria-current={tab===t.id?"page":undefined}
             style={{ flex:"1 0 auto", padding:"9px 13px", border:"none", borderRadius:8,
@@ -2207,7 +2219,8 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
             <NavIcon name={t.ico} size={14} color={tab===t.id?ACC:cs.muted}/>{isAr?t.ar:t.en}
           </button>
         ))}
-      </div>
+      </nav>
+      <div className="pz-set-main">
 
       {/* Tab: Profile */}
       {tab==="profile"&&(
@@ -2276,7 +2289,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               {inp(user?.email||"", ()=>{}, "", true)}
             </div>
             <button onClick={save} disabled={saving}
-              style={{ marginTop:4, padding:"11px", background:saving?"rgba(26,86,219,.5)":ACCENT,
+              style={{ marginTop:4, padding:"11px 24px", alignSelf:"flex-start", minWidth:160, background:saving?"rgba(26,86,219,.5)":ACCENT,
                 color:"#fff", border:"none", borderRadius:8, fontSize:13,
                 fontWeight:700, cursor:saving?"not-allowed":"pointer" }}>
               {saving?(isAr?"جاري الحفظ...":"Saving..."):(isAr?"حفظ الاسم":"Save Name")}
@@ -3016,6 +3029,8 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
       <div style={{ marginTop:16 }}>
         <LegalFooter cs={cs} isAr={isAr} />
         {legalDocKey && <LegalModal doc={legalDocKey} cs={cs} isAr={isAr} onClose={()=>setLegalDoc(null)}/>}
+      </div>
+      </div>
       </div>
     </div>
   );
