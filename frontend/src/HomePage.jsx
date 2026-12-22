@@ -692,6 +692,17 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
                 padding:"8px 20px", fontWeight:700 }}>
               <NavIcon name="play" size={13} color="#fff"/>{isAr?"ابدأ جلسة":"Start session"}
             </button>
+            {/* Calibration is one tap from the top of the dashboard, with whether it is
+                done. It opens on the session page's camera and goes straight on to a session. */}
+            {(()=>{ const done = !!calibData?.calibrated_at || !!calibData?.calib_version;
+              return (
+                <button type="button" onClick={onCalib} style={{ ...secondaryBtn(cs), fontWeight:700 }}
+                  title={done ? (isAr?"أعد المعايرة لو غيّرت مكانك أو الكاميرا":"Redo it if you changed your place or camera") : (isAr?"٣٠ ثانية، مرة واحدة":"30 seconds, once")}>
+                  <NavIcon name="target" size={14} color={cs.text}/>
+                  {done ? (isAr?"أعد المعايرة":"Recalibrate") : (isAr?"اعمل المعايرة":"Calibrate")}
+                  <span aria-hidden="true" style={{ width:7, height:7, borderRadius:"50%", background: done ? "#10b981" : "#f59e0b", marginInlineStart:2 }}/>
+                </button>
+              ); })()}
             {userSessions.length===0 && !sessionsLoading && (
               <button type="button" onClick={()=>setShowDemoSession(true)} style={secondaryBtn(cs)}>
                 <NavIcon name="eye" size={14} color={cs.text}/>{isAr?"شاهد جلسة تجريبية":"Watch a demo session"}
@@ -3445,7 +3456,7 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
   setShowSymptomCorrelation,
   setShowAPIMarketplace, setShowWhiteLabel, setShowMultiTenant, setShowAuditSystem,
   setShowAIReports, setShowSessionComparison, setShowTrendChart, setShowWorkforceAnalytics,
-  setShowCalibWizard, setShowDashboard, setShowNotificationsHub,
+  setShowCalibWizard, setShowDashboard, setShowNotificationsHub, onCalibrate = null,
 }) {
   const unreadNotifCount = useUnreadNotificationsCount(profile?.uid || user?.uid);
   // Coming-Soon labels were scattered one-off across WhatsApp Reminder,
@@ -3662,6 +3673,14 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
               display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
             <Play size={15} color="#fff" fill="#fff" strokeWidth={1.8} aria-hidden="true" /> {isAr?"ابدأ جلسة":"Start session"}
           </button>
+          {onCalibrate && (
+            <button type="button" onClick={onCalibrate}
+              style={{ width:"100%", minHeight:38, marginTop:6, padding:"8px 10px", borderRadius:10,
+                background:"transparent", color:cs.text, border:`1px solid ${cs.border}`, fontFamily:"inherit",
+                fontSize:13.5, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+              <NavIcon name="target" size={15} color={cs.text}/>{isAr?"المعايرة":"Calibration"}
+            </button>
+          )}
         </div>
 
         {/* Grouped tool sections — each with its own header, instead of one
@@ -4049,7 +4068,16 @@ export default function HomePage({
   const openCoach    = useCallback(()=>setShowCoach?.(true),[setShowCoach]);
   const openBilling  = useCallback(()=>setShowBilling?.(true),[setShowBilling]);
   const openInvite   = useCallback(()=>setShowCompanyOnboard?.(true),[setShowCompanyOnboard]);
-  const openAnalytics= useCallback(()=>{ getUserSessions(user.uid).then(setUserSessions).catch(()=>{}); setShowDashboard?.(true); },[setShowDashboard,user]);
+  // Open first, refresh after: the page shows the sessions already loaded at once and
+  // only fetches again when the last fetch is more than a minute old. Fetching every
+  // time, before the page drew, is what made the Analytics tap feel stuck.
+  const lastSessFetchRef = useRef(0);
+  const openAnalytics= useCallback(()=>{
+    setShowDashboard?.(true);
+    if(!user?.uid || Date.now()-lastSessFetchRef.current < 60000) return;
+    lastSessFetchRef.current = Date.now();
+    setTimeout(()=>{ getUserSessions(user.uid).then(setUserSessions).catch(()=>{}); }, 600);
+  },[setShowDashboard,user,setUserSessions]);
 
   // "Analytics" is a modal, not a tab: selecting it opens the dashboard modal
   // and returns the nav to Home. Doing that from an effect rather than from
@@ -4288,7 +4316,7 @@ export default function HomePage({
           keep full size. Panels and the live page are outside this element. */}
       <style>{`@media (min-width:1100px){.pm-home{zoom:.9;min-height:calc(100dvh / .9)!important}.pm-home .pm-fullh{height:calc(100dvh / .9)!important}}`}</style>
 
-      {!mobile && <Sidebar userRole={userRole} tab={tab} setTab={setTab} profile={profile} setShowAdmin={setShowAdmin}
+      {!mobile && <Sidebar onCalibrate={userRole==="hr_admin"||userRole==="platform_admin"?null:openCalib} userRole={userRole} tab={tab} setTab={setTab} profile={profile} setShowAdmin={setShowAdmin}
           isAr={isAr} cs={cs} setPage={setPage} startCamera={startCamera}
           logOut={logOut} setUser={setUser} setProfile={setProfile}
           isAdmin={isAdmin} darkMode={darkMode} setDarkMode={setDarkMode}

@@ -209,6 +209,14 @@ input, textarea, select {
   -webkit-appearance: none;
   appearance: none;
 }
+/* The reset above also hid every checkbox and radio button that has no style of its
+   own (the "Remember me" box on sign-in drew nothing at all). Give them back the
+   browser's own box, coloured with the brand blue. */
+input[type="checkbox"], input[type="radio"] {
+  -webkit-appearance: auto;
+  appearance: auto;
+  accent-color: #1a56db;
+}
 a { text-decoration: none; color: inherit; }
 
 /* ── TYPOGRAPHY UTILITIES ──────────────────────────────────────── */

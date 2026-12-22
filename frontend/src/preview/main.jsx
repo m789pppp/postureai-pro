@@ -2,10 +2,11 @@
  * Preview builds only (vite.config.js adds this page when VERCEL_ENV is not
  * "production"): renders one sidebar tool with generated sample sessions so
  * its look can be checked without an account.
- *   ?p=sessions|compare|symptom|coach|insights|predict|settings  &theme=dark|light  &lang=ar|en
+ *   ?p=sessions|compare|symptom|coach|insights|predict|settings|calibguide  &theme=dark|light  &lang=ar|en
  * Nothing here is measured from anyone.
  */
 import { createRoot } from "react-dom/client";
+import { ForeheadGuide } from "../SmartCalibration.jsx";
 import { useState } from "react";
 import SessionComparison from "../SessionComparison.jsx";
 import { SymptomCorrelation } from "../SymptomCorrelation.jsx";
@@ -47,6 +48,11 @@ function App() {
   if (page === "predict") return <PredictiveAI profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="elite" onClose={back} dark={q.get("theme") !== "light"} />;
   if (page === "symptom") return <SymptomCorrelation cs={cs} lang={lang} onClose={back} />;
   if (page === "settings") return <SettingsPreview />;
+  if (page === "calibguide") return (
+    <div style={{ minHeight: "100vh", background: "#020617", display: "flex", gap: 40, alignItems: "center", justifyContent: "center" }}>
+      <ForeheadGuide phone size={260} /><ForeheadGuide size={260} />
+    </div>
+  );
   if (page === "coach") return <AICoach profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="professional" onClose={back} />;
   return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, padding: 20, fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif" }}>
