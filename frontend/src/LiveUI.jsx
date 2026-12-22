@@ -406,109 +406,48 @@ export function LiveHeader({
   const mpTone = mpStatus === "ready" ? "good" : mpStatus === "loading" ? "info" : "bad";
   const mpLabel = { ready: isAr ? "جاهز" : "Ready", loading: isAr ? "تحميل" : "Loading", fallback: isAr ? "غير متاح" : "Unavailable", error: isAr ? "خطأ" : "Error" }[mpStatus] || mpStatus;
   const mpTitle = mpStatus === "fallback" ? (isAr ? "التحليل مش قادر يشتغل على الجهاز ده، وصور الكاميرا مش بتتبعت لأي سيرفر." : "Analysis can't run on this device, and camera images are never sent to a server.") : undefined;
-  const coachTone = aiCoachStatus?.error ? "bad" : aiCoachStatus?.ready ? "good" : "info";
-  const coachIcon = aiCoachStatus?.error ? "alertTriangle" : aiCoachStatus?.ready ? "checkCircle" : "infoCircle";
-  const coachLabel = aiCoachStatus?.ready
-    ? (isAr ? "المدرب ✓" : "Coach ✓")
-    : aiCoachStatus?.loading
-    ? (isAr ? `المدرب ${aiCoachStatus.progress}%` : `Coach ${aiCoachStatus.progress}%`)
-    : (isAr ? "المدرب..." : "Coach…");
+  // Small bar: back, the page name, a status pill only when something is off,
+  // the timer while a session runs, and Settings. The tier/mode subtitle and the
+  // always-green "AI ready" and "Coach" pills were removed: they said nothing the
+  // person could act on.
+  const showMp = mpStatus !== "ready";
+  const showCoach = !!aiCoachStatus?.error;
+  const pill = (tone, label, title, pulse) => {
+    const c = tone === "bad" ? "#ef4444" : "#818cf8";
+    return (
+      <div title={title} style={{ display:"flex", alignItems:"center", gap:5, padding:"3px 9px", borderRadius:99, flexShrink:0,
+        background: tone === "bad" ? "rgba(239,68,68,.1)" : "rgba(99,102,241,.1)",
+        border:`1px solid ${tone === "bad" ? "rgba(239,68,68,.3)" : "rgba(99,102,241,.3)"}` }}>
+        <span style={{ width:6, height:6, borderRadius:"50%", background:c, animation: pulse ? "pulse 1.2s ease-in-out infinite" : undefined }}/>
+        <span style={{ fontSize:11, fontWeight:700, color:c, whiteSpace:"nowrap" }}>{label}</span>
+      </div>
+    );
+  };
   return (
-    <div style={{
-      display:"flex", alignItems:"center", gap:12,
-      padding:"0 20px", height:52,
-    }}>
-
-      {/* ── Left zone: back + title + tier ─────────────────────── */}
-      <div style={{ display:"flex", alignItems:"center", gap:10, flex:"0 0 auto" }}>
-        {onBack && <IconBtn name="back" label={isAr?"رجوع":"Back"} onClick={onBack} cs={cs}/>}
-        <div>
-          <div style={{ fontSize:14, fontWeight:800, color:cs.text, letterSpacing:"-.02em", lineHeight:1.15, whiteSpace:"nowrap" }}>
-            {isAr?"تحليل الوضعية المباشر":"Live Posture Analysis"}
-          </div>
-          {tierLabel && (
-            <div style={{ fontSize:11, color:cs.muted, fontWeight:600, lineHeight:1, marginTop:2, whiteSpace:"nowrap" }}>
-              {tierLabel}
-            </div>
-          )}
-        </div>
+    <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 16px", height:48 }}>
+      {onBack && <IconBtn name="back" label={isAr?"رجوع":"Back"} onClick={onBack} cs={cs} size={32}/>}
+      <div style={{ fontSize:14, fontWeight:800, color:cs.text, letterSpacing:"-.01em", whiteSpace:"nowrap" }}>
+        {isAr ? "جلسة" : "Session"}
       </div>
-
-      {/* ── Divider ─────────────────────────────────────────────── */}
-      <div style={{ width:1, height:24, background:cs.border, flexShrink:0 }}/>
-
-      {/* ── Centre zone: status indicators (compact icon + text) ── */}
-      <div style={{ display:"flex", alignItems:"center", gap:8, flex:1 }}>
-
-        {/* AI engine status */}
-        <div style={{
-          display:"flex", alignItems:"center", gap:5,
-          padding:"4px 10px", borderRadius:99, flexShrink:0,
-          background: mpTone==="good" ? "rgba(79,174,142,.1)" : mpTone==="bad" ? "rgba(239,68,68,.1)" : "rgba(99,102,241,.1)",
-          border: `1px solid ${mpTone==="good" ? "rgba(79,174,142,.3)" : mpTone==="bad" ? "rgba(239,68,68,.3)" : "rgba(99,102,241,.3)"}`,
-        }} title={mpTitle}>
-          <span style={{
-            width:6, height:6, borderRadius:"50%", flexShrink:0,
-            background: mpTone==="good" ? "#4FAE8E" : mpTone==="bad" ? "#ef4444" : "#818cf8",
-            animation: mpStatus==="loading" ? "pulse 1.2s ease-in-out infinite" : undefined,
-          }}/>
-          <span style={{ fontSize:11.5, fontWeight:700, whiteSpace:"nowrap",
-            color: mpTone==="good" ? "#4FAE8E" : mpTone==="bad" ? "#ef4444" : "#818cf8",
-          }}>
-            {isAr?"الذكاء":"AI"} · {mpLabel}
-          </span>
-        </div>
-
-        {/* Coach status */}
-        {aiCoachStatus && (
-          <div style={{
-            display:"flex", alignItems:"center", gap:5,
-            padding:"4px 10px", borderRadius:99, flexShrink:0,
-            background: coachTone==="good" ? "rgba(79,174,142,.1)" : coachTone==="bad" ? "rgba(239,68,68,.1)" : "rgba(99,102,241,.1)",
-            border: `1px solid ${coachTone==="good" ? "rgba(79,174,142,.3)" : coachTone==="bad" ? "rgba(239,68,68,.3)" : "rgba(99,102,241,.3)"}`,
-          }}>
-            <span style={{
-              width:6, height:6, borderRadius:"50%", flexShrink:0,
-              background: coachTone==="good" ? "#4FAE8E" : coachTone==="bad" ? "#ef4444" : "#818cf8",
-              animation: (!aiCoachStatus.ready && !aiCoachStatus.error) ? "pulse 1.2s ease-in-out infinite" : undefined,
-            }}/>
-            <span style={{ fontSize:11.5, fontWeight:700, whiteSpace:"nowrap",
-              color: coachTone==="good" ? "#4FAE8E" : coachTone==="bad" ? "#ef4444" : "#818cf8",
-            }}>
-              {coachLabel}
-            </span>
-          </div>
-        )}
+      <div style={{ display:"flex", alignItems:"center", gap:6, flex:1, minWidth:0 }}>
+        {showMp && pill(mpTone === "bad" ? "bad" : "info",
+          mpStatus === "loading" ? (isAr ? "بيجهز التحليل" : "Preparing analysis") : `${isAr ? "التحليل" : "Analysis"}: ${mpLabel}`,
+          mpTitle, mpStatus === "loading")}
+        {showCoach && pill("bad", isAr ? "المدرب مش متاح" : "Coach unavailable")}
       </div>
-
-      {/* ── Timer badge — primary live indicator ────────────────── */}
       {camActive && (
-        <div style={{
-          display:"flex", alignItems:"center", gap:6,
-          padding:"6px 14px", borderRadius:99, flexShrink:0,
-          background:"rgba(79,174,142,.13)", border:"1.5px solid rgba(79,174,142,.35)",
-        }}>
-          <span style={{ width:7, height:7, borderRadius:"50%", background:"#4FAE8E", animation:"pulse 1.5s ease-in-out infinite", flexShrink:0 }}/>
-          <span style={{ fontSize:13, fontWeight:800, color:"#4FAE8E", fontVariantNumeric:"tabular-nums", letterSpacing:".04em" }}>
-            {timeLabel}
-          </span>
+        <div style={{ display:"flex", alignItems:"center", gap:6, padding:"5px 12px", borderRadius:99, flexShrink:0,
+          background:"rgba(79,174,142,.13)", border:"1px solid rgba(79,174,142,.35)" }}>
+          <span style={{ width:7, height:7, borderRadius:"50%", background:"#4FAE8E", animation:"pulse 1.5s ease-in-out infinite" }}/>
+          <span style={{ fontSize:13, fontWeight:800, color:"#4FAE8E", fontVariantNumeric:"tabular-nums", letterSpacing:".04em" }}>{timeLabel}</span>
         </div>
       )}
-
-      {/* ── Divider ─────────────────────────────────────────────── */}
-      <div style={{ width:1, height:24, background:cs.border, flexShrink:0 }}/>
-
-      {/* ── Right zone: utility controls ────────────────────────── */}
-      <div style={{ display:"flex", alignItems:"center", gap:2, flexShrink:0 }}>
-        {showUpgrade && (
-          <Btn size="sm" variant="secondary" icon="star" onClick={onUpgrade} cs={cs}
-            style={{ height:30, fontSize:11, marginInlineEnd:4 }}>
-            {isAr?"ترقية":"Upgrade"}
-          </Btn>
-        )}
-        {/* Theme and language are set in Settings only. */}
-        {onOpenSettings && <IconBtn name="settings" label={isAr?"الإعدادات":"Settings"} onClick={onOpenSettings} cs={cs}/>}
-      </div>
+      {showUpgrade && (
+        <Btn size="sm" variant="secondary" icon="star" onClick={onUpgrade} cs={cs} style={{ height:30, fontSize:11 }}>
+          {isAr?"ترقية":"Upgrade"}
+        </Btn>
+      )}
+      {onOpenSettings && <IconBtn name="settings" label={isAr?"إعدادات الجلسة":"Session settings"} onClick={onOpenSettings} cs={cs} size={32}/>}
     </div>
   );
 }

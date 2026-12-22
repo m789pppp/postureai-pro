@@ -2005,6 +2005,12 @@ export default function App(){
   // (lib/sessionStats.js). The stored copies drifted from the real history.
   const profile=useMemo(()=>withSessionStats(profileRaw,userSessions),[profileRaw,userSessions]);
   const[authChecked,setAuthChecked]=useState(false);
+  // uid whose sign-in onAuthStateChanged has finished handling (profile read
+  // and first route chosen). Until it matches `user`, the app shows the
+  // loading screen: between setUser() and the route, page is still "auth",
+  // no branch below caught that, and the default render (the live page)
+  // flashed for a moment after every login.
+  const[authSettledUid,setAuthSettledUid]=useState(null);
 
   // ── ABSOLUTE SAFETY NET — app MUST unblock within 6s no matter what ──
   // Calls goLandingUnlessDeepLinked, which is declared further down. That is
@@ -3804,6 +3810,7 @@ export default function App(){
         if (!_oauthRedirect.current && !_oauthInProgress.current) setPage("landing");
       } finally {
         setAuthChecked(true);
+        setAuthSettledUid(u ? u.uid : null);
       }
     });
     return ()=>{ unsub(); clearTimeout(authTimeout); };
@@ -6416,7 +6423,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
   });
 
   // ── ROUTING ───────────────────────────────────────────────────────
-  if(!authChecked)return(
+  if(!authChecked || (user && authSettledUid!==user.uid && !window.__demoMode))return(
     <div style={{
       minHeight:"100vh",
       background: darkMode ? "#040d1a" : "#f8fafc",
@@ -7391,6 +7398,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
     } catch { return false; }
   })();
 
+  // Start session pressed, camera still opening: show the setup card straight
+  // away instead of the idle "last session" tiles and the empty score chart.
+  const camOpening = cameraStatus==="requesting" && !camActive && !previewPhase;
   return(<ErrorBoundary><>
     {_showValidation && <ValidationReadout analysis={analysis} isAr={isAr} calib={calibData}/>}
     <style>{`
@@ -7522,6 +7532,10 @@ async function downloadPDF(sessionOverride, isClinical=false){
           tierLabel={[TN?.name,M_?.label].filter(Boolean).join(" · ")}
           showUpgrade={!camActive && !tierAtLeast(effectiveTier,"basic")}
           onUpgrade={()=>setShowBilling(true)}
+          onOpenSettings={()=>{
+            setShowLiveSettings(true);
+            setTimeout(()=>document.getElementById("live-session-settings")?.scrollIntoView({behavior:"smooth",block:"start"}),60);
+          }}
         />
       </div>
       
@@ -7783,7 +7797,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             the last session (and today's count) instead; the live tiles take over once
             a session is running or has just produced numbers. */}
         {(()=>{
-          const idle=!camActive && !previewPhase && !sessionTime && !avg;
+          const idle=!camActive && !previewPhase && !sessionTime && !avg && !camOpening;
           if(!idle) return null;
           const last=userSessions?.[0];
           const dOf=x=>{ const d=x?.created_at?.toDate?.()??new Date(x?.created_at||0); return d; };
@@ -7809,9 +7823,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
         })()}
         {/* Session entry, beside the camera: the video keeps only the outline,
             the person's own line and one instruction (SessionEntry.jsx). */}
-        {previewPhase==="preview" && !isMobile && (
+        {(previewPhase==="preview" || camOpening) && !isMobile && (
           <SessionEntryPanel entry={entry} isAr={isAr} cs={cs} setupType={setupType} onSetupType={setSetupType}
-            onStart={confirmStartSession} onCancel={cancelPreview} onGuide={()=>setShowSetupGuide(true)}/>
+            onStart={confirmStartSession} onCancel={camOpening?()=>backFromLive():cancelPreview} onGuide={()=>setShowSetupGuide(true)}/>
         )}
         {(camActive || previewPhase==="countdown" || sessionTime>0 || avg>0) && previewPhase!=="preview" && (
         <SectionCard title={isAr?"ملخص الجلسة":"Session Summary"} icon="barChart" cs={cs} style={{margin:"14px 16px 0"}}>
@@ -8445,14 +8459,14 @@ async function downloadPDF(sessionOverride, isClinical=false){
             plain welcome only shows for an already-calibrated user who
             simply hasn't run a session yet. */}
         {/* Before a front-camera session: what it is, which desk, and live framing checks. */}
-        {!camActive && previewPhase!=="preview" && (!calibData ? true : sessionTime===0 && avg===0) && (()=>{
+        {!camActive && !previewPhase && !camOpening && (!calibData ? true : sessionTime===0 && avg===0) && (()=>{
           const needsCalib = !calibData;
           const col = needsCalib ? "#D6A24C" : (TN?.color || "#1a56db");
           return (
             <div style={{margin:"10px 16px",background:`${col}0f`,
               border:`1px solid ${col}40`,borderRadius:12,padding:"12px 14px",
               display:"flex",alignItems:"flex-start",gap:11}}>
-              <span style={{fontSize:18,flexShrink:0,lineHeight:1.3}}>{needsCalib?"⚙️":"▶"}</span>
+              <span style={{flexShrink:0,lineHeight:1,marginTop:2,color:col}}><Icon name={needsCalib?"settings":"play"} size={16} color="currentColor"/></span>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontSize:12,fontWeight:700,color:col,marginBottom:3}}>
                   {needsCalib
@@ -8482,7 +8496,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
           );
         })()}
 
-        {/* Score history chart */}
+        {/* Score history chart: only once a session has numbers; before that it
+            was forty empty bars under the setup card. */}
+        {(camActive || history.length>0) && previewPhase!=="preview" && !camOpening && (
         <div style={{margin:"0 16px 12px",background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12,padding:"12px 14px"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
             <div style={{fontSize:10,fontWeight:700,color:cs.muted,textTransform:"uppercase",letterSpacing:".05em"}}>
@@ -8556,6 +8572,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <span>{isAr?"الأحدث":"Newest"}</span>
           </div>
         </div>
+        )}
 
         {/* AI insight now lives ONLY in the right sidebar's <AICoachCard>
             (see "AI Coach" below, next to the camera) — this left-panel copy
@@ -9043,6 +9060,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
               alignItems:"center",justifyContent:"center",gap:10,
               background:"rgba(2,8,16,.55)",backdropFilter:"blur(2px)",
               pointerEvents:"none",
+              // Already-allowed cameras open in well under a second; the hint
+              // only appears if the browser is still asking after that.
+              animation:"fadeUp .25s ease 1.5s backwards",
             }}>
               <GuidanceHint icon="camera"
                 title={isAr?"دوّر على نافذة إذن الكاميرا اللي فتحها المتصفح فوق واضغط \"سماح\"":"Look for your browser's permission popup and click \"Allow\""}
@@ -9321,9 +9341,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* On a phone the two columns stack and the wide panel lands far below,
             so the entry panel (desk, checklist, Start) sits right under the video.
             On a computer it is in the wide panel beside the camera. */}
-        {previewPhase==="preview" && isMobile && (
+        {(previewPhase==="preview" || camOpening) && isMobile && (
           <SessionEntryPanel entry={entry} isAr={isAr} cs={cs} setupType={setupType} onSetupType={setSetupType}
-            onStart={confirmStartSession} onCancel={cancelPreview} onGuide={()=>setShowSetupGuide(true)}/>
+            onStart={confirmStartSession} onCancel={camOpening?()=>backFromLive():cancelPreview} onGuide={()=>setShowSetupGuide(true)}/>
         )}
 
         {/* Primary control — placed directly under the camera so Start / Stop
@@ -9481,7 +9501,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* Collapsed by default — see showLiveSettings declaration. One row
             to open everything below, instead of 7 rows shown unconditionally
             the moment the page loads. */}
-        <div style={{padding:"12px 14px",borderBottom:`1px solid ${cs.border}`}}>
+        <div id="live-session-settings" style={{padding:"12px 14px",borderBottom:`1px solid ${cs.border}`}}>
           <button className="liveui-focusable" onClick={()=>setShowLiveSettings(v=>!v)} style={{
             width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",
             background:cs.inp||"rgba(255,255,255,.03)",border:`1px solid ${cs.inpB||cs.border}`,borderRadius:LT.radius.sm,
@@ -9916,17 +9936,13 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* Calibration active badge — hidden when the more specific
             "personalised analysis" badge above is already showing, so the two
             don't stack during a calibrated front-mode session. */}
-        {calibData&&!(camActive&&calibData?.tolerances)&&( /* Side mode removed app-wide */
-          calibStale ? (
+        {calibData&&calibStale&&!previewPhase&&!camOpening&&( /* the green "active" chip was noise; only the stale warning stays */
+          (
             <button className="liveui-focusable" type="button" style={{margin:"10px 14px 0",width:"calc(100% - 28px)",display:"block",fontFamily:"inherit",background:"rgba(214,162,76,.07)",border:"1px solid rgba(214,162,76,.3)",borderRadius:8,padding:"7px 10px",textAlign:"center",fontSize:11,color:darkMode?"#D6A24C":"#b45309",fontWeight:500,cursor:"pointer"}}
               onClick={()=>openCalibration()}
               title={isAr?"المعايرة أقدم من 30 يوم — يُنصح بإعادتها":"Calibration is over 30 days old — recalibrate for best accuracy"}>
-              ⚠️ {isAr?"المعايرة قديمة — أعد المعايرة":"Calibration outdated — recalibrate"}
+              {isAr?"المعايرة قديمة، اعملها تاني":"Calibration is old, redo it"}
             </button>
-          ) : (
-            <div style={{margin:"10px 14px 0",background:"rgba(79,174,142,.07)",border:"1px solid rgba(79,174,142,.2)",borderRadius:8,padding:"7px 10px",textAlign:"center",fontSize:11,color:"#4FAE8E",fontWeight:500}}>
-              ✓ {isAr?"المعايرة الشخصية نشطة":"Personal calibration active"}
-            </div>
           )
         )}
 
@@ -10039,7 +10055,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* Break interval selector moved into the collapsible Session
             settings block above — see the comment there. */}
 
-        {/* Manual break entry — the guided break is always one tap away */}
+        {/* Manual break entry — one tap away, but not while setting up a session */}
+        {!previewPhase && !camOpening && (
         <div style={{padding:"10px 14px 0"}}>
           <button className="liveui-focusable" onClick={goToBreak} style={{
             width:"100%",background:"rgba(14,165,233,.08)",border:"1px solid rgba(14,165,233,.25)",
@@ -10050,12 +10067,13 @@ async function downloadPDF(sessionOverride, isClinical=false){
             </span>
           </button>
         </div>
+        )}
 
+        {window.__demoMode && (
         <div style={{padding:"10px 14px",fontSize:10,color:cs.muted,textAlign:"center"}}>
-          {window.__demoMode
-            ? (isAr ? "وضع تجريبي · النتائج محفوظة على الجهاز ده بس" : "Demo mode · results are saved on this device only")
-            : (isAr ? "تم الحفظ · مدعوم بالذكاء الاصطناعي" : "Data saved · AI powered")}
+          {isAr ? "وضع تجريبي · النتائج محفوظة على الجهاز ده بس" : "Demo mode · results are saved on this device only"}
         </div>
+        )}
       </div>
     </div>{/* end live page grid */}
   </></ErrorBoundary>);
