@@ -434,8 +434,7 @@ export function LoadingState({ label, isAr }) {
       justifyContent:"center", padding:"60px 20px", gap:14, animation:"fade-in .3s ease" }}>
       <div style={{ position:"relative", width:48, height:48 }}>
         <Spinner size={48} color="#6366f1" thick={3}/>
-        <div style={{ position:"absolute", inset:0, display:"flex",
-          alignItems:"center", justifyContent:"center", fontSize:18 }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+        <BrandMark size={36} tile/>
       </div>
       <div style={{ fontSize:12, color:UI_TOKENS.muted, fontWeight:500 }}>
         {label || (isAr ? "جارٍ التحميل…" : "Loading…")}
@@ -1410,6 +1409,7 @@ export {
 // Use this to wrap any modal/overlay that uses backdropFilter:blur
 // so it escapes any stacking context in the component tree.
 import { createPortal } from "react-dom";
+import { BrandMark } from "./BrandMark.jsx";
 export function ModalPortal({ children }) {
   if (typeof document === "undefined") return children;
   return createPortal(children, document.body);

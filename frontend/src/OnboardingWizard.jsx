@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import { Icon } from "./LiveUI.jsx";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 /* ── Design tokens ───────────────────────────────────────────────── */
 const SPRING = "cubic-bezier(0.16,1,0.3,1)";
 const SYNE   = "'Syne',sans-serif";
@@ -1135,7 +1136,7 @@ export function OnboardingWizard({ user, lang = "en", onComplete, onSkip }) {
         <div style={{ padding: "16px 22px 14px", borderBottom: "1px solid rgba(148,163,184,.07)", flexShrink: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-              <div style={{ width: 30, height: 30, background: "linear-gradient(135deg,#1a56db,#0891b2)", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: "#fff", flexShrink: 0 }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+              <BrandMark size={30} tile/>
               <span style={{ fontFamily: SYNE, fontSize: 14, fontWeight: 800, letterSpacing: "-.025em", color: "#e8f0fe", whiteSpace: "nowrap" }}>Posmoz <span style={{ color: "#60a5fa" }}>Pro</span></span>
             </div>
             {/* Skip is the escape hatch from a nine-step wizard, and it was

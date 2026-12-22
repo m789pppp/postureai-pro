@@ -27,11 +27,12 @@ import { BasicDashboard, HabitScoreCard, WhatsAppReminder } from "./BasicFeature
 // macOS and Android. Icon() is the same stroke-only set the Live page uses.
 import { Icon as NavIcon } from "./LiveUI.jsx";
 import { isEgyptVisitor } from "./lib/currency.js";
-import { House, History, ChartSpline, HeartPulse, Sparkles, GitCompareArrows, BrainCircuit, Telescope, Trophy, FileText, ChartLine, Users, Bell, Factory, ScrollText, Plug, Tag, Rocket, Lightbulb, TrendingDown, Building2, Wrench, Play, Settings as SettingsIcon, ChevronRight, ChevronLeft, Lock, Smartphone, Stethoscope, Briefcase, GraduationCap, Award, X as XIcon } from "lucide-react";
+import { House, History, ChartSpline, HeartPulse, Sparkles, GitCompareArrows, BrainCircuit, Telescope, Trophy, FileText, ChartLine, Users, Bell, Factory, ScrollText, Plug, Tag, Rocket, Lightbulb, TrendingDown, Building2, Wrench, Play, Settings as SettingsIcon, ChevronRight, ChevronLeft, Lock, Smartphone, Stethoscope, Briefcase, GraduationCap, Award, TriangleAlert, X as XIcon } from "lucide-react";
 import { BackButton } from "./ui/BackButton.jsx";
 import { usePanelKitCSS, isLight, ACCENT, ACCENT_SOFT, FONT } from "./ui/PanelKit.jsx";
 import SetupGuide from "./SetupGuide.jsx";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 // Emoji stayed as the fallback for anything not yet mapped, so an unmapped
 // entry degrades to what it showed before instead of rendering nothing.
 // Sidebar icons come from one drawn set (Lucide, 24 px grid, 1.8 stroke) so
@@ -292,7 +293,7 @@ function EmptyBlock({ icon, ico, tone="#3b82f6", title, desc, action, onAction, 
       gap:12, padding:"48px 24px", textAlign:"center" }}>
       {ico ? (
         <span style={{ width:64, height:64, borderRadius:"50%",
-          background:`radial-gradient(circle at 35% 30%, ${tone}33, ${tone}0d 70%)`,
+          background:`${tone}1a`,
           border:`1px solid ${tone}40`,
           boxShadow:`0 0 28px -6px ${tone}66, inset 0 0 14px -4px ${tone}40`,
           display:"inline-flex", alignItems:"center", justifyContent:"center" }}>
@@ -303,7 +304,7 @@ function EmptyBlock({ icon, ico, tone="#3b82f6", title, desc, action, onAction, 
       <div style={{ fontSize:13, color:cs.muted, maxWidth:320, lineHeight:1.6 }}>{desc}</div>
       {action&&onAction&&(
         <button onClick={onAction} style={{ marginTop:8, padding:"9px 20px",
-          background:`linear-gradient(135deg, ${tone}, ${tone}cc)`, color:"#fff", border:"none", borderRadius:8,
+          background:tone, color:"#fff", border:"none", borderRadius:8,
           fontSize:13, fontWeight:600, cursor:"pointer",
           boxShadow:`0 4px 16px -4px ${tone}80` }}>{action}</button>
       )}
@@ -327,7 +328,7 @@ function ToolBtn({ icon, label, desc, color, onClick, locked, lockLabel="PRO", o
         borderRadius:12, padding:"14px 12px", cursor:locked?"not-allowed":"pointer",
         textAlign:"center", display:"flex", flexDirection:"column", alignItems:"center",
         gap:8, transition:"all .15s", opacity:locked?.5:1, position:"relative" }}>
-      <span style={{ fontSize:24 }}>{icon}</span>
+      <span style={{ display:"flex", color:`rgb(${color})` }}>{icon}</span>
       <span style={{ fontSize:12, fontWeight:700, color:`rgb(${color})` }}>{label}</span>
       <span style={{ fontSize:10, color:cs.muted, lineHeight:1.4 }}>{desc}</span>
       {locked&&<span style={{ position:"absolute", top:8, right:8, fontSize:9,
@@ -939,8 +940,8 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
             code. Kept the gradient (translucent, reads fine on both
             themes over cs.bg) and dropped the unreachable one. */}
         <div style={{ border:`1px solid ${cs.border}`, borderRadius:14, padding:"24px",
-          background:"linear-gradient(135deg,rgba(99,102,241,.1),rgba(8,145,178,.06))" }}>
-          <div style={{ fontSize:28, marginBottom:8 }}>🤖</div>
+          background:"rgba(26,86,219,.07)" }}>
+          <Sparkles size={26} color="#1a56db" strokeWidth={1.8} style={{ marginBottom:8 }} aria-hidden="true"/>
           <div style={{ fontSize:20, fontWeight:800, color:cs.text, marginBottom:4 }}>
             {isAr?"مدرب AI — Posmoz Coach":"Posmoz AI Coach"}
           </div>
@@ -949,7 +950,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
                  :"Ask me about your posture, pain, or get personalised stretches based on your data"}
           </div>
           <button onClick={()=>onCoach?.()}
-            style={{ padding:"12px 28px", background:"linear-gradient(135deg,#6366f1,#4f7cf9)",
+            style={{ padding:"12px 28px", background:"#1a56db",
               color:"#fff", border:"none", borderRadius:10, fontSize:14, fontWeight:700, cursor:"pointer",
               boxShadow:"0 4px 16px rgba(99,102,241,.4)" }}>
             {isAr?"افتح مدرب AI":"Open AI Coach"}
@@ -989,7 +990,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
     return (
       <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
         {/* My rank hero */}
-        <div style={{ background:"linear-gradient(135deg,rgba(59,130,246,.1),rgba(8,145,178,.06))",
+        <div style={{ background:"rgba(26,86,219,.07)",
           border:"1px solid rgba(59,130,246,.25)", borderRadius:14, padding:"20px 22px",
           display:"flex", alignItems:"center", gap:18, flexWrap:"wrap" }}>
           <div style={{ textAlign:"center", minWidth:80 }}>
@@ -1071,7 +1072,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
                   background:isMe?"rgba(59,130,246,.1)":cs.inp,
                   border:`1px solid ${isMe?"rgba(59,130,246,.35)":cs.border}` }}>
                   <div style={{ width:26, textAlign:"center", fontSize:13, color:cs.muted, fontWeight:700, flexShrink:0 }}>
-                    {realIdx===0?"🥇":realIdx===1?"🥈":realIdx===2?"🥉":`#${realIdx+1}`}
+                    {`#${realIdx+1}`}
                   </div>
                   <Avatar name={u.name||u.email} photo={u.photoURL} size={30} cs={cs}/>
                   <div style={{ flex:1, minWidth:0 }}>
@@ -1129,7 +1130,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
     <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
 
       {/* ── Hero ── */}
-      <div style={{ background:"linear-gradient(135deg,rgba(26,86,219,.08),rgba(8,145,178,.04))",
+      <div style={{ background:"rgba(26,86,219,.07)",
         border:"1px solid rgba(59,130,246,.18)", borderRadius:16, padding:"22px 24px" }}>
         <div style={{ display:"flex", alignItems:"flex-start", gap:14, flexWrap:"wrap" }}>
           <div style={{ position:"relative", width:80, height:80, flexShrink:0 }}>
@@ -1165,7 +1166,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
             {/* Quick actions */}
             <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
               <button onClick={()=>{setPage("live");setTimeout(()=>startCamera?.(),200)}}
-                style={{ padding:"9px 18px", background:"linear-gradient(135deg,#1a56db,#0891b2)",
+                style={{ padding:"9px 18px", background:"#1a56db",
                   color:"#fff", border:"none", borderRadius:8, fontSize:12.5, fontWeight:700, cursor:"pointer" }}>
                 <span style={{ display:"inline-flex", alignItems:"center", gap:7, justifyContent:"center" }}>
                   <NavIcon name="play" size={12} color="currentColor"/>{isAr?"ابدأ جلسة":"Start Session"}
@@ -1303,7 +1304,7 @@ function DashEmployee({ user, profile, userSessions, allUsers, cs, isAr, setPage
                   background:isMe?"rgba(59,130,246,.08)":cs.inp,
                   border:`1px solid ${isMe?"rgba(59,130,246,.3)":cs.border}` }}>
                   <div style={{ width:20, textAlign:"center", fontSize:12, color:cs.muted, fontWeight:700, flexShrink:0 }}>
-                    {i===0?"🥇":i===1?"🥈":i===2?"🥉":`#${i+1}`}
+                    {`#${i+1}`}
                   </div>
                   <Avatar name={u.name||u.email} photo={u.photoURL} size={26} cs={cs}/>
                   <div style={{ flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
@@ -1394,7 +1395,7 @@ function DashHR({ profile, allUsers, cs, isAr, addToast, onBilling, onInvite,
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
       {!employeesOnly && <>
       {/* Company header */}
-      <div style={{ background:"linear-gradient(135deg,rgba(26,86,219,.1),rgba(8,145,178,.06))",
+      <div style={{ background:"rgba(26,86,219,.07)",
         border:"1px solid rgba(59,130,246,.2)", borderRadius:14, padding:"20px 22px",
         display:"flex", alignItems:"center", gap:16, flexWrap:"wrap" }}>
         <Avatar name={profile?.company||profile?.name} size={48} cs={cs}/>
@@ -1444,17 +1445,17 @@ function DashHR({ profile, allUsers, cs, isAr, addToast, onBilling, onInvite,
       <div>
         <SectionHead title={isAr?"أدوات الإدارة":"Management Tools"} cs={cs}/>
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))", gap:10 }}>
-          <ToolBtn icon="📊" label={isAr?"التحليلات":"Analytics"} color="8,145,178"
+          <ToolBtn icon={<ChartSpline size={22} strokeWidth={1.8}/>} label={isAr?"التحليلات":"Analytics"} color="8,145,178"
             desc={isAr?"إحصائيات الفريق":"Team stats"} onClick={onAnalytics} cs={cs}/>
-          <ToolBtn icon="🏭" label={isAr?"قوى العمل":"Workforce"} color="124,58,237"
+          <ToolBtn icon={<Factory size={22} strokeWidth={1.8}/>} label={isAr?"قوى العمل":"Workforce"} color="124,58,237"
             desc={isAr?"إنتاجية وإرهاق":"Productivity"} onClick={onWorkforce} cs={cs}/>
-          <ToolBtn icon="📋" label={isAr?"تقارير":"Reports"} color="16,185,129"
+          <ToolBtn icon={<FileText size={22} strokeWidth={1.8}/>} label={isAr?"تقارير":"Reports"} color="16,185,129"
             desc={isAr?"PDF تنفيذي":"Executive PDF"} onClick={onReports} cs={cs}/>
-          <ToolBtn icon="📈" label={isAr?"ربع سنوي":"Quarterly"} color="212,175,55"
+          <ToolBtn icon={<ChartLine size={22} strokeWidth={1.8}/>} label={isAr?"ربع سنوي":"Quarterly"} color="212,175,55"
             desc={isAr?"تقرير مؤسسي":"Wellness Report"} onClick={onQuarterlyReport} cs={cs}/>
-          <ToolBtn icon="⚡" label="Posture API" color="26,86,219"
+          <ToolBtn icon={<Plug size={22} strokeWidth={1.8}/>} label="Posture API" color="26,86,219"
             desc={isAr?"للمطورين":"For developers"} onClick={onDevPortal} cs={cs}/>
-          <ToolBtn icon="🔔" label={isAr?"تنبيهات":"Alerts"} color="245,158,11"
+          <ToolBtn icon={<Bell size={22} strokeWidth={1.8}/>} label={isAr?"تنبيهات":"Alerts"} color="245,158,11"
             desc={isAr?`${atRisk} في خطر`:`${atRisk} at risk`}
             onClick={sendRiskAlerts} cs={cs}/>
         </div>
@@ -1464,7 +1465,7 @@ function DashHR({ profile, allUsers, cs, isAr, addToast, onBilling, onInvite,
       {atRisk>0&&(
         <div style={{ background:"rgba(239,68,68,.06)", border:"1px solid rgba(239,68,68,.2)",
           borderRadius:12, padding:"14px 18px", display:"flex", gap:12, alignItems:"center" }}>
-          <span style={{ fontSize:20 }}>⚠️</span>
+          <TriangleAlert size={20} color="#f87171" strokeWidth={1.8} aria-hidden="true"/>
           <div style={{ flex:1 }}>
             <div style={{ fontSize:13, fontWeight:700, color:"#f87171" }}>
               {isAr?`${atRisk} موظف في خطر (وضعية < 50)`:`${atRisk} employees at risk (score < 50)`}
@@ -2855,7 +2856,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               ))}
               <button onClick={()=>onBilling?.()}
                 style={{ marginTop:4, width:"100%", padding:"11px",
-                  background:"linear-gradient(135deg,#6366f1,#8b5cf6)", color:"#fff",
+                  background:"#1a56db", color:"#fff",
                   border:"none", borderRadius:8, fontSize:13, fontWeight:700, cursor:"pointer" }}>
                 {isAr?"مقارنة كل الخطط →":"Compare All Plans →"}
               </button>
@@ -3155,7 +3156,7 @@ function PushNotificationSettings({ cs, isAr, addToast }) {
         <>
           <div style={{ padding:"12px 14px", background:"rgba(99,102,241,.06)", border:"1px solid rgba(99,102,241,.2)",
             borderRadius:10, marginBottom:12, fontSize:12, color:cs.text, lineHeight:1.6 }}>
-            🧠 {isAr
+            {isAr
               ? `بنفكرك في ${hourLabel(prefs.preferred_hour ?? prefs.computed_hour)} — الميعاد ده مبني على وقت جلساتك المعتادة.`
               : `We'll remind you around ${hourLabel(prefs.preferred_hour ?? prefs.computed_hour)} — based on when you usually do sessions.`}
           </div>
@@ -3267,7 +3268,7 @@ function FamilyPartnerSettings({ cs, isAr, tier, onUpgrade, addToast }) {
   return (
     <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px" }}>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12 }}>
-        <span style={{ fontSize:18 }}>👨‍👩‍👧</span>
+        <Users size={18} color="#1a56db" strokeWidth={1.8} aria-hidden="true"/>
         <div style={{ fontSize:13, fontWeight:700, color:cs.text }}>
           {isAr?"وضع العائلة/الشريك":"Family/Partner Mode"}
         </div>
@@ -3346,7 +3347,7 @@ function EarlyAccessPanel({ cs, isAr, tier, onUpgrade }) {
     return (
       <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px",
         display:"flex", alignItems:"center", gap:14 }}>
-        <div style={{ fontSize:28 }}>🚀</div>
+        <Rocket size={26} color="#1a56db" strokeWidth={1.8} aria-hidden="true"/>
         <div style={{ flex:1 }}>
           <div style={{ fontSize:13, fontWeight:700, color:cs.text, marginBottom:3 }}>
             {isAr?"وصول مبكر لمزايا Elite":"Elite Early Access"}
@@ -3357,7 +3358,7 @@ function EarlyAccessPanel({ cs, isAr, tier, onUpgrade }) {
               : (isAr ? "جرّب كل فيتشر جديد قبل الكل بشهر" : "Try every new feature a month before everyone else")}
           </div>
         </div>
-        <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"linear-gradient(135deg,#d4af37,#b8860b)",
+        <button onClick={onUpgrade} style={{ padding:"8px 16px", background:"#1a56db",
           border:"none", borderRadius:8, color:"#fff", fontSize:12, fontWeight:700, cursor:"pointer", flexShrink:0 }}>
           {"Elite"}
         </button>
@@ -3368,7 +3369,7 @@ function EarlyAccessPanel({ cs, isAr, tier, onUpgrade }) {
   return (
     <div style={{ background:cs.card, border:`1px solid ${cs.border}`, borderRadius:12, padding:"20px" }}>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12 }}>
-        <span style={{ fontSize:18 }}>🚀</span>
+        <Rocket size={18} color="#1a56db" strokeWidth={1.8} aria-hidden="true"/>
         <div style={{ fontSize:13, fontWeight:700, color:cs.text }}>
           {isAr?"وصول مبكر — حصري ليك":"Early Access — exclusive to you"}
         </div>
@@ -3599,11 +3600,9 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
       <div style={{ height:56, boxSizing:"border-box", padding:"0 14px", borderBottom:`1px solid ${cs.border}`, flexShrink:0,
         display:"flex", alignItems:"center" }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-          <div style={{ width:30, height:30, background:"linear-gradient(135deg,#1a56db,#0891b2)",
-            borderRadius:7, display:"flex", alignItems:"center", justifyContent:"center",
-            fontSize:16, flexShrink:0 }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+          <BrandMark size={30} tile/>
           <div>
-            <div style={{ fontSize:15, fontWeight:700, color:cs.text }}>Posmoz</div>
+            <div dir="ltr" style={{ fontSize:14, fontWeight:800, color:cs.text, letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</div>
             <div style={{ fontSize:11, fontWeight:600,
               color: userRole==="platform_admin"?"#f87171":
                      userRole==="hr_admin"?"#34d399":
@@ -3958,7 +3957,7 @@ function MobileNav({ userRole, tab, setTab, setPage, startCamera, isAr, cs, atRi
               position:"relative" }}>
             {t.special ? (
               <div style={{ width:42, height:42, borderRadius:"50%",
-                background:"linear-gradient(135deg,#1a56db,#0891b2)",
+                background:"#1a56db",
                 display:"flex", alignItems:"center", justifyContent:"center",
                 fontSize:17, color:"#fff", marginTop:-14,
                 boxShadow:"0 4px 14px rgba(26,86,219,.5)" }}>▶</div>
@@ -4340,10 +4339,8 @@ export default function HomePage({
             display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
           {mobile&&(
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-              <div style={{ width:26, height:26, background:"linear-gradient(135deg,#1a56db,#0891b2)",
-                borderRadius:6, display:"flex", alignItems:"center", justifyContent:"center",
-                fontSize:14 }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
-              <span style={{ fontSize:13, fontWeight:800, color:cs.text }}>Posmoz</span>
+              <BrandMark size={26} tile/>
+              <span dir="ltr" style={{ fontSize:13, fontWeight:800, color:cs.text, letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</span>
             </div>
           )}
           <div style={{ display:"flex", alignItems:"center", gap:10, minWidth:0 }}>
