@@ -75,8 +75,8 @@ function MeshBg({ dark }) {
       <div style={{
         position:"absolute",inset:0,
         background: dark
-          ? "radial-gradient(ellipse 80% 60% at 20% 10%,rgba(26,86,219,.12) 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 80% 90%,rgba(8,145,178,.08) 0%,transparent 60%),#030b14"
-          : "radial-gradient(ellipse 80% 60% at 20% 10%,rgba(219,234,254,.8) 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 80% 90%,rgba(186,230,253,.6) 0%,transparent 60%),#f0f4ff",
+          ? "#030b14"
+          : "#f5f7fb",
       }}/>
     </div>
   );
@@ -97,8 +97,8 @@ function BrandPanel({ isAr, dark }) {
   return (
     <div className="pz-auth-brand" style={{ color: fg, padding: "8px 0", direction: isAr ? "rtl" : "ltr" }}>
       <style>{`
-        @keyframes pzBad   { 0%,20%{opacity:1} 27%,93%{opacity:0} 100%{opacity:1} }
-        @keyframes pzGood  { 0%,33%{opacity:0} 40%,80%{opacity:1} 87%,100%{opacity:0} }
+        @keyframes pzBad   { 0%,40%{opacity:1} 50%,90%{opacity:0} 100%{opacity:1} }
+        @keyframes pzGood  { 0%,40%{opacity:0} 50%,90%{opacity:1} 100%{opacity:0} }
         @keyframes pzFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
       `}</style>
       <h2 style={{ fontSize: "clamp(28px,3vw,38px)", fontWeight: 800, letterSpacing: "-.03em", lineHeight: 1.15, margin: 0, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) both" }}>
@@ -109,13 +109,14 @@ function BrandPanel({ isAr, dark }) {
       </p>
 
       <div style={{ position: "relative", maxWidth: 460, aspectRatio: "4 / 3", borderRadius: 20, background: "#eef2f8", border: `1px solid ${bd}`,
-        boxShadow: dark ? "0 30px 80px rgba(0,0,0,.45)" : "0 30px 80px rgba(26,86,219,.12)", overflow: "hidden",
+        boxShadow: dark ? "0 24px 64px rgba(0,0,0,.45)" : "0 12px 40px rgba(15,23,42,.08)", overflow: "hidden",
         animation: "pzRise .7s cubic-bezier(.16,1,.3,1) .15s both" }}>
-        {/* The same person sitting as usual, then sitting tall, in step with the score. */}
+        {/* The same person sitting as usual, then sitting tall, in step with the score.
+            Upright sits underneath; the slouched picture fades over it, so the box is never empty. */}
+        <img src="/illustrations/4-upright-posture.webp" alt="" aria-hidden="true"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 30%" }} />
         <img src="/illustrations/3-natural-posture.webp" alt="" aria-hidden="true"
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 30%", animation: "pzBad 6s ease-in-out infinite" }} />
-        <img src="/illustrations/4-upright-posture.webp" alt="" aria-hidden="true"
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 30%", animation: "pzGood 6s ease-in-out infinite" }} />
         {/* score chip */}
         <div style={{ position: "absolute", top: 16, [isAr ? "left" : "right"]: 16, animation: "pzFloat 4s ease-in-out infinite" }}>
           <div style={{ position: "relative", padding: "8px 12px", borderRadius: 12, background: dark ? "#0b1526" : "#fff", border: `1px solid ${bd}`, minWidth: 128 }}>
@@ -612,16 +613,16 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     faint:"rgba(255,255,255,.04)", divider:"rgba(255,255,255,.06)",
     pillBg:"rgba(255,255,255,.05)", pillBd:"rgba(255,255,255,.08)",
     acc:"#3b82f6", accBtn:"#1d4ed8",
-    shadow:"0 24px 80px rgba(0,0,0,.7),0 0 0 1px rgba(59,130,246,.08),inset 0 1px 0 rgba(255,255,255,.05)",
-    tabAct:"#1d4ed8",tabActS:"0 3px 14px rgba(29,78,216,.4)",
+    shadow:"0 24px 64px rgba(0,0,0,.55)",
+    tabAct:"#1d4ed8",tabActS:"none",
   } : {
-    bg:"#f0f4ff", card:"rgba(255,255,255,.95)", border:"rgba(0,0,0,.07)",
+    bg:"#f5f7fb", card:"#ffffff", border:"rgba(0,0,0,.07)",
     text:"#0c1528", textSub:"#64748b", muted:"#94a3b8",
     faint:"rgba(0,0,0,.03)", divider:"rgba(0,0,0,.06)",
     pillBg:"rgba(0,0,0,.04)", pillBd:"rgba(0,0,0,.07)",
     acc:"#1a56db", accBtn:"#1a56db",
-    shadow:"0 20px 60px rgba(26,86,219,.12),0 4px 20px rgba(0,0,0,.07),0 0 0 1px rgba(0,0,0,.05)",
-    tabAct:"#1a56db",tabActS:"0 3px 14px rgba(26,86,219,.3)",
+    shadow:"0 12px 40px rgba(15,23,42,.08),0 0 0 1px rgba(15,23,42,.06)",
+    tabAct:"#1a56db",tabActS:"none",
   };
 
   const TEAM_SIZES = [
@@ -742,7 +743,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                     width:"100%",padding:"13px 0",background:t.accBtn,
                     border:"none",borderRadius:10,fontSize:14.5,fontWeight:700,
                     color:"#fff",cursor:busy?"wait":"pointer",fontFamily:"inherit",
-                    boxShadow:"0 6px 24px rgba(26,86,219,.28)",
+                    boxShadow:"none",
                   }}>
                     {loading?<div style={{width:17,height:17,border:"2.5px solid rgba(255,255,255,.3)",borderTopColor:"#fff",borderRadius:"50%",animation:"spin 1s linear infinite",margin:"0 auto"}}/>:(isAr?"إرسال رابط إعادة التعيين":"Send reset link")}
                   </button>
@@ -1189,7 +1190,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                 background:busy?"rgba(26,86,219,.4)":t.accBtn,
                 border:"none",borderRadius:10,fontSize:14.5,fontWeight:700,
                 color:"#fff",cursor:busy?"wait":"pointer",
-                boxShadow:busy?"none":"0 6px 24px rgba(26,86,219,.28)",
+                boxShadow:"none",
                 transition:"all .25s",display:"flex",alignItems:"center",
                 justifyContent:"center",gap:8,fontFamily:"inherit",
               }}>

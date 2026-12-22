@@ -1152,7 +1152,7 @@ function Auth({cs,t,darkMode,setDarkMode,lang,setLang,onAuth}){
             {err&&<div style={{fontSize:11,color:"#fca5a5",marginBottom:12,background:"rgba(198,96,79,.07)",padding:"10px 12px",borderRadius:8,border:"0.5px solid rgba(198,96,79,.2)"}}>{err}</div>}
 
             <button type="submit" disabled={loading}
-              style={{width:"100%",background:"linear-gradient(135deg,#1a56db,#0891b2)",border:"none",borderRadius:10,padding:"12px 0",fontSize:13,fontWeight:700,color:"#fff",cursor:loading?"not-allowed":"pointer",opacity:loading?.7:1,marginBottom:4,boxShadow:"0 4px 14px rgba(26,86,219,.3)",transition:"all .2s"}}>
+              style={{width:"100%",background:"#1a56db",border:"none",borderRadius:10,padding:"12px 0",fontSize:13,fontWeight:700,color:"#fff",cursor:loading?"not-allowed":"pointer",opacity:loading?.7:1,marginBottom:4,boxShadow:"0 4px 14px rgba(26,86,219,.3)",transition:"all .2s"}}>
               {loading?"...":(tab==="login"?(isAr?"تسجيل الدخول":"Sign In"):(isAr?"إنشاء حساب":"Create Account")+(isAuto?" — Elite Free":""))}
             </button>
           </form>
@@ -1204,7 +1204,7 @@ function PaymentResultScreen({result, cs, lang, onContinue}){
           </div>
         )}
         <button onClick={onContinue} style={{
-          background:"linear-gradient(135deg,#1a56db,#0891b2)",
+          background:"#1a56db",
           border:"none",borderRadius:10,padding:"13px 32px",
           fontSize:14,fontWeight:700,color:"#fff",cursor:"pointer",
           boxShadow:"0 6px 24px rgba(26,86,219,.35)",
@@ -1962,7 +1962,7 @@ function MFALoginChallenge({ user, profile, cs, lang, onVerified, onSignOut }) {
           autoFocus
         />
         {error && <div style={{ color:"#C6604F", fontSize:12, marginBottom:12 }}>{error}</div>}
-        <button onClick={verify} disabled={busy} style={{ width:"100%", background:"linear-gradient(135deg,#6366f1,#0ea5e9)", border:"none", color:"#fff", borderRadius:10, padding:"13px", cursor:"pointer", fontWeight:800, fontSize:15, marginBottom:10 }}>
+        <button onClick={verify} disabled={busy} style={{ width:"100%", background:"#1a56db", border:"none", color:"#fff", borderRadius:10, padding:"13px", cursor:"pointer", fontWeight:800, fontSize:15, marginBottom:10 }}>
           {busy ? (isAr?"جاري التحقق…":"Verifying…") : (isAr?"تأكيد":"Verify")}
         </button>
         <div style={{ fontSize:11, color:cs.muted, marginBottom:14 }}>{isAr?"مش عندك وصول للتطبيق أو الرقم؟ استخدم أحد أكواد النسخ الاحتياطي":"Lost access to your app or phone? Use one of your backup codes instead"}</div>
@@ -2948,7 +2948,7 @@ export default function App(){
   const healthConsentModalEl = showHealthConsent&&(
     <div dir={dir} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:10000,padding:20}}>
       <div style={{background:cs.card,border:`0.5px solid ${cs.border}`,borderRadius:20,maxWidth:460,width:"100%",padding:0,overflow:"hidden",boxShadow:"0 24px 60px rgba(0,0,0,.4)"}}>
-        <div style={{background:"linear-gradient(135deg,#3b82f6,#2563eb)",padding:"22px 26px",display:"flex",alignItems:"center",gap:12}}>
+        <div style={{background:"#1a56db",padding:"22px 26px",display:"flex",alignItems:"center",gap:12}}>
           <div style={{fontSize:26,lineHeight:1}}>🩺</div>
           <div>
             <div style={{color:"#fff",fontSize:16,fontWeight:800,letterSpacing:.2}}>{isAr?"قبل ما نبدأ التحليل":"Before we start"}</div>
@@ -2990,7 +2990,7 @@ export default function App(){
             </ul>
           </div>
           <div style={{display:"flex",gap:10,flexDirection:isAr?"row-reverse":"row"}}>
-            <button onClick={acceptHealthConsent} style={{flex:1,background:"linear-gradient(135deg,#3b82f6,#2563eb)",border:"none",borderRadius:11,padding:"13px 18px",fontSize:13.5,fontWeight:700,color:"#fff",cursor:"pointer"}}>
+            <button onClick={acceptHealthConsent} style={{flex:1,background:"#1a56db",border:"none",borderRadius:11,padding:"13px 18px",fontSize:13.5,fontWeight:700,color:"#fff",cursor:"pointer"}}>
               {isAr?"أوافق على الاتنين وابدأ":"I agree to both — start"}
             </button>
             <button onClick={()=>{setShowHealthConsent(false); if(page==="live") setPage(window.__demoMode ? "demo_dashboard" : "home");}} style={{background:"none",border:`0.5px solid ${cs.border}`,borderRadius:11,padding:"13px 18px",fontSize:13,color:cs.muted,cursor:"pointer"}}>
@@ -6466,7 +6466,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       }}>
         <div style={{
           height: "100%", width:"100%", transformOrigin:"0% 50%",
-          background: "linear-gradient(90deg,#1a56db,#0891b2)",
+          background: "#1a56db",
           borderRadius: 99,
           animation: "bar-fill 2.8s cubic-bezier(.4,0,.2,1) forwards",
         }}/>
@@ -7303,7 +7303,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       {showAnnualUpsell && (
         <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.6)",zIndex:9998,display:"flex",alignItems:"center",justifyContent:"center"}}
           onClick={()=>setShowAnnualUpsell(false)}>
-          <div style={{background:"linear-gradient(135deg,#0f172a,#1e293b)",border:"1px solid rgba(99,102,241,.3)",borderRadius:20,padding:"36px 32px",maxWidth:420,width:"90%",textAlign:"center"}}
+          <div style={{background:"#0f172a",border:"1px solid rgba(99,102,241,.3)",borderRadius:20,padding:"36px 32px",maxWidth:420,width:"90%",textAlign:"center"}}
             onClick={e=>e.stopPropagation()}>
             <div style={{fontSize:12,fontWeight:700,letterSpacing:".1em",color:"#6366f1",textTransform:"uppercase",marginBottom:12}}>
               {lang==="ar"?"توفير حصري":"EXCLUSIVE SAVING"}
@@ -7331,7 +7331,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 the actual mechanism every other "open billing" button in
                 this file uses. */}
             <button onClick={()=>{ setShowAnnualUpsell(false); setShowBilling(true); }}
-              style={{width:"100%",padding:"13px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#6366f1,#0891b2)",color:"#fff",fontWeight:700,fontSize:15,cursor:"pointer",marginBottom:10}}>
+              style={{width:"100%",padding:"13px",borderRadius:10,border:"none",background:"#1a56db",color:"#fff",fontWeight:700,fontSize:15,cursor:"pointer",marginBottom:10}}>
               {lang==="ar"?"احصل على الخصم السنوي ←":"Get annual discount →"}
             </button>
             <button onClick={()=>setShowAnnualUpsell(false)}
@@ -7675,7 +7675,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 </button>
               )}
               <button className="liveui-focusable" onClick={()=>{setSessionResult(null);setPage("live");setTimeout(()=>startCamera(),300);}}
-                style={{padding:"12px",background:`linear-gradient(135deg,#1a56db,#0891b2)`,color:"#fff",border:"none",borderRadius:12,fontSize:14,fontWeight:700,cursor:"pointer"}}>
+                style={{padding:"12px",background:"#1a56db",color:"#fff",border:"none",borderRadius:12,fontSize:14,fontWeight:700,cursor:"pointer"}}>
                 {isAr?"▶ جلسة جديدة":"▶ New Session"}
               </button>
               <div style={{display:"flex",gap:10}}>
@@ -8846,7 +8846,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 <div style={{height:5,background:"rgba(255,255,255,.07)",borderRadius:99,overflow:"hidden"}}>
                   <div style={{
                     height:"100%",width:"100%",borderRadius:99,transformOrigin:"0% 50%",
-                    background:`linear-gradient(90deg,${TN?.color||"#1a56db"},#0891b2)`,
+                    background:(TN?.color||"#1a56db"),
                     animation:"modelLoad 12s ease-in-out forwards",
                   }}/>
                 </div>
@@ -9344,7 +9344,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                     ? "rgba(198,96,79,.15)"
                     : cameraStatus==="requesting"
                     ? "rgba(148,163,184,.1)"
-                    : "linear-gradient(135deg,#1a56db,#0891b2)",   // brand blue, the same primary as the rest of the app (was the tier colour: gold for Elite)
+                    : "#1a56db",   // brand blue, the same primary as the rest of the app (was the tier colour: gold for Elite)
                   border: cameraStatus==="no-device"||cameraStatus==="denied" ? "1px solid rgba(198,96,79,.4)" : "none",
                   borderRadius:12, padding:"12px 0", minHeight:46,
                   fontSize:14, fontWeight:800,

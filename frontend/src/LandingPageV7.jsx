@@ -1614,16 +1614,16 @@ function HowItWorks({ lang }) {
 function SessionMock({ ar }) {
   return (
     <svg viewBox="0 0 200 200" width="150" height="150" role="img" aria-label={ar ? "شاشة الجلسة" : "Live session screen"}
-      style={{ display:"block", background:"rgba(59,130,246,.08)", borderRadius:18 }}>
-      <rect x="22" y="30" width="156" height="104" rx="10" fill="#0f172a" stroke="rgba(148,163,184,.4)" strokeWidth="3"/>
+      style={{ display:"block", background:"#eef2f8", borderRadius:16 }}>
+      <rect x="22" y="30" width="156" height="104" rx="10" fill="#0f172a" stroke="#cbd5e1" strokeWidth="3"/>
       <circle cx="68" cy="82" r="28" fill="none" stroke="rgba(148,163,184,.25)" strokeWidth="8"/>
       <circle cx="68" cy="82" r="28" fill="none" stroke="#10b981" strokeWidth="8" strokeLinecap="round" strokeDasharray="144 176" transform="rotate(-90 68 82)"/>
       <text x="68" y="89" textAnchor="middle" fontSize="20" fontWeight="800" fill="#e2e8f0">82</text>
       <rect x="110" y="62" width="54" height="8" rx="4" fill="#10b981"/>
       <rect x="110" y="78" width="38" height="8" rx="4" fill="#f59e0b"/>
       <rect x="110" y="94" width="18" height="8" rx="4" fill="#ef4444"/>
-      <rect x="84" y="140" width="32" height="8" rx="3" fill="rgba(148,163,184,.5)"/>
-      <rect x="60" y="150" width="80" height="6" rx="3" fill="rgba(148,163,184,.35)"/>
+      <rect x="84" y="140" width="32" height="8" rx="3" fill="#94a3b8"/>
+      <rect x="60" y="150" width="80" height="6" rx="3" fill="#cbd5e1"/>
     </svg>
   );
 }
