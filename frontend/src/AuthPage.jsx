@@ -21,6 +21,7 @@ import {
 } from "./firebase.js";
 
 import { BrandMark } from "./ui/BrandMark.jsx";
+import IntroSplash, { shouldPlayIntro } from "./ui/IntroSplash.jsx";
 // ── Error messages ──────────────────────────────────────────────────
 function getErr(err, isAr) {
   const msg  = typeof err === "string" ? err : (err?.message || "");
@@ -354,6 +355,9 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
   const [mounted,     setMounted]    = useState(false);
   const [shake,       setShake]      = useState(false);
   const [ssoOpen,     setSsoOpen]    = useState(false);
+  // Same opening scene as the home page, when the sign-in page is the first
+  // page opened or is refreshed.
+  const [intro,       setIntro]      = useState(() => shouldPlayIntro());
   const errRef = useRef(null);
 
   const isCompany = acctType === "company";
@@ -659,6 +663,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
       position:"relative", overflowY:"auto",
     }}>
       <MeshBg dark={dark}/>
+      {intro && <IntroSplash lang={lang} onDone={() => setIntro(false)}/>}
 
       {/* Back to the home page: the sign-in and sign-up screens had no way
           back to the site, so a visitor who opened them from the pricing or
