@@ -158,6 +158,7 @@ import { createScoreV2, SCORE_VERSION } from "./features/analysis/scoreV2.js";
 import { createSetupCheck, SETUP_WINDOW_S } from "./features/analysis/setupCheck.js";
 import { createSessionRecorder, researchModeOn } from "./features/analysis/sessionRecorder.js";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 // API URL: set VITE_API_URL in .env.local for production
 // Example: VITE_API_URL=https://your-backend.example.com/api
 const API = API_BASE_URL;
@@ -1068,7 +1069,7 @@ function Auth({cs,t,darkMode,setDarkMode,lang,setLang,onAuth}){
 
         {/* Logo */}
         <div style={{textAlign:"center",marginBottom:24}}>
-          <div style={{width:48,height:48,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:13,display:"flex",alignItems:"center",justifyContent:"center",fontSize:23,margin:"0 auto 10px",boxShadow:"0 8px 24px rgba(26,86,219,.3)"}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+          <BrandMark size={48} tile/>
           <div style={{fontSize:20,fontWeight:700,color:cs.text}}>{t.appName}</div>
           <div style={{fontSize:11,color:cs.muted,marginTop:3}}>{t.tagline}</div>
         </div>
@@ -1400,7 +1401,7 @@ function Admin({adminUser,cs,t,onBack,addToast,lang}){
 
     <div style={{padding:"12px 19px",borderBottom:`0.5px solid ${cs.border}`,display:"flex",alignItems:"center",justifyContent:"space-between",background:cs.card}}>
       <div style={{display:"flex",alignItems:"center",gap:9}}>
-        <div style={{width:25,height:25,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:6,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+        <BrandMark size={25} tile/>
         <div><div style={{fontSize:12,fontWeight:700}}>Posmoz Admin</div><div style={{fontSize:9,color:cs.muted}}>{adminUser?.email}</div></div>
       </div>
       <div style={{display:"flex",gap:9,alignItems:"center"}}>
@@ -1773,7 +1774,7 @@ function AccountTypeSelect({cs,t,lang,onSelect}){
   return <div dir={dir} style={{position:"fixed",inset:0,background:cs.bg,display:"flex",alignItems:"center",justifyContent:"center",zIndex:9000,fontFamily:"'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif",padding:24}}>
     <div style={{maxWidth:480,width:"100%"}}>
       <div style={{textAlign:"center",marginBottom:32}}>
-        <div style={{width:52,height:52,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,margin:"0 auto 14px"}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+        <BrandMark size={52} tile/>
         <div style={{fontSize:20,fontWeight:700,color:cs.text,marginBottom:6}}>{t.acctType}</div>
         <div style={{fontSize:12,color:cs.muted}}>Posmoz</div>
       </div>
@@ -6435,15 +6436,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         animation: "splash-in .55s cubic-bezier(.16,1,.3,1) both, icon-glow 2.4s ease 0.6s infinite",
         marginBottom: 22,
       }}>
-        <div style={{
-          width: 80, height: 80,
-          background: "linear-gradient(145deg,#1a56db 0%,#0891b2 100%)",
-          borderRadius: 22,
-          display: "flex", alignItems: "center", justifyContent: "center",
-          fontSize: 38, color: "#fff", fontWeight: 800,
-          boxShadow: "0 8px 32px rgba(26,86,219,.35)",
-          userSelect: "none",
-        }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+        <BrandMark size={80} tile/>
       </div>
 
       {/* Brand name */}
@@ -6705,12 +6698,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
       gap:16,fontFamily:"'IBM Plex Sans Arabic','Inter',system-ui,sans-serif",
     }}>
-      <div style={{
-        width:48,height:48,borderRadius:13,
-        background:"linear-gradient(135deg,#1a56db,#0891b2)",
-        display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,
-        boxShadow:"0 8px 24px rgba(26,86,219,.3)",marginBottom:8,
-      }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+      <BrandMark size={48} tile/>
       <div style={{width:32,height:32,border:"3px solid rgba(26,86,219,.2)",borderTopColor:"#1a56db",
         borderRadius:"50%",animation:"authSpin 1s linear infinite"}}/>
       <div style={{color:cs.muted,fontSize:14}}>
@@ -6858,7 +6846,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         <div style={{width:"100%",maxWidth:520}}>
           {/* Logo */}
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:32,justifyContent:"center"}}>
-            <div style={{width:36,height:36,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+            <BrandMark size={36} tile/>
             <div style={{fontSize:18,fontWeight:700,color:cs.text}}>{t.appName}</div>
           </div>
 

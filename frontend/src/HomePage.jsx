@@ -32,6 +32,7 @@ import { BackButton } from "./ui/BackButton.jsx";
 import { usePanelKitCSS, isLight, ACCENT, ACCENT_SOFT, FONT } from "./ui/PanelKit.jsx";
 import SetupGuide from "./SetupGuide.jsx";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 // Emoji stayed as the fallback for anything not yet mapped, so an unmapped
 // entry degrades to what it showed before instead of rendering nothing.
 // Sidebar icons come from one drawn set (Lucide, 24 px grid, 1.8 stroke) so
@@ -3599,11 +3600,9 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
       <div style={{ height:56, boxSizing:"border-box", padding:"0 14px", borderBottom:`1px solid ${cs.border}`, flexShrink:0,
         display:"flex", alignItems:"center" }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-          <div style={{ width:30, height:30, background:"linear-gradient(135deg,#1a56db,#0891b2)",
-            borderRadius:7, display:"flex", alignItems:"center", justifyContent:"center",
-            fontSize:16, flexShrink:0 }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+          <BrandMark size={30} tile/>
           <div>
-            <div style={{ fontSize:15, fontWeight:700, color:cs.text }}>Posmoz</div>
+            <div dir="ltr" style={{ fontSize:14, fontWeight:800, color:cs.text, letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</div>
             <div style={{ fontSize:11, fontWeight:600,
               color: userRole==="platform_admin"?"#f87171":
                      userRole==="hr_admin"?"#34d399":
@@ -4340,10 +4339,8 @@ export default function HomePage({
             display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
           {mobile&&(
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-              <div style={{ width:26, height:26, background:"linear-gradient(135deg,#1a56db,#0891b2)",
-                borderRadius:6, display:"flex", alignItems:"center", justifyContent:"center",
-                fontSize:14 }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
-              <span style={{ fontSize:13, fontWeight:800, color:cs.text }}>Posmoz</span>
+              <BrandMark size={26} tile/>
+              <span dir="ltr" style={{ fontSize:13, fontWeight:800, color:cs.text, letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</span>
             </div>
           )}
           <div style={{ display:"flex", alignItems:"center", gap:10, minWidth:0 }}>

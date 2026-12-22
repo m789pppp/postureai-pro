@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { LegalModal } from "./LegalCompliance.jsx";
 import { ContactModal } from "./ContactModal.jsx";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 // ── Tokens (mirror LandingPageV7) ─────────────────────────────────
 const T = {
   bg:"#030b14", bg1:"#040d18", card:"#0d1f33",
@@ -46,7 +47,7 @@ const ctaStyle = {
   display:"inline-flex", alignItems:"center", justifyContent:"center",
   height:38, padding:"0 18px", borderRadius:10, fontWeight:700,
   fontSize:13.5, cursor:"pointer", border:"none", textDecoration:"none",
-  background:"linear-gradient(135deg,#1a56db,#0891b2)", color:"#fff",
+  background:"#1a56db", color:"#fff",
   boxShadow:"0 4px 16px rgba(26,86,219,.35)", transition:"opacity .18s, transform .18s",
   fontFamily:"inherit", whiteSpace:"nowrap", letterSpacing:"-.01em",
 };
@@ -120,16 +121,10 @@ export function SharedNav({ lang, setLang, activePage }) {
 
           {/* ── Logo ── */}
           <a href="/" style={{ display:"flex", alignItems:"center", gap:10, textDecoration:"none", flexShrink:0 }}>
-            <div style={{
-              width:36, height:36, borderRadius:10, flexShrink:0,
-              background:"linear-gradient(135deg,#1a56db,#0891b2)",
-              display:"flex", alignItems:"center", justifyContent:"center",
-              fontSize:18, color:"#fff", fontWeight:900,
-              boxShadow:"0 4px 14px rgba(26,86,219,.4)",
-            }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+            <BrandMark size={30}/>
             <div style={{ lineHeight:1.2 }}>
-              <div style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:"-.025em", fontFamily:FD }}>Posmoz</div>
-              <div style={{ fontSize:10.5, color:"#8896ac", letterSpacing:".05em", textTransform:"uppercase" }}>AI Posture Coaching</div>
+              <div dir="ltr" style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</div>
+              <div style={{ fontSize:10, color:"#60a5fa", letterSpacing:lang==="ar"?0:".14em", textTransform:"uppercase", marginTop:4, fontWeight:600 }}>{lang==="ar" ? "تدريب الوضعية بالذكاء الاصطناعي" : "AI Posture Coaching"}</div>
             </div>
           </a>
 
@@ -290,16 +285,10 @@ export function SharedFooter({ lang }) {
             {/* ── Brand column ── */}
             <div>
               <a href="/" style={{ display:"flex", alignItems:"center", gap:9, textDecoration:"none", marginBottom:18 }}>
-                <div style={{
-                  width:34, height:34, borderRadius:9,
-                  background:"linear-gradient(135deg,#1a56db,#0891b2)",
-                  display:"flex", alignItems:"center", justifyContent:"center",
-                  fontSize:16, color:"#fff", fontWeight:900,
-                  boxShadow:"0 4px 12px rgba(26,86,219,.3)",
-                }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+                <BrandMark size={30}/>
                 <div>
-                  <div style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:"-.02em", fontFamily:FD }}>Posmoz</div>
-                  <div style={{ fontSize:10.5, color:"#8896ac", letterSpacing:".05em", textTransform:"uppercase" }}>AI Posture Coaching</div>
+                  <div dir="ltr" style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</div>
+                  <div style={{ fontSize:10, color:"#60a5fa", letterSpacing:lang==="ar"?0:".14em", textTransform:"uppercase", marginTop:4, fontWeight:600 }}>{lang==="ar" ? "تدريب الوضعية بالذكاء الاصطناعي" : "AI Posture Coaching"}</div>
                 </div>
               </a>
               <p style={{ fontSize:13.5, color:"#8896ac", lineHeight:1.7, maxWidth:220, marginBottom:24 }}>

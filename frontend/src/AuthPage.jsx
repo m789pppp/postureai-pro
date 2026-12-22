@@ -20,6 +20,7 @@ import {
   deleteAuthUser, db, getAuthToken,
 } from "./firebase.js";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 // ── Error messages ──────────────────────────────────────────────────
 function getErr(err, isAr) {
   const msg  = typeof err === "string" ? err : (err?.message || "");
@@ -96,8 +97,6 @@ function BrandPanel({ isAr, dark }) {
   return (
     <div className="pz-auth-brand" style={{ color: fg, padding: "8px 0", direction: isAr ? "rtl" : "ltr" }}>
       <style>{`
-        @keyframes pzSitUp { 0%,18%{transform:rotate(16deg)} 42%,82%{transform:rotate(0deg)} 100%{transform:rotate(16deg)} }
-        @keyframes pzHead  { 0%,18%{transform:translate(9px,5px)} 42%,82%{transform:translate(0,0)} 100%{transform:translate(9px,5px)} }
         @keyframes pzBad   { 0%,20%{opacity:1} 27%,93%{opacity:0} 100%{opacity:1} }
         @keyframes pzGood  { 0%,33%{opacity:0} 40%,80%{opacity:1} 87%,100%{opacity:0} }
         @keyframes pzFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
@@ -109,31 +108,14 @@ function BrandPanel({ isAr, dark }) {
         {isAr ? "يتابع Posmoz طريقة جلوسك من كاميرا اللابتوب، وينبّهك قبل أن يصبح الانحناء عادة." : "Posmoz follows how you sit through your laptop camera and nudges you before slouching becomes a habit."}
       </p>
 
-      <div style={{ position: "relative", maxWidth: 460, height: 230, borderRadius: 20, background: card, border: `1px solid ${bd}`,
+      <div style={{ position: "relative", maxWidth: 460, aspectRatio: "4 / 3", borderRadius: 20, background: "#eef2f8", border: `1px solid ${bd}`,
         boxShadow: dark ? "0 30px 80px rgba(0,0,0,.45)" : "0 30px 80px rgba(26,86,219,.12)", overflow: "hidden",
         animation: "pzRise .7s cubic-bezier(.16,1,.3,1) .15s both" }}>
-        <svg viewBox="0 0 460 230" width="100%" height="100%" aria-hidden="true">
-          <defs>
-            <linearGradient id="pzDesk" x1="0" x2="1"><stop offset="0" stopColor="#1a56db" stopOpacity=".25"/><stop offset="1" stopColor="#0891b2" stopOpacity=".25"/></linearGradient>
-          </defs>
-          {/* desk and laptop */}
-          <rect x="250" y="150" width="170" height="8" rx="4" fill="url(#pzDesk)"/>
-          <rect x="300" y="96" width="78" height="52" rx="6" fill="none" stroke={dark ? "#3b82f6" : "#1a56db"} strokeWidth="3" opacity=".7"/>
-          <circle cx="339" cy="104" r="2.5" fill="#10b981"/>
-          {/* chair */}
-          <path d="M150 200 L150 150 L205 150" fill="none" stroke={sub} strokeWidth="5" strokeLinecap="round" opacity=".45"/>
-          <path d="M160 150 L158 96" fill="none" stroke={sub} strokeWidth="5" strokeLinecap="round" opacity=".3"/>
-          {/* legs */}
-          <path d="M175 146 L232 146 L232 196" fill="none" stroke={fg} strokeWidth="9" strokeLinecap="round" opacity=".85"/>
-          {/* upper body, pivoting at the hip */}
-          <g style={{ transformOrigin: "175px 146px", animation: "pzSitUp 6s ease-in-out infinite" }}>
-            <path d="M175 146 L178 86" fill="none" stroke={fg} strokeWidth="10" strokeLinecap="round"/>
-            <path d="M178 96 L232 120 L292 122" fill="none" stroke={fg} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" opacity=".85"/>
-            <g style={{ animation: "pzHead 6s ease-in-out infinite" }}>
-              <circle cx="181" cy="66" r="15" fill={fg}/>
-            </g>
-          </g>
-        </svg>
+        {/* The same person sitting as usual, then sitting tall, in step with the score. */}
+        <img src="/illustrations/3-natural-posture.webp" alt="" aria-hidden="true"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 30%", animation: "pzBad 6s ease-in-out infinite" }} />
+        <img src="/illustrations/4-upright-posture.webp" alt="" aria-hidden="true"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 30%", animation: "pzGood 6s ease-in-out infinite" }} />
         {/* score chip */}
         <div style={{ position: "absolute", top: 16, [isAr ? "left" : "right"]: 16, animation: "pzFloat 4s ease-in-out infinite" }}>
           <div style={{ position: "relative", padding: "8px 12px", borderRadius: 12, background: dark ? "#0b1526" : "#fff", border: `1px solid ${bd}`, minWidth: 128 }}>
@@ -629,17 +611,17 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     text:"#f0f6ff", textSub:"#94a3b8", muted:"rgba(255,255,255,.3)",
     faint:"rgba(255,255,255,.04)", divider:"rgba(255,255,255,.06)",
     pillBg:"rgba(255,255,255,.05)", pillBd:"rgba(255,255,255,.08)",
-    acc:"#3b82f6", accBtn:"linear-gradient(135deg,#1d4ed8 0%,#0891b2 100%)",
+    acc:"#3b82f6", accBtn:"#1d4ed8",
     shadow:"0 24px 80px rgba(0,0,0,.7),0 0 0 1px rgba(59,130,246,.08),inset 0 1px 0 rgba(255,255,255,.05)",
-    tabAct:"linear-gradient(135deg,#1d4ed8,#0891b2)",tabActS:"0 3px 14px rgba(29,78,216,.4)",
+    tabAct:"#1d4ed8",tabActS:"0 3px 14px rgba(29,78,216,.4)",
   } : {
     bg:"#f0f4ff", card:"rgba(255,255,255,.95)", border:"rgba(0,0,0,.07)",
     text:"#0c1528", textSub:"#64748b", muted:"#94a3b8",
     faint:"rgba(0,0,0,.03)", divider:"rgba(0,0,0,.06)",
     pillBg:"rgba(0,0,0,.04)", pillBd:"rgba(0,0,0,.07)",
-    acc:"#1a56db", accBtn:"linear-gradient(135deg,#1a56db 0%,#0891b2 100%)",
+    acc:"#1a56db", accBtn:"#1a56db",
     shadow:"0 20px 60px rgba(26,86,219,.12),0 4px 20px rgba(0,0,0,.07),0 0 0 1px rgba(0,0,0,.05)",
-    tabAct:"linear-gradient(135deg,#1a56db,#0891b2)",tabActS:"0 3px 14px rgba(26,86,219,.3)",
+    tabAct:"#1a56db",tabActS:"0 3px 14px rgba(26,86,219,.3)",
   };
 
   const TEAM_SIZES = [
@@ -714,14 +696,9 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
 
         {/* Logo */}
         <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:10,marginBottom:view==="signup"?14:22}}>
-          <div style={{
-            width:38,height:38,borderRadius:10,flexShrink:0,
-            background:"linear-gradient(135deg,#1a56db 0%,#0891b2 100%)",
-            display:"flex",alignItems:"center",justifyContent:"center",
-            fontSize:19,color:"#fff",boxShadow:"0 6px 20px rgba(26,86,219,.35)",
-          }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+          <BrandMark size={38} tile/>
           <div style={{lineHeight:1.1}}>
-            <div style={{fontSize:17,fontWeight:800,color:t.text,letterSpacing:"-.025em"}}>Posmoz</div>
+            <div dir="ltr" style={{fontSize:16,fontWeight:800,color:t.text,letterSpacing:".18em",fontFamily:"'Inter','DM Sans',system-ui,sans-serif"}}>POSMOZ</div>
             <div style={{fontSize:10.5,color:t.muted,marginTop:2,letterSpacing:".05em",textTransform:"uppercase"}}>
               {isAr?"متابعة الوضعية بالذكاء الاصطناعي":"AI Posture Coaching"}
             </div>

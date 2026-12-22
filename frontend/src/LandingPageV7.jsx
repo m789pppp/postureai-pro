@@ -19,6 +19,7 @@ import { ONLINE_PAYMENT_LIVE, whatsappActivationLink, activateLabel } from "./li
 import { Icon } from "./LiveUI.jsx";
 import ExerciseFigure from "./components/ExerciseFigure.jsx";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
 const CALENDLY_URL  = import.meta.env.VITE_CALENDLY_URL  || `mailto:${import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com"}?subject=Demo%20Request%20—%20Posmoz&body=Hi%2C%20I%27d%20like%20to%20book%20a%20demo.%0A%0ACompany%3A%0ATeam%20size%3A%0ACountry%3A`;
 
@@ -171,8 +172,8 @@ const LPV7_TOKENS = {
   amber: "#f59e0b",
   red:   "#f87171",
   violet:"#a78bfa",
-  gBlue: "linear-gradient(135deg,#4f7cf9,#22d3ee)",
-  gHero: "linear-gradient(130deg,#818cf8 0%,#22d3ee 45%,#10d9a0 100%)",
+  gBlue: "#1a56db",
+  gHero: "#60a5fa",
   gCard: "linear-gradient(140deg,rgba(79,124,249,.08),rgba(34,211,238,.04))",
 };
 
@@ -286,7 +287,7 @@ function GlobalStyle() {
       .lp-btn:hover::after{transform:translateX(120%)}
       .lp-btn:hover{transform:translateY(-2px)}
       .lp-btn:active{transform:translateY(0) scale(.97)}
-      .lp-btn-primary{background:linear-gradient(135deg,#1a56db,#0891b2)!important;box-shadow:0 4px 20px rgba(26,86,219,.38)!important}
+      .lp-btn-primary{background:#1a56db!important;box-shadow:0 4px 20px rgba(26,86,219,.38)!important}
       .lp-btn-primary:hover{box-shadow:0 10px 36px rgba(26,86,219,.52)!important}
       .lp-btn-ghost:hover{background:rgba(255,255,255,.08)!important;border-color:rgba(148,163,184,.2)!important}
 
@@ -488,16 +489,10 @@ function Nav({ lang, setLang, onCTA }) {
             aria-label={ar ? "الصفحة الرئيسية" : "Back to top"}
             style={{ display:"flex", alignItems:"center", gap:10, textDecoration:"none", flexShrink:0,
               background:"none", border:"none", padding:0, font:"inherit", color:"inherit", cursor:"pointer" }}>
-            <div style={{
-              width:36, height:36, borderRadius:10, flexShrink:0,
-              background:"linear-gradient(135deg,#1a56db,#0891b2)",
-              display:"flex", alignItems:"center", justifyContent:"center",
-              fontSize:18, color:"#fff", fontWeight:900,
-              boxShadow:"0 4px 16px rgba(26,86,219,.45)",
-            }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+            <BrandMark size={30}/>
             <div style={{ lineHeight:1.15 }}>
-              <div style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:"-.025em", fontFamily:FONT_DISPLAY }}>Posmoz</div>
-              <div style={{ fontSize:10.5, color:"#8896ac", letterSpacing:".05em", textTransform:"uppercase", marginTop:1 }}>{ar ? "تدريب الوضعية بالذكاء الاصطناعي" : "AI Posture Coaching"}</div>
+              <div dir="ltr" style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</div>
+              <div style={{ fontSize:10, color:"#60a5fa", letterSpacing:ar?0:".14em", textTransform:"uppercase", marginTop:4, fontWeight:600 }}>{ar ? "تدريب الوضعية بالذكاء الاصطناعي" : "AI Posture Coaching"}</div>
             </div>
           </button>
 
@@ -521,7 +516,7 @@ function Nav({ lang, setLang, onCTA }) {
                     <span style={{
                       position:"absolute", bottom:2, left:"50%", transform:"translateX(-50%)",
                       width:20, height:2, borderRadius:2,
-                      background:"linear-gradient(90deg,#4f7cf9,#22d3ee)",
+                      background:"#3b82f6",
                     }}/>
                   )}
                 </a>
@@ -558,7 +553,7 @@ function Nav({ lang, setLang, onCTA }) {
               onClick={e=>{e.preventDefault();onCTA(e);navTo("/auth?mode=signup");}}
               style={{
                 ...btn("primary","sm"), borderRadius:10,
-                background:"linear-gradient(135deg,#1a56db,#0891b2)",
+                background:"#1a56db",
                 fontSize:13, padding:"0 18px", height:38,
               }}>
               {ar ? "ابدأ مجانًا" : "Start free"}
@@ -902,7 +897,7 @@ function Hero({ lang, onCTA, mode, setMode }) {
                       {ar ? "عرض تجريبي، لا يستخدم الكاميرا" : "Simulated demo, your camera stays off"}
                     </div>
                     <button onClick={() => setDemoStarted(true)} style={{
-                      background:"linear-gradient(135deg,#1a56db,#0891b2)",
+                      background:"#1a56db",
                       border:"none", borderRadius:10, padding:"10px 22px",
                       fontSize:13, fontWeight:700, color:"#fff", cursor:"pointer",
                       boxShadow:"0 4px 20px rgba(26,86,219,.4)",
@@ -1636,13 +1631,13 @@ function SessionMock({ ar }) {
 function SessionJourney({ lang, id }) {
   const ar = lang === "ar";
   const steps = [
-    { fig:"setup_card", t: ar ? "البطاقة أو موبايلك على جبهتك" : "Card or phone on your forehead",
+    { fig:"setup_card", img:"/illustrations/1-phone.webp", t: ar ? "البطاقة أو موبايلك على جبهتك" : "Card or phone on your forehead",
       d: ar ? "15 ثانية مرة واحدة: تتعرّف الكاميرا على المسافة الحقيقية. لا تحتاج طابعة، يكفي عرض الكود على موبايلك." : "15 seconds, once: the camera learns your real distance. No printer needed, the code can be shown on your phone." },
-    { fig:"setup_tall", t: ar ? "اجلس واعمل كالمعتاد" : "Sit and work as usual",
+    { fig:"setup_tall", img:"/illustrations/3-natural-posture.webp", t: ar ? "اجلس واعمل كالمعتاد" : "Sit and work as usual",
       d: ar ? "يتم القياس على جهازك، والفيديو لا يغادره." : "Measuring happens on your device. The video never leaves it." },
     { mock:true, t: ar ? "ترى موضع رأسك بالدرجات" : "See where your head is, in degrees",
       d: ar ? "تنبيه هادئ عندما يبقى رأسك مائلًا لفترة، وليس مع كل حركة." : "A quiet nudge when your head stays down for a while, not on every movement." },
-    { fig:"scap_squeeze", t: ar ? "استراحة مبنية على ما تم قياسه" : "A break built from what was measured",
+    { fig:"scap_squeeze", img:"/illustrations/9-shoulder-squeeze.webp", t: ar ? "استراحة مبنية على ما تم قياسه" : "A break built from what was measured",
       d: ar ? "دقائق قليلة من الحركات للمشكلة التي ظهرت في جلستك." : "A few minutes of movements for what your session showed." },
   ];
   return (
@@ -1655,7 +1650,10 @@ function SessionJourney({ lang, id }) {
           {steps.map((s, i) => (
             <div key={i} className="lp-lift" style={{ ...card(), padding:"22px 18px 20px", textAlign:"center", display:"flex", flexDirection:"column", alignItems:"center", gap:12 }}>
               <div style={{ position:"relative" }}>
-                {s.mock ? <SessionMock ar={ar}/> : <ExerciseFigure id={s.fig} size={150} color={LPV7_TOKENS.blue} label={s.t}/>}
+                {s.mock ? <SessionMock ar={ar}/>
+                  : s.img ? <img src={s.img} alt={s.t} width={150} height={150} loading="lazy" decoding="async"
+                      style={{ width:150, height:150, objectFit:"cover", borderRadius:16, display:"block", background:"#eef2f8" }}/>
+                  : <ExerciseFigure id={s.fig} size={150} color={LPV7_TOKENS.blue} label={s.t}/>}
                 <span style={{ position:"absolute", top:-8, insetInlineStart:-8, width:28, height:28, borderRadius:"50%", background:LPV7_TOKENS.blue,
                   color:"#fff", fontSize:13, fontWeight:700, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:FONT_MONO }}>{i + 1}</span>
               </div>
@@ -2481,13 +2479,7 @@ function FinalCTA({ lang, onCTA, mode }) {
             borderRadius:24, padding:"clamp(36px,5vw,64px) clamp(20px,4vw,48px)",
             textAlign:"center",
           }}>
-            <div style={{
-              width:64, height:64, borderRadius:18, margin:"0 auto 22px",
-              background:"linear-gradient(135deg,#1a56db,#0891b2)",
-              display:"flex", alignItems:"center", justifyContent:"center",
-              fontSize:30, color:"#fff", fontWeight:800,
-              boxShadow:"0 8px 28px rgba(26,86,219,.45)",
-            }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+            <BrandMark size={64} tile/>
             <h2 style={{ ...TYPE.h2, color:LPV7_TOKENS.text, margin:"0 0 14px", fontFamily:FONT_DISPLAY,
               fontSize:"clamp(22px,3vw,34px)" }}>
               {mode==="company"
@@ -2589,7 +2581,7 @@ function SchoolsSection({ lang, onCTA }) {
         <div style={{ textAlign:"center" }}>
           <button onClick={()=>onCTA?.("schools")} style={{
             padding:"14px 36px", fontSize:15, fontWeight:800,
-            background:"linear-gradient(135deg,#6366f1,#4f46e5)",
+            background:"#1a56db",
             border:"none", borderRadius:12, color:"#fff", cursor:"pointer",
             boxShadow:"0 8px 30px rgba(99,102,241,.35)" }}>
             {ar ? "احجز عرضًا لمؤسستك التعليمية" : "Book a demo for your institution"}
@@ -2682,16 +2674,10 @@ function Footer({ lang }) {
           <div>
             {/* Logo */}
             <div style={{ display:"flex", alignItems:"center", gap:9, marginBottom:16 }}>
-              <div style={{
-                width:34, height:34, borderRadius:9, flexShrink:0,
-                background:"linear-gradient(135deg,#1a56db,#0891b2)",
-                display:"flex", alignItems:"center", justifyContent:"center",
-                fontSize:17, color:"#fff", fontWeight:900,
-                boxShadow:"0 4px 14px rgba(26,86,219,.4)",
-              }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+              <BrandMark size={30}/>
               <div style={{ lineHeight:1.2 }}>
-                <div style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:"-.025em", fontFamily:FONT_DISPLAY }}>Posmoz</div>
-                <div style={{ fontSize:10.5, color:"#8896ac", letterSpacing:".05em", textTransform:"uppercase" }}>{ar ? "تدريب الوضعية بالذكاء الاصطناعي" : "AI Posture Coaching"}</div>
+                <div dir="ltr" style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</div>
+                <div style={{ fontSize:10, color:"#60a5fa", letterSpacing:ar?0:".14em", textTransform:"uppercase", marginTop:4, fontWeight:600 }}>{ar ? "تدريب الوضعية بالذكاء الاصطناعي" : "AI Posture Coaching"}</div>
               </div>
             </div>
 

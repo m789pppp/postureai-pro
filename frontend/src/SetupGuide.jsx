@@ -127,22 +127,22 @@ function FramingArt({ accent }) {
 
 const STEPS = [
   {
-    Art: ScreenHeightArt,
+    Art: ScreenHeightArt, img: "/illustrations/5-eye-level.webp",
     en: { t: "Raise the screen to eye level", d: "Put the laptop on books or a stand so the top of the screen is at, or a little below, your eyes. With the laptop raised, type on a separate keyboard and mouse." },
     ar: { t: "ارفع الشاشة لمستوى عينيك", d: "ضع اللابتوب على كتب أو حامل، بحيث تكون الحافة العليا للشاشة عند مستوى عينيك أو أقل قليلًا. ومع رفع اللابتوب استخدم كيبورد وماوس منفصلين." },
   },
   {
-    Art: DistanceArt,
+    Art: DistanceArt, img: "/illustrations/6-arm-length.webp",
     en: { t: "Sit about an arm's length away", d: "Keep 50–70 cm between your eyes and the screen. If text is hard to read, make it bigger instead of leaning in." },
     ar: { t: "اجلس على بُعد ذراع من الشاشة", d: "اترك بين عينيك والشاشة من 50 إلى 70 سم. إذا كان الخط صغيرًا فكبّره بدل أن تقترب من الشاشة." },
   },
   {
-    Art: SittingArt,
+    Art: SittingArt, img: "/illustrations/7-seated-posture.webp",
     en: { t: "Back on the backrest, feet flat", d: "Sit back so the chair supports your back. Feet flat on the floor, thighs about level, elbows bent 90–120° close to your body." },
     ar: { t: "ظهرك على المسند وقدماك على الأرض", d: "اجلس للخلف حتى يسند الكرسي ظهرك. قدماك على الأرض، وفخذاك تقريبًا موازيان للأرض، ومرفقاك قريبان من جسمك بزاوية بين 90 و120 درجة." },
   },
   {
-    Art: FramingArt,
+    Art: FramingArt, img: "/illustrations/8-camera-frame.webp",
     en: { t: "Head and both shoulders in the picture", d: "Tilt the screen until your head and both shoulders are in the camera view. Face a window or lamp, not one behind you." },
     ar: { t: "رأسك وكتفاك داخل الصورة", d: "حرّك زاوية الشاشة حتى يظهر رأسك وكتفاك في الكاميرا. واجعل النافذة أو الإضاءة أمامك، وليست خلفك." },
   },
@@ -195,8 +195,11 @@ export default function SetupGuide({ isAr = false, cs = {}, onDone, onClose }) {
         {i < last ? (
           <>
             <div style={{ color: text, background: "rgba(255,255,255,.03)", borderRadius: 14,
-              border: `1px solid ${border}`, padding: "8px 10px", marginBlockEnd: 14 }}>
-              <step.Art accent={accent} />
+              border: `1px solid ${border}`, padding: step.img ? 0 : "8px 10px", overflow: "hidden", marginBlockEnd: 14 }}>
+              {step.img
+                ? <img src={step.img} alt={step[L].t} width={1536} height={1024}
+                    style={{ width:"100%", height:"auto", aspectRatio:"3 / 2", objectFit:"cover", borderRadius:12, display:"block", background:"#eef2f8" }}/>
+                : <step.Art accent={accent} />}
             </div>
             <h2 id="setup-guide-title" style={{ fontSize: 18, fontWeight: 800, margin: "0 0 8px" }}>{step[L].t}</h2>
             <p style={{ fontSize: 14, lineHeight: 1.7, color: muted, margin: 0, unicodeBidi: "plaintext" }}>{step[L].d}</p>

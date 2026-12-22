@@ -7,6 +7,7 @@ import { whatsappRequestLink } from "./lib/salesWhatsapp.js";
 import { useState, useEffect, useRef } from "react";
 import { getDepartments, createDepartment, deleteDepartment, getDepartmentEmployees, bulkInviteEmployees, getCompany, getAuthToken } from "./firebase.js";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 const sc = v => v>=75?"#10b981":v>=50?"#f59e0b":"#ef4444";
 const grade = (v,ar) => v>=85?(ar?"ممتاز":"Excellent"):v>=70?(ar?"جيد":"Good"):v>=50?(ar?"مقبول":"Fair"):(ar?"ضعيف":"Poor");
 const API = API_BASE_URL;
@@ -746,7 +747,7 @@ export function HRPanel({ user, profile, companyId: cid, cs, t, addToast, onBack
             {isAr?"->":"<-"} {isAr?"رجوع":"Back"}
           </button>
           <div style={{width:1,height:20,background:"rgba(255,255,255,.08)"}}/>
-          <div style={{width:26,height:26,background:"linear-gradient(135deg,#1a56db,#0891b2)",borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13}}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+          <BrandMark size={26} tile/>
           <div>
             <div style={{fontSize:13,fontWeight:700}}>{company?.name||"Company"} . HR</div>
             <div style={{fontSize:10,color:"#64748b"}}>{employees.length} {isAr?"موظف":"employees"} . {isAr?"مدير:":"Manager:"} {profile?.name||user?.email?.split("@")[0]}</div>

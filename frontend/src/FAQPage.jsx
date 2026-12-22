@@ -11,7 +11,7 @@ const T = {
   border:"rgba(148,163,184,.08)",
   text:"#e8f0ff", sub:"#94a3b8", muted:"#8896ac",
   blue:"#4f7cf9", indigo:"#818cf8", sky:"#22d3ee", green:"#10d9a0",
-  gHero:"linear-gradient(130deg,#818cf8 0%,#22d3ee 45%,#10d9a0 100%)",
+  gHero:"#60a5fa",
 };
 const FD = "'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif";
 const FM = "'IBM Plex Mono','Segoe UI',monospace";
@@ -250,7 +250,7 @@ export default function FAQPage() {
                   </p>
                   <a href={`mailto:${SUPPORT_EMAIL}`} style={{
                     display:"block", textAlign:"center", padding:"9px", borderRadius:8,
-                    background:"linear-gradient(135deg,#1a56db,#0891b2)", color:"#fff",
+                    background:"#1a56db", color:"#fff",
                     textDecoration:"none", fontSize:13, fontWeight:600,
                   }}>{ar ? "تواصل معنا" : "Contact us"}</a>
                 </div>
@@ -298,7 +298,7 @@ export default function FAQPage() {
           <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
             <a href="/auth?mode=signup" style={{
               padding:"13px 28px", borderRadius:12, fontSize:15, fontWeight:700,
-              background:"linear-gradient(135deg,#1a56db,#0891b2)", color:"#fff",
+              background:"#1a56db", color:"#fff",
               textDecoration:"none", boxShadow:"0 4px 20px rgba(26,86,219,.35)",
               display:"inline-flex", alignItems:"center",
             }}>{ar ? "ابدأ التجربة المجانية" : "Start free trial"}</a>

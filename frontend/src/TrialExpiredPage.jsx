@@ -7,6 +7,7 @@ import { PLAN_PRICES, planHighlights } from "./lib/plans.js";
 import { isEgyptVisitor } from "./lib/currency.js";
 import { ONLINE_PAYMENT_LIVE, whatsappRequestLink, activationPromise, SALES_WHATSAPP_DISPLAY } from "./lib/salesWhatsapp.js";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, onLogout, cs }) {
   const isAr = lang === "ar";
   const [hov, setHov] = useState("");
@@ -73,12 +74,7 @@ export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, o
       <div style={{maxWidth:680,width:"100%",position:"relative",zIndex:1}}>
         {/* Header */}
         <div style={{textAlign:"center",marginBottom:32}}>
-          <div style={{
-            width:64,height:64,borderRadius:18,margin:"0 auto 16px",
-            background:"linear-gradient(135deg,#1a56db,#0891b2)",
-            display:"flex",alignItems:"center",justifyContent:"center",
-            fontSize:28,boxShadow:"0 12px 40px rgba(26,86,219,.35)",
-          }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+          <BrandMark size={64} tile/>
 
           <div style={{
             display:"inline-flex",alignItems:"center",gap:8,

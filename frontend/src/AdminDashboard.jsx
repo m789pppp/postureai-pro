@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from "react";
 import { getAllUsers, getAllPayments, confirmPayment, rejectPayment, updateUserTier } from "./firebase.js";
 import { apiFetch } from "./services/api.js";
 
+import { BrandMark } from "./ui/BrandMark.jsx";
 // ── Design tokens ──────────────────────────────────────────────────
 const TOKENS = {
   bg:       "#080c14",
@@ -459,12 +460,7 @@ export function AdminDashboard({ adminProfile, cs, lang = "en", onBack,
         {/* Logo area */}
         <div style={{ padding:"24px 20px 20px", borderBottom:`1px solid ${TOKENS.border}` }}>
           <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-            <div style={{
-              width:36, height:36, borderRadius:10,
-              background:`linear-gradient(135deg, ${TOKENS.blue}, #0891b2)`,
-              display:"flex", alignItems:"center", justifyContent:"center",
-              fontSize:18, fontWeight:700, color:"white", letterSpacing:"-1px",
-            }}><img src="/posmoz-mark-128.png" alt="Posmoz" style={{width:"100%",height:"100%",objectFit:"contain",padding:"12%",boxSizing:"border-box",background:"#0b1430",borderRadius:"inherit",display:"block"}}/></div>
+            <BrandMark size={36} tile/>
             <div>
               <div style={{ fontSize:13, fontWeight:700, color:TOKENS.text, lineHeight:1 }}>Posmoz</div>
               <div style={{ fontSize:9, color:TOKENS.muted, fontWeight:500, letterSpacing:".06em", marginTop:2 }}>INTELLIGENCE CONSOLE</div>

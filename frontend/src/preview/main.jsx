@@ -6,7 +6,6 @@
  * Nothing here is measured from anyone.
  */
 import { createRoot } from "react-dom/client";
-import { ForeheadGuide } from "../SmartCalibration.jsx";
 import { useState } from "react";
 import SessionComparison from "../SessionComparison.jsx";
 import { SymptomCorrelation } from "../SymptomCorrelation.jsx";
@@ -49,10 +48,13 @@ function App() {
   if (page === "symptom") return <SymptomCorrelation cs={cs} lang={lang} onClose={back} />;
   if (page === "settings") return <SettingsPreview />;
   if (page === "calibguide") return (
-    <div style={{ minHeight: "100vh", background: "#020617", display: "flex", gap: 40, alignItems: "center", justifyContent: "center" }}>
-      <ForeheadGuide phone size={260} /><ForeheadGuide size={260} />
+    <div style={{ minHeight: "100vh", background: "#020617", display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      {["1-phone", "2-card", "3-natural-posture", "4-upright-posture", "5-eye-level", "6-arm-length", "7-seated-posture", "8-camera-frame", "9-shoulder-squeeze"].map(n => (
+        <img key={n} src={`/illustrations/${n}.webp`} alt={n} style={{ height: 180, borderRadius: 12 }} />
+      ))}
     </div>
   );
+
   if (page === "coach") return <AICoach profile={{ name: "Sample" }} sessions={sessions} cs={cs} lang={lang} effectiveTier="professional" onClose={back} />;
   return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, padding: 20, fontFamily: "'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif" }}>
