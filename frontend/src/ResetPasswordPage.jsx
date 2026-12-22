@@ -33,12 +33,12 @@ export default function ResetPasswordPage({ oobCode, darkMode, lang, onDone }) {
     bg:"#030b14", card:"rgba(15,23,42,.9)", border:"rgba(255,255,255,.08)",
     text:"#f0f6ff", muted:"rgba(255,255,255,.4)", inp:"rgba(255,255,255,.05)",
     inpB:"rgba(255,255,255,.1)", inpBF:"#3b82f6", acc:"#3b82f6",
-    btn:"linear-gradient(135deg,#1d4ed8,#0891b2)",
+    btn:"#1d4ed8",
   } : {
     bg:"#f0f4ff", card:"#ffffff", border:"rgba(0,0,0,.08)",
     text:"#0c1528", muted:"#64748b", inp:"#f8fafc",
     inpB:"rgba(0,0,0,.1)", inpBF:"#1a56db", acc:"#1a56db",
-    btn:"linear-gradient(135deg,#1a56db,#0891b2)",
+    btn:"#1a56db",
   };
 
   // Verify the code on mount
@@ -104,7 +104,7 @@ export default function ResetPasswordPage({ oobCode, darkMode, lang, onDone }) {
         {/* Logo */}
         <div style={{textAlign:"center",marginBottom:24}}>
           <BrandMark size={48} tile/>
-          <div style={{fontSize:18,fontWeight:800,color:c.text}}>Posmoz</div>
+          <div dir="ltr" style={{fontSize:16,fontWeight:800,color:c.text,letterSpacing:".18em",fontFamily:"'Inter','DM Sans',system-ui,sans-serif"}}>POSMOZ</div>
         </div>
 
         {/* Loading */}
