@@ -91,22 +91,22 @@ function BrandPanel({ isAr, dark }) {
   const card = dark ? "rgba(15,23,42,.6)" : "rgba(255,255,255,.75)";
   const bd = dark ? "rgba(255,255,255,.08)" : "rgba(15,23,42,.08)";
   const points = isAr
-    ? ["الفيديو يبقى على جهازك ولا يُرفع", "تنبيه وقت ما تنحني، حتى وأنت في نافذة تانية", "5 جلسات مجانية من غير بطاقة"]
+    ? ["الفيديو يبقى على جهازك ولا يُرفع", "تنبيه عند الانحناء، حتى وأنت في نافذة أخرى", "5 جلسات مجانية دون بطاقة"]
     : ["The video stays on your device", "An alert when you slouch, even from another window", "5 free sessions, no card needed"];
   return (
     <div className="pz-auth-brand" style={{ color: fg, padding: "8px 0", direction: isAr ? "rtl" : "ltr" }}>
       <style>{`
         @keyframes pzSitUp { 0%,18%{transform:rotate(16deg)} 42%,82%{transform:rotate(0deg)} 100%{transform:rotate(16deg)} }
         @keyframes pzHead  { 0%,18%{transform:translate(9px,5px)} 42%,82%{transform:translate(0,0)} 100%{transform:translate(9px,5px)} }
-        @keyframes pzBad   { 0%,18%{opacity:1} 34%,86%{opacity:0} 100%{opacity:1} }
-        @keyframes pzGood  { 0%,26%{opacity:0} 42%,82%{opacity:1} 96%,100%{opacity:0} }
+        @keyframes pzBad   { 0%,20%{opacity:1} 27%,93%{opacity:0} 100%{opacity:1} }
+        @keyframes pzGood  { 0%,33%{opacity:0} 40%,80%{opacity:1} 87%,100%{opacity:0} }
         @keyframes pzFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
       `}</style>
       <h2 style={{ fontSize: "clamp(28px,3vw,38px)", fontWeight: 800, letterSpacing: "-.03em", lineHeight: 1.15, margin: 0, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) both" }}>
-        {isAr ? "اقعد صح وأنت بتشتغل." : "Sit better while you work."}
+        {isAr ? "اجلس بشكل صحيح أثناء عملك" : "Sit better while you work"}
       </h2>
       <p style={{ fontSize: 15.5, color: sub, lineHeight: 1.7, margin: "12px 0 28px", maxWidth: 460, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) .08s both" }}>
-        {isAr ? "Posmoz بيتابع قعدتك من كاميرا اللابتوب وينبهك قبل ما الانحناء يبقى عادة." : "Posmoz follows how you sit through your laptop camera and nudges you before slouching becomes a habit."}
+        {isAr ? "يتابع Posmoz طريقة جلوسك من كاميرا اللابتوب، وينبّهك قبل أن يصبح الانحناء عادة." : "Posmoz follows how you sit through your laptop camera and nudges you before slouching becomes a habit."}
       </p>
 
       <div style={{ position: "relative", maxWidth: 460, height: 230, borderRadius: 20, background: card, border: `1px solid ${bd}`,
@@ -140,10 +140,10 @@ function BrandPanel({ isAr, dark }) {
             <div style={{ fontSize: 11, color: sub }}>{isAr ? "درجة الوضعية" : "Posture score"}</div>
             <div style={{ position: "relative", height: 26 }}>
               <span style={{ position: "absolute", inset: 0, fontSize: 20, fontWeight: 800, color: "#f59e0b", animation: "pzBad 6s ease-in-out infinite" }}>
-                64 <span style={{ fontSize: 11.5, fontWeight: 600 }}>{isAr ? "اعدل ضهرك" : "sit up"}</span>
+                64 <span style={{ fontSize: 11.5, fontWeight: 600 }}>{isAr ? "اعتدل" : "sit up"}</span>
               </span>
               <span style={{ position: "absolute", inset: 0, fontSize: 20, fontWeight: 800, color: "#10b981", animation: "pzGood 6s ease-in-out infinite" }}>
-                92 <span style={{ fontSize: 11.5, fontWeight: 600 }}>{isAr ? "تمام" : "good"}</span>
+                92 <span style={{ fontSize: 11.5, fontWeight: 600 }}>{isAr ? "جيدة" : "good"}</span>
               </span>
             </div>
           </div>
@@ -584,7 +584,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
       const code = String(e?.code||"");
       const wrong = view==="login" && /invalid-credential|wrong-password|user-not-found/.test(code);
       setErr(getErr(e,isAr) + (wrong
-        ? (isAr ? ". لو عملت الحساب بـ Google ادخل بزرار Google، أو اضغط «نسيت كلمة المرور»." : ". If you signed up with Google, use the Google button, or tap Forgot password.")
+        ? (isAr ? ". إذا أنشأت حسابك عبر Google فاستخدم زر Google، أو اضغط «نسيت كلمة المرور»." : ". If you signed up with Google, use the Google button, or tap Forgot password.")
         : ""));
       doShake();
       setPass(""); setShowP(false);
@@ -1254,7 +1254,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
         .pz-auth-card > *:nth-child(n+7){animation-delay:.3s}
         .pz-auth-card button[type=submit]:not(:disabled):hover{transform:translateY(-1px);filter:brightness(1.06)}
         .pz-auth-card button[type=submit]:not(:disabled):active{transform:translateY(0) scale(.99)}
-        @media (max-width:960px){ .pz-auth-wrap{grid-template-columns:minmax(0,1fr)!important;max-width:520px} .pz-auth-brand{display:none!important} }
+        @media (max-width:960px){ .pz-auth-wrap{grid-template-columns:minmax(0,1fr)!important;max-width:520px;padding-top:36px} .pz-auth-brand{display:none!important} }
         @media (prefers-reduced-motion:reduce){ .pz-auth-card > *, .pz-auth-brand *{animation:none!important} }
         input::placeholder   { color:${dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.22)"}!important }
         input:-webkit-autofill {

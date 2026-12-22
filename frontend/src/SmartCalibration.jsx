@@ -209,7 +209,7 @@ const TXT = {
 // held flat on the forehead with the printed side toward the camera, and the slow
 // nod the card step asks for. Drawn, not a photo, so it reads the same in both
 // languages and on any screen.
-function ForeheadGuide({ phone = false, size = 180, nod = true }) {
+export function ForeheadGuide({ phone = false, size = 180, nod = true }) {
   const skin = "#d6b89c", skinDark = "#b8987c", hair = "#1e293b";
   return (
     <svg viewBox="0 0 200 200" width={size} height={size} role="img" aria-hidden="true" style={{ display: "block" }}>
