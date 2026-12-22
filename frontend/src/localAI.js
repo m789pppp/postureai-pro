@@ -470,8 +470,8 @@ Laptops are ergonomically flawed by design — screen and keyboard are linked, s
 - **Posmoz rule:** if screen is much brighter than room → your eyes work double adapting${cite("richter")}`,
 
   neck_pain: (d,ar) => ar
-    ? `**رقبتك — تحليل:**${(d.neckRisk??0)>0?` خطر **${(d.neckRisk??0)>60?"🔴 مرتفع":(d.neckRisk??0)>40?"🟡 متوسط":"🟢 منخفض"}** (${d.neckRisk??0}%)`:""}\n\nأكثر سبب: **Forward Head Posture**. كل ما الراس تنحني لقدام، الحمل على الرقبة بيزيد: حوالي 12 كيلو عند 15 درجة، و22 كيلو عند 45 درجة، مقابل حوالي 5 كيلو والراس مفرودة (Hansraj 2014، دراسة نموذج).\n\n**إجراءات فورية:**\n1. Chin Tuck: 10 مرات × 3 (الأفضل علمياً)\n2. ارفع الشاشة لمستوى العين\n3. مسح الكتفين للخلف وللأسفل كل 20 دقيقة\n\n**تحذير:** تنميل في اليد أو الذراع = استشر دكتور\n\n📚 *${SCI.hansraj}*\n📚 *${SCI.cagnie}*`
-    : `**Your Neck — Analysis:**${(d.neckRisk??0)>0?` Risk **${(d.neckRisk??0)>60?"🔴 HIGH":(d.neckRisk??0)>40?"🟡 MODERATE":"🟢 LOW"}** (${d.neckRisk??0}%)`:""}\n\nMost common cause: **Forward Head Posture**. The further the head bends forward, the more load on the neck: about 12 kg at 15°, 22 kg at 45°, against about 5 kg upright (Hansraj 2014, a model study).\n\n**Immediate actions:**\n1. Chin tuck: 10 reps × 3 (most evidence-supported)\n2. Raise monitor to eye level\n3. Roll shoulders back and down every 20 min\n\n**Warning:** numbness in hand or arm → see a doctor\n\n📚 *${SCI.hansraj}*\n📚 *${SCI.cagnie}*`,
+    ? `**رقبتك — تحليل:**${(d.neckRisk??0)>0?` خطر **${(d.neckRisk??0)>60?"🔴 مرتفع":(d.neckRisk??0)>40?"🟡 متوسط":"🟢 منخفض"}** (${d.neckRisk??0}%)`:""}\n\nأكثر سبب: **Forward Head Posture**. كل ما الراس تنحني لقدام، الحمل على الرقبة بيزيد: حوالي 12 كيلو عند 15 درجة، و22 كيلو عند 45 درجة، مقابل حوالي 5 كيلو والراس مفرودة (Hansraj 2014، دراسة نموذج).\n\n**إجراءات فورية:**\n1. Chin Tuck: 10 مرات × 3 (تمرين عضلات الرقبة العميقة ليه تجارب على ألم الرقبة)\n2. ارفع الشاشة لمستوى العين\n3. مسح الكتفين للخلف وللأسفل كل 20 دقيقة\n\n**تحذير:** تنميل في اليد أو الذراع = استشر دكتور\n\n📚 *${SCI.hansraj}*\n📚 *${SCI.cagnie}*`
+    : `**Your Neck — Analysis:**${(d.neckRisk??0)>0?` Risk **${(d.neckRisk??0)>60?"🔴 HIGH":(d.neckRisk??0)>40?"🟡 MODERATE":"🟢 LOW"}** (${d.neckRisk??0}%)`:""}\n\nMost common cause: **Forward Head Posture**. The further the head bends forward, the more load on the neck: about 12 kg at 15°, 22 kg at 45°, against about 5 kg upright (Hansraj 2014, a model study).\n\n**Immediate actions:**\n1. Chin tuck: 10 reps × 3 (deep neck flexor training has trial evidence for neck pain)\n2. Raise monitor to eye level\n3. Roll shoulders back and down every 20 min\n\n**Warning:** numbness in hand or arm → see a doctor\n\n📚 *${SCI.hansraj}*\n📚 *${SCI.cagnie}*`,
 
   shoulder_pain: ar
     ? `**كتفيك:**\n\nالكتفان المدوّران ناتجان عن إطالة الأربطة الأمامية مع ضعف الإطالة الخلفية (Upper Crossed Syndrome).\n\n**إصلاح:**\n1. Shoulder Roll للخلف 10 مرات\n2. اضغط بين لوحَي الكتف 5 ثوانٍ × 10\n3. Chest Opener: ذراعيك للخلف، صدرك للأمام 30 ثانية\n4. أوقف رفع الكتفين عند الكتابة${cite("van_eerd",true)}`
@@ -486,8 +486,8 @@ Laptops are ergonomically flawed by design — screen and keyboard are linked, s
     : `**Your Wrist:**\n\nOffice wrist pain usually comes from wrist deviation while typing or resting on sharp desk edges.\n\n**Correct position:**\n- Wrist straight — no bending up or down\n- Keyboard flat (don't use back legs to tilt up)\n- Wrist rest only when NOT typing\n\n**Exercise:** wrist circles 10 reps every hour\n\n**Warning:** numbness in thumb, index, middle finger = possible Carpal Tunnel — see a doctor${cite("niosh")}${cite("aota")}`,
 
   eye_strain: ar
-    ? `**إجهاد العيون / الصداع:**\n\nالشغل الطويل على الشاشة سبب شائع لإجهاد العين والصداع.\n\n**قاعدة 20-20-20 (الأفضل علمياً):**\nكل 20 دقيقة → انظر لمسافة 6 أمتار لمدة 20 ثانية\n\n**إعدادات الشاشة:**\n- السطوع = سطوع الجدار بجانبها (مش أكتر)\n- Night Mode أو Warm Color بعد 6 مساءً\n- مسافة 50-70 سم\n- أعلى الشاشة على مستوى العين\n\n**لو الصداع متكرر كل يوم:** ممكن تحتاج نظارات للشاشة — استشر طبيب عيون${cite("richter",true)}`
-    : `**Eye Strain / Headaches:**\n\nLong screen work is a common cause of eye strain and headaches.\n\n**20-20-20 rule (best evidence):**\nEvery 20 min → look at something 6 meters away for 20 seconds\n\n**Screen settings:**\n- Brightness = room wall brightness (not more)\n- Night mode or warm color after 6pm\n- Distance 50-70cm\n- Top of screen at eye level\n\n**If headaches occur daily:** you may need computer glasses — see an optometrist${cite("richter")}`,
+    ? `**إجهاد العيون / الصداع:**\n\nالشغل الطويل على الشاشة سبب شائع لإجهاد العين والصداع.\n\n**قاعدة 20-20-20 (نصيحة American Academy of Ophthalmology):**\nكل 20 دقيقة → انظر لمسافة 6 أمتار لمدة 20 ثانية\n\n**إعدادات الشاشة:**\n- السطوع = سطوع الجدار بجانبها (مش أكتر)\n- Night Mode أو Warm Color بعد 6 مساءً\n- مسافة 50-70 سم\n- أعلى الشاشة على مستوى العين\n\n**لو الصداع متكرر كل يوم:** ممكن تحتاج نظارات للشاشة — استشر طبيب عيون${cite("richter",true)}`
+    : `**Eye Strain / Headaches:**\n\nLong screen work is a common cause of eye strain and headaches.\n\n**20-20-20 rule (American Academy of Ophthalmology advice):**\nEvery 20 min → look at something 6 meters away for 20 seconds\n\n**Screen settings:**\n- Brightness = room wall brightness (not more)\n- Night mode or warm color after 6pm\n- Distance 50-70cm\n- Top of screen at eye level\n\n**If headaches occur daily:** you may need computer glasses — see an optometrist${cite("richter")}`,
 
   sitting_time: ar
     ? `**إمتى تقوم من الكرسي؟**\n\nمفيش حد متفق عليه للقعدة المتواصلة من غير حركة، فالأحسن تقوم كتير.\n\n**إرشاد Posmoz:**\n- كل **30-45 دقيقة:** وقوف وتحريك الجسم\n- كل **ساعة:** مشي 2-3 دقائق على الأقل\n- كل **ساعتين:** استراحة كاملة 10 دقائق\n\n**لماذا؟** الحركة بتغيّر الحمل على الظهر والعين، والثبات في وضع واحد لفترة طويلة هو اللي بيعمل الإجهاد${cite("ijmker",true)}${cite("richter",true)}`
@@ -498,8 +498,8 @@ Laptops are ergonomically flawed by design — screen and keyboard are linked, s
     : `**Forward Head Posture (FHP) — "Tech Neck":**\n\nThe further the head bends forward, the more load on the neck: about **12 kg** at 15°, **22 kg** at 45°, against about 5 kg upright (Hansraj 2014, a model study).\n\n**Optimal fix:**\n1. Raise your monitor — addresses the root cause\n2. Chin tuck every 15 min: hold 5 sec × 10 reps\n3. Sit back in chair (don't lean forward)\n4. When using phone: raise it to eye level${cite("hansraj")}`,
 
   rounded_shoulders: ar
-    ? `**الكتفان المدوّران:**\n\nناتجان عن ضعف عضلات Rhomboids + Trapezius السفلية مع توتر عضلات الصدر.\n\n**تمارين الإصلاح (مبنية على أدلة):**\n1. **Band Pull-Apart:** 15 تكرار × 3 مجموعات\n2. **Wall Angels:** 10 تكرار × 3 مجموعات\n3. **Face Pulls:** 15 تكرار × 3\n4. **Doorway Chest Stretch:** 30 ثانية × 2\n\n**وقت الشفاء:** بانتظام → 4-8 أسابيع لتحسن ملحوظ${cite("van_eerd",true)}`
-    : `**Rounded Shoulders:**\n\nCaused by weak Rhomboids + lower Trapezius muscles combined with tight pectorals.\n\n**Evidence-based fixes:**\n1. **Band Pull-Apart:** 15 reps × 3 sets\n2. **Wall Angels:** 10 reps × 3 sets\n3. **Face Pulls:** 15 reps × 3\n4. **Doorway Chest Stretch:** 30 sec × 2\n\n**Recovery time:** consistent practice → noticeable improvement in 4-8 weeks${cite("van_eerd")}`,
+    ? `**الكتفان المدوّران:**\n\nناتجان عن ضعف عضلات Rhomboids + Trapezius السفلية مع توتر عضلات الصدر.\n\n**تمارين الإصلاح (مبنية على أدلة):**\n1. **Band Pull-Apart:** 15 تكرار × 3 مجموعات\n2. **Wall Angels:** 10 تكرار × 3 مجموعات\n3. **Face Pulls:** 15 تكرار × 3\n4. **Doorway Chest Stretch:** 30 ثانية × 2\n\nسرعة التحسن بتختلف من شخص للتاني، ولو الألم مستمر روح لأخصائي علاج طبيعي.${cite("van_eerd",true)}`
+    : `**Rounded Shoulders:**\n\nCaused by weak Rhomboids + lower Trapezius muscles combined with tight pectorals.\n\n**Evidence-based fixes:**\n1. **Band Pull-Apart:** 15 reps × 3 sets\n2. **Wall Angels:** 10 reps × 3 sets\n3. **Face Pulls:** 15 reps × 3\n4. **Doorway Chest Stretch:** 30 sec × 2\n\nHow fast it helps differs from person to person; if pain lasts, see a physiotherapist.${cite("van_eerd")}`,
 
   condition: ar
     ? `**حالات وضعية محددة:**\n\nPosmoz بيكتشف ويراقب مشاكل الوضعية الوظيفية — مش بيشخّص حالات طبية.\n\nلو عندك تشخيص طبي معين (Herniated Disc، Scoliosis، إلخ) — الـ app بيساعدك تراقب وضعيتك ولكن لازم تتبع تعليمات الفيزيوثيرابيست بتاعك.\n\n💡 سؤالك على إيه بالتحديد؟ أقدر أديك معلومات عامة عن وضعية العمل في حالتك.`
@@ -587,8 +587,8 @@ function buildResponse(intent, msg, d, hist) {
 
   // Breaks
   if(intent==="breaks") return ar
-    ? `**⏰ جدول الاستراحات الأمثل (مبني على NIOSH + بحث Richter):**\n\n- **كل 20 دقيقة:** قاعدة 20-20-20 (انظر لمسافة 6م لـ 20 ثانية)\n- **كل 45 دقيقة:** قم وتحرك دقيقتين\n- **كل ساعتين:** استراحة كاملة 10 دقائق + استريتش\n\n${d.worstTime?`⚠️ وقتك الأصعب **${d.worstTime}** — خذ راحة كل 30 دقيقة في هذا الوقت تحديداً\n\n`:""}**أداة مجانية:** Stretchly (مفتوح المصدر)${cite("richter",ar)}${cite("niosh",ar)}` + followUp("break",d,hist,ar)
-    : `**⏰ Optimal Break Schedule (NIOSH + Richter research):**\n\n- **Every 20 min:** 20-20-20 rule (look 6m away for 20 sec)\n- **Every 45 min:** stand and move for 2 min\n- **Every 2 hours:** full 10-min break + stretching\n\n${d.worstTime?`⚠️ Your toughest time is **${d.worstTime}** — break every 30 min during that window\n\n`:""}**Free tool:** Stretchly (open-source)${cite("richter")}${cite("niosh")}` + followUp("break",d,hist,ar);
+    ? `**⏰ جدول استراحات مقترح:**\n\n- **كل 20 دقيقة:** قاعدة 20-20-20 (انظر لمسافة 6م لـ 20 ثانية)\n- **كل 45 دقيقة:** قم وتحرك دقيقتين\n- **كل ساعتين:** استراحة كاملة 10 دقائق + استريتش\n\n${d.worstTime?`⚠️ وقتك الأصعب **${d.worstTime}** — خذ راحة كل 30 دقيقة في هذا الوقت تحديداً\n\n`:""}**أداة مجانية:** Stretchly (مفتوح المصدر)${cite("richter",ar)}${cite("niosh",ar)}` + followUp("break",d,hist,ar)
+    : `**⏰ Suggested Break Schedule:**\n\n- **Every 20 min:** 20-20-20 rule (look 6m away for 20 sec)\n- **Every 45 min:** stand and move for 2 min\n- **Every 2 hours:** full 10-min break + stretching\n\n${d.worstTime?`⚠️ Your toughest time is **${d.worstTime}** — break every 30 min during that window\n\n`:""}**Free tool:** Stretchly (open-source)${cite("richter")}${cite("niosh")}` + followUp("break",d,hist,ar);
 
   // Pain (generic)
   if(intent==="pain") {
@@ -712,8 +712,8 @@ function buildResponse(intent, msg, d, hist) {
     : `**Thoracic Outlet Syndrome & Posture:**\n\nTOS is compression of nerves/blood vessels between collarbone and first rib.\n\n**Posture-related symptoms:**\n- Arm numbness when raised\n- Weakened grip\n- Shoulder and neck pain\n\n**Posmoz's role:**\n- Monitors shoulder position (Rounded Shoulders is a major cause)\n- Alerts when shoulders are elevated\n\n⚕️ TOS needs specialized medical diagnosis — consult a neurologist or physiotherapist.`;
 
   if(intent==="pelvic_tilt") return ar
-    ? `**الإمالة الأمامية للحوض (Anterior Pelvic Tilt):**\n\nتحدث عندما تميل عظام الحوض للأمام، مما يجعل الظهر السفلي ينحني بشكل مبالغ.\n\n**الأسباب:**\n- ضعف عضلات البطن والأرداف\n- توتر في عضلات الفخذ الأمامية (Hip Flexors)\n- الجلوس المطوّل\n\n**تمارين الإصلاح:**\n1. **Hip Flexor Stretch:** الركبة على الأرض، ميلان للأمام 30 ثانية × 3\n2. **Glute Bridge:** الاستلقاء، رفع الأرداف 15 × 3\n3. **Dead Bug:** تقوية البطن بدون ضغط على الظهر\n4. **Plank:** 30 ثانية × 3\n\n⏱️ نتائج ملموسة خلال 6-8 أسابيع مع الانتظام.`
-    : `**Anterior Pelvic Tilt (APT):**\n\nOccurs when the hip bones tilt forward, causing excessive lower back arch.\n\n**Causes:**\n- Weak core and glute muscles\n- Tight hip flexors\n- Prolonged sitting\n\n**Corrective exercises:**\n1. **Hip Flexor Stretch:** kneeling lunge, lean forward 30 sec × 3\n2. **Glute Bridge:** lying, raise hips 15 × 3\n3. **Dead Bug:** core strengthening without spinal load\n4. **Plank:** 30 sec × 3\n\n⏱️ Noticeable improvement in 6-8 weeks with consistency.`;
+    ? `**الإمالة الأمامية للحوض (Anterior Pelvic Tilt):**\n\nتحدث عندما تميل عظام الحوض للأمام، مما يجعل الظهر السفلي ينحني بشكل مبالغ.\n\n**الأسباب:**\n- ضعف عضلات البطن والأرداف\n- توتر في عضلات الفخذ الأمامية (Hip Flexors)\n- الجلوس المطوّل\n\n**تمارين الإصلاح:**\n1. **Hip Flexor Stretch:** الركبة على الأرض، ميلان للأمام 30 ثانية × 3\n2. **Glute Bridge:** الاستلقاء، رفع الأرداف 15 × 3\n3. **Dead Bug:** تقوية البطن بدون ضغط على الظهر\n4. **Plank:** 30 ثانية × 3\n\nسرعة التحسن بتختلف من شخص للتاني.`
+    : `**Anterior Pelvic Tilt (APT):**\n\nOccurs when the hip bones tilt forward, causing excessive lower back arch.\n\n**Causes:**\n- Weak core and glute muscles\n- Tight hip flexors\n- Prolonged sitting\n\n**Corrective exercises:**\n1. **Hip Flexor Stretch:** kneeling lunge, lean forward 30 sec × 3\n2. **Glute Bridge:** lying, raise hips 15 × 3\n3. **Dead Bug:** core strengthening without spinal load\n4. **Plank:** 30 sec × 3\n\nHow fast it helps differs from person to person.`;
 
   if(intent==="muscle_imbalance") return ar
     ? `**خلل التوازن العضلي في وضعية المكتب:**\n\n**Upper Crossed Syndrome (الأشيع في العمل المكتبي):**\n- عضلات مشدودة: الصدر (Pectorals) + رقبة أمامية (Upper Traps)\n- عضلات ضعيفة: بين الكتفين (Rhomboids) + رقبة عميقة (Deep Neck Flexors)\n- النتيجة: كتفان مدوّران + رأس متقدم\n\n**Lower Crossed Syndrome:**\n- عضلات مشدودة: Hip Flexors + ظهر سفلي\n- عضلات ضعيفة: بطن + أرداف\n- النتيجة: إمالة أمامية للحوض\n\n**الحل:**\nإطالة المشدود + تقوية الضعيف — Posmoz بيكتشف متى تحصل هذه الأنماط.`
@@ -744,8 +744,8 @@ function buildResponse(intent, msg, d, hist) {
     : `**Posture in Virtual Meetings:**\n\nLong online meetings keep you still in front of the camera for a long time.\n\n**Common problems:**\n- Leaning forward to hear someone\n- Looking up/down due to camera position\n- Tension from being "on camera"\n\n**Solutions:**\n1. Camera at eye level (same as monitor)\n2. Headset instead of leaning toward mic\n3. Long meetings: request breaks or stand while listening (camera off)\n4. After any meeting ≥ 30 min: stand immediately`;
 
   if(intent==="footrest") return ar
-    ? `**هل تحتاج مسند قدم؟**\n\nنعم — لو قدميك مش مسطّحتين على الأرض بشكل مريح.\n\n**متى تحتاجه:**\n- الكرسي مرتفع جداً → قدميك "معلقة"\n- لو قصير القامة (أقل من 170 سم في الغالب)\n- لو تحس بضغط تحت الفخذين\n\n**بديل مجاني:** كتاب سميك أو صندوق صغير تحت قدميك.\n\n**الوضعية الصحيحة:**\nقدمان مسطّحتان، ركبتان 90°، لا ضغط على الجزء الخلفي من الفخذ.`
-    : `**Do You Need a Footrest?**\n\nYes — if your feet aren't comfortably flat on the floor.\n\n**When you need one:**\n- Chair is too high → feet "dangling"\n- Shorter stature (generally under 170cm)\n- Feel pressure under your thighs\n\n**Free alternative:** thick book or small box under feet.\n\n**Correct position:**\nFeet flat, knees 90°, no pressure on back of thighs.`;
+    ? `**هل تحتاج مسند قدم؟**\n\nنعم — لو قدميك مش مسطّحتين على الأرض بشكل مريح.\n\n**متى تحتاجه:**\n- الكرسي مرتفع جداً → قدميك "معلقة"\n- لو قصير القامة\n- لو تحس بضغط تحت الفخذين\n\n**بديل مجاني:** كتاب سميك أو صندوق صغير تحت قدميك.\n\n**الوضعية الصحيحة:**\nقدمان مسطّحتان، ركبتان 90°، لا ضغط على الجزء الخلفي من الفخذ.`
+    : `**Do You Need a Footrest?**\n\nYes — if your feet aren't comfortably flat on the floor.\n\n**When you need one:**\n- Chair is too high → feet "dangling"\n- Shorter stature\n- Feel pressure under your thighs\n\n**Free alternative:** thick book or small box under feet.\n\n**Correct position:**\nFeet flat, knees 90°, no pressure on back of thighs.`;
 
   if(intent==="lumbar_support") return ar
     ? `**الدعم القطني:**\n\nالجزء السفلي من الظهر (الحفرة الطبيعية) يحتاج دعم — لأن معظم الكراسي مش بتوفره بشكل كافٍ.\n\n**الـ Lumbar Roll:**\nوسادة أسطوانية بالقطر 10-15 سم، توضع خلف أسفل ظهرك.\n\n**البديل المجاني:**\nطوي منشفة وحطها خلف أسفل ظهرك — نفس التأثير.\n\n**كيف تعرف إنه صح:**\nالظهر السفلي يلمس الدعم، الكتفان يلمسان ظهر الكرسي، ما فيش توتر.\n\n**العلم:** قياسات ضغط الديسك لقت إن سند الظهر مع دعم لأسفل الظهر بيقلل الضغط (Andersson وزملاؤه 1974).\n\n${cite("dunk",ar)}`
@@ -768,8 +768,8 @@ function buildResponse(intent, msg, d, hist) {
     : `**Phone Posture:**\n\n**"Text Neck"** is the defining problem of our generation — head bent down an average of 2-4 hours daily.\n\n**The science:**\n- Head upright = 4.5kg\n- 15° bend = 12kg\n- 45° bend (looking at phone) = 22kg!\n\n**Solution:**\n1. Raise phone to eye level (arm up, neck straight)\n2. Use a phone stand for video watching\n3. Every 20 min: chin tuck 10 reps\n\n${cite("hansraj")}`;
 
   if(intent==="tablet") return ar
-    ? `**إرجونوميكس التابلت:**\n\nالتابلت أسوأ من اللابتوب للوضعية — الشاشة الصغيرة بتخليك تنحني أكتر.\n\n**للاستخدام للقراءة:**\n- Phone/Tablet Stand على مستوى العين\n- العيون على بُعد 35-45 سم من الشاشة\n\n**للكتابة على التابلت:**\n- إضافة كيبورد خارجي + stand إلزامي\n- بدون keyboard: حد أقصى 15 دقيقة\n\n**الأفضل للإنتاجية:** تابلت + keyboard + stand = laptop رخيص لكن بدون إرهاق الوضعية.`
-    : `**Tablet Ergonomics:**\n\nTablets are worse than laptops for posture — smaller screen makes you lean in more.\n\n**For reading:**\n- Phone/Tablet Stand at eye level\n- Eyes 35-45cm from screen\n\n**For typing on tablet:**\n- External keyboard + stand is mandatory\n- Without keyboard: 15-minute maximum\n\n**Best for productivity:** Tablet + keyboard + stand = budget laptop but without posture strain.`;
+    ? `**إرجونوميكس التابلت:**\n\nالتابلت أسوأ من اللابتوب للوضعية — الشاشة الصغيرة بتخليك تنحني أكتر.\n\n**للاستخدام للقراءة:**\n- Phone/Tablet Stand على مستوى العين\n- العيون على بُعد 35-45 سم من الشاشة\n\n**للكتابة على التابلت:**\n- إضافة كيبورد خارجي + stand إلزامي\n- بدون keyboard: خلّي الكتابة قصيرة وخد بريك\n\n**الأفضل للإنتاجية:** تابلت + keyboard + stand = laptop رخيص لكن بدون إرهاق الوضعية.`
+    : `**Tablet Ergonomics:**\n\nTablets are worse than laptops for posture — smaller screen makes you lean in more.\n\n**For reading:**\n- Phone/Tablet Stand at eye level\n- Eyes 35-45cm from screen\n\n**For typing on tablet:**\n- External keyboard + stand is mandatory\n- Without keyboard: keep typing short and take breaks\n\n**Best for productivity:** Tablet + keyboard + stand = budget laptop but without posture strain.`;
 
   if(intent==="stress") return ar
     ? `**التوتر والوضعية — علاقة ثنائية الاتجاه:**\n\nالعلم يُثبت أن التوتر والوضعية يؤثران على بعضهما:\n\n**التوتر → وضعية:**\n- التوتر يشدّ عضلات الكتفين والرقبة\n- نرفع كتافنا بشكل لا إرادي\n- نمشي وجلوسنا للأمام\n\n**الوضعية → التوتر:**\n- القعدة المفرودة ارتبطت في تجربة بمزاج أحسن تحت الضغط مقارنة بالقعدة المنحنية (Nair وزملاؤه 2015)\n- تأثير "Power Pose" على الكورتيزول متكررش في دراسة أكبر (Ranehill وزملاؤه 2015)\n\n**Posmoz insight:** تنبيهات الوضعية في أوقات ضغط العمل مضاعفة الأهمية.`
@@ -780,8 +780,8 @@ function buildResponse(intent, msg, d, hist) {
     : `**Breathing & Posture:**\n\nA direct, evidence-based relationship:\n\n**Poor posture → Weaker breathing:**\n- Slouching compresses the diaphragm\n- Slumped sitting reduces how much air you can breathe in (Lin et al. 2006)\n- Shallow breathing → less oxygen → fatigue and poor focus\n\n**Good posture → Better breathing:**\n- Open chest\n- Diaphragm moves freely\n- Increased energy and concentration\n\n**Test right now:** Take a deep breath — notice how easy or restricted it feels based on your current position.\n\n${cite("niosh")}`;
 
   if(intent==="diet") return ar
-    ? `**التغذية والوضعية:**\n\nنعم، ما تأكله يؤثر على وضعيتك عبر 3 مسارات:\n\n**1. صحة العظام:**\n- الكالسيوم + فيتامين D ضروريان للعمود الفقري\n- نقص D شائع جداً في العمال المكتبيين (قليل الشمس)\n\n**2. الالتهاب:**\n- الأكل المعالج والسكر يزيد الالتهاب → ألم مفاصل أكبر\n- Omega-3 يقلل الالتهاب\n\n**3. الوزن:**\n- كل 5 كيلو زيادة = ضغط إضافي على العمود الفقري\n\n**للوضعية الأفضل:**\n- كالسيوم: منتجات الألبان، لوز، بروكلي\n- فيتامين D: شمس + سمك\n- Omega-3: سمك، كتان`
-    : `**Diet & Posture:**\n\nYes, what you eat affects your posture through 3 pathways:\n\n**1. Bone health:**\n- Calcium + Vitamin D essential for spine\n- D deficiency is very common in desk workers (little sun exposure)\n\n**2. Inflammation:**\n- Processed food and sugar increase inflammation → more joint pain\n- Omega-3 reduces inflammation\n\n**3. Weight:**\n- Every 5kg extra = additional spinal load\n\n**For better posture:**\n- Calcium: dairy, almonds, broccoli\n- Vitamin D: sun exposure + fish\n- Omega-3: fish, flaxseed`;
+    ? `**التغذية والوضعية:**\n\nنعم، ما تأكله يؤثر على وضعيتك عبر 3 مسارات:\n\n**1. صحة العظام:**\n- الكالسيوم + فيتامين D ضروريان للعمود الفقري\n- نقص D شائع جداً في العمال المكتبيين (قليل الشمس)\n\n**2. الالتهاب:**\n- الأكل المعالج والسكر يزيد الالتهاب → ألم مفاصل أكبر\n\n**3. الوزن:**\n- كل 5 كيلو زيادة = ضغط إضافي على العمود الفقري\n\n**للوضعية الأفضل:**\n- كالسيوم: منتجات الألبان، لوز، بروكلي\n- فيتامين D: شمس + سمك\n- Omega-3: سمك، كتان`
+    : `**Diet & Posture:**\n\nYes, what you eat affects your posture through 3 pathways:\n\n**1. Bone health:**\n- Calcium + Vitamin D essential for spine\n- Low vitamin D is more likely when you get little sun\n\n**2. Inflammation:**\n- Processed food and sugar increase inflammation → more joint pain\n\n**3. Weight:**\n- Every 5kg extra = additional spinal load\n\n**For better posture:**\n- Calcium: dairy, almonds, broccoli\n- Vitamin D: sun exposure + fish\n- Omega-3: fish, flaxseed`;
 
   if(intent==="pregnancy") return ar
     ? `**الوضعية أثناء الحمل:**\n\nPosmoz مصمم للبالغين في بيئة العمل — لكن هذه إرشادات موثقة:\n\n**التغييرات الطبيعية:**\n- مركز الثقل يتحرك للأمام\n- انحناء الظهر السفلي يزيد (Lordosis)\n- الأربطة أكثر مرونة (هرمون Relaxin)\n\n**نصائح الوضعية:**\n1. كرسي مع دعم قطني جيد\n2. قدمان على مسند (footrest) مع تقدم الحمل\n3. النوم على الجانب (اليسار أفضل) مع وسادة بين الركبتين\n4. تمارين تقوية الحوض (Pelvic Floor)\n\n⚕️ استشري طبيبتك أو فيزيوثيرابيست متخصص في الحمل لنصائح مخصصة.`
@@ -796,8 +796,8 @@ function buildResponse(intent, msg, d, hist) {
     : `**Posture as You Age:**\n\n**What naturally happens:**\n- Intervertebral discs lose elasticity\n- Ligaments become less flexible\n- Bone density decreases (especially women post-menopause)\n\n**Why Posmoz matters more with age:**\nEarly detection of posture issues prevents them developing into chronic pain.\n\n**Special tips:**\n1. Additional balance exercises (reduces fall risk)\n2. Calcium + Vitamin D consistently\n3. Water exercises (Swimming/Aqua) = less joint stress\n4. Shorter, more frequent breaks (every 30 min)`;
 
   if(intent==="mckenzie") return ar
-    ? `**المنهج McKenzie للوضعية:**\n\nطوّره فيزيوثيرابيست نيوزيلاندي Robin McKenzie في الـ 1950s.\n\n**المبدأ الأساسي:**\nمعظم ألم الظهر والرقبة يمكن تخفيفه بحركات انتصاب وإطالة (Extension) بدل الانحناء (Flexion).\n\n**التمارين الأساسية:**\n1. **Press-Up (للظهر السفلي):** الاستلقاء على البطن، رفع الجذع بالذراعين 10 مرات\n2. **Chin Tuck + Retraction (للرقبة):** أدخل ذقنك + اسحب الرأس للخلف\n3. **Extension في الوقوف:** يدين على الخصر، ميلان للخلف برفق\n\nPosmoz يتوافق مع مبادئ McKenzie في الكشف المبكر.`
-    : `**The McKenzie Method:**\n\nDeveloped by New Zealand physiotherapist Robin McKenzie in the 1950s.\n\n**Core principle:**\nMost back and neck pain can be relieved through extension movements (straightening) rather than flexion (bending).\n\n**Key exercises:**\n1. **Press-Up (lower back):** lie on stomach, push upper body up with arms 10 times\n2. **Chin Tuck + Retraction (neck):** pull chin in + retract head backward\n3. **Standing Extension:** hands on hips, gently lean backward\n\nPosmoz aligns with McKenzie principles in early detection.`;
+    ? `**المنهج McKenzie للوضعية:**\n\nطوّره فيزيوثيرابيست نيوزيلاندي Robin McKenzie في الـ 1950s.\n\n**المبدأ الأساسي:**\nناس كتير وجع ظهرهم أو رقبتهم بيخف مع حركة متكررة في اتجاه معين، غالباً الفرد (Extension). أخصائي العلاج الطبيعي بيجرب معاك أنهي اتجاه بيريحك.\n\n**التمارين الأساسية:**\n1. **Press-Up (للظهر السفلي):** الاستلقاء على البطن، رفع الجذع بالذراعين 10 مرات\n2. **Chin Tuck + Retraction (للرقبة):** أدخل ذقنك + اسحب الرأس للخلف\n3. **Extension في الوقوف:** يدين على الخصر، ميلان للخلف برفق\n\nPosmoz يتوافق مع مبادئ McKenzie في الكشف المبكر.`
+    : `**The McKenzie Method:**\n\nDeveloped by New Zealand physiotherapist Robin McKenzie in the 1950s.\n\n**Core principle:**\nMany people's back or neck pain eases with a movement repeated in one direction, often extension (straightening). A physiotherapist tests which direction helps you.\n\n**Key exercises:**\n1. **Press-Up (lower back):** lie on stomach, push upper body up with arms 10 times\n2. **Chin Tuck + Retraction (neck):** pull chin in + retract head backward\n3. **Standing Extension:** hands on hips, gently lean backward\n\nPosmoz aligns with McKenzie principles in early detection.`;
 
   if(intent==="yoga") return ar
     ? `**اليوجا والبيلاتس للوضعية:**\n\n**اليوجا:**\n- ✅ ممتازة لمرونة العمود الفقري والوعي الجسدي\n- ✅ تقوي عضلات Core\n- ✅ Downward Dog، Cobra، Cat-Cow مثالية\n- ⚠️ بعض أوضاع اليوجا المتقدمة ممكن تؤذي لو فيه مشاكل سابقة\n\n**البيلاتس:**\n- ✅ ليها أدلة كويسة لوجع أسفل الظهر زي باقي التمارين العلاجية\n- ✅ تركيز على Core والعمود الفقري\n- ✅ أحسن نتيجة لما تتعمل بانتظام، وتحت إشراف في الأول\n\n**التوصية:** بيلاتس إذا عندك ألم، يوجا للصيانة والمرونة.\n\n${cite("van_eerd",ar)}`
@@ -1213,7 +1213,7 @@ function buildLLMSystemPrompt(systemPrompt, forAnalysis = false) {
     streak         && `Streak: ${streak} days`,
     has(neckRisk)  ? `Cervical risk score: ${neckRisk}% (${neckLabel})`
                    : `Cervical risk: NOT MEASURED — do not describe cervical loading or name a spinal level`,
-    has(loadKg)    ? `Cervical load, MEASURED: ${loadKg} kg above neutral${has(flexDeg) ? ` at ${flexDeg}° flexion` : ""} — use this figure, do not re-derive it from the score`
+    has(loadKg)    ? `Cervical load, MEASURED: ${loadKg} kg above neutral${has(flexDeg) ? ` at ${flexDeg}° flexion` : ""} (Hansraj 2014 model estimate from the camera-measured head angle) — use this figure, do not re-derive it from the score`
                    : `Cervical load: not measured`,
     has(fatigueDl) ? `Within-session posture decline: ${fatigueDl} pts (first third vs last third of a session)`
                    : `Within-session decline: not measured — do not describe fatigue as measured`,
@@ -1235,20 +1235,21 @@ ROLE: Posture analytics engine. Generate structured, evidence-based clinical rep
 
 CLINICAL KNOWLEDGE:
 - Cervical spine loading: Hansraj (2014) — 0° = 4.5 kg, 15° = 12 kg, 30° = 18 kg, 45° = 22 kg, 60° = 27 kg
-- Disc pressure: Nachemson model — sitting unsupported = 140% vs standing; slouching = 185%
-- Janda's Upper Crossed Syndrome: tight pecs/upper traps + weak deep neck flexors/rhomboids
-- ISO 11226: acceptable neck flexion < 25°; shoulder elevation < 60°; trunk inclination < 20°
-- NIOSH: continuous sitting > 45 min without movement = elevated MSK injury risk
+- Disc pressure: Nachemson (1981) reported sitting at 140% of standing, slouched 185%; later direct measurements (Wilke 1999) found relaxed sitting no higher than standing, so do not tell users sitting crushes the discs
+- Janda's Upper Crossed Syndrome: a clinical model (tight pecs/upper traps, weak deep neck flexors/rhomboids) with limited research support; present it as a model, not a diagnosis
+- ISO 11226: neck flexion up to 25° and trunk inclination up to 20° acceptable for static postures; upper-arm elevation over 60° not acceptable
 
 REPORT FORMAT RULES:
 - Use ## section headers, **bold** clinical terms, numbered protocols
 - Always explain WHY a finding matters anatomically — not just what it is
 - Include the user's own numbers in every section — no generic statements
-- Provide interventions with precise parameters: sets × reps, hold time, frequency, expected weeks to improvement
+- Suggest up to three simple general movements; no prescriptions, sets, reps or recovery timelines (those need an in-person physiotherapist)
 - Flag ⚕️ any red flags requiring professional consultation
 
 USER DATA:
 ${dataLines || "No session data available."}
+
+${EVIDENCE_RULES}
 
 ${langLine}`;
   }
@@ -1267,7 +1268,7 @@ CLINICAL EXPERTISE:
 
 RESPONSE PRINCIPLES:
 1. Reference the user's ACTUAL DATA in every response — score, risk%, alerts. Never be generic.
-2. For every recommendation: WHAT → WHY (anatomical mechanism) → HOW (precise steps) → BENEFIT → TIMEFRAME.
+2. For every recommendation: WHAT → WHY (anatomical mechanism) → HOW (simple steps). Never promise a timeframe or outcome.
 3. Never say "maintain good posture" — describe the specific correction and the muscle group it targets.
 4. Cite evidence naturally: "Hansraj (2014) showed that at 45° neck flexion, cervical load reaches 22 kg — nearly 5× neutral..."
 5. Use precise anatomy with plain explanations: "the deep cervical flexors (longus colli/capitis — your spine's inner corset)..."
@@ -1279,6 +1280,8 @@ RESPONSE PRINCIPLES:
 USER DATA (always reference these numbers):
 ${dataLines || "No session data yet. Encourage the user to run their first analysis."}
 
+${EVIDENCE_RULES}
+
 ${langLine}
 
 CONVERSATION STYLE:
@@ -1286,6 +1289,17 @@ CONVERSATION STYLE:
 - Pain reports: assess clinically (location, character, radiation, aggravating/relieving factors).
 - End with ONE focused follow-up question when clinically appropriate — not every message.`;
 }
+
+// Rules every coach prompt carries, so the model answers the way a careful
+// physiotherapist would: sourced numbers only, no diagnosis, honest about what
+// a webcam can measure, and no claim that one posture causes damage.
+export const EVIDENCE_RULES = `EVIDENCE RULES (always):
+- Every number or research claim you give must come from a named source you are sure of (author and year). If you are not sure, say so and give no number.
+- The camera reading is a webcam estimate for prevention and habits, not a clinical measurement or a diagnosis.
+- The link between sitting posture and pain is weaker than people think (Slater et al. 2019, JOSPT). Do not say a posture damages the spine. Stress changing position, moving often and staying active.
+- No diagnosis, no medication advice, no prescriptions, no recovery timelines.
+- Red flags (pain spreading down an arm or leg, numbness, weakness, pain after a fall, fever, night pain, loss of bladder or bowel control): tell the user to see a doctor or physiotherapist in person; for loss of bladder or bowel control, urgently.
+- If something is outside posture, ergonomics or musculoskeletal health, say you can't help with it here.`;
 
 // ── Abort controller — lets UI cancel in-flight streams ──────────
 let _activeStreamAbort = null;

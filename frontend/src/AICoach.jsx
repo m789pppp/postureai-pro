@@ -2,7 +2,7 @@ import { isScoredSession } from "./lib/sessionStats.js";
 import { plainAlert } from "./lib/aiGuard.js";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { geminiChat, friendlyError } from "./gemini.js";
-import { localChatStream, abortCurrentStream } from "./localAI.js";
+import { localChatStream, abortCurrentStream, EVIDENCE_RULES } from "./localAI.js";
 import { qualityFor } from "./lib/tierQuality.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import {
@@ -360,7 +360,7 @@ function buildSystemPrompt(ctx, isAr) {
 - هذا الأسبوع: ${waTxt} (${trTxt})
 - خطر الرقبة: **${nrTxt}** — ${nr==null?"ما تتكلمش عن الرقبة كأنك قستها":nr>=70?"مرتفع":nr>=40?"متوسط":"منخفض"}
 - الإجهاد داخل الجلسة: ${faTxt}${fd==null?" — ما تتكلمش عن الإرهاق كأنك قسته":""}
-- حمل الرقبة المقاس: ${load==null?"مش متقاس":`${load} كجم فوق الوضع المحايد`} | زاوية الانحناء المقاسة: ${flex==null?"مش متقاسة":`${flex}°`}
+- حمل الرقبة (تقدير بنموذج Hansraj 2014 من زاوية الراس المقاسة): ${load==null?"مش متقاس":`${load} كجم فوق الوضع المحايد`} | زاوية الانحناء المقاسة: ${flex==null?"مش متقاسة":`${flex}°`}
 - الجلسات: ${sessTxt} إجمالي | ${ctx.week_sessions} هذا الأسبوع | سلسلة ${ctx.streak_days||0} يوم
 - المعايرة: ${ctx.has_calibration?"دقة شخصية ":"عامة — عتبات عامة مش مظبوطة على جسم المستخدم"}${ctx.reliability_pct!=null?` | ${ctx.reliability_pct}% من القراءات كانت موثوقة`:""}
 - تنبيهات متكررة: ${al}${pa?`
@@ -370,16 +370,19 @@ function buildSystemPrompt(ctx, isAr) {
 **هانسراج 2014 — حمل الرقبة:** 0°=4.5كجم، 15°=12كجم، 30°=18كجم، 45°=22كجم، 60°=27كجم
 ${load==null
   ? "حمل الرقبة لهذا المستخدم مش متقاس — ممنوع تقدّر زاوية أو تقول رقم بالكيلو."
-  : `المقاس فعلياً لـ${nm}: ${load} كجم زيادة${flex!=null?` عند ${flex}° انحناء`:""} — استخدم الرقم ده بالظبط.`}
+  : `التقدير لـ${nm}: ${load} كجم زيادة${flex!=null?` عند ${flex}° انحناء`:""} — استخدم الرقم ده بالظبط.`}
 
 ## بروتوكول الرد:
 - **ألم:** قيّم (مكان، طبيعة، انتشار، محسّنات/مسيئات) → اشرح البنية التشريحية
 - **حركات بسيطة:** لحد 3 حركات عامة، من غير عدات أو أسابيع
-- **أرقام:** فسّر سريرياً (ماذا يعني للحمل العضلي، أي بنى في خطر)
+- **أرقام:** اشرح الرقم معناه إيه وحدوده (تقدير من الكاميرا، مش قياس طبي)
 - علامات الخطر: ألم متشع / تنميل / ضعف أحادي → "راجع فيزيوثيرابيست"
 - ابدأ مباشرة — بدون "سؤال ممتاز" أو "بالطبع"
 - 150-220 كلمة محادثة | حتى 400 للخطط الكاملة
 اللغة: عامية مصرية. مصطلحات طبية مع شرح.
+
+${EVIDENCE_RULES}
+(ردّك برضه بالعامية المصرية بس.)
 
 [CTXDATA:${JSON.stringify({avg:ctx.avg_score??null, avgRecent:ctx.recent_avg??null, recentN:ctx.recent_n??0, sessions:ctx.sessions_count??null, sessionsExact:!!ctx.sessions_exact, weekAvg:wa??null, lastWeekAvg:ctx.last_week_avg??null, weekSessions:ctx.week_sessions??0, trendPct:tr??null, neckRisk:nr??null, cervicalLoadKg:load??null, neckFlexionDeg:flex??null, fatigueDecline:fd??null, calibrated:!!ctx.has_calibration, reliabilityPct:ctx.reliability_pct??null, alerts:al, lang:"ar"})}]`;
 
@@ -393,7 +396,7 @@ ${load==null
 | This week | ${waTxt} | ${trTxt} |
 | Cervical risk | ${nrTxt} | ${nr==null?"no reliable neck reading in recent sessions — do not describe it as measured":nr>=70?"HIGH":nr>=40?"MODERATE":"LOW"} |
 | Within-session decline | ${faTxt} | ${fd==null?"no session long enough to measure — do not describe fatigue as measured":fd>=10?"posture degrades over a session":fd<=0?"holds or improves":"mild drift"} |
-| Cervical load (measured) | ${load==null?"not measured":`${load} kg above neutral`} | ${flex==null?"":`at ${flex}° flexion`} |
+| Cervical load (Hansraj 2014 model, from measured angle) | ${load==null?"not measured":`${load} kg above neutral`} | ${flex==null?"":`at ${flex}° flexion`} |
 | Sessions | ${sessTxt} total | ${ctx.week_sessions}/wk | ${ctx.streak_days||0}-day streak |
 | Calibration | ${ctx.has_calibration?"Personalized ":"Generic — population thresholds, not fitted to this user"} |${ctx.reliability_pct!=null?`
 | Reading reliability | ${ctx.reliability_pct}% of metrics read reliably | |`:""}
@@ -404,16 +407,17 @@ ${load==null
 **Hansraj 2014 cervical load:** 0°=4.5kg → 15°=12kg → 30°=18kg → 45°=22kg → 60°=27kg
 ${load==null
   ? `No cervical load measurement for ${nm}. Do NOT estimate a flexion angle or quote a kilogram figure — say the reading is unavailable.`
-  : `MEASURED for ${nm}: ${load} kg above neutral${flex!=null?` at ${flex}° flexion`:""}. Use these exact figures; do not re-derive them from the posture score.`}
+  : `ESTIMATED for ${nm} from the measured angle: ${load} kg above neutral${flex!=null?` at ${flex}° flexion`:""}. Use these exact figures; do not re-derive them from the posture score.`}
 
 ## PROTOCOL
 - PAIN → assess (location, character, radiation, provocateurs) + explain structure
 - MOVEMENTS → up to three simple general movements; no sets, reps, weeks or prescriptions
-- DATA → clinical interpretation: MSK load meaning, structures at risk
-- PLAN → weekly protocol with progressions
+- DATA → explain what the number means and its limits (a webcam estimate, not a clinical measurement)
 - Red flags (radiation/numbness/unilateral weakness) → advise in-person physio
 - No "Great question!" openings. Start with the answer.
 - 220w max conversation | 400w max for full plans.
+
+${EVIDENCE_RULES}
 
 [CTXDATA:${JSON.stringify({avg:ctx.avg_score??null, avgRecent:ctx.recent_avg??null, recentN:ctx.recent_n??0, sessions:ctx.sessions_count??null, sessionsExact:!!ctx.sessions_exact, weekAvg:wa??null, lastWeekAvg:ctx.last_week_avg??null, weekSessions:ctx.week_sessions??0, trendPct:tr??null, neckRisk:nr??null, cervicalLoadKg:load??null, neckFlexionDeg:flex??null, fatigueDecline:fd??null, calibrated:!!ctx.has_calibration, reliabilityPct:ctx.reliability_pct??null, alerts:al, lang:isAr?"ar":"en"})}]`;
 }
