@@ -6475,6 +6475,34 @@ async function downloadPDF(sessionOverride, isClinical=false){
   );
 
   if(paymentResult)return <PaymentResultScreen result={paymentResult} cs={cs} lang={lang} onContinue={()=>setPaymentResult(null)}/>;
+  // These two run before any page so a link from the email always opens its
+  // screen; below the landing return they were never reached for a signed-out
+  // visitor, whose page starts as "landing".
+  // ── Firebase action URL: password reset from email link ──────────
+  if(fbMode==="resetPassword" && fbOobCode) return(
+    <ErrorBoundary>
+      <ResetPasswordPage
+        oobCode={fbOobCode} darkMode={darkMode} lang={lang}
+        onDone={()=>{
+          // Clear URL params and go to auth
+          window.history.replaceState({},""," /");
+          window.location.href="/#auth";
+        }}
+      />
+    </ErrorBoundary>
+  );
+
+  // ── Firebase action URL: email verification from email link ──────
+  if(fbMode==="verifyEmail" && fbOobCode) return(
+    <ErrorBoundary>
+      <EmailVerificationPage
+        oobCode={fbOobCode} darkMode={darkMode} lang={lang}
+        onVerified={()=>{ window.history.replaceState({},""," /"); setPage("home"); }}
+        onSkip={()=>{ window.history.replaceState({},""," /"); setPage("home"); }}
+      />
+    </ErrorBoundary>
+  );
+
   if(page==="landing")return <ErrorBoundary><Landing {...shared} onStart={()=>setPage(user?"setup":"auth")} lang={lang} setLang={setLang} darkMode={darkMode} setDarkMode={setDarkMode}/></ErrorBoundary>;
   // ── Demo Mode — completely isolated, no auth, no Firestore ─────
   // window.__demoMode flags the live-session save logic to write to
@@ -6595,31 +6623,6 @@ async function downloadPDF(sessionOverride, isClinical=false){
           }).catch(()=>{});
         }
       }}/></ErrorBoundary>}
-    </ErrorBoundary>
-  );
-
-  // ── Firebase action URL: password reset from email link ──────────
-  if(fbMode==="resetPassword" && fbOobCode) return(
-    <ErrorBoundary>
-      <ResetPasswordPage
-        oobCode={fbOobCode} darkMode={darkMode} lang={lang}
-        onDone={()=>{
-          // Clear URL params and go to auth
-          window.history.replaceState({},""," /");
-          window.location.href="/?mode=resetDone";
-        }}
-      />
-    </ErrorBoundary>
-  );
-
-  // ── Firebase action URL: email verification from email link ──────
-  if(fbMode==="verifyEmail" && fbOobCode) return(
-    <ErrorBoundary>
-      <EmailVerificationPage
-        oobCode={fbOobCode} darkMode={darkMode} lang={lang}
-        onVerified={()=>{ window.history.replaceState({},""," /"); setPage("home"); }}
-        onSkip={()=>{ window.history.replaceState({},""," /"); setPage("home"); }}
-      />
     </ErrorBoundary>
   );
 
