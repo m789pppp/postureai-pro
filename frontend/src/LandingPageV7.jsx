@@ -146,7 +146,9 @@ function useCurrency(arFallback) {
     try { sessionStorage.setItem("posmoz_currency_override", code); } catch {}
   };
 
-  const isEgypt = override ? override === "EGP" : (country ? country === "EG" : arFallback);
+  let tzEgypt = false;
+  try { tzEgypt = Intl.DateTimeFormat().resolvedOptions().timeZone === "Africa/Cairo"; } catch { /* no Intl */ }
+  const isEgypt = override ? override === "EGP" : (country ? country === "EG" : (tzEgypt || arFallback));
   return { isEgypt, setOverride };
 }
 

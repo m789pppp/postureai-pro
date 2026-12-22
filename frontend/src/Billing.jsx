@@ -5,6 +5,7 @@ import { SALES_WHATSAPP_DISPLAY, whatsappActivationLink, activationPromise, acti
 import { useState, useCallback } from "react";
 
 import { getAuthToken } from "./services/api.js";
+import { isEgyptVisitor } from "./lib/currency.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 const API = API_BASE_URL;
 const STRIPE_KEY = import.meta.env.VITE_STRIPE_PUBLIC_KEY || "";
@@ -215,9 +216,8 @@ export function BillingModal({ profile, currentPlan, cs, lang = "en", onClose, o
   const [billing,  setBilling]  = useState("monthly");
   const [loading,  setLoading]  = useState(null); // planId being processed
   const [error,    setError]    = useState("");
-  const [currency, setCurrency] = useState("EGP");
-
   const isAr  = lang === "ar";
+  const [currency, setCurrency] = useState(() => isEgyptVisitor({ isAr, profile }) ? "EGP" : "USD");
   const DARK  = cs || { bg: "#0d1a2e", card: "#05101f", border: "rgba(148,163,184,.1)", text: "#f0f4f8", muted: "#64748b" };
 
   // Feature lists are tier-identical in price, but worded for who's actually buying.

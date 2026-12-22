@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { PLANS, FEATURES, planHas, planHighlights } from "./lib/plans.js";
 import { BackButton } from "./ui/BackButton.jsx";
+import { isEgyptVisitor } from "./lib/currency.js";
 import { ONLINE_PAYMENT_LIVE, SALES_WHATSAPP_DISPLAY, whatsappActivationLink, activationPromise, activateLabel, openWhatsapp } from "./lib/salesWhatsapp.js";
 
 
@@ -330,8 +331,7 @@ function Segmented({ options, value, onChange, cs }) {
 
 /** Egypt pays in EGP. Default to it for Arabic and for a Cairo clock. */
 function guessRegion(isAr) {
-  try { if (Intl.DateTimeFormat().resolvedOptions().timeZone === "Africa/Cairo") return "egypt"; } catch { /* no Intl */ }
-  return isAr ? "egypt" : "gulf";
+  return isEgyptVisitor({ isAr }) ? "egypt" : "gulf";
 }
 
 export function PricingPage({ lang = "en", darkMode, currentPlan, onSelect, onSelectPlan, onBack, cs: csProp, defaultSeg, defaultBilling, highlightPlanId }) {

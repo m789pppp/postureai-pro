@@ -26,6 +26,7 @@ import { BasicDashboard, HabitScoreCard, WhatsAppReminder } from "./BasicFeature
 // glyphs with full-colour OS stickers that render differently on Windows,
 // macOS and Android. Icon() is the same stroke-only set the Live page uses.
 import { Icon as NavIcon } from "./LiveUI.jsx";
+import { isEgyptVisitor } from "./lib/currency.js";
 import { House, History, ChartSpline, HeartPulse, Sparkles, GitCompareArrows, BrainCircuit, Telescope, Trophy, FileText, ChartLine, Users, Bell, Factory, ScrollText, Plug, Tag, Rocket, Lightbulb, TrendingDown, Building2, Wrench, Play, Settings as SettingsIcon, ChevronRight, ChevronLeft, Lock, Smartphone, Stethoscope, Briefcase, GraduationCap, Award, X as XIcon } from "lucide-react";
 import { BackButton } from "./ui/BackButton.jsx";
 import { usePanelKitCSS, isLight, ACCENT, ACCENT_SOFT, FONT } from "./ui/PanelKit.jsx";
@@ -1910,12 +1911,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
   // the moment the !isPro(tier) upgrade section tried to render. Same
   // timezone-based default used elsewhere in this file (Egypt → EGP via
   // Kashier, everyone else → USD via Stripe).
-  const [currency, setCurrency] = useState(()=>{
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      return tz === "Africa/Cairo" ? "EGP" : "USD";
-    } catch { return "EGP"; }
-  });
+  const [currency, setCurrency] = useState(()=> isEgyptVisitor({ isAr, profile }) ? "EGP" : "USD");
   const [addPwVisible, setAddPwVisible]   = useState(false);
   const [showDeleteBox, setShowDeleteBox] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -4048,12 +4044,7 @@ export default function HomePage({
   const [mobile, setMobile] = useState(()=>typeof window!=="undefined" && window.matchMedia("(max-width:767px)").matches);
   // Default currency by timezone — Egypt → EGP (Kashier), everyone else → USD (Stripe).
   // Matches the same Egypt/Gulf split documented in Billing.jsx. User can still toggle.
-  const [currency, setCurrency] = useState(()=>{
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      return tz === "Africa/Cairo" ? "EGP" : "USD";
-    } catch { return "EGP"; }
-  });
+  const [currency, setCurrency] = useState(()=> isEgyptVisitor({ isAr, profile }) ? "EGP" : "USD");
 
   useEffect(()=>{
     const mq = window.matchMedia("(max-width:767px)");
