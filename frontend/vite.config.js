@@ -150,6 +150,24 @@ export default defineConfig({
               id.includes('/src/InviteAccept') ||
               id.includes('/src/AccountSwitcher'))                return 'auth';
 
+          // main.jsx renders SideCheckHost on every page. With no rule of its
+          // own Rollup put it, with PanelKit and BackButton, into the 'demo'
+          // chunk, and 'demo' imports the AI coach, the AI engine and
+          // Firestore, so the landing page downloaded all of them (about
+          // 250 KB gzip) before it could draw. Own small chunk instead.
+          // The logo, the opening scene and the contact form are used by the
+          // landing page, the sign-in page and the app. Left to Rollup they
+          // sat in 'landing', so the sign-in page and the app also fetched the
+          // whole landing page and framer-motion. Same small chunk.
+          if (id.includes('/src/SideCheckHost') ||
+              id.includes('/src/ui/PanelKit') ||
+              id.includes('/src/ui/BackButton') ||
+              id.includes('/src/ui/BrandMark') ||
+              id.includes('/src/ui/IntroSplash') ||
+              id.includes('/src/ui/intro.css') ||
+              id.includes('/src/ContactModal') ||
+              id.includes('/src/components/ExerciseFigure'))      return 'boot';
+
           // ── 4d. Demo mode (guest/demo users only) ─────────────────
           if (id.includes('/src/DemoMode') ||
               id.includes('/src/DemoModeUI'))                     return 'demo';
