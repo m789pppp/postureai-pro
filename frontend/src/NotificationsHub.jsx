@@ -497,15 +497,6 @@ function QueueTab({ isAr }) {
 
   useEffect(() => {
     const unsub = Q.subscribe(setItems);
-    // Seed demo if empty
-    if (Q.all.length === 0) {
-      [
-        { type:"burnout_alert",  payload:{ user:"Ahmed M.", score:72, dept:"Engineering" }, channels:["slack","in_app"] },
-        { type:"weekly_digest",  payload:{ period:"This week" }, channels:["slack","email"], scheduled_for:new Date(Date.now()+7200000).toISOString() },
-        { type:"ai_insight",     payload:{ text:"Posture improved 8% this week" }, channels:["in_app"] },
-        { type:"risk_alert",     payload:{ user:"Omar K.", risk:78 }, channels:["slack","jira"] },
-      ].forEach(s => Q.enqueue(mkEntry(s.type, s.payload, s.channels, s.scheduled_for||null)));
-    }
     return unsub;
   }, []);
 

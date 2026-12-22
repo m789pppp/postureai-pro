@@ -56,16 +56,7 @@ export default function OnboardingAnalytics({ token }) {
     .then(r => r.ok ? r.json() : null)
     .then(data => {
       if (data?.funnel) setFunnel(data.funnel);
-      else {
-        // Demo data
-        setFunnel([
-          { step:"welcome",       completions:1240 },
-          { step:"calibration",   completions:987 },
-          { step:"first_session", completions:742 },
-          { step:"invite_team",   completions:389 },
-          { step:"billing",       completions:284 },
-        ]);
-      }
+      else setFunnel([]);
       setLoading(false);
     })
     .catch(() => setLoading(false));
@@ -104,10 +95,10 @@ export default function OnboardingAnalytics({ token }) {
       {/* KPI row */}
       <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:16, marginBottom:24 }}>
         {[
-          { label:"Total Starts", val: max.toLocaleString(), color:OA_TOKENS.primary },
+          { label:"Total Starts", val: (funnel[0]?.completions || 0).toLocaleString(), color:OA_TOKENS.primary },
           { label:"Completed Onboarding", val: funnel[funnel.length-1]?.completions.toLocaleString() || 0, color:OA_TOKENS.green },
           { label:"Overall Conversion", val: `${overallConversion}%`, color:overallConversion>20?OA_TOKENS.green:OA_TOKENS.amber },
-          { label:"Avg Time to Convert", val: "4.2 days", color:OA_TOKENS.sub },
+          { label:"Funnel steps", val: funnel.length || "—", color:OA_TOKENS.sub },
         ].map(k => (
           <div key={k.label} style={{ background:OA_TOKENS.card, borderRadius:14, padding:"18px 20px",
             border:`1px solid ${OA_TOKENS.border}` }}>
@@ -123,6 +114,8 @@ export default function OnboardingAnalytics({ token }) {
         <h3 style={{ margin:"0 0 20px", fontSize:16, fontWeight:700 }}>Activation Funnel</h3>
         {loading ? (
           <div style={{ textAlign:"center", padding:"32px 0", color:OA_TOKENS.sub }}>Loading funnel data…</div>
+        ) : funnel.length === 0 ? (
+          <div style={{ textAlign:"center", padding:"32px 0", color:OA_TOKENS.sub }}>No onboarding data for this period yet.</div>
         ) : (
           funnel.map((f, i) => (
             <FunnelBar key={f.step} step={f.step} completions={f.completions}
@@ -134,19 +127,23 @@ export default function OnboardingAnalytics({ token }) {
       {/* Insights */}
       <div style={{ background:OA_TOKENS.card, borderRadius:18, padding:"24px",
         border:`1px solid ${OA_TOKENS.border}` }}>
-        <h3 style={{ margin:"0 0 16px", fontSize:16, fontWeight:700 }}>AI Insights</h3>
-        {[
-          { icon:"⚠️", text:"20% drop-off at Calibration — consider simplifying the 4-step flow to 2 steps", priority:"high" },
-          { icon:"💡", text:"Users who invite a team member convert to paid 3.4× more often", priority:"insight" },
-          { icon:"📈", text:"Mobile users complete First Session 28% faster than desktop", priority:"positive" },
-        ].map((ins, i) => (
-          <div key={i} style={{ display:"flex", gap:12, padding:"12px 14px", borderRadius:10, marginBottom:8,
-            background: ins.priority==="high" ? `${OA_TOKENS.amber}10` : ins.priority==="positive" ? `${OA_TOKENS.green}10` : `${OA_TOKENS.primary}10`,
-            border:`1px solid ${ins.priority==="high"?OA_TOKENS.amber:ins.priority==="positive"?OA_TOKENS.green:OA_TOKENS.primary}30` }}>
-            <span style={{ fontSize:18 }}>{ins.icon}</span>
-            <span style={{ fontSize:13, color:OA_TOKENS.text, lineHeight:1.5 }}>{ins.text}</span>
-          </div>
-        ))}
+        <h3 style={{ margin:"0 0 16px", fontSize:16, fontWeight:700 }}>Biggest drop-off</h3>
+        {(() => {
+          // Worked out from the funnel above, nothing else.
+          let worst = null;
+          for (let i = 1; i < funnel.length; i++) {
+            const prev = funnel[i-1].completions || 0;
+            if (!prev) continue;
+            const drop = 1 - (funnel[i].completions || 0) / prev;
+            if (!worst || drop > worst.drop) worst = { step: funnel[i].step, from: funnel[i-1].step, drop };
+          }
+          if (!worst) return <div style={{ fontSize:13, color:OA_TOKENS.sub }}>Not enough data yet.</div>;
+          return (
+            <div style={{ fontSize:13, color:OA_TOKENS.text, lineHeight:1.5 }}>
+              {Math.round(worst.drop * 100)}% of people who reached "{worst.from.replace(/_/g," ")}" did not reach "{worst.step.replace(/_/g," ")}".
+            </div>
+          );
+        })()}
       </div>
       </div>
     </div>

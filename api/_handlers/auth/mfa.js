@@ -198,9 +198,12 @@ export default async function handler(req, res) {
           return res.status(503).json({ error: "SMS service unavailable — use Authenticator App instead" });
         }
       } else {
-        // No Twilio configured — return OTP in response (demo mode)
-        console.warn("[MFA SMS] No Twilio configured — demo mode, returning OTP in response");
-        return res.json({ ok: true, demo: true, otp, note: "Demo mode — Twilio not configured" });
+        // No SMS provider configured. This used to send the code back in the
+        // response ("demo mode"), which let anyone holding the session pass
+        // the SMS check without the phone. Refuse instead, like a Twilio error.
+        console.warn("[MFA SMS] No Twilio configured — SMS codes unavailable");
+        try { await db.collection("mfa_otp").doc(uid).delete(); } catch {}
+        return res.status(503).json({ error: "SMS service unavailable — use Authenticator App instead" });
       }
 
       return res.json({ ok: true });
