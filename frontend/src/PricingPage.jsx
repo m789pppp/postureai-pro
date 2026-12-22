@@ -363,7 +363,7 @@ export function PricingPage({ lang = "en", darkMode, currentPlan, onSelect, onSe
         <div style={{ fontSize: 15.5, color: cs.muted, maxWidth: 560, margin: "0 auto", lineHeight: 1.6 }}>
           {isB2B
             ? (isAr ? "خطة واحدة للفريق كله بسعر ثابت." : "One flat price for the whole team.")
-            : (isAr ? "جرّب مزايا Pro مجاناً لمدة 7 أيام. بعدها اختر الخطة المناسبة، ويمكن الإلغاء في أي وقت." : "Try every Pro feature free for 7 days. Then pick the plan that fits, and cancel any time.")}
+            : (isAr ? "أول 5 جلسات مجانية بكل مزايا Pro. بعدها اختار الباقة اللي تناسبك، وتقدر تلغي في أي وقت." : "Your first 5 sessions are free with every Pro feature. Then pick the plan that fits, and cancel any time.")}
         </div>
       </div>
 

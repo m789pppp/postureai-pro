@@ -204,12 +204,44 @@ export function LegalModal({ doc, cs, onClose, isAr: isArProp }) {
           </div>
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "22px 28px 28px" }}>
-          {content.sections.map(([heading, body], i) => (
-            <section key={i} style={{ marginBottom: 20 }}>
-              <h3 style={{ fontWeight: 700, fontSize: 15, margin: "0 0 6px" }}>{i + 1}. {heading}</h3>
-              <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.8, margin: 0 }}>{body}</p>
-            </section>
-          ))}
+          {content.summary && (
+            <div style={{ marginBottom: 22, padding: "14px 16px", background: C.soft, border: `1px solid ${C.line}`, borderRadius: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 4 }}>{isAr ? "باختصار" : "In short"}</div>
+              <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.8, margin: 0 }}>{content.summary}</p>
+            </div>
+          )}
+          {/* Contents: each heading jumps to its section, like a real policy page. */}
+          <nav aria-label={isAr ? "المحتويات" : "Contents"} style={{ marginBottom: 24 }}>
+            <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 8 }}>{isAr ? "المحتويات" : "Contents"}</div>
+            <ol style={{ margin: 0, paddingInlineStart: 20, columns: content.sections.length > 8 ? 2 : 1, columnGap: 24, fontSize: 13.5, lineHeight: 1.9 }}>
+              {content.sections.map(([heading], i) => (
+                <li key={i}><a href={`#legal-${doc}-${i}`} onClick={(e) => { e.preventDefault(); document.getElementById(`legal-${doc}-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ color: C.acc, textDecoration: "none" }}>{heading}</a></li>
+              ))}
+            </ol>
+          </nav>
+          {content.sections.map(([heading, body], i) => {
+            const parts = Array.isArray(body) ? body : [body];
+            const blocks = [];
+            for (const part of parts) {
+              if (typeof part === "string" && part.startsWith("- ")) {
+                const last = blocks[blocks.length - 1];
+                if (last && last.list) last.items.push(part.slice(2));
+                else blocks.push({ list: true, items: [part.slice(2)] });
+              } else blocks.push({ list: false, text: part });
+            }
+            return (
+              <section key={i} id={`legal-${doc}-${i}`} style={{ marginBottom: 22, scrollMarginTop: 12 }}>
+                <h3 style={{ fontWeight: 700, fontSize: 15.5, margin: "0 0 8px" }}>{i + 1}. {heading}</h3>
+                {blocks.map((b, j) => b.list ? (
+                  <ul key={j} style={{ margin: "0 0 10px", paddingInlineStart: 22, fontSize: 14, color: C.sub, lineHeight: 1.8 }}>
+                    {b.items.map((it, k) => <li key={k} style={{ marginBottom: 4 }}>{it}</li>)}
+                  </ul>
+                ) : (
+                  <p key={j} style={{ fontSize: 14, color: C.sub, lineHeight: 1.8, margin: "0 0 10px" }}>{b.text}</p>
+                ))}
+              </section>
+            );
+          })}
           <div style={{ marginTop: 26, padding: 14, background: C.soft, border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 13, color: C.sub, lineHeight: 1.7 }}>
             {isAr ? "لأي سؤال راسلنا على " : "Questions? Email "}
             <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(isAr ? "سؤال عن الخصوصية" : "Privacy question")}`} style={{ color: C.acc }} dir="ltr">{CONTACT_EMAIL}</a>
