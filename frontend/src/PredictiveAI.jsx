@@ -491,6 +491,14 @@ function AnomalyRow({ anomaly, isAr }) {
 // ── Risk factor breakdown ────────────────────────────────────────────
 function RiskBreakdown({ factors, total, isAr }) {
   if (!factors?.length) return null;
+  // Each row's share of the total, re-weighted over the factors that have data
+  // (as riskScore is) and rounded so the rows add up to exactly the total.
+  const wSum = factors.reduce((a, x) => a + x.weight, 0) || 1;
+  const exact = factors.map(f => f.raw * f.weight / wSum);
+  const shares = exact.map(Math.floor);
+  let left = Math.max(0, (total ?? 0) - shares.reduce((a, b) => a + b, 0));
+  exact.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0])
+    .forEach(([, i]) => { if (left > 0) { shares[i] += 1; left -= 1; } });
   return (
     <div style={{ background: TOKENS.surface, border: `1px solid ${TOKENS.border}`,
       borderRadius: 14, padding: TOKENS.sp4 }}>
@@ -503,13 +511,15 @@ function RiskBreakdown({ factors, total, isAr }) {
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: TOKENS.sp3 }}>
-        {factors.map(f => {
-          const contribution = Math.round(f.raw * f.weight);
+        {factors.map((f, i) => {
+          // Rows used to show the un-weighted share: 45+20+15+10 = 90%, and
+          // the rows (+42) did not add up to the 47 above them.
+          const contribution = shares[i];
           return (
             <div key={f.key}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
                 <span style={{ fontSize: TOKENS.xs, color: TOKENS.textSub, fontWeight: TOKENS.semibold }}>
-                  {f.label} <span style={{ color: TOKENS.textMuted }}>({Math.round(f.weight*100)}%)</span>
+                  {f.label} <span style={{ color: TOKENS.textMuted }}>({Math.round(f.weight / wSum * 100)}%)</span>
                 </span>
                 <span style={{ fontSize: TOKENS.xs, color: riskColor(f.raw), fontWeight: TOKENS.bold }}>
                   +{contribution}
@@ -523,11 +533,13 @@ function RiskBreakdown({ factors, total, isAr }) {
           );
         })}
       </div>
+      {factors.some(f => f.key === "symptoms") && (
       <div style={{ fontSize: TOKENS.xs, color: TOKENS.textMuted, marginTop: TOKENS.sp3, lineHeight: 1.6 }}>
         {isAr
-          ? "\"ربط الأعراض الحقيقي\" مبني على تسجيلاتك الفعلية في محرك ربط الأعراض، مش بس زوايا الوضعية."
-          : "\"Real symptom correlation\" is based on your actual check-ins in the Symptom Correlation Engine, not just posture angles."}
+          ? "\"ربط الأعراض\" مبني على تسجيلاتك الفعلية في سجل الأعراض، مش بس زوايا الوضعية."
+          : "\"Symptom correlation\" is based on your actual check-ins in the Symptom Log, not just posture angles."}
       </div>
+      )}
     </div>
   );
 }
