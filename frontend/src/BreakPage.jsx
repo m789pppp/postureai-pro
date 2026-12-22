@@ -179,7 +179,7 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
           borderRadius:9, padding:"7px 13px", fontSize:12, color:muted2, cursor:"pointer",
           display:"inline-flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }}>
           <Icon name={isAr?"forward":"back"} size={13} color={muted2}/>
-          {isAr?"العودة للجلسة":"Back to session"}
+          {sessionPaused ? (isAr?"العودة للجلسة":"Back to session") : (isAr?"رجوع":"Back")}
         </button>
       </div>
 
@@ -282,7 +282,7 @@ export default function BreakPage({ cs, lang="en", onExit, muted=false, alertCau
               </div>
             )}
             <button onClick={onExit} style={btn(`linear-gradient(135deg,${ACCENT},#2563eb)`,"#fff",{ padding:"14px 40px", width:"auto" })}>
-              {isAr?"العودة للجلسة":"Back to session"}
+              {sessionPaused ? (isAr?"العودة للجلسة":"Back to session") : (isAr?"رجوع":"Back")}
             </button>
           </div>
         ) : (

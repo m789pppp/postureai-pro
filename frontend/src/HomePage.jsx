@@ -1566,6 +1566,9 @@ function DashHR({ profile, allUsers, cs, isAr, addToast, onBilling, onInvite,
 export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr, setPage, startCamera, onDownloadPDF, onDownloadClinicalPDF, onComparisonPDF, onTeamPDF, onLongitudinalPDF, onPostureDNA, onShareReport, onDeleteSession, onTrend, tier="standard", isHRAdmin=false, addToast }) {
   const [deleting, setDeleting] = useState(null);
   const [pdfLoading, setPdfLoading] = useState(null);
+  // Rows on screen. Drawing all of a long history at once (164 rows on one
+  // account) held the page for about a second each time Sessions opened.
+  const [shown, setShown] = useState(20);
 
   // Not fetched yet is not the same as none. Telling a returning user with
   // fifty sessions to "start your first session" for the length of a Firestore
@@ -1675,16 +1678,20 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
   ].filter(Boolean);
 
   // Group rows by calendar day: Today, Yesterday, then the date.
+  // One formatter each, made once per render: toLocale*String builds a new one
+  // on every call, which added up across a long list.
+  const dayFmt  = new Intl.DateTimeFormat(isAr?"ar-EG-u-nu-latn":"en-GB", { weekday:"long", day:"numeric", month:"long" });
+  const timeFmt = new Intl.DateTimeFormat(isAr?"ar-EG-u-nu-latn":"en-GB", { hour:"2-digit", minute:"2-digit" });
   const dayLabel = (d) => {
     const t0 = new Date(); t0.setHours(0,0,0,0);
     const d0 = new Date(d); d0.setHours(0,0,0,0);
     const diff = Math.round((t0 - d0) / 864e5);
     if (diff === 0) return isAr ? "النهارده" : "Today";
     if (diff === 1) return isAr ? "امبارح" : "Yesterday";
-    return d.toLocaleDateString(isAr?"ar-EG-u-nu-latn":"en-GB", { weekday:"long", day:"numeric", month:"long" });
+    return dayFmt.format(d);
   };
   const groups = [];
-  userSessions.forEach((s,i)=>{
+  userSessions.slice(0, shown).forEach((s,i)=>{
     const d = s.created_at?.toDate?.() ?? new Date(s.created_at||0);
     const label = dayLabel(d);
     if (!groups.length || groups[groups.length-1].label !== label) groups.push({ label, rows: [] });
@@ -1775,7 +1782,7 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
                           </span>
                         </div>
                         <div style={{ fontSize:12.5, color:cs.muted, marginTop:3, display:"flex", gap:10, flexWrap:"wrap" }}>
-                          <bdi>{d.toLocaleTimeString(isAr?"ar-EG-u-nu-latn":"en-GB",{hour:"2-digit",minute:"2-digit"})}</bdi>
+                          <bdi>{timeFmt.format(d)}</bdi>
                           {durStr && <bdi>{durStr}</bdi>}
                           {scored && Number(s.good_pct)>0 && <bdi>{isAr?`قعدة كويسة ${Math.round(s.good_pct)}%`:`${Math.round(s.good_pct)}% good`}</bdi>}
                         </div>
@@ -1810,6 +1817,13 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
             </div>
           ))}
         </div>
+        {userSessions.length > shown && (
+          <button type="button" className="ps-act" onClick={()=>setShown(n=>n+40)}
+            style={{ ...tile, width:"100%", marginTop:12, padding:"11px 16px", cursor:"pointer", fontFamily:"inherit",
+              fontSize:13.5, fontWeight:700, color:cs.text, textAlign:"center" }}>
+            {isAr ? `اعرض جلسات أقدم (فاضل ${userSessions.length-shown})` : `Show older sessions (${userSessions.length-shown} more)`}
+          </button>
+        )}
       </section>
     </div>
   );
