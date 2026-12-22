@@ -162,6 +162,14 @@ body.light {
   --gradient-glow:  radial-gradient(circle at 50% 0%, rgba(26,86,219,.10) 0%, transparent 70%);
 }
 
+/* Native controls follow the theme. Without this, the list a <select> opens,
+   the date picker and scrollbars were drawn by the browser in light colours on
+   the dark theme: a white box of options over a dark page. */
+:root, body.dark { color-scheme: dark; }
+body.light { color-scheme: light; }
+body.dark select option, body.dark select optgroup { background-color: #05101f; color: #f0f4f8; }
+body.light select option, body.light select optgroup { background-color: #ffffff; color: #0f172a; }
+
 /* ── BASE STYLES ───────────────────────────────────────────────── */
 html { scroll-behavior: smooth; }
 
