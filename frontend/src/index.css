@@ -413,7 +413,7 @@ a { text-decoration: none; color: inherit; }
   align-items: center;
   justify-content: center;
   padding: var(--space-4);
-  animation: fadeIn var(--duration-base) var(--ease-out) both;
+  animation: fadeIn var(--duration-base) var(--ease-out) backwards;
 }
 
 .modal-panel {
@@ -424,7 +424,7 @@ a { text-decoration: none; color: inherit; }
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
-  animation: slideUp var(--duration-slow) var(--ease-spring) both;
+  animation: slideUp var(--duration-slow) var(--ease-spring) backwards;
 }
 
 .modal-header {
@@ -619,9 +619,9 @@ a { text-decoration: none; color: inherit; }
 @keyframes livePageIn  { from { opacity:0; transform:translateY(10px) scale(.99) } to { opacity:1; transform:translateY(0) scale(1) } }
 @keyframes livePageOut { from { opacity:1; transform:translateY(0) scale(1) } to { opacity:0; transform:translateY(-6px) scale(.99) } }
 
-.animate-fadeIn  { animation: fadeIn  300ms var(--ease-spring) both; }
-.animate-slideUp { animation: slideUp 380ms var(--ease-spring) both; }
-.animate-scaleIn { animation: scaleIn 250ms var(--ease-spring) both; }
+.animate-fadeIn  { animation: fadeIn  300ms var(--ease-spring) backwards; }
+.animate-slideUp { animation: slideUp 380ms var(--ease-spring) backwards; }
+.animate-scaleIn { animation: scaleIn 250ms var(--ease-spring) backwards; }
 .animate-spin    { animation: spin 900ms linear infinite; }
 .animate-pulse   { animation: pulse 2.2s ease infinite; }
 .animate-glow    { animation: glowPulse 2.5s ease infinite; }
@@ -774,7 +774,7 @@ a { text-decoration: none; color: inherit; }
 
 /* ── FADE CHILDREN IN ────────────────────────────────────────── */
 .fade-in-children > * {
-  animation: fadeIn var(--duration-slow) var(--ease-spring) both;
+  animation: fadeIn var(--duration-slow) var(--ease-spring) backwards;
 }
 
 /* ── LOADING PULSE ───────────────────────────────────────────── */
@@ -835,7 +835,7 @@ a { text-decoration: none; color: inherit; }
 }
 
 /* ── PAGE TRANSITION ─────────────────────────────────────────── */
-.page-enter { animation: pageIn 320ms var(--ease-spring) both; }
+.page-enter { animation: pageIn 320ms var(--ease-spring) backwards; }
 
 /* Posmoz sidebar layout */
 .posmoz-sidebar {

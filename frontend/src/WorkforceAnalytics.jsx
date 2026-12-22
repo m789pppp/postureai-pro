@@ -164,7 +164,7 @@ function AIBlock({loading,data,error,onRetry,accentColor="#1a56db",isAr}) {
       {loading && <div style={{display:"flex",flexDirection:"column",gap:7}}>
         {[100,85,70].map((w,i)=><Skeleton key={i} h={11} w={`${w}%`} r={5}/>)}
       </div>}
-      {!loading && data && <div style={{fontSize:12.5,color:"var(--wa-text2)",lineHeight:1.75,animation:"wa-fadeIn 300ms both"}}><Md text={data}/></div>}
+      {!loading && data && <div style={{fontSize:12.5,color:"var(--wa-text2)",lineHeight:1.75,animation:"wa-fadeIn 300ms backwards"}}><Md text={data}/></div>}
       {!loading && error && <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
         <span style={{fontSize:12,color:"#f87171"}}>⚠ {error}</span>
         <button onClick={onRetry} style={{background:`${accentColor}18`,border:`1px solid ${accentColor}30`,borderRadius:7,padding:"4px 11px",fontSize:11,fontWeight:700,color:accentColor,cursor:"pointer"}}>
@@ -379,7 +379,7 @@ function CompanyScore({data,isAr,loading}) {
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:10,marginBottom:16}}>
         {loading ? [1,2,3,4].map(i=><CardSkeleton key={i} h={52}/>) : kpis.map((k,i)=>(
-          <div key={i} style={{background:grad(k.accent,.08),border:`1px solid ${grad(k.accent,.25).replace("rgba","rgba").replace(",0.08",",.22")}`,borderRadius:12,padding:"12px 14px",animation:`wa-fadeIn 400ms ${k.delay}ms both`}}>
+          <div key={i} style={{background:grad(k.accent,.08),border:`1px solid ${grad(k.accent,.25).replace("rgba","rgba").replace(",0.08",",.22")}`,borderRadius:12,padding:"12px 14px",animation:`wa-fadeIn 400ms ${k.delay}ms backwards`}}>
             <div style={{display:"flex",justifyContent:"space-between",marginBottom:7}}>
               <span style={{fontSize:11,fontWeight:700,letterSpacing:".07em",textTransform:"uppercase",color:"var(--wa-muted)"}}>{k.label}</span>
               <span style={{fontSize:14}}>{k.icon}</span>
@@ -642,7 +642,7 @@ function PostureRiskHeatmap({data,isAr,loading}) {
         <>
           <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:14}}>
             {zones.map((z,i)=>(
-              <div key={i} style={{background:grad(100-z.risk,.1),border:`1px solid ${grad(100-z.risk,.2).replace("rgba","rgba")}`,borderRadius:11,padding:"11px 10px",textAlign:"center",animation:`wa-fadeIn 300ms ${i*60}ms both`}}>
+              <div key={i} style={{background:grad(100-z.risk,.1),border:`1px solid ${grad(100-z.risk,.2).replace("rgba","rgba")}`,borderRadius:11,padding:"11px 10px",textAlign:"center",animation:`wa-fadeIn 300ms ${i*60}ms backwards`}}>
                 <div style={{fontSize:16,marginBottom:5}}>{z.icon}</div>
                 <div style={{fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:"var(--wa-muted)",marginBottom:5}}>{z.label}</div>
                 <div style={{fontFamily:SYNE,fontSize:18,fontWeight:800,color:sc(100-z.risk),lineHeight:1}}>{z.risk}%</div>
@@ -686,7 +686,7 @@ function DeptComparison({data,isAr,loading,onAI,aiData,aiLoading,aiError}) {
         <>
           <div style={{marginBottom:12}}>
             {sorted.map((d,i)=>(
-              <div key={d.name} style={{display:"flex",alignItems:"center",gap:12,padding:"9px 0",borderBottom:i<sorted.length-1?"1px solid var(--wa-border)":"none",animation:`wa-fadeIn 300ms ${i*70}ms both`}}>
+              <div key={d.name} style={{display:"flex",alignItems:"center",gap:12,padding:"9px 0",borderBottom:i<sorted.length-1?"1px solid var(--wa-border)":"none",animation:`wa-fadeIn 300ms ${i*70}ms backwards`}}>
                 <div style={{width:28,height:28,borderRadius:8,background:`${sc(d.avg)}14`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:sc(d.avg),flexShrink:0}}>
                   {i+1}
                 </div>
@@ -749,7 +749,7 @@ function BurnoutAlerts({data,isAr,loading}) {
         <>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:14}}>
             {alerts.map((a,i)=>(
-              <div key={a.level} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",background:a.active?`${a.color}0e`:"var(--wa-surf)",border:`1px solid ${a.active?`${a.color}30`:"var(--wa-border)"}`,borderRadius:12,animation:`wa-fadeIn 300ms ${i*80}ms both`,position:"relative",overflow:"hidden"}}>
+              <div key={a.level} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",background:a.active?`${a.color}0e`:"var(--wa-surf)",border:`1px solid ${a.active?`${a.color}30`:"var(--wa-border)"}`,borderRadius:12,animation:`wa-fadeIn 300ms ${i*80}ms backwards`,position:"relative",overflow:"hidden"}}>
                 {a.active && <div style={{position:"absolute",left:0,top:0,bottom:0,width:3,background:a.color,borderRadius:"0 2px 2px 0"}}/>}
                 <div style={{width:32,height:32,borderRadius:9,background:`${a.color}14`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,flexShrink:0}}>{a.icon}</div>
                 <div style={{flex:1}}>
@@ -851,7 +851,7 @@ This product measures posture from a webcam. It does NOT observe hours worked, w
         display:"flex", flexDirection:"column", overflow:"hidden",
         direction:isAr?"rtl":"ltr",
         boxShadow:"0 24px 80px rgba(0,0,0,.6)",
-        animation:"wa-slideUp 350ms cubic-bezier(0.16,1,0.3,1) both",
+        animation:"wa-slideUp 350ms cubic-bezier(0.16,1,0.3,1) backwards",
         "--wa-text":"var(--color-text-primary,#e8f0fe)",
         "--wa-text2":"var(--color-text-secondary,#94a3b8)",
         "--wa-muted":"#475569",

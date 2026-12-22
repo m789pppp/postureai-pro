@@ -418,7 +418,7 @@ function FeedTab({ profile, isAr }) {
                 border:`1px solid ${n.read ? C.border : color+"25"}`,
                 borderRadius:12, padding:"13px 15px", cursor:"pointer",
                 position:"relative", overflow:"hidden",
-                animation:`nhFd 220ms ${Math.min(i*.04,.2)}s both` }}>
+                animation:`nhFd 220ms ${Math.min(i*.04,.2)}s backwards` }}>
 
               {/* Unread left bar */}
               {!n.read && (
@@ -858,7 +858,7 @@ function IntegrationsTab({ orgId, isAr }) {
             <div key={intg.id} style={{
               background:C.card, border:`1px solid ${status==="connected" ? intg.color+"35" : C.border}`,
               borderRadius:14, overflow:"hidden", transition:"border-color 200ms",
-              animation:`nhFd 260ms ${idx*55}ms both`,
+              animation:`nhFd 260ms ${idx*55}ms backwards`,
             }}>
               {/* Card header */}
               <div onClick={() => setOpen(isOpen ? null : intg.id)} style={{
@@ -1073,7 +1073,7 @@ Respond ONLY with a valid JSON array (no markdown, no explanation):
             {aiRules.map((r, i) => (
               <div key={i} style={{ background:"rgba(167,139,250,.06)", border:"1px solid rgba(167,139,250,.2)",
                 borderRadius:11, padding:"12px 14px", display:"flex", gap:12, alignItems:"flex-start",
-                animation:`nhFd 200ms ${i*70}ms both` }}>
+                animation:`nhFd 200ms ${i*70}ms backwards` }}>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:5, flexWrap:"wrap" }}>
                     <span style={{ fontFamily:"Syne,system-ui,sans-serif", fontSize:12, fontWeight:800, color:C.text }}>{r.name}</span>
@@ -1163,7 +1163,7 @@ Respond ONLY with a valid JSON array (no markdown, no explanation):
               borderRadius:12, padding:"13px 15px",
               display:"flex", alignItems:"center", gap:13,
               opacity:rule.enabled?1:.48, transition:"opacity 200ms",
-              animation:`nhFd 200ms ${i*45}ms both`,
+              animation:`nhFd 200ms ${i*45}ms backwards`,
             }}>
               <div style={{ width:9, height:9, borderRadius:"50%", background:SC[rule.severity]||C.muted, flexShrink:0,
                 animation:rule.enabled&&rule.severity==="critical"?"nhPls 2s ease-out infinite":"none" }}/>

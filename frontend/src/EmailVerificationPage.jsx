@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { sendVerificationEmail, applyAction, auth } from "./firebase.js";
 
 import { BrandMark } from "./ui/BrandMark.jsx";
+import { TriangleAlert, Mail } from "lucide-react";
 export default function EmailVerificationPage({ oobCode, user, darkMode, lang, onVerified, onSkip }) {
   const isAr = lang === "ar";
   const dark  = darkMode;
@@ -19,12 +20,12 @@ export default function EmailVerificationPage({ oobCode, user, darkMode, lang, o
   const c = dark ? {
     bg:"#030b14", card:"rgba(15,23,42,.9)", border:"rgba(255,255,255,.08)",
     text:"#f0f6ff", muted:"rgba(255,255,255,.4)", acc:"#3b82f6",
-    btn:"linear-gradient(135deg,#1d4ed8,#0891b2)",
+    btn:"#1d4ed8",
     secondary:"rgba(255,255,255,.06)",
   } : {
     bg:"#f0f4ff", card:"#ffffff", border:"rgba(0,0,0,.08)",
     text:"#0c1528", muted:"#64748b", acc:"#1a56db",
-    btn:"linear-gradient(135deg,#1a56db,#0891b2)",
+    btn:"#1a56db",
     secondary:"rgba(0,0,0,.05)",
   };
 
@@ -74,7 +75,7 @@ export default function EmailVerificationPage({ oobCode, user, darkMode, lang, o
         boxShadow:dark?"0 24px 80px rgba(0,0,0,.6)":"0 20px 60px rgba(26,86,219,.12)",
       }}>
         {/* Logo */}
-        <BrandMark size={48} tile/>
+        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}><BrandMark size={48} tile/></div>
 
         {/* Verifying */}
         {step==="verifying" && (
@@ -88,7 +89,7 @@ export default function EmailVerificationPage({ oobCode, user, darkMode, lang, o
         {/* Pending verification */}
         {step==="pending" && (
           <>
-            <div style={{fontSize:40,marginBottom:12}}>📧</div>
+            <div style={{display:"flex",justifyContent:"center",marginBottom:12}}><Mail size={40} color="#1a56db" strokeWidth={1.8} aria-hidden="true"/></div>
             <div style={{fontSize:19,fontWeight:700,color:c.text,marginBottom:8}}>
               {isAr?"تحقق من بريدك":"Verify your email"}
             </div>
@@ -176,7 +177,7 @@ export default function EmailVerificationPage({ oobCode, user, darkMode, lang, o
         {/* Error */}
         {step==="error" && (
           <>
-            <div style={{fontSize:40,marginBottom:12}}>⚠️</div>
+            <div style={{display:"flex",justifyContent:"center",marginBottom:12}}><TriangleAlert size={40} color="#f59e0b" strokeWidth={1.8} aria-hidden="true"/></div>
             <div style={{fontSize:19,fontWeight:700,color:c.text,marginBottom:8}}>
               {isAr?"رابط غير صالح":"Invalid Link"}
             </div>

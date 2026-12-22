@@ -101,16 +101,16 @@ function BrandPanel({ isAr, dark }) {
         @keyframes pzGood  { 0%,40%{opacity:0} 50%,90%{opacity:1} 100%{opacity:0} }
         @keyframes pzFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
       `}</style>
-      <h2 style={{ fontSize: "clamp(28px,3vw,38px)", fontWeight: 800, letterSpacing: "-.03em", lineHeight: 1.15, margin: 0, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) both" }}>
+      <h2 style={{ fontSize: "clamp(28px,3vw,38px)", fontWeight: 800, letterSpacing: "-.03em", lineHeight: 1.15, margin: 0, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) backwards" }}>
         {isAr ? "اجلس بشكل صحيح أثناء عملك" : "Sit better while you work"}
       </h2>
-      <p style={{ fontSize: 15.5, color: sub, lineHeight: 1.7, margin: "12px 0 28px", maxWidth: 460, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) .08s both" }}>
+      <p style={{ fontSize: 15.5, color: sub, lineHeight: 1.7, margin: "12px 0 28px", maxWidth: 460, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) .08s backwards" }}>
         {isAr ? "يتابع Posmoz طريقة جلوسك من كاميرا اللابتوب، وينبّهك قبل أن يصبح الانحناء عادة." : "Posmoz follows how you sit through your laptop camera and nudges you before slouching becomes a habit."}
       </p>
 
       <div style={{ position: "relative", maxWidth: 460, aspectRatio: "4 / 3", borderRadius: 20, background: "#eef2f8", border: `1px solid ${bd}`,
         boxShadow: dark ? "0 24px 64px rgba(0,0,0,.45)" : "0 12px 40px rgba(15,23,42,.08)", overflow: "hidden",
-        animation: "pzRise .7s cubic-bezier(.16,1,.3,1) .15s both" }}>
+        animation: "pzRise .7s cubic-bezier(.16,1,.3,1) .15s backwards" }}>
         {/* The same person sitting as usual, then sitting tall, in step with the score.
             Upright sits underneath; the slouched picture fades over it, so the box is never empty. */}
         <img src="/illustrations/4-upright-posture.webp" alt="" aria-hidden="true"
@@ -135,7 +135,7 @@ function BrandPanel({ isAr, dark }) {
 
       <ul style={{ listStyle: "none", padding: 0, margin: "26px 0 0", display: "flex", flexDirection: "column", gap: 12 }}>
         {points.map((p, i) => (
-          <li key={i} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14.5, color: sub, animation: `pzRise .6s cubic-bezier(.16,1,.3,1) ${0.25 + i * 0.08}s both` }}>
+          <li key={i} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14.5, color: sub, animation: `pzRise .6s cubic-bezier(.16,1,.3,1) ${0.25 + i * 0.08}s backwards` }}>
             <span style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: "grid", placeItems: "center", background: "rgba(16,185,129,.14)" }}>
               <svg width="12" height="12" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </span>
@@ -663,7 +663,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
       {/* Back to the home page: the sign-in and sign-up screens had no way
           back to the site, so a visitor who opened them from the pricing or
           FAQ page had to use the browser's own back button. */}
-      <a href="/" style={{position:"fixed",top:16,[isAr?"right":"left"]:16,zIndex:10,
+      <a href="/#landing" style={{position:"fixed",top:16,[isAr?"right":"left"]:16,zIndex:10,
         display:"inline-flex",alignItems:"center",gap:6,textDecoration:"none",
         background:t.pillBg,border:`1px solid ${t.pillBd}`,borderRadius:8,padding:"5px 11px",
         fontSize:12,fontWeight:500,color:t.textSub,backdropFilter:"blur(8px)"}}>
@@ -1223,7 +1223,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
         @keyframes pzRise    { from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none} }
         .pz-auth-wrap{position:relative;z-index:1;width:100%;max-width:1120px;margin:auto;display:grid;gap:56px;align-items:center}
         .pz-auth-card{justify-self:center;width:100%}
-        .pz-auth-card > *{animation:pzRise .55s cubic-bezier(.16,1,.3,1) both}
+        .pz-auth-card > *{animation:pzRise .55s cubic-bezier(.16,1,.3,1) backwards}
         .pz-auth-card > *:nth-child(2){animation-delay:.05s}
         .pz-auth-card > *:nth-child(3){animation-delay:.1s}
         .pz-auth-card > *:nth-child(4){animation-delay:.15s}

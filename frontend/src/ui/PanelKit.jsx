@@ -33,8 +33,8 @@ export const isLight = (cs) => /^#(f|e)/i.test(String(themeOf(cs).bg));
 const CSS = `
 @keyframes pk-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes pk-fade{from{opacity:0}to{opacity:1}}
-.pk-in{animation:pk-in .22s cubic-bezier(.2,.8,.2,1) both}
-.pk-stagger>*{animation:pk-in .26s cubic-bezier(.2,.8,.2,1) both}
+.pk-in{animation:pk-in .22s cubic-bezier(.2,.8,.2,1) backwards}
+.pk-stagger>*{animation:pk-in .26s cubic-bezier(.2,.8,.2,1) backwards}
 .pk-stagger>*:nth-child(2){animation-delay:.04s}.pk-stagger>*:nth-child(3){animation-delay:.08s}
 .pk-stagger>*:nth-child(4){animation-delay:.12s}.pk-stagger>*:nth-child(n+5){animation-delay:.16s}
 .pk-btn{transition:background .15s ease,border-color .15s ease,transform .12s ease}
@@ -70,7 +70,7 @@ export function PanelShell({ cs: csIn, isAr, title, subtitle, onBack, controls, 
   return (
     <div role="dialog" aria-modal="true" aria-label={label || title}
       style={{ position: "fixed", inset: 0, zIndex: 2000, overflowY: "auto", background: cs.bg, color: cs.text,
-        fontFamily: FONT, direction: isAr ? "rtl" : "ltr", animation: "pk-fade .18s ease both" }}>
+        fontFamily: FONT, direction: isAr ? "rtl" : "ltr", animation: "pk-fade .18s ease backwards" }}>
       <header style={{ position: "sticky", top: 0, zIndex: 5, background: cs.bg, borderBottom: `1px solid ${cs.border}`,
         paddingTop: "env(safe-area-inset-top)" }}>
         <div style={{ maxWidth: width, margin: "0 auto", padding: "12px 20px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
@@ -173,7 +173,7 @@ export function Skeleton({ cs: csIn, heights = [96, 180, 140] }) {
   const cs = themeOf(csIn);
   return heights.map((h, i) => (
     <div key={i} aria-hidden="true" style={{ height: h, borderRadius: 14, background: cs.card, border: `1px solid ${cs.border}`,
-      animation: `pk-fade .6s ease ${i * 0.08}s both` }} />
+      animation: `pk-fade .6s ease ${i * 0.08}s backwards` }} />
   ));
 }
 

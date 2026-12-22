@@ -1029,7 +1029,7 @@ Max 180 words. Start immediately.`,
     <div role="dialog" aria-modal="true" aria-label={isAr ? "توقعات AI" : "AI forecast"} style={{
       ...aiThemeVars(dark), position: "fixed", inset: 0, background: "var(--ai-page)", color: "var(--ai-text)", zIndex: 2000,
       display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)",
-      animation: "pfade 180ms ease both",
+      animation: "pfade 180ms ease backwards",
     }}>
       <style>{"@keyframes pfade{from{opacity:0}to{opacity:1}}"}</style>
       <div style={{

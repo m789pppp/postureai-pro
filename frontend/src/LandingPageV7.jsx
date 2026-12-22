@@ -293,13 +293,9 @@ function GlobalStyle() {
 
       /* animations */
       @keyframes lp-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.42;transform:scale(1.65)}}
-      @keyframes lp-drift-a{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-46%,-54%)}}
-      @keyframes lp-drift-b{0%,100%{transform:translate(0,0)}50%{transform:translate(3%,-4%)}}
       @keyframes lp-float-10{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
       @keyframes lp-float-8{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
       @keyframes lp-float-6{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-      .lp-drift-a{animation:lp-drift-a 20s ease-in-out infinite;will-change:transform}
-      .lp-drift-b{animation:lp-drift-b 26s ease-in-out infinite;will-change:transform}
 
       :focus-visible{outline:2px solid #4f7cf9;outline-offset:3px;border-radius:4px}
 
@@ -702,24 +698,6 @@ function Hero({ lang, onCTA, mode, setMode }) {
         animate={{ opacity: 1 }}
         transition={{ duration: 1.4, ease: "easeOut" }}
         style={{ position:"absolute", inset:0, pointerEvents:"none" }}>
-        <div className="lp-drift-a" style={{
-          position:"absolute", top:"8%", left:"58%",
-          width:680, height:680,
-          background:"radial-gradient(circle,rgba(79,124,249,.16) 0%,transparent 70%)",
-          borderRadius:"50%", transform:"translate(-50%,-50%)",
-        }}/>
-        <div className="lp-drift-b" style={{
-          position:"absolute", bottom:"12%", left:"14%",
-          width:460, height:460,
-          background:"radial-gradient(circle,rgba(16,217,160,.1) 0%,transparent 70%)",
-          borderRadius:"50%",
-        }}/>
-        <div style={{
-          position:"absolute", top:"42%", right:"6%",
-          width:320, height:320,
-          background:"radial-gradient(circle,rgba(34,211,238,.08) 0%,transparent 70%)",
-          borderRadius:"50%",
-        }}/>
         {/* Grid */}
         <svg aria-hidden="true" focusable="false" style={{ position:"absolute", inset:0, width:"100%", height:"100%", opacity:.04 }}
           xmlns="http://www.w3.org/2000/svg">

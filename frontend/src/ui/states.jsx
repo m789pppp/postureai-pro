@@ -131,7 +131,7 @@ export function SkeletonTableRows({ rows = 5, cols = 4 }) {
           gap: 12,
           padding: "14px 16px",
           borderBottom: "1px solid var(--color-border)",
-          animation: `fadeIn 300ms ${i * 60}ms both`,
+          animation: `fadeIn 300ms ${i * 60}ms backwards`,
         }}>
           {Array.from({ length: cols }).map((_, j) => (
             <SkeletonBox key={j} h={12} r={5}
@@ -181,7 +181,7 @@ export function ZeroStateSessions({ isAr, onStart }) {
       borderRadius: "var(--radius-xl)",
       padding: "var(--space-8) var(--space-6)",
       textAlign: "center",
-      animation: "fadeIn 400ms var(--ease-spring) both",
+      animation: "fadeIn 400ms var(--ease-spring) backwards",
     }}>
       {/* Animated illustration */}
       <div style={{ position: "relative", width: 80, height: 80, margin: "0 auto var(--space-5)" }}>
@@ -228,7 +228,7 @@ export function ZeroStateSessions({ isAr, onStart }) {
         ].map((step, i) => (
           <div key={i} style={{
             display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
-            animation: `fadeIn 400ms ${i * 100}ms both`,
+            animation: `fadeIn 400ms ${i * 100}ms backwards`,
           }}>
             <div style={{
               width: 44, height: 44, borderRadius: "var(--radius-md)",
@@ -268,7 +268,7 @@ export function ZeroStateAnalytics({ isAr, onStart }) {
     <div style={{
       padding: "var(--space-10) var(--space-6)",
       textAlign: "center",
-      animation: "fadeIn 400ms var(--ease-spring) both",
+      animation: "fadeIn 400ms var(--ease-spring) backwards",
     }}>
       <div style={{ fontSize: 56, marginBottom: "var(--space-4)", animation: "float 4s ease-in-out infinite" }}>📈</div>
       <div style={{
@@ -392,7 +392,7 @@ export function OnboardingWelcome({ profile, isAr, onNext }) {
       borderRadius: "var(--radius-2xl)",
       padding: "var(--space-8) var(--space-6)",
       textAlign: "center",
-      animation: "scaleIn 400ms var(--ease-spring) both",
+      animation: "scaleIn 400ms var(--ease-spring) backwards",
     }}>
       <div style={{ fontSize: 64, marginBottom: "var(--space-4)", animation: "float 3s ease-in-out infinite" }}>👋</div>
       <div style={{
@@ -422,7 +422,7 @@ export function OnboardingWelcome({ profile, isAr, onNext }) {
             borderRadius: "var(--radius-full)",
             padding: "5px 13px", fontSize: "var(--text-xs)", fontWeight: 600,
             color: "var(--color-text-2)",
-            animation: `fadeIn 300ms ${i * 80}ms both`,
+            animation: `fadeIn 300ms ${i * 80}ms backwards`,
           }}>{f}</span>
         ))}
       </div>
@@ -450,7 +450,7 @@ export function ErrorNetwork({ isAr, onRetry, loading = false }) {
       borderRadius: "var(--radius-xl)",
       padding: "var(--space-8) var(--space-6)",
       textAlign: "center",
-      animation: "fadeIn 300ms both",
+      animation: "fadeIn 300ms backwards",
     }}>
       <div style={{
         width: 64, height: 64, borderRadius: "50%",
@@ -539,7 +539,7 @@ export function PageLoader({ isAr }) {
       minHeight: "60dvh",
       display: "flex", flexDirection: "column",
       alignItems: "center", justifyContent: "center", gap: "var(--space-4)",
-      animation: "fadeIn 200ms both",
+      animation: "fadeIn 200ms backwards",
     }}>
       <div style={{
         width: 52, height: 52, borderRadius: "50%",

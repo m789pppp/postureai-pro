@@ -261,7 +261,11 @@ const isReturningVisitor = (() => {
 // the landing page itself still get the light standalone build.
 const LANDING_HASHES = new Set(["", "landing", "features", "casestudies", "how", "faq", "pricing", "schools"]);
 const rootHash = (window.location.hash || "").replace(/^#\/?/, "");
-const isRootLanding = path === "/" && !isReturningVisitor && LANDING_HASHES.has(rootHash);
+// Links from Firebase emails (?mode=resetPassword&oobCode=...) and family
+// invites are handled inside the App; the standalone landing ignored them, so a
+// password-reset link opened the home page instead of the reset form.
+const hasAppQuery = /[?&](oobCode|family_invite)=/.test(window.location.search);
+const isRootLanding = path === "/" && !isReturningVisitor && !hasAppQuery && LANDING_HASHES.has(rootHash);
 
 // If a top-level entry chunk resolves but its default export is missing
 // (stale CDN chunk after a new deploy — same class of bug as the

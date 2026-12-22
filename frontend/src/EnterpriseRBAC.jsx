@@ -404,7 +404,7 @@ function RoleManager({orgId,adminUid,isAr,members=[],onRefresh}) {
 
       {/* Role editor panel */}
       {sel && (
-        <div style={{background:RBAC_TOKENS.bg2,border:`1px solid ${RBAC_TOKENS.amber}28`,borderRadius:14,padding:18,animation:`rbac-fadeIn 250ms ${SPRING} both`}}>
+        <div style={{background:RBAC_TOKENS.bg2,border:`1px solid ${RBAC_TOKENS.amber}28`,borderRadius:14,padding:18,animation:`rbac-fadeIn 250ms ${SPRING} backwards`}}>
           <div style={{fontFamily:SYNE,fontSize:13,fontWeight:800,color:RBAC_TOKENS.text,marginBottom:14}}>
             {isAr?"تعديل دور":"Edit Role"}: {sel.name||sel.email}
           </div>
@@ -566,7 +566,7 @@ function AuditLogs({orgId,isAr}) {
             return (
               <div key={log.id||i} style={{display:"grid",gridTemplateColumns:"150px 1fr 140px 80px 90px",
                 padding:"10px 14px",borderBottom:i<filtered.length-1?`1px solid ${RBAC_TOKENS.border}`:"none",
-                alignItems:"center",transition:"background 150ms",animation:`rbac-fadeIn 200ms ${Math.min(i,10)*30}ms both`}}
+                alignItems:"center",transition:"background 150ms",animation:`rbac-fadeIn 200ms ${Math.min(i,10)*30}ms backwards`}}
                 onMouseEnter={e=>e.currentTarget.style.background="rgba(255,255,255,.02)"}
                 onMouseLeave={e=>e.currentTarget.style.background="none"}>
                 <div style={{fontSize:10,color:RBAC_TOKENS.muted,fontFamily:"monospace"}}>
@@ -989,7 +989,7 @@ function GDPRTools({orgId,adminUid,isAr}) {
 
       {/* New request form */}
       {showForm&&(
-        <div style={{background:RBAC_TOKENS.bg2,border:`1px solid ${RBAC_TOKENS.green}25`,borderRadius:12,padding:16,marginBottom:16,animation:`rbac-fadeIn 250ms both`}}>
+        <div style={{background:RBAC_TOKENS.bg2,border:`1px solid ${RBAC_TOKENS.green}25`,borderRadius:12,padding:16,marginBottom:16,animation:`rbac-fadeIn 250ms backwards`}}>
           <div style={{fontFamily:SYNE,fontSize:12,fontWeight:800,color:RBAC_TOKENS.text,marginBottom:12}}>{isAr?"طلب GDPR جديد":"New GDPR Request"}</div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
             <div>
@@ -1029,7 +1029,7 @@ function GDPRTools({orgId,adminUid,isAr}) {
               <div key={r.id||i} style={{display:"grid",gridTemplateColumns:"32px 1fr 1fr auto auto",
                 gap:10,padding:"12px 14px",alignItems:"center",
                 borderBottom:i<requests.length-1?`1px solid ${RBAC_TOKENS.border}`:"none",
-                animation:`rbac-fadeIn 200ms ${i*50}ms both`}}>
+                animation:`rbac-fadeIn 200ms ${i*50}ms backwards`}}>
                 <span style={{fontSize:18}}>{tp.icon}</span>
                 <div>
                   <div style={{fontSize:12,fontWeight:600,color:RBAC_TOKENS.text}}>{tp.label}</div>

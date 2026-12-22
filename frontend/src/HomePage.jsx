@@ -1699,8 +1699,9 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
       <style>{`@keyframes ps-spin{to{transform:rotate(360deg)}}@keyframes ps-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-        .ps-row{animation:ps-in .22s ease both}.ps-row:hover{border-color:${cs.inpB||cs.border}!important}
+        .ps-row{animation:ps-in .22s ease backwards}.ps-row:hover{border-color:${cs.inpB||cs.border}!important}
         .ps-act{transition:border-color .15s ease}.ps-act:hover:not(:disabled){border-color:#1a56db!important}
+        .ps-row:nth-child(n+9){animation:none}
         @media (prefers-reduced-motion:reduce){.ps-row{animation:none}}`}</style>
 
       {/* Summary */}
