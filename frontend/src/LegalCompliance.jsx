@@ -54,7 +54,7 @@ export function setCookieChoice({ analytics, marketing }) {
 // and sign-up screens and inside the app it covered the form a visitor came
 // to use, on the very first visit (owner's report, 20 Dec 2026). Analytics
 // stay off until someone answers, so not asking there costs nothing.
-const MARKETING_PATHS = new Set(["/", "/pricing", "/faq"]);
+const MARKETING_PATHS = new Set(["/", "/pricing", "/faq", "/features", "/how-it-works", "/where-we-are"]);
 const MARKETING_HASHES = new Set(["", "landing", "features", "casestudies", "how", "faq", "pricing", "schools"]);
 function onMarketingPage() {
   try {

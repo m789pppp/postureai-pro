@@ -17,16 +17,16 @@ const SUPPORT = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
 // Features, how it works and where we are live on the home page; pricing and
 // FAQ are their own pages. Same order and words as the home page's nav.
 const NAV_EN = [
-  { label:"Features",     href:"/#features" },
-  { label:"How it works", href:"/#how" },
-  { label:"Where we are", href:"/#casestudies" },
+  { label:"Features",     href:"/features" },
+  { label:"How it works", href:"/how-it-works" },
+  { label:"Where we are", href:"/where-we-are" },
   { label:"Pricing",      href:"/pricing" },
   { label:"FAQ",          href:"/faq" },
 ];
 const NAV_AR = [
-  { label:"المميزات",  href:"/#features" },
-  { label:"كيف يعمل", href:"/#how" },
-  { label:"أين وصلنا", href:"/#casestudies" },
+  { label:"المميزات",  href:"/features" },
+  { label:"كيف يعمل", href:"/how-it-works" },
+  { label:"أين وصلنا", href:"/where-we-are" },
   { label:"الأسعار",  href:"/pricing" },
   { label:"الأسئلة",  href:"/faq" },
 ];
@@ -242,12 +242,12 @@ export function SharedFooter({ lang }) {
 
   const cols = ar ? [
     { title:"المنتج", links:[["المميزات","/#features"],["كيف يعمل","/#how"],["الأسعار","/pricing"],["الأسئلة الشائعة","/faq"]] },
-    { title:"للفرق والمؤسسات", links:[["أين وصلنا","/#casestudies"],["للجامعات والمدارس","/#schools"],["احجز عرضًا",`mailto:${SUPPORT}?subject=Demo`]] },
+    { title:"للفرق والمؤسسات", links:[["أين وصلنا","/where-we-are"],["للجامعات والمدارس","/where-we-are#schools"],["احجز عرضًا",`mailto:${SUPPORT}?subject=Demo`]] },
     { title:"الدعم",  links:[["تواصل معنا","modal:contact"],["الدعم الفني",`mailto:${SUPPORT}?subject=Support`],["شراكات",`mailto:${SUPPORT}?subject=Partnership`]] },
     { title:"قانوني", links:[["سياسة الخصوصية","modal:privacy"],["شروط الاستخدام","modal:tos"],["سياسة الاسترداد","modal:refund"]] },
   ] : [
     { title:"Product",  links:[["Features","/#features"],["How it works","/#how"],["Pricing","/pricing"],["FAQ","/faq"]] },
-    { title:"Teams & institutions", links:[["Where we are","/#casestudies"],["For universities & schools","/#schools"],["Book a demo",`mailto:${SUPPORT}?subject=Demo`]] },
+    { title:"Teams & institutions", links:[["Where we are","/where-we-are"],["For universities & schools","/where-we-are#schools"],["Book a demo",`mailto:${SUPPORT}?subject=Demo`]] },
     { title:"Support",  links:[["Contact us","modal:contact"],["Support",`mailto:${SUPPORT}?subject=Support`],["Partnerships",`mailto:${SUPPORT}?subject=Partnership`]] },
     { title:"Legal",    links:[["Privacy Policy","modal:privacy"],["Terms of Service","modal:tos"],["Refund Policy","modal:refund"]] },
   ];
