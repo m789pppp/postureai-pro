@@ -1839,6 +1839,36 @@ function lazyNamed(importFn, exportName) {
   );
 }
 const AnalyticsDashboard = lazyNamed(() => import("./AnalyticsDashboard.jsx"), "AnalyticsDashboard");
+// What a full-page panel shows while its code is still downloading. With nothing
+// there (fallback={null}) a tap on Analytics looked like the site had frozen for the
+// second or two the first download takes.
+function PanelFallback({ cs, dark }){
+  const bg = cs?.bg || (dark ? "#030b14" : "#f8fafc");
+  const card = cs?.card || (dark ? "#05101f" : "#fff");
+  const bd = cs?.border || "rgba(148,163,184,.14)";
+  const bar = (w,h=14,mb=10)=>({ width:w, height:h, borderRadius:8, marginBottom:mb, background:"rgba(148,163,184,.16)", animation:"pzPanelPulse 1.2s ease-in-out infinite" });
+  return (
+    <div role="status" aria-busy="true" style={{ position:"fixed", inset:0, zIndex:900, background:bg, padding:"72px 24px 24px", overflow:"hidden" }}>
+      <style>{"@keyframes pzPanelPulse{0%,100%{opacity:.55}50%{opacity:1}}"}</style>
+      <div style={{ maxWidth:1080, margin:"0 auto" }}>
+        <div style={bar(220,26,20)}/>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))", gap:12, marginBottom:16 }}>
+          {[0,1,2,3].map(i=><div key={i} style={{ background:card, border:`1px solid ${bd}`, borderRadius:14, padding:16 }}><div style={bar("50%",12)}/><div style={bar("70%",24,0)}/></div>)}
+        </div>
+        <div style={{ background:card, border:`1px solid ${bd}`, borderRadius:14, padding:16, height:260 }}><div style={bar("30%",14,16)}/><div style={bar("100%",180,0)}/></div>
+      </div>
+    </div>
+  );
+}
+// Fetch the code of the panels people open most once the dashboard has settled, so the
+// first tap opens them at once instead of waiting for a download.
+let panelsWarmed = false;
+function warmPanels(){
+  if(panelsWarmed) return; panelsWarmed = true;
+  const run = () => { [() => import("./AnalyticsDashboard.jsx"), () => import("./SymptomCorrelation.jsx"), () => import("./AIInsights.jsx"), () => import("./BillingDashboard.jsx")]
+    .forEach((f,i) => setTimeout(() => f().catch(() => {}), i * 400)); };
+  if(typeof window !== "undefined" && "requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 4000 }); else setTimeout(run, 2500);
+}
 const WorkforceAnalytics = lazyNamed(() => import("./WorkforceAnalytics.jsx"), "WorkforceAnalytics");
 const AIReports = lazyNamed(() => import("./AIReports.jsx"), "AIReports");
 const PredictiveAI = lazyNamed(() => import("./PredictiveAI.jsx"), "PredictiveAI");
@@ -3285,8 +3315,16 @@ export default function App(){
   const resumeRef = useRef(null);
   const finishResumeRef = useRef(null);                       // latest resumeSession
   const [quickCalib, setQuickCalib] = useState(null);   // { reasons } when it is the 5-second re-check
+  // The session's own camera, handed to the calibration while a session is paused for
+  // it, so the session never has to be stopped to calibrate.
+  const [calibStream, setCalibStream] = useState(null);
   function openCalibration(quick=null){
-    if(camActive){ if(!isPaused) pauseSession(); resumeAfterCalibRef.current=true; }
+    if(camActive){
+      const live = streamRef.current?.getVideoTracks?.().some(t=>t.readyState==="live") ? streamRef.current : null;
+      if(!isPaused) pauseSession({ keepCamera: !!live });
+      setCalibStream(live && !camSuspendedRef.current ? live : null);
+      resumeAfterCalibRef.current=true;
+    } else setCalibStream(null);
     setQuickCalib(quick);
     setShowCalibWizard(true);
   }
@@ -3294,6 +3332,7 @@ export default function App(){
   // wizard has released its camera by then; the short delay lets the OS hand it over.
   const resumePendingStart = () => {
     setQuickCalib(null);
+    setCalibStream(null);
     if(resumeAfterCalibRef.current){ resumeAfterCalibRef.current=false; setTimeout(()=>resumeRef.current?.(),400); return; }
     if(!pendingStartRef.current) return;
     pendingStartRef.current=false;
@@ -5838,8 +5877,12 @@ export default function App(){
 
   // Freezes analysis + the session timer WITHOUT ending/saving the session,
   // and releases the camera hardware (see releaseCameraForPause above).
-  function pauseSession(){
+  // opts.keepCamera: pause the timer and the analysis but leave the camera open, so
+  // the calibration can use the same stream (opening a second camera while the first
+  // one is being released is what hung on some laptops).
+  function pauseSession(opts){
     if(!camActive || isPaused) return;
+    const keepCamera = opts?.keepCamera === true;
     if(rafRef.current){ cancelFrame(rafRef.current); rafRef.current=null; }
     if(timerRef.current){ clearInterval(timerRef.current); timerRef.current=null; }
     // Freeze the actual video *playback* too, not just the analysis loop —
@@ -5850,7 +5893,7 @@ export default function App(){
     stopSpeaking();
     pausedAtRef.current = Date.now();
     setIsPaused(true);
-    releaseCameraForPause();
+    if(!keepCamera) releaseCameraForPause();
   }
 
   // Wire goToBreak (declared far above, before these functions exist) to the
@@ -7057,6 +7100,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
   const allModes=Object.values(MC); // Phone/Side removed app-wide — MC now only has laptop
    // no filtering needed with a single mode
 
+  // (warmPanels is safe to call on every render: it runs once per page load)
+  if(page==="home" && user) warmPanels();
   if(page==="home") return(
     <ErrorBoundary key="page-home">
       <ModalPortal>
@@ -7115,7 +7160,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           }).catch(()=>{});
         }
       }}/></ErrorBoundary>}
-      {showCalibWizard&&<ErrorBoundary key="calibwizard"><CalibrationWizard onStepChange={onCalibStep} uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null} cs={cs} lang={lang} onDone={d=>{
+      {showCalibWizard&&<ErrorBoundary key="calibwizard"><CalibrationWizard onStepChange={onCalibStep} stream={calibStream} uid={profile?.uid} priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null} quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null} cs={cs} lang={lang} onDone={d=>{
         // Attach the user's current avg score as baseline — drift detection
         // uses this to suggest recalibration when posture improves significantly.
         //
@@ -7134,7 +7179,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         resumePendingStart();
       }} onSkip={()=>{setShowCalibWizard(false);resumePendingStart();}}/></ErrorBoundary>}
       {topPanel && !OWN_BACK_PANELS.has(topPanel) && <BackButton floating isAr={isAr} dark={!!darkMode} onClick={closeTopPanel}/>}
-      {showDashboard&&<ErrorBoundary key="dashboard"><Suspense fallback={null}><AnalyticsDashboard uid={profile?.uid} profile={profile} sessions={userSessions} cs={cs} lang={lang} onBack={()=>setShowDashboard(false)}/></Suspense></ErrorBoundary>}
+      {showDashboard&&<ErrorBoundary key="dashboard"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><AnalyticsDashboard uid={profile?.uid} profile={profile} sessions={userSessions} cs={cs} lang={lang} onBack={()=>setShowDashboard(false)}/></Suspense></ErrorBoundary>}
       {showCoach&&<ErrorBoundary key="aicoach"><AICoach profile={profile} sessions={userSessions} calibration={calibData} cs={cs} lang={lang} effectiveTier={effectiveTier} onClose={()=>setShowCoach(false)}/></ErrorBoundary>}
       {showGamification&&<ErrorBoundary key="gamification"><Suspense fallback={null}><GamificationPanel profile={profile} sessions={userSessions} calibration={calibData} employees={allUsers} cs={cs} lang={lang} tier={effectiveTier} addToast={addToast} onAchievementsUpdate={(achievements)=>setProfile(p=>p?({...p,achievements}):p)} onClose={()=>setShowGamification(false)}/></Suspense></ErrorBoundary>}
       {showCustomAlertRules&&<CustomAlertRulesPanel isAr={isAr} cs={cs} rules={customAlertRules}
@@ -7155,16 +7200,16 @@ async function downloadPDF(sessionOverride, isClinical=false){
       {showMRR&&isAdmin&&<ErrorBoundary key="mrr"><MRRDashboard cs={cs} lang={lang} onClose={()=>setShowMRR(false)}/></ErrorBoundary>}
       {showHelp&&<ErrorBoundary key="help"><Suspense fallback={null}><HelpCenter cs={cs} lang={lang} onClose={()=>setShowHelp(false)}/></Suspense></ErrorBoundary>}
       {showChangelog&&isAdmin&&<ErrorBoundary key="changelog"><APIChangelog cs={cs} onClose={()=>setShowChangelog(false)}/></ErrorBoundary>}
-      {showAIInsights&&<ErrorBoundary key="aiinsights"><Suspense fallback={null}><AIInsights profile={profile} sessions={userSessions} calibration={calibData} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowAIInsights(false)} dark={darkMode}/></Suspense></ErrorBoundary>}
+      {showAIInsights&&<ErrorBoundary key="aiinsights"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><AIInsights profile={profile} sessions={userSessions} calibration={calibData} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowAIInsights(false)} dark={darkMode}/></Suspense></ErrorBoundary>}
       {/* Was the only lazy modal in this file rendered without its own
           Suspense boundary — every sibling modal wraps its lazy import in
           <Suspense fallback={null}>, but this one didn't, so the first
           click (before the chunk is cached) threw up to whatever Suspense
           boundary sits higher in the tree and blanked the whole dashboard
           instead of just this modal, which read as the site hanging. */}
-      {showSymptomCorrelation&&<ErrorBoundary key="symptom"><Suspense fallback={null}><SymptomCorrelation cs={cs} lang={lang} onClose={()=>setShowSymptomCorrelation(false)}/></Suspense></ErrorBoundary>}
-      {showPredictiveAI&&<ErrorBoundary key="predictiveai"><Suspense fallback={null}><PredictiveAI profile={profile} sessions={userSessions} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowPredictiveAI(false)} dark={darkMode}/></Suspense></ErrorBoundary>}
-      {showAIReports&&<ErrorBoundary key="aireports"><Suspense fallback={null}><AIReports profile={profile} sessions={userSessions} allUsers={allUsers} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onClose={()=>setShowAIReports(false)}/></Suspense></ErrorBoundary>}
+      {showSymptomCorrelation&&<ErrorBoundary key="symptom"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><SymptomCorrelation cs={cs} lang={lang} onClose={()=>setShowSymptomCorrelation(false)}/></Suspense></ErrorBoundary>}
+      {showPredictiveAI&&<ErrorBoundary key="predictiveai"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><PredictiveAI profile={profile} sessions={userSessions} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowPredictiveAI(false)} dark={darkMode}/></Suspense></ErrorBoundary>}
+      {showAIReports&&<ErrorBoundary key="aireports"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><AIReports profile={profile} sessions={userSessions} allUsers={allUsers} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onClose={()=>setShowAIReports(false)}/></Suspense></ErrorBoundary>}
       {showSessionComparison&&<ErrorBoundary key="sessioncomparison"><SessionComparison sessions={userSessions} cs={cs} lang={lang} effectiveTier={effectiveTier} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowSessionComparison(false)}/></ErrorBoundary>}
       {showTrendChart&&<ErrorBoundary key="trendchart"><TrendChart sessions={userSessions} cs={cs} lang={lang} effectiveTier={effectiveTier} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowTrendChart(false)}/></ErrorBoundary>}
       {showWorkforceAnalytics&&(isAdmin||isHRAdmin)&&<ErrorBoundary key="workforceanalytics"><Suspense fallback={null}><WorkforceAnalytics uid={profile?.uid} profile={profile} sessions={userSessions} allUsers={allUsers} cs={cs} lang={lang} onClose={()=>setShowWorkforceAnalytics(false)}/></Suspense></ErrorBoundary>}
@@ -7324,7 +7369,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           rather than moving it, matching the pattern already used above. */}
       {showSecurityCenter&&<ErrorBoundary key="securitycenter-home"><Suspense fallback={null}><SecurityCenter user={user} profile={profile} cs={cs} lang={lang} onNavigate={setPage} onClose={()=>setShowSecurityCenter(false)} onSignOut={()=>{logOut();setShowSecurityCenter(false);setUser(null);setProfile(null);}}/></Suspense></ErrorBoundary>}
       {showMFASetup&&<ErrorBoundary key="mfasetup-home"><Suspense fallback={null}><MFASetup profile={profile} cs={cs} lang={lang} onClose={()=>setShowMFASetup(false)} onEnabled={()=>setShowMFASetup(false)} onProfileChange={p=>setProfile(prev=>({...prev,...p}))}/></Suspense></ErrorBoundary>}
-      {showBillingDashboard&&<ErrorBoundary key="billingdashboard-home"><Suspense fallback={null}><BillingDashboard profile={profile} user={user} cs={cs} isAr={lang==="ar"} isAdmin={isAdmin} onClose={()=>setShowBillingDashboard(false)} onUpgrade={(plan)=>{setShowBillingDashboard(false);setShowBilling(true);}}/></Suspense></ErrorBoundary>}
+      {showBillingDashboard&&<ErrorBoundary key="billingdashboard-home"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><BillingDashboard profile={profile} user={user} cs={cs} isAr={lang==="ar"} isAdmin={isAdmin} onClose={()=>setShowBillingDashboard(false)} onUpgrade={(plan)=>{setShowBillingDashboard(false);setShowBilling(true);}}/></Suspense></ErrorBoundary>}
       {showReferralProgram&&<ErrorBoundary key="referralprogram-home"><Suspense fallback={null}><ReferralProgram profile={profile} cs={cs} lang={lang} onClose={()=>setShowReferralProgram(false)}/></Suspense></ErrorBoundary>}
       {showIntegrationsHub&&<ErrorBoundary key="integrationshub-home"><Suspense fallback={null}><IntegrationsHub profile={profile} cs={cs} lang={lang} onClose={()=>setShowIntegrationsHub(false)}/></Suspense></ErrorBoundary>}
       {showChurnPrediction&&(isAdmin||isHRAdmin)&&<ChurnPrediction profile={profile} cs={cs} lang={lang} onClose={()=>setShowChurnPrediction(false)}/>}
@@ -7532,7 +7577,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       {showSecurityCenter&&<ErrorBoundary key="securitycenter"><Suspense fallback={null}><SecurityCenter user={user} profile={profile} cs={cs} lang={lang} onNavigate={setPage} onClose={()=>setShowSecurityCenter(false)} onSignOut={()=>{logOut();setShowSecurityCenter(false);setUser(null);setProfile(null);}}/></Suspense></ErrorBoundary>}
       {showAccountActivity&&<AccountActivity profile={profile} cs={cs} lang={lang} onClose={()=>setShowAccountActivity(false)}/> }
       {showMFASetup&&<ErrorBoundary key="mfasetup"><Suspense fallback={null}><MFASetup profile={profile} cs={cs} lang={lang} onClose={()=>setShowMFASetup(false)} onEnabled={()=>setShowMFASetup(false)} onProfileChange={p=>setProfile(prev=>({...prev,...p}))}/></Suspense></ErrorBoundary>}
-      {showBillingDashboard&&<ErrorBoundary key="billingdashboard"><Suspense fallback={null}><BillingDashboard profile={profile} user={user} cs={cs} isAr={lang==="ar"} isAdmin={isAdmin} onClose={()=>setShowBillingDashboard(false)} onUpgrade={(plan)=>{setShowBillingDashboard(false);setShowBilling(true);}}/></Suspense></ErrorBoundary>}
+      {showBillingDashboard&&<ErrorBoundary key="billingdashboard"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><BillingDashboard profile={profile} user={user} cs={cs} isAr={lang==="ar"} isAdmin={isAdmin} onClose={()=>setShowBillingDashboard(false)} onUpgrade={(plan)=>{setShowBillingDashboard(false);setShowBilling(true);}}/></Suspense></ErrorBoundary>}
       {showReferralProgram&&<ErrorBoundary key="referralprogram"><Suspense fallback={null}><ReferralProgram profile={profile} cs={cs} lang={lang} onClose={()=>setShowReferralProgram(false)}/></Suspense></ErrorBoundary>}
       {showIntegrationsHub&&<ErrorBoundary key="integrationshub"><Suspense fallback={null}><IntegrationsHub profile={profile} cs={cs} lang={lang} onClose={()=>setShowIntegrationsHub(false)}/></Suspense></ErrorBoundary>}
       {/* Phase 12 — Enterprise Scale */}

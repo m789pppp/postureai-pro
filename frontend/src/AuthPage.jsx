@@ -51,6 +51,14 @@ function pwScore(p) {
   return [p.length>=8, /[A-Z]/.test(p), /[a-z]/.test(p), /[0-9]/.test(p), /[^A-Za-z0-9]/.test(p)].filter(Boolean).length;
 }
 
+// Microsoft sign-in is off until a Microsoft (Azure) app is registered and the
+// microsoft.com provider is turned on in Firebase Auth: on 22 Dec 2026 Firebase
+// answered "OPERATION_NOT_ALLOWED: The identity provider configuration is not
+// found" for it, so the button could only ever fail. Company SSO is set up per
+// organisation, and none is set up yet, so its link stays hidden too.
+const MICROSOFT_SIGNIN_ENABLED = false;
+const SSO_LOGIN_OPEN = false;
+
 // ── Rate limiter ────────────────────────────────────────────────────
 const _rl = {c:0,t:0};
 function rateOk() {
@@ -69,6 +77,89 @@ function MeshBg({ dark }) {
           ? "radial-gradient(ellipse 80% 60% at 20% 10%,rgba(26,86,219,.12) 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 80% 90%,rgba(8,145,178,.08) 0%,transparent 60%),#030b14"
           : "radial-gradient(ellipse 80% 60% at 20% 10%,rgba(219,234,254,.8) 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 80% 90%,rgba(186,230,253,.6) 0%,transparent 60%),#f0f4ff",
       }}/>
+    </div>
+  );
+}
+
+
+// ── Brand panel (wide screens) ─────────────────────────────────────
+// The side of the sign-in page that says what Posmoz does, with a small
+// animation of a person sitting up straight while the score rises.
+function BrandPanel({ isAr, dark }) {
+  const fg = dark ? "#f0f6ff" : "#0c1528";
+  const sub = dark ? "#94a3b8" : "#475569";
+  const card = dark ? "rgba(15,23,42,.6)" : "rgba(255,255,255,.75)";
+  const bd = dark ? "rgba(255,255,255,.08)" : "rgba(15,23,42,.08)";
+  const points = isAr
+    ? ["الفيديو يبقى على جهازك ولا يُرفع", "تنبيه وقت ما تنحني، حتى وأنت في نافذة تانية", "5 جلسات مجانية من غير بطاقة"]
+    : ["The video stays on your device", "An alert when you slouch, even from another window", "5 free sessions, no card needed"];
+  return (
+    <div className="pz-auth-brand" style={{ color: fg, padding: "8px 0", direction: isAr ? "rtl" : "ltr" }}>
+      <style>{`
+        @keyframes pzSitUp { 0%,18%{transform:rotate(16deg)} 42%,82%{transform:rotate(0deg)} 100%{transform:rotate(16deg)} }
+        @keyframes pzHead  { 0%,18%{transform:translate(9px,5px)} 42%,82%{transform:translate(0,0)} 100%{transform:translate(9px,5px)} }
+        @keyframes pzBad   { 0%,18%{opacity:1} 34%,86%{opacity:0} 100%{opacity:1} }
+        @keyframes pzGood  { 0%,26%{opacity:0} 42%,82%{opacity:1} 96%,100%{opacity:0} }
+        @keyframes pzFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+      `}</style>
+      <h2 style={{ fontSize: "clamp(28px,3vw,38px)", fontWeight: 800, letterSpacing: "-.03em", lineHeight: 1.15, margin: 0, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) both" }}>
+        {isAr ? "اقعد صح وأنت بتشتغل." : "Sit better while you work."}
+      </h2>
+      <p style={{ fontSize: 15.5, color: sub, lineHeight: 1.7, margin: "12px 0 28px", maxWidth: 460, animation: "pzRise .6s cubic-bezier(.16,1,.3,1) .08s both" }}>
+        {isAr ? "Posmoz بيتابع قعدتك من كاميرا اللابتوب وينبهك قبل ما الانحناء يبقى عادة." : "Posmoz follows how you sit through your laptop camera and nudges you before slouching becomes a habit."}
+      </p>
+
+      <div style={{ position: "relative", maxWidth: 460, height: 230, borderRadius: 20, background: card, border: `1px solid ${bd}`,
+        boxShadow: dark ? "0 30px 80px rgba(0,0,0,.45)" : "0 30px 80px rgba(26,86,219,.12)", overflow: "hidden",
+        animation: "pzRise .7s cubic-bezier(.16,1,.3,1) .15s both" }}>
+        <svg viewBox="0 0 460 230" width="100%" height="100%" aria-hidden="true">
+          <defs>
+            <linearGradient id="pzDesk" x1="0" x2="1"><stop offset="0" stopColor="#1a56db" stopOpacity=".25"/><stop offset="1" stopColor="#0891b2" stopOpacity=".25"/></linearGradient>
+          </defs>
+          {/* desk and laptop */}
+          <rect x="250" y="150" width="170" height="8" rx="4" fill="url(#pzDesk)"/>
+          <rect x="300" y="96" width="78" height="52" rx="6" fill="none" stroke={dark ? "#3b82f6" : "#1a56db"} strokeWidth="3" opacity=".7"/>
+          <circle cx="339" cy="104" r="2.5" fill="#10b981"/>
+          {/* chair */}
+          <path d="M150 200 L150 150 L205 150" fill="none" stroke={sub} strokeWidth="5" strokeLinecap="round" opacity=".45"/>
+          <path d="M160 150 L158 96" fill="none" stroke={sub} strokeWidth="5" strokeLinecap="round" opacity=".3"/>
+          {/* legs */}
+          <path d="M175 146 L232 146 L232 196" fill="none" stroke={fg} strokeWidth="9" strokeLinecap="round" opacity=".85"/>
+          {/* upper body, pivoting at the hip */}
+          <g style={{ transformOrigin: "175px 146px", animation: "pzSitUp 6s ease-in-out infinite" }}>
+            <path d="M175 146 L178 86" fill="none" stroke={fg} strokeWidth="10" strokeLinecap="round"/>
+            <path d="M178 96 L232 120 L292 122" fill="none" stroke={fg} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" opacity=".85"/>
+            <g style={{ animation: "pzHead 6s ease-in-out infinite" }}>
+              <circle cx="181" cy="66" r="15" fill={fg}/>
+            </g>
+          </g>
+        </svg>
+        {/* score chip */}
+        <div style={{ position: "absolute", top: 16, [isAr ? "left" : "right"]: 16, animation: "pzFloat 4s ease-in-out infinite" }}>
+          <div style={{ position: "relative", padding: "8px 12px", borderRadius: 12, background: dark ? "#0b1526" : "#fff", border: `1px solid ${bd}`, minWidth: 128 }}>
+            <div style={{ fontSize: 11, color: sub }}>{isAr ? "درجة الوضعية" : "Posture score"}</div>
+            <div style={{ position: "relative", height: 26 }}>
+              <span style={{ position: "absolute", inset: 0, fontSize: 20, fontWeight: 800, color: "#f59e0b", animation: "pzBad 6s ease-in-out infinite" }}>
+                64 <span style={{ fontSize: 11.5, fontWeight: 600 }}>{isAr ? "اعدل ضهرك" : "sit up"}</span>
+              </span>
+              <span style={{ position: "absolute", inset: 0, fontSize: 20, fontWeight: 800, color: "#10b981", animation: "pzGood 6s ease-in-out infinite" }}>
+                92 <span style={{ fontSize: 11.5, fontWeight: 600 }}>{isAr ? "تمام" : "good"}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ul style={{ listStyle: "none", padding: 0, margin: "26px 0 0", display: "flex", flexDirection: "column", gap: 12 }}>
+        {points.map((p, i) => (
+          <li key={i} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14.5, color: sub, animation: `pzRise .6s cubic-bezier(.16,1,.3,1) ${0.25 + i * 0.08}s both` }}>
+            <span style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: "grid", placeItems: "center", background: "rgba(16,185,129,.14)" }}>
+              <svg width="12" height="12" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </span>
+            {p}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -425,10 +516,10 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
     try {
       if (view==="login") {
         await setRememberMe(remember).catch(()=>{});
-        const c = await signInEmail(email.trim(), pass);
+        const c = await signInEmail(email.trim().toLowerCase(), pass);
         onAuth(c.user, false);
       } else {
-        const c = await signUpEmail(email.trim(), pass);
+        const c = await signUpEmail(email.trim().toLowerCase(), pass);
         try {
           await createUserProfile(c.user.uid, buildProfile(c.user));
         } catch(profileErr) {
@@ -490,7 +581,12 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
         onAuth(c.user, true);
       }
     } catch(e) {
-      setErr(getErr(e,isAr)); doShake();
+      const code = String(e?.code||"");
+      const wrong = view==="login" && /invalid-credential|wrong-password|user-not-found/.test(code);
+      setErr(getErr(e,isAr) + (wrong
+        ? (isAr ? ". لو عملت الحساب بـ Google ادخل بزرار Google، أو اضغط «نسيت كلمة المرور»." : ". If you signed up with Google, use the Google button, or tap Forgot password.")
+        : ""));
+      doShake();
       setPass(""); setShowP(false);
     } finally { setLoading(false); }
   },[view,email,pass,fname,emailValid,passValid,fnameValid,
@@ -599,14 +695,12 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
           borderRadius:8,padding:"5px 11px",fontSize:12,fontWeight:500,
           color:t.textSub,cursor:"pointer",fontFamily:"inherit",backdropFilter:"blur(8px)",
         }}>{isAr?"English":"عربي"}</button>
-        <button onClick={()=>setDarkMode(!dark)} style={{
-          background:t.pillBg,border:`1px solid ${t.pillBd}`,
-          borderRadius:8,padding:"5px 10px",fontSize:14,cursor:"pointer",backdropFilter:"blur(8px)",
-        }}>{dark?"☀️":"🌙"}</button>
       </div>
 
+      <div className="pz-auth-wrap" style={{gridTemplateColumns:`minmax(0,1fr) minmax(0,${view==="signup"?500:440}px)`}}>
+      <BrandPanel isAr={isAr} dark={dark}/>
       {/* Card */}
-      <div style={{
+      <div className="pz-auth-card" style={{
         "data-auth-card":"",
         width:"100%",maxWidth:view==="signup"?500:420,
         position:"relative",zIndex:1,
@@ -786,17 +880,17 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
 
             {/* Social buttons */}
             <div style={{display:"flex",gap:8,marginBottom:view==="signup"?10:14}}>
-              <SocialBtn icon={GoogleIcon} label="Google"
+              <SocialBtn icon={GoogleIcon} label={MICROSOFT_SIGNIN_ENABLED ? "Google" : (isAr?"المتابعة بحساب Google":"Continue with Google")}
                 onClick={()=>withSocial("google",signInGoogle)}
                 loading={social==="google"} disabled={busy} dark={dark} t={t}/>
-              <SocialBtn icon={MSIcon} label={isAr?"مايكروسوفت":"Microsoft"}
+              {MICROSOFT_SIGNIN_ENABLED && <SocialBtn icon={MSIcon} label={isAr?"مايكروسوفت":"Microsoft"}
                 onClick={()=>withSocial("microsoft",signInMicrosoft)}
-                loading={social==="microsoft"} disabled={busy} dark={dark} t={t}/>
+                loading={social==="microsoft"} disabled={busy} dark={dark} t={t}/>}
             </div>
 
             {/* Enterprise SSO entry — login only. Signup goes through the
                 normal flow; SSO provisions the account on first sign-in. */}
-            {view==="login" && (
+            {view==="login" && SSO_LOGIN_OPEN && (
               <div style={{marginBottom:10,textAlign:"center"}}>
                 <button type="button" onClick={()=>{setErr("");setSsoOpen(v=>!v);}}
                   aria-expanded={ssoOpen}
@@ -806,7 +900,7 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
                 </button>
               </div>
             )}
-            {ssoOpen && view==="login" && (
+            {SSO_LOGIN_OPEN && ssoOpen && view==="login" && (
               <div style={{marginBottom:14,display:"flex",justifyContent:"center"}}>
                 <Suspense fallback={
                   <div style={{fontSize:11.5,color:t.muted,padding:"14px 0"}}>
@@ -1139,6 +1233,8 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
         </div>
       </div>
 
+      </div>
+
       {legalOpen && <LegalModal doc={legalOpen} onClose={()=>setLegalOpen(null)} />}
       {contactOpen && <ContactModal isAr={isAr} supportEmail={SUPPORT_EMAIL} onClose={()=>setContactOpen(false)} />}
 
@@ -1146,6 +1242,20 @@ export default function AuthPage({ darkMode, setDarkMode, lang, setLang, onAuth,
         @keyframes spin      { to { transform:rotate(360deg) } }
         @keyframes slideDown { from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none} }
         @keyframes popIn     { from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)} }
+        @keyframes pzRise    { from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none} }
+        .pz-auth-wrap{position:relative;z-index:1;width:100%;max-width:1120px;margin:auto;display:grid;gap:56px;align-items:center}
+        .pz-auth-card{justify-self:center;width:100%}
+        .pz-auth-card > *{animation:pzRise .55s cubic-bezier(.16,1,.3,1) both}
+        .pz-auth-card > *:nth-child(2){animation-delay:.05s}
+        .pz-auth-card > *:nth-child(3){animation-delay:.1s}
+        .pz-auth-card > *:nth-child(4){animation-delay:.15s}
+        .pz-auth-card > *:nth-child(5){animation-delay:.2s}
+        .pz-auth-card > *:nth-child(6){animation-delay:.25s}
+        .pz-auth-card > *:nth-child(n+7){animation-delay:.3s}
+        .pz-auth-card button[type=submit]:not(:disabled):hover{transform:translateY(-1px);filter:brightness(1.06)}
+        .pz-auth-card button[type=submit]:not(:disabled):active{transform:translateY(0) scale(.99)}
+        @media (max-width:960px){ .pz-auth-wrap{grid-template-columns:minmax(0,1fr)!important;max-width:520px} .pz-auth-brand{display:none!important} }
+        @media (prefers-reduced-motion:reduce){ .pz-auth-card > *, .pz-auth-brand *{animation:none!important} }
         input::placeholder   { color:${dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.22)"}!important }
         input:-webkit-autofill {
           -webkit-box-shadow:0 0 0 100px ${dark?"#0d1829":"#f0f4ff"} inset!important;

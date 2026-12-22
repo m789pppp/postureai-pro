@@ -100,7 +100,9 @@ const TXT = {
       start: "The code is on my phone", back: "Back",
       note: "The phone gives your camera's lens, so the distance from your eye is in real cm. Your eye size is taken as the adult average (11.7 mm), which puts the distance within about 4 % for most people.",
       hint: "Hold the phone flat on your forehead, screen facing the camera",
+      howTitle: "How to hold it", howSteps: ["Open the link on your phone and turn the brightness all the way up", "Hold the phone flat against your forehead, screen toward the laptop camera", "Nod slowly up and down, then left and right, until the bars turn green"],
       onHead: "Phone on your forehead", flat: "Optional: lay the phone flat on the desk, screen up, where the camera can see it, to measure the camera's tilt", stall: "Can't see the code yet: turn the phone's brightness up and tilt it a little if light reflects off the screen." },
+    likeThis: "Like this",
     stallCard: "Can't see the card yet: make sure the whole black square is visible and there's no glare on it.",
     noCardInstead: "Continue without the card",
     frameTitle: "Fit yourself in the outline", cardTitle: "Card on your forehead", neutralTitle: "Sit tall and look at the screen",
@@ -154,7 +156,9 @@ const TXT = {
       start: "الكود ظاهر على موبايلي", back: "رجوع",
       note: "الموبايل بيعرّفنا عدسة الكاميرا، فالمسافة من عينك بتطلع بالسم الحقيقي. مقاس عينك بيتحسب من متوسط الكبار (11.7 مم)، وده بيخلي المسافة مضبوطة في حدود 4% تقريبًا لمعظم الناس.",
       hint: "امسك الموبايل مفرود على جبهتك والشاشة ناحية الكاميرا",
+      howTitle: "إزاي تمسكه", howSteps: ["افتح الرابط على الموبايل وعلّي الإضاءة للآخر", "حط الموبايل مفرود على جبهتك، والشاشة ناحية كاميرا اللابتوب", "حرّك راسك بالراحة فوق وتحت، وبعدين يمين وشمال، لحد ما الشُرط تخضر"],
       onHead: "الموبايل على جبهتك", flat: "اختياري: حط الموبايل نايم على الترابيزة والشاشة لفوق في مكان الكاميرا شايفاه، عشان نعرف ميل الكاميرا", stall: "لسه مش شايف الكود: علّي إضاءة الموبايل، وميّله شوية لو فيه نور بيعكس على الشاشة." },
+    likeThis: "زي كده",
     stallCard: "لسه مش شايف الكارت: اتأكد إن المربع الأسود باين كله ومفيش نور بيعكس عليه.",
     noCardInstead: "كمّل من غير كارت",
     frameTitle: "خلّي نفسك جوه الإطار", cardTitle: "الكارت على جبهتك", neutralTitle: "اقعد مفرود وبص للشاشة",
@@ -198,6 +202,67 @@ const TXT = {
     warnTitle: "ملاحظات على وضعك وقت المعايرة",
   },
 };
+
+
+// ── Drawn guide: how to hold the card or the phone on the forehead ──────────
+// A face seen from the laptop camera, the card (or a phone showing the Posmoz code)
+// held flat on the forehead with the printed side toward the camera, and the slow
+// nod the card step asks for. Drawn, not a photo, so it reads the same in both
+// languages and on any screen.
+function ForeheadGuide({ phone = false, size = 180, nod = true }) {
+  const skin = "#d6b89c", skinDark = "#b8987c", hair = "#1e293b";
+  return (
+    <svg viewBox="0 0 200 200" width={size} height={size} role="img" aria-hidden="true" style={{ display: "block" }}>
+      <style>{`
+        @keyframes pzNod { 0%,100%{transform:rotate(0deg)} 25%{transform:rotate(-5deg)} 75%{transform:rotate(5deg)} }
+        @keyframes pzArrow { 0%,100%{opacity:.35} 50%{opacity:1} }
+        .pz-nod { transform-origin: 100px 176px; animation: pzNod 3.2s ease-in-out infinite; }
+        .pz-arr { animation: pzArrow 1.6s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce){ .pz-nod, .pz-arr { animation: none !important } }
+      `}</style>
+      <circle cx="100" cy="104" r="92" fill="rgba(59,130,246,.10)" />
+      {/* shoulders */}
+      <path d="M30 200 C34 168 60 156 100 156 C140 156 166 168 170 200 Z" fill="#1e3a8a" />
+      <rect x="86" y="140" width="28" height="24" rx="8" fill={skinDark} />
+      <g className={nod ? "pz-nod" : undefined}>
+        {/* head */}
+        <ellipse cx="100" cy="104" rx="42" ry="50" fill={skin} />
+        <path d="M58 98 C56 62 80 48 100 48 C124 48 146 62 142 98 C136 80 120 72 100 72 C80 72 64 80 58 98 Z" fill={hair} />
+        <ellipse cx="58" cy="108" rx="6" ry="10" fill={skinDark} />
+        <ellipse cx="142" cy="108" rx="6" ry="10" fill={skinDark} />
+        {/* eyes, nose, mouth */}
+        <ellipse cx="84" cy="112" rx="5" ry="3.6" fill="#0f172a" />
+        <ellipse cx="116" cy="112" rx="5" ry="3.6" fill="#0f172a" />
+        <path d="M100 116 L97 128 L103 128" fill="none" stroke={skinDark} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M89 138 Q100 144 111 138" fill="none" stroke="#7c4a3a" strokeWidth="2.4" strokeLinecap="round" />
+        {/* the card or the phone, flat on the forehead, face toward the camera */}
+        {phone ? (
+          <g>
+            <rect x="66" y="64" width="68" height="38" rx="7" fill="#0f172a" stroke="#475569" strokeWidth="1.5" />
+            <rect x="71" y="68" width="58" height="30" rx="3" fill="#fff" />
+            <rect x="88" y="71" width="24" height="24" fill="#0f172a" />
+            <rect x="92" y="75" width="6" height="6" fill="#fff" /><rect x="102" y="75" width="6" height="6" fill="#fff" /><rect x="92" y="85" width="6" height="6" fill="#fff" />
+          </g>
+        ) : (
+          <g>
+            <rect x="68" y="66" width="64" height="38" rx="4" fill="#fff" stroke="#cbd5e1" strokeWidth="1" />
+            <rect x="88" y="71" width="24" height="24" fill="#0f172a" />
+            <rect x="92" y="75" width="6" height="6" fill="#fff" /><rect x="102" y="75" width="6" height="6" fill="#fff" /><rect x="92" y="85" width="6" height="6" fill="#fff" />
+            <rect x="74" y="98" width="52" height="2.5" rx="1" fill="#94a3b8" />
+          </g>
+        )}
+        {/* fingers holding it at the edge */}
+        <path d={phone ? "M134 70 C146 68 150 76 146 82 C150 86 148 94 138 96 L132 96 L132 70 Z" : "M132 72 C144 70 148 78 144 84 C148 88 146 96 136 98 L130 98 L130 72 Z"} fill={skin} stroke={skinDark} strokeWidth="1.2" />
+      </g>
+      {/* the slow nod: up and down */}
+      <g className="pz-arr" fill="none" stroke="#60a5fa" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M176 72 C184 88 184 112 176 128" />
+        <path d="M170 76 L176 70 L181 78" />
+        <path d="M170 124 L176 130 L181 122" />
+      </g>
+    </svg>
+  );
+}
 
 export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorIrisMm = null, quick = null, carryPitch = null,
   stream: extStream = null, embedded = false, onStepChange = null }) {
@@ -636,6 +701,15 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           <div className="pz-fade" style={{ width: "min(460px, 100%)", textAlign: "center" }}>
             <div style={{ fontSize: embedded ? 19 : 23, fontWeight: 800, marginBottom: 6 }}>{t.phone.title}</div>
             <div style={{ fontSize: 13.5, color: "#94a3b8", lineHeight: 1.7, marginBottom: 14 }}>{t.phone.sub}</div>
+            <div style={{ display: "flex", gap: 14, alignItems: "center", textAlign: "start", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: "10px 12px", marginBottom: 14 }}>
+              <div style={{ flexShrink: 0 }}><ForeheadGuide phone size={embedded ? 96 : 118} /></div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 6 }}>{t.phone.howTitle}</div>
+                <ol style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 4, fontSize: 12.5, color: "#cbd5e1", lineHeight: 1.55 }}>
+                  {t.phone.howSteps.map((x, i) => <li key={i}>{x}</li>)}
+                </ol>
+              </div>
+            </div>
             <div style={{ background: "#fff", borderRadius: 14, padding: 12, width: 200, height: 200, margin: "0 auto 10px", boxSizing: "border-box" }}
               aria-label={tagUrl} dangerouslySetInnerHTML={{ __html: qrSvg(tagUrl) }} />
             <div dir="ltr" style={{ fontSize: 12.5, color: "#cbd5e1", marginBottom: 14, wordBreak: "break-all", userSelect: "all" }}>{tagUrl}</div>
@@ -657,6 +731,12 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
                   <div style={{ width: 34, height: 34, borderRadius: "50%", border: "3px solid rgba(148,163,184,.25)", borderTopColor: "#3b82f6", animation: "spin 0.9s linear infinite" }} />
                   <style>{"@keyframes spin{to{transform:rotate(360deg)}}"}</style>
                   {t.loading}
+                </div>
+              )}
+              {step === "card" && modelsReady && cardState?.phase !== "flat" && cardState?.phase !== "iris" && (
+                <div style={{ position: "absolute", top: 10, insetInlineEnd: 10, background: "rgba(2,6,23,.78)", border: "1px solid rgba(148,163,184,.2)", borderRadius: 12, padding: "6px 6px 4px", textAlign: "center" }}>
+                  <ForeheadGuide phone={!!st.current.phoneTag} size={embedded ? 74 : 104} />
+                  <div style={{ fontSize: 11.5, color: "#cbd5e1", marginTop: 2 }}>{t.likeThis}</div>
                 </div>
               )}
               {modelsReady && Number.isFinite(live.distCm) && (
