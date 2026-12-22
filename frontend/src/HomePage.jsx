@@ -2289,7 +2289,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
               {inp(user?.email||"", ()=>{}, "", true)}
             </div>
             <button onClick={save} disabled={saving}
-              style={{ marginTop:4, padding:"11px", background:saving?"rgba(26,86,219,.5)":ACCENT,
+              style={{ marginTop:4, padding:"11px 24px", alignSelf:"flex-start", minWidth:160, background:saving?"rgba(26,86,219,.5)":ACCENT,
                 color:"#fff", border:"none", borderRadius:8, fontSize:13,
                 fontWeight:700, cursor:saving?"not-allowed":"pointer" }}>
               {saving?(isAr?"جاري الحفظ...":"Saving..."):(isAr?"حفظ الاسم":"Save Name")}
