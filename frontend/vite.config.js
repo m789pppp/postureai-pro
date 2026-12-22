@@ -150,6 +150,24 @@ export default defineConfig({
               id.includes('/src/InviteAccept') ||
               id.includes('/src/AccountSwitcher'))                return 'auth';
 
+          // main.jsx renders SideCheckHost on every page. With no rule of its
+          // own Rollup put it, with PanelKit and BackButton, into the 'demo'
+          // chunk, and 'demo' imports the AI coach, the AI engine and
+          // Firestore, so the landing page downloaded all of them (about
+          // 250 KB gzip) before it could draw. Own small chunk instead.
+          // The logo, the opening scene and the contact form are used by the
+          // landing page, the sign-in page and the app. Left to Rollup they
+          // sat in 'landing', so the sign-in page and the app also fetched the
+          // whole landing page and framer-motion. Same small chunk.
+          if (id.includes('/src/SideCheckHost') ||
+              id.includes('/src/ui/PanelKit') ||
+              id.includes('/src/ui/BackButton') ||
+              id.includes('/src/ui/BrandMark') ||
+              id.includes('/src/ui/IntroSplash') ||
+              id.includes('/src/ui/intro.css') ||
+              id.includes('/src/ContactModal') ||
+              id.includes('/src/components/ExerciseFigure'))      return 'boot';
+
           // ── 4d. Demo mode (guest/demo users only) ─────────────────
           if (id.includes('/src/DemoMode') ||
               id.includes('/src/DemoModeUI'))                     return 'demo';
@@ -189,7 +207,11 @@ export default defineConfig({
               id.includes('/src/lib/faceBlur'))                   return 'shared-utils';
 
           if (id.includes('/src/BreakPage'))                     return 'break';
-          if (id.includes('/src/PricingPage'))                   return 'page-pricing';
+          // PricingPage.jsx is the in-app page. '/src/PricingPage' alone also
+          // matched PricingPageLP.jsx, the public page built on the landing
+          // layout, so the app and the sign-in page fetched the landing page
+          // and framer-motion through it.
+          if (id.includes('/src/PricingPage.jsx'))               return 'pricing-app';
           if (id.includes('/src/EnterpriseAdminTools'))          return 'enterprise';
           if (id.includes('/src/SecurityCenter') ||
               id.includes('/src/AccountActivity') ||
@@ -207,8 +229,10 @@ export default defineConfig({
           // ── 6. App feature chunks ──────────────────────────────────
           if (id.includes('/src/AdminDashboard'))                 return 'admin';
 
+          // EnterpriseSSO's redirect handler runs on every app load; in the
+          // 'enterprise' chunk it pulled the admin tools along with it.
+          if (id.includes('/src/EnterpriseSSO'))                  return 'sso';
           if (id.includes('/src/EnterpriseRBAC') ||
-              id.includes('/src/EnterpriseSSO') ||
               id.includes('/src/MultiTenantManager') ||
               id.includes('/src/EnterpriseAdminTools'))           return 'enterprise';
 

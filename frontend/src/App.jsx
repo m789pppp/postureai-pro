@@ -37,7 +37,7 @@ import {
   checkAndDowngradeTrial, completeOnboardingStep, getReferralStats, checkAndSendNurtureEmails,
   doc, updateDoc, getDoc, setDoc,
 } from "./firebase.js";
-import { HRPanel } from "./HRPanel.jsx";
+const HRPanel = lazy(()=>import("./HRPanel.jsx").then(m=>({default:m.HRPanel})));
 const TherapistMarketplace = lazy(()=>import("./TherapistMarketplace.jsx").then(m=>({default:m.TherapistMarketplace})));
 const SymptomCorrelation = lazy(()=>import("./SymptomCorrelation.jsx").then(m=>({default:m.SymptomCorrelation})));
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
@@ -78,8 +78,8 @@ import { getT } from "./lib/i18n.js";
 import { tierAtLeast, qualityFor } from "./lib/tierQuality.js";
 // DESIGN import removed — use COLORS, TYPE, SPACE directly from DesignSystem.js
 // ── Phase 12: Enterprise Scale ────────────────────────────────────
-import { EnterpriseAdminTools }from "./EnterpriseAdminTools.jsx";
-import LandingPageV7 from "./LandingPageV7.jsx";
+const EnterpriseAdminTools = lazy(()=>import("./EnterpriseAdminTools.jsx").then(m=>({default:m.EnterpriseAdminTools})));
+const LandingPageV7 = lazy(()=>import("./LandingPageV7.jsx"));
 import { DemoWelcome, DemoDashboard, clearDemoOnExit } from "./DemoModeUI.jsx";
 const Landing = LandingPageV7; // alias so <Landing> works
 import { CompanyOnboarding, useCompany } from "./CompanySystem.jsx";
@@ -104,16 +104,16 @@ import InviteAccept from "./InviteAccept.jsx";
 import SessionComparison from "./SessionComparison.jsx";
 import TrendChart from "./TrendChart.jsx";
 import { ShareCard }        from "./ShareCard.jsx";
-import { QAAccuracyTest } from "./QAAccuracyTest.jsx";
+const QAAccuracyTest = lazy(()=>import("./QAAccuracyTest.jsx").then(m=>({default:m.QAAccuracyTest})));
 import { ProductTour } from "./ProductTour.jsx";
 import AnnouncementsBar    from "./AnnouncementsBar.jsx";
-import SecurityCenter       from "./SecurityCenter.jsx";
-import FeatureFlags         from "./FeatureFlags.jsx";
-import OnboardingAnalytics  from "./OnboardingAnalytics.jsx";
-import { AccountActivity } from "./AccountActivity.jsx";
+const SecurityCenter = lazy(()=>import("./SecurityCenter.jsx"));
+const FeatureFlags = lazy(()=>import("./FeatureFlags.jsx"));
+const OnboardingAnalytics = lazy(()=>import("./OnboardingAnalytics.jsx"));
+const AccountActivity = lazy(()=>import("./AccountActivity.jsx").then(m=>({default:m.AccountActivity})));
 // ── Merged from v13 & v18 ─────────────────────────────────────────
-import { HelpCenter }     from "./HelpCenter.jsx";
-import { APIChangelog }   from "./APIChangelog.jsx";
+const HelpCenter = lazy(()=>import("./HelpCenter.jsx").then(m=>({default:m.HelpCenter})));
+const APIChangelog = lazy(()=>import("./APIChangelog.jsx").then(m=>({default:m.APIChangelog})));
 import EmbedWidget        from "./EmbedWidget.jsx";
 // Live precision layer: RTMW-x + Face Landmarker fusion, iris distance, exposure, confidence.
 import { createLiveEnhancer } from "./features/analysis/liveEnhancer.js";
@@ -6514,7 +6514,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
     </ErrorBoundary>
   );
 
-  if(page==="landing")return <ErrorBoundary><Landing {...shared} onStart={()=>setPage(user?"setup":"auth")} lang={lang} setLang={setLang} darkMode={darkMode} setDarkMode={setDarkMode}/></ErrorBoundary>;
+  if(page==="landing")return <ErrorBoundary><Suspense fallback={null}><Landing {...shared} onStart={()=>setPage(user?"setup":"auth")} lang={lang} setLang={setLang} darkMode={darkMode} setDarkMode={setDarkMode}/></Suspense></ErrorBoundary>;
   // ── Demo Mode — completely isolated, no auth, no Firestore ─────
   // window.__demoMode flags the live-session save logic to write to
   // localStorage (via DemoMode.js) instead of calling saveSession()/Firestore.
@@ -6807,7 +6807,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       />
     </ErrorBoundary>
   );  if(page==="admin"&&isAdmin)return <ErrorBoundary><Admin {...shared} adminUser={user} onBack={()=>setPage("home")}/></ErrorBoundary>;
-  if(page==="hr"&&(isAdmin||isHRAdmin))return <ErrorBoundary><HRPanel {...shared} user={user} profile={profile} companyId={companyId||profile?.company_id} onBack={()=>setPage("home")}/></ErrorBoundary>;
+  if(page==="hr"&&(isAdmin||isHRAdmin))return <ErrorBoundary><Suspense fallback={null}><HRPanel {...shared} user={user} profile={profile} companyId={companyId||profile?.company_id} onBack={()=>setPage("home")}/></Suspense></ErrorBoundary>;
   if(page==="marketplace"&&user)return <ErrorBoundary><TherapistMarketplace {...shared} user={user} isAdmin={isAdmin} tier={effectiveTier} onBack={()=>setPage("home")}/></ErrorBoundary>;
   if(page==="pricing") return(
     <ErrorBoundary>
@@ -7201,7 +7201,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       {showAdmin&&isAdmin&&<ErrorBoundary key="admin"><AdminDashboard adminProfile={profile} cs={cs} lang={lang} onBack={()=>setShowAdmin(false)} onOpenSecurityCenter={()=>setShowSecurityCenter(true)} onOpenFeatureFlags={()=>setShowFeatureFlags(true)} onOpenOnboardingAnalytics={()=>setShowOnboardingAnalytics(true)}/></ErrorBoundary>}
       {showMRR&&isAdmin&&<ErrorBoundary key="mrr"><MRRDashboard cs={cs} lang={lang} onClose={()=>setShowMRR(false)}/></ErrorBoundary>}
       {showHelp&&<ErrorBoundary key="help"><Suspense fallback={null}><HelpCenter cs={cs} lang={lang} onClose={()=>setShowHelp(false)}/></Suspense></ErrorBoundary>}
-      {showChangelog&&isAdmin&&<ErrorBoundary key="changelog"><APIChangelog cs={cs} onClose={()=>setShowChangelog(false)}/></ErrorBoundary>}
+      {showChangelog&&isAdmin&&<ErrorBoundary key="changelog"><Suspense fallback={null}><APIChangelog cs={cs} onClose={()=>setShowChangelog(false)}/></Suspense></ErrorBoundary>}
       {showAIInsights&&<ErrorBoundary key="aiinsights"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><AIInsights profile={profile} sessions={userSessions} calibration={calibData} cs={cs} lang={lang} effectiveTier={effectiveTier} uid={user?.uid} onUpgrade={()=>setShowBilling(true)} onClose={()=>setShowAIInsights(false)} dark={darkMode}/></Suspense></ErrorBoundary>}
       {/* Was the only lazy modal in this file rendered without its own
           Suspense boundary — every sibling modal wraps its lazy import in
@@ -7217,7 +7217,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
       {showWorkforceAnalytics&&(isAdmin||isHRAdmin)&&<ErrorBoundary key="workforceanalytics"><Suspense fallback={null}><WorkforceAnalytics uid={profile?.uid} profile={profile} sessions={userSessions} allUsers={allUsers} cs={cs} lang={lang} onClose={()=>setShowWorkforceAnalytics(false)}/></Suspense></ErrorBoundary>}
       {showEnterpriseRBAC&&<ErrorBoundary key="enterpriserbac"><Suspense fallback={null}><EnterpriseRBAC orgId={profile?.company_id||companyId} adminUid={user?.uid} profile={profile} members={allUsers} cs={cs} lang={lang} onClose={()=>setShowEnterpriseRBAC(false)}/></Suspense></ErrorBoundary>}
       
-      {showFeatureFlags&&isAdmin&&<ErrorBoundary key="featureflags"><FeatureFlags profile={profile} cs={cs} lang={lang} token={authToken} onClose={()=>setShowFeatureFlags(false)}/></ErrorBoundary>}
+      {showFeatureFlags&&isAdmin&&<ErrorBoundary key="featureflags"><Suspense fallback={null}><FeatureFlags profile={profile} cs={cs} lang={lang} token={authToken} onClose={()=>setShowFeatureFlags(false)}/></Suspense></ErrorBoundary>}
       {showNotificationsHub&&<ErrorBoundary key="notificationshub"><Suspense fallback={null}><NotificationsHub orgId={profile?.company_id||companyId} profile={profile} sessions={userSessions} allUsers={allUsers} cs={cs} lang={lang} onClose={()=>setShowNotificationsHub(false)}/></Suspense></ErrorBoundary>}
       {showUpgrade&&<ErrorBoundary key="upgrade"><UpgradePrompt reason={upgradeReason} cs={cs} lang={lang} profile={profile} onUpgrade={()=>{setShowUpgrade(false);setShowBilling(true);}} onClose={()=>setShowUpgrade(false)}/></ErrorBoundary>}
       {healthConsentModalEl}
@@ -7437,7 +7437,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         set the state and nothing happened: no modal, no error, just a
         dead button. Mounted here too so it actually opens on this page. */}
     {showClinical&&(isAdmin||profile?.study_access===true)&&<ErrorBoundary key="clinical-live"><Suspense fallback={null}><ClinicalCapture sinkRef={clinicalSinkRef} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowClinical(false)}/></Suspense></ErrorBoundary>}
-    {showQATest&&<ErrorBoundary key="qatest-live"><QAAccuracyTest analysis={analysis} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowQATest(false)}/></ErrorBoundary>}
+    {showQATest&&<ErrorBoundary key="qatest-live"><Suspense fallback={null}><QAAccuracyTest analysis={analysis} camActive={camActive} isAr={isAr} cs={cs} onClose={()=>setShowQATest(false)}/></Suspense></ErrorBoundary>}
     {/* The 4 modals below are triggered from buttons on THIS page (Billing/
         Upgrade, Custom Alert Rules, Onboarding restart, Company setup) but
         were previously only ever mounted inside the page==="home" branch —
@@ -7584,13 +7584,13 @@ async function downloadPDF(sessionOverride, isClinical=false){
           Now wired to a "Take a Tour" item in the nav avatar dropdown. */}
       {showProductTour&&<ErrorBoundary key="producttour"><ProductTour profile={profile} cs={cs} lang={lang} onComplete={()=>setShowProductTour(false)}/></ErrorBoundary>}
       {showSecurityCenter&&<ErrorBoundary key="securitycenter"><Suspense fallback={null}><SecurityCenter user={user} profile={profile} cs={cs} lang={lang} onNavigate={setPage} onClose={()=>setShowSecurityCenter(false)} onSignOut={()=>{logOut();setShowSecurityCenter(false);setUser(null);setProfile(null);}}/></Suspense></ErrorBoundary>}
-      {showAccountActivity&&<AccountActivity profile={profile} cs={cs} lang={lang} onClose={()=>setShowAccountActivity(false)}/> }
+      {showAccountActivity&&<Suspense fallback={null}><AccountActivity profile={profile} cs={cs} lang={lang} onClose={()=>setShowAccountActivity(false)}/></Suspense>}
       {showMFASetup&&<ErrorBoundary key="mfasetup"><Suspense fallback={null}><MFASetup profile={profile} cs={cs} lang={lang} onClose={()=>setShowMFASetup(false)} onEnabled={()=>setShowMFASetup(false)} onProfileChange={p=>setProfile(prev=>({...prev,...p}))}/></Suspense></ErrorBoundary>}
       {showBillingDashboard&&<ErrorBoundary key="billingdashboard"><Suspense fallback={<PanelFallback cs={cs} dark={darkMode}/>}><BillingDashboard profile={profile} user={user} cs={cs} isAr={lang==="ar"} isAdmin={isAdmin} onClose={()=>setShowBillingDashboard(false)} onUpgrade={(plan)=>{setShowBillingDashboard(false);setShowBilling(true);}}/></Suspense></ErrorBoundary>}
       {showReferralProgram&&<ErrorBoundary key="referralprogram"><Suspense fallback={null}><ReferralProgram profile={profile} cs={cs} lang={lang} onClose={()=>setShowReferralProgram(false)}/></Suspense></ErrorBoundary>}
       {showIntegrationsHub&&<ErrorBoundary key="integrationshub"><Suspense fallback={null}><IntegrationsHub profile={profile} cs={cs} lang={lang} onClose={()=>setShowIntegrationsHub(false)}/></Suspense></ErrorBoundary>}
       {/* Phase 12 — Enterprise Scale */}
-      {showEnterpriseAdmin&&isAdmin&&<EnterpriseAdminTools profile={profile} cs={cs} lang={lang} onClose={()=>setShowEnterpriseAdmin(false)}/>}
+      {showEnterpriseAdmin&&isAdmin&&<Suspense fallback={null}><EnterpriseAdminTools profile={profile} cs={cs} lang={lang} onClose={()=>setShowEnterpriseAdmin(false)}/></Suspense>}
 
       {/* ── Session Result Modal ── */}
       {sessionResult&&(

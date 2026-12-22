@@ -80,6 +80,14 @@ export function shouldPlayIntro() {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
     if (/[?&](nointro|oobCode)=/.test(window.location.search)) return false;
     if (navigator.webdriver) return false; // keeps automated tests on the page itself
+    // Once per page load: the landing page and the sign-in page share it.
+    if (window.__pzIntroShown) return false;
+    // A refresh or a fresh visit plays it. Moving between our own pages by a
+    // link (landing to sign in, sign in back to home) does not, so nobody sees
+    // the same three seconds twice in a row.
+    const nav = performance.getEntriesByType?.("navigation")?.[0];
+    if (nav && nav.type !== "reload" && document.referrer &&
+        new URL(document.referrer).origin === window.location.origin) return false;
   } catch { return false; }
   return true;
 }
@@ -100,6 +108,7 @@ export default function IntroSplash({ lang = "en", onDone }) {
 
   useEffect(() => {
     const list = timers.current;
+    window.__pzIntroShown = true;
     document.documentElement.style.overflow = "hidden";
     timers.current.push(setTimeout(finish, 2900));
     const onKey = () => finish();
