@@ -207,7 +207,11 @@ export default defineConfig({
               id.includes('/src/lib/faceBlur'))                   return 'shared-utils';
 
           if (id.includes('/src/BreakPage'))                     return 'break';
-          if (id.includes('/src/PricingPage'))                   return 'page-pricing';
+          // PricingPage.jsx is the in-app page. '/src/PricingPage' alone also
+          // matched PricingPageLP.jsx, the public page built on the landing
+          // layout, so the app and the sign-in page fetched the landing page
+          // and framer-motion through it.
+          if (id.includes('/src/PricingPage.jsx'))               return 'pricing-app';
           if (id.includes('/src/EnterpriseAdminTools'))          return 'enterprise';
           if (id.includes('/src/SecurityCenter') ||
               id.includes('/src/AccountActivity') ||
@@ -225,8 +229,10 @@ export default defineConfig({
           // ── 6. App feature chunks ──────────────────────────────────
           if (id.includes('/src/AdminDashboard'))                 return 'admin';
 
+          // EnterpriseSSO's redirect handler runs on every app load; in the
+          // 'enterprise' chunk it pulled the admin tools along with it.
+          if (id.includes('/src/EnterpriseSSO'))                  return 'sso';
           if (id.includes('/src/EnterpriseRBAC') ||
-              id.includes('/src/EnterpriseSSO') ||
               id.includes('/src/MultiTenantManager') ||
               id.includes('/src/EnterpriseAdminTools'))           return 'enterprise';
 
