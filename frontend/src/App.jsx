@@ -8,6 +8,7 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 }
+import { BootScene } from "./ui/IntroSplash.jsx";
 import { openSideCheck, setSideCheckAccess } from "./SideCheckHost.jsx";
 import { arDays } from "./lib/arDays.js";
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo, startTransition } from "react";
@@ -2011,6 +2012,12 @@ export default function App(){
   // no branch below caught that, and the default render (the live page)
   // flashed for a moment after every login.
   const[authSettledUid,setAuthSettledUid]=useState(null);
+  // The loading screen's short scene plays at least once on each page load of the
+  // signed-in app (owner's ask, 22 Dec 2026), so it never flashes by.
+  const[bootMinDone,setBootMinDone]=useState(()=>{
+    try{ return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || !!navigator.webdriver; }catch{ return true; }
+  });
+  useEffect(()=>{ if(bootMinDone) return; const t=setTimeout(()=>setBootMinDone(true),1500); return()=>clearTimeout(t); },[]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── ABSOLUTE SAFETY NET — app MUST unblock within 6s no matter what ──
   // Calls goLandingUnlessDeepLinked, which is declared further down. That is
@@ -6423,7 +6430,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
   });
 
   // ── ROUTING ───────────────────────────────────────────────────────
-  if(!authChecked || (user && authSettledUid!==user.uid && !window.__demoMode))return(
+  if(!authChecked || (user && (authSettledUid!==user.uid || !bootMinDone) && !window.__demoMode))return(
     <div style={{
       minHeight:"100vh",
       background: darkMode ? "#040d1a" : "#f8fafc",
@@ -6438,22 +6445,19 @@ async function downloadPDF(sessionOverride, isClinical=false){
         @keyframes icon-glow  { 0%,100%{box-shadow:0 0 0 0 rgba(26,86,219,.0)} 50%{box-shadow:0 0 32px 6px rgba(26,86,219,.22)} }
       `}</style>
 
-      {/* Logo icon — large, centred, glowing */}
-      <div style={{
-        animation: "splash-in .55s cubic-bezier(.16,1,.3,1) backwards, icon-glow 2.4s ease 0.6s infinite",
-        marginBottom: 22,
-      }}>
-        <BrandMark size={80} tile/>
+      {/* The person sitting up, the same drawing as the landing's opening scene */}
+      <div style={{ animation: "splash-in .55s cubic-bezier(.16,1,.3,1) backwards" }}>
+        <BootScene light={!darkMode}/>
       </div>
 
       {/* Brand name */}
       <div style={{
         animation: "splash-in .55s cubic-bezier(.16,1,.3,1) .08s backwards",
-        fontSize: 22, fontWeight: 800,
+        fontSize: 16, fontWeight: 800,
         color: darkMode ? "#f0f6ff" : "#0f172a",
-        letterSpacing: "-.03em",
-        marginBottom: 6,
-      }}>Posmoz</div>
+        letterSpacing: ".22em", paddingInlineStart: ".22em",
+        marginBottom: 6, display:"flex", alignItems:"center", gap:10,
+      }}><BrandMark size={22} light={!darkMode}/>POSMOZ</div>
 
       {/* Tagline */}
       <div style={{
