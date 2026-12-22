@@ -1133,10 +1133,10 @@ Max 180 words. Start immediately.`,
                     displayed as a risk score, with 14 invented so 7 sessions
                     pinned the bar at 100. It is a count, so it shows a count. */}
                 <RiskCard
-                  title={isAr ? "جلسات الأسبوع" : "Weekly Sessions"}
+                  title={isAr ? "جلسات آخر 7 أيام" : "Sessions, last 7 days"}
                   score={thisWeek.length} unit="" icon="📅" isAr={isAr}
                   color="#3b82f6"
-                  desc={isAr ? "جلسة هذا الأسبوع" : "sessions this week"} />
+                  desc={isAr ? "جلسة في آخر 7 أيام" : "sessions in the last 7 days"} />
               </div>
               <RiskBreakdown factors={riskFactors} total={riskScore} isAr={isAr} />
               <AIBlock loading={loading} data={aiText} error={error}

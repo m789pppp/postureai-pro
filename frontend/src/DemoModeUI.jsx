@@ -51,8 +51,8 @@ function DemoBanner({ isAr, onExit }) {
       justifyContent: "space-between", gap: 12, marginBottom: 18, flexWrap: "wrap",
     }}>
       <div style={{ fontSize: 12.5, color: DEMO_TOKENS.text, fontWeight: 600 }}>
-        {isAr ? "وضع العرض التجريبي — البيانات محفوظة على هذا الجهاز فقط، غير مرتبطة بأي حساب"
-                  : "Demo Mode — data is saved on this device only, not linked to any account"}
+        {isAr ? "وضع العرض التجريبي: البيانات محفوظة على هذا الجهاز فقط، ومش مربوطة بأي حساب"
+                  : "Demo mode: data is saved on this device only, not linked to any account"}
       </div>
       <button onClick={onExit} style={{
         background: "rgba(255,255,255,.06)", border: `1px solid ${DEMO_TOKENS.border}`,
@@ -97,8 +97,8 @@ export function DemoWelcome({ isAr, onStart, onBack }) {
         </h1>
         <p style={{ fontSize: 14, color: DEMO_TOKENS.muted, lineHeight: 1.7, margin: "0 0 28px" }}>
           {isAr
-            ? "تتبّع وضعيتك الحية بالكاميرا فوراً. بياناتك تُحفظ على جهازك فقط — مفيش إيميل، مفيش حساب."
-            : "Live posture tracking from your camera, instantly. Your data stays on this device only — no email, no account."}
+            ? "تتبّع وضعيتك الحية بالكاميرا فوراً. بياناتك تُحفظ على جهازك فقط، من غير إيميل ولا حساب."
+            : "Live posture tracking from your camera, instantly. Your data stays on this device only, with no email and no account."}
         </p>
 
         <div style={{ background: DEMO_TOKENS.card, border: `1px solid ${DEMO_TOKENS.border}`,
@@ -245,8 +245,11 @@ export function DemoDashboard({ isAr, onStartSession, onExit, onUpgrade }) {
               <div style={{ fontSize: 12, fontWeight: 700, color: DEMO_TOKENS.muted, marginBottom: 12 }}>
                 {isAr ? "السكور في آخر الجلسات" : "Score across recent sessions"}
               </div>
+              {/* 96, not 90: an ad blocker on the owner's Chrome turned this box,
+                  exactly 90 px tall like a 728×90 banner, into a block, which
+                  stacked the bars down over the session list. */}
               <div role="img" aria-label={isAr ? "رسم بياني للسكور" : "Score chart"}
-                style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 90, direction: "ltr" }}>
+                style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 96, direction: "ltr" }}>
                 {recent.map((s, i) => {
                   const sc = s.avg_score || 0;
                   return (

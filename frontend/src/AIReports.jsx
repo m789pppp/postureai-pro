@@ -546,7 +546,7 @@ This user score: ${avgScore}/100
               // (see the score-validity checks above) — the guard just never
               // reached the tile the user actually looks at.
               { l: isAr ? "المتوسط" : "Avg",       v: sessions?.length ? `${avgScore}/100` : "—", c: sessions?.length ? sc(avgScore) : "#6b82a6" },
-              { l: isAr ? "هذا الأسبوع" : "Week",   v: weekAvg ? `${weekAvg}/100` : "—", c: sc(weekAvg) },
+              { l: isAr ? "آخر 7 أيام" : "7 days",   v: weekAvg ? `${weekAvg}/100` : "—", c: sc(weekAvg) },
               // BUG FIX: was missing the "no data" branch that the identical
               // Trend tile further down (line ~654) has — a user with no
               // prior week to compare (trendPct === "—") saw this tile
@@ -613,8 +613,8 @@ This user score: ${avgScore}/100
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
                 {[
-                  { icon: "📅", l: isAr ? "هذا الأسبوع" : "This Week",    v: weekAvg ? `${weekAvg}/100` : "—",    c: sc(weekAvg), sub: `${thisWeek.length} sessions` },
-                  { icon: "📈", l: isAr ? "الأسبوع الماضي" : "Last Week",  v: lastWeekAvg ? `${lastWeekAvg}/100` : "—", c: sc(lastWeekAvg), sub: `${lastWeek.length} sessions` },
+                  { icon: "📅", l: isAr ? "آخر 7 أيام" : "Last 7 days",    v: weekAvg ? `${weekAvg}/100` : "—",    c: sc(weekAvg), sub: isAr ? `${thisWeek.length} جلسة` : `${thisWeek.length} sessions` },
+                  { icon: "📈", l: isAr ? "الـ 7 أيام اللي قبلها" : "The 7 days before",  v: lastWeekAvg ? `${lastWeekAvg}/100` : "—", c: sc(lastWeekAvg), sub: isAr ? `${lastWeek.length} جلسة` : `${lastWeek.length} sessions` },
                   { icon: "📊", l: isAr ? "الاتجاه" : "Trend",            v: trendPct,  c: trendPct.startsWith("+") ? "#10b981" : trendPct === "—" ? "#6b82a6" : "#ef4444", sub: "week-over-week" },
                 ].map((m, i) => (
                   <div key={i} style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 12, padding: "12px 14px", animation: `fadeIn 300ms ${i*70}ms backwards` }}>
