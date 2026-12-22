@@ -45,7 +45,7 @@ const TOKENS = {
   text:     "var(--ai-text)",      // primary text
   textSub:  "var(--ai-sub)",      // secondary text
   textMuted:"var(--ai-muted)",      // muted/disabled
-  accent:   "#7c3aed",      // purple accent
+  accent:   "#1a56db",      // purple accent
   accentL:  "var(--ai-violet)",      // light purple
   border:   "var(--ai-w07)",
   borderM:  "var(--ai-w12)",
@@ -213,7 +213,7 @@ function inlineMdP(t) {
     .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"))
     .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--ai-text);font-weight:700">$1</strong>')
     .replace(/\*(.+?)\*/g, '<em style="color:var(--ai-sub)">$1</em>')
-    .replace(/`(.+?)`/g, '<code style="background:rgba(124,58,237,.15);padding:1px 6px;border-radius:4px;font-size:.88em;font-family:monospace;color:var(--ai-violet2)">$1</code>');
+    .replace(/`(.+?)`/g, '<code style="background:rgba(26,86,219,.15);padding:1px 6px;border-radius:4px;font-size:.88em;font-family:monospace;color:var(--ai-violet2)">$1</code>');
 }
 
 function MdText({ text }) {
@@ -233,14 +233,14 @@ function MdText({ text }) {
       firstH2 = false;
       out.push(
         '<div style="margin:' + marginTop + ' 0 10px;display:flex;align-items:center;gap:10px">' +
-          '<div style="width:3px;height:18px;background:linear-gradient(180deg,#7c3aed,#a78bfa);border-radius:99px;flex-shrink:0"></div>' +
+          '<div style="width:3px;height:18px;background:linear-gradient(180deg,#1a56db,#60a5fa);border-radius:99px;flex-shrink:0"></div>' +
           '<span style="font-size:13.5px;font-weight:700;color:var(--ai-text);letter-spacing:-.01em">' + il(l.slice(3)) + '</span>' +
         '</div>'
       );
     }
     // ### Sub-section label
     else if (l.startsWith("### ")) {
-      out.push('<div style="font-size:10px;font-weight:700;color:#7c3aed;text-transform:uppercase;letter-spacing:.1em;margin:14px 0 6px;opacity:.9">' + il(l.slice(4)) + '</div>');
+      out.push('<div style="font-size:10px;font-weight:700;color:#1a56db;text-transform:uppercase;letter-spacing:.1em;margin:14px 0 6px;opacity:.9">' + il(l.slice(4)) + '</div>');
     }
     // Numbered list — pill number badge
     else if (/^\d+\.\s/.test(l)) {
@@ -249,7 +249,7 @@ function MdText({ text }) {
       const rest = m ? m[2] : l;
       out.push(
         '<div style="display:flex;gap:10px;margin:7px 0;align-items:flex-start">' +
-          '<span style="background:rgba(124,58,237,.2);color:var(--ai-violet);font-weight:700;font-size:11px;min-width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">' + num + '</span>' +
+          '<span style="background:rgba(26,86,219,.2);color:var(--ai-violet);font-weight:700;font-size:11px;min-width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">' + num + '</span>' +
           '<span style="color:var(--ai-text2);line-height:1.65;font-size:13px">' + il(rest) + '</span>' +
         '</div>'
       );
@@ -258,7 +258,7 @@ function MdText({ text }) {
     else if (/^[-•*]\s/.test(l)) {
       out.push(
         '<div style="display:flex;gap:10px;margin:5px 0;align-items:flex-start">' +
-          '<span style="color:#7c3aed;font-size:16px;line-height:1;flex-shrink:0;margin-top:1px">·</span>' +
+          '<span style="color:#1a56db;font-size:16px;line-height:1;flex-shrink:0;margin-top:1px">·</span>' +
           '<span style="color:var(--ai-text2);line-height:1.65;font-size:13px">' + il(l.slice(2)) + '</span>' +
         '</div>'
       );
@@ -271,13 +271,13 @@ function MdText({ text }) {
       if (rows.length >= 2) {
         const hdrs = rows[0].split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(h=>h.trim());
         const drows = rows.slice(1);
-        const ths = hdrs.map(h=>'<th style="padding:8px 12px;text-align:left;background:rgba(124,58,237,.12);color:var(--ai-violet);font-weight:600;font-size:12px;border-bottom:1px solid rgba(124,58,237,.2)">' + il(h) + '</th>').join('');
+        const ths = hdrs.map(h=>'<th style="padding:8px 12px;text-align:left;background:rgba(26,86,219,.12);color:var(--ai-violet);font-weight:600;font-size:12px;border-bottom:1px solid rgba(26,86,219,.2)">' + il(h) + '</th>').join('');
         const tds = drows.map((row,ri)=>{
           const cells = row.split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(c=>c.trim());
           return '<tr style="background:' + (ri%2===0?'var(--ai-w02)':'transparent') + '">' +
             cells.map(c=>'<td style="padding:7px 12px;border-bottom:1px solid var(--ai-w04);color:var(--ai-sub);font-size:12.5px">' + il(c) + '</td>').join('') + '</tr>';
         }).join('');
-        out.push('<div style="overflow-x:auto;margin:10px 0;border-radius:8px;overflow:hidden;border:1px solid rgba(124,58,237,.15)"><table style="width:100%;border-collapse:collapse"><thead><tr>' + ths + '</tr></thead><tbody>' + tds + '</tbody></table></div>');
+        out.push('<div style="overflow-x:auto;margin:10px 0;border-radius:8px;overflow:hidden;border:1px solid rgba(26,86,219,.15)"><table style="width:100%;border-collapse:collapse"><thead><tr>' + ths + '</tr></thead><tbody>' + tds + '</tbody></table></div>');
       }
     }
     // Warning / red flag
@@ -651,7 +651,7 @@ function ForecastChart({ historical, predicted, upperBound, lowerBound, confiden
 function AIBlock({ loading, data, error, onRetry, isAr }) {
   return (
     <div style={{
-      background: "rgba(124,58,237,.05)", border: "1px solid rgba(124,58,237,.18)",
+      background: "rgba(26,86,219,.05)", border: "1px solid rgba(26,86,219,.18)",
       borderRadius: 14, padding: TOKENS.sp4,
     }}>
       {/* Header */}
@@ -679,7 +679,7 @@ function AIBlock({ loading, data, error, onRetry, isAr }) {
           {[100, 82, 65].map((w, i) => (
             <div key={i} style={{
               height: 11, borderRadius: 6, width: `${w}%`,
-              background: "rgba(124,58,237,.12)",
+              background: "rgba(26,86,219,.12)",
               animation: `pulse 1.5s ${i * .15}s infinite`,
             }} />
           ))}
@@ -694,7 +694,7 @@ function AIBlock({ loading, data, error, onRetry, isAr }) {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: TOKENS.sp3 }}>
           <span style={{ fontSize: TOKENS.base, color: "var(--ai-danger-text)" }}>⚠ {error}</span>
           <button onClick={onRetry} style={{
-            background: "rgba(124,58,237,.15)", border: "1px solid rgba(124,58,237,.3)",
+            background: "rgba(26,86,219,.15)", border: "1px solid rgba(26,86,219,.3)",
             borderRadius: 8, padding: `${TOKENS.sp1}px ${TOKENS.sp3}px`,
             fontSize: TOKENS.sm, fontWeight: TOKENS.bold, color: TOKENS.accentL, cursor: "pointer",
           }}>
@@ -1104,7 +1104,7 @@ Max 180 words. Start immediately.`,
           {sessions.length === 0 && (
             <div style={{ textAlign: "center", padding: "60px 20px" }}>
               <div style={{ fontSize: TOKENS.md, fontWeight: TOKENS.black, color: TOKENS.text,
-                marginBottom: TOKENS.sp2, fontFamily: "Syne,sans-serif" }}>
+                marginBottom: TOKENS.sp2 }}>
                 {isAr ? "لا توجد بيانات للتنبؤ" : "No data for predictions"}
               </div>
               <div style={{ fontSize: TOKENS.base, color: TOKENS.textSub }}>
@@ -1252,8 +1252,7 @@ Max 180 words. Start immediately.`,
                         letterSpacing: ".07em", textTransform: "uppercase", marginBottom: TOKENS.sp2 }}>
                         {m.l}
                       </div>
-                      <div style={{ fontSize: TOKENS.lg, fontWeight: TOKENS.black, color: m.c,
-                        fontFamily: "Syne,sans-serif" }}>
+                      <div style={{ fontSize: TOKENS.lg, fontWeight: TOKENS.black, color: m.c }}>
                         {m.v}
                       </div>
                     </div>

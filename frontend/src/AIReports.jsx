@@ -3,7 +3,7 @@
  * Automated summaries · PDF executive reports
  * Manager insights · Department comparisons
  */
-import { isScoredSession } from "./lib/sessionStats.js";
+import { isScoredSession, scoreColor } from "./lib/sessionStats.js";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   cervicalLoadKg, neckFlexionDeg, sessionFatigue,
@@ -20,7 +20,8 @@ import { weekKey } from "./lib/exercisePlanLib.js";
 
 // ── helpers ───────────────────────────────────────────────────────
 const avg  = arr => arr.length ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : 0;
-const sc   = v => v == null ? "#6b82a6" : v >= 80 ? "#10b981" : v >= 60 ? "#f59e0b" : "#ef4444";
+// Same colour bands as the dashboard (lib/sessionStats.js); this used 80/60.
+const sc   = v => v == null ? "#6b82a6" : scoreColor(v);
 const pct  = (a, b) => (a == null || b == null || !b) ? "—" : `${a >= b ? "+" : ""}${Math.round(((a - b) / b) * 100)}%`;
 const fmt  = d => { try { return new Date(d?.toDate?.() || d).toLocaleDateString(); } catch { return "—"; } };
 // Escapes any string before it's interpolated into the report HTML
@@ -60,7 +61,7 @@ function DeptBar({ name, score, color, max = 100 }) {
     <div style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
         <span style={{ fontSize: 12, color: "#b0c4de", fontWeight: 500, flex: 1, minWidth: 0 }}>{name}</span>
-        <span style={{ fontSize: 13, fontWeight: 800, color: c, fontFamily: "Syne,sans-serif", flexShrink: 0, marginLeft: 12 }}>{score}/100</span>
+        <span style={{ fontSize: 13, fontWeight: 800, color: c, flexShrink: 0, marginLeft: 12 }}>{score}/100</span>
       </div>
       <div style={{ height: 8, borderRadius: 99, background: "rgba(148,163,184,.1)", overflow: "hidden" }}>
         <div style={{ height: "100%", width: `${w}%`, background: `linear-gradient(90deg,${c},${c}aa)`, borderRadius: 99, transition: "width 700ms cubic-bezier(.4,0,.2,1)" }} />
@@ -90,12 +91,12 @@ function WeekSummaryCard({ sessions, isAr }) {
     <div>
       {sorted.reverse().map((w, i) => (
         <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 0", borderBottom: "1px solid rgba(255,255,255,.05)", animation: `fadeIn 300ms ${i * 60}ms backwards` }}>
-          <div style={{ width: 36, height: 36, borderRadius: 9, background: "rgba(26,86,219,.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: "#60a5fa", flexShrink: 0, fontFamily: "Syne,sans-serif" }}>{w.count}</div>
+          <div style={{ width: 36, height: 36, borderRadius: 9, background: "rgba(26,86,219,.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: "#60a5fa", flexShrink: 0 }}>{w.count}</div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#e8f0fe" }}>{w.wk}</div>
             <div style={{ fontSize: 10, color: "#6b82a6", marginTop: 2 }}>{w.count} {isAr ? "جلسة" : "sessions"}</div>
           </div>
-          <div style={{ fontFamily: "Syne,sans-serif", fontSize: 18, fontWeight: 800, color: sc(w.avg) }}>{w.avg}/100</div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: sc(w.avg) }}>{w.avg}/100</div>
         </div>
       ))}
     </div>
@@ -448,7 +449,7 @@ This user score: ${avgScore}/100
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: "linear-gradient(135deg,#059669,#0891b2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, boxShadow: "0 4px 16px rgba(5,150,105,.3)" }}>📊</div>
               <div>
-                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 15, fontWeight: 800, color: "#e8f0fe", letterSpacing: "-0.02em" }}>
+                <div style={{ fontSize: 15, fontWeight: 800, color: "#e8f0fe", letterSpacing: "-0.02em" }}>
                   {isAr ? "تقارير الذكاء الاصطناعي" : "AI Reports Engine"}
                 </div>
                 <div style={{ fontSize: 10, color: "#059669", fontWeight: 600 }}>
@@ -557,7 +558,7 @@ This user score: ${avgScore}/100
             ].map((m, i) => (
               <div key={i} style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.06)", borderRadius: 8, padding: "6px 12px" }}>
                 <div style={{ fontSize: 9, color: "#6b82a6", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>{m.l}</div>
-                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 14, fontWeight: 800, color: m.c, lineHeight: 1.2 }}>{m.v}</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: m.c, lineHeight: 1.2 }}>{m.v}</div>
               </div>
             ))}
           </div>
@@ -592,7 +593,7 @@ This user score: ${avgScore}/100
           {filteredSessions.length === 0 && tab !== "department" && (
             <div style={{ textAlign: "center", padding: "60px 20px" }}>
               <div style={{ fontSize: 48, marginBottom: 16 }}>📋</div>
-              <div style={{ fontFamily: "Syne,sans-serif", fontSize: 18, fontWeight: 800, color: "#e8f0fe", marginBottom: 8 }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: "#e8f0fe", marginBottom: 8 }}>
                 {isAr ? "لا توجد جلسات بعد" : "No sessions yet"}
               </div>
               <div style={{ fontSize: 13, color: "#6b82a6", lineHeight: 1.7 }}>
@@ -605,7 +606,7 @@ This user score: ${avgScore}/100
           {tab === "summary" && filteredSessions.length > 0 && (
             <div>
               <div style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 800, color: "#e8f0fe", marginBottom: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: "#e8f0fe", marginBottom: 14 }}>
                   {isAr ? "ملخص الأسابيع الأخيرة" : "Recent Weeks Summary"}
                 </div>
                 <WeekSummaryCard sessions={filteredSessions} isAr={isAr} />
@@ -619,7 +620,7 @@ This user score: ${avgScore}/100
                 ].map((m, i) => (
                   <div key={i} style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 12, padding: "12px 14px", animation: `fadeIn 300ms ${i*70}ms backwards` }}>
                     <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#6b82a6", marginBottom: 6 }}>{m.l}</div>
-                    <div style={{ fontFamily: "Syne,sans-serif", fontSize: 22, fontWeight: 800, color: m.c, lineHeight: 1 }}>{m.v}</div>
+                    <div style={{ fontSize: 22, fontWeight: 800, color: m.c, lineHeight: 1 }}>{m.v}</div>
                     <div style={{ fontSize: 9, color: "#6b82a6", marginTop: 4 }}>{m.sub}</div>
                   </div>
                 ))}
@@ -633,7 +634,7 @@ This user score: ${avgScore}/100
           {tab === "manager" && isCompany && filteredSessions.length > 0 && (
             <div>
               <div style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                <div style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 800, color: "#e8f0fe", marginBottom: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: "#e8f0fe", marginBottom: 12 }}>
                   {isAr ? "بطاقة الموظف" : "Employee Card"}
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -662,7 +663,7 @@ This user score: ${avgScore}/100
             <div style={{ background:"rgba(15,30,54,.85)", border:"1px solid rgba(255,255,255,.07)",
               borderRadius:14, padding:"28px 20px", textAlign:"center" }}>
               <div style={{ fontSize:26, marginBottom:10 }}>👥</div>
-              <div style={{ fontFamily:"Syne,sans-serif", fontSize:14, fontWeight:800, color:"#e8f0fe", marginBottom:6 }}>
+              <div style={{ fontSize:14, fontWeight:800, color:"#e8f0fe", marginBottom:6 }}>
                 {isAr ? "لسه مفيش بيانات فريق" : "No team data yet"}
               </div>
               <div style={{ fontSize:12.5, color:"#94a3b8", lineHeight:1.65, maxWidth:"44ch", margin:"0 auto" }}>
@@ -677,7 +678,7 @@ This user score: ${avgScore}/100
             <div>
               <div style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 14, padding: 16, marginBottom: 16 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                  <div style={{ fontFamily: "Syne,sans-serif", fontSize: 13, fontWeight: 800, color: "#e8f0fe" }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: "#e8f0fe" }}>
                     {isAr ? "مقارنة الأداء" : "Performance Comparison"}
                   </div>
                   <div style={{ background: "rgba(5,150,105,.12)", border: "1px solid rgba(5,150,105,.22)", borderRadius: 99, padding: "3px 10px", fontSize: 9, fontWeight: 700, color: "#34d399", textTransform: "uppercase" }}>
@@ -709,7 +710,7 @@ This user score: ${avgScore}/100
                 ].map((m, i) => (
                   <div key={i} style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 12, padding: "12px 14px", textAlign: "center" }}>
                     <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#6b82a6", marginBottom: 6 }}>{m.l}</div>
-                    <div style={{ fontFamily: "Syne,sans-serif", fontSize: 22, fontWeight: 800, color: m.c }}>{m.v}</div>
+                    <div style={{ fontSize: 22, fontWeight: 800, color: m.c }}>{m.v}</div>
                   </div>
                 ))}
               </div>

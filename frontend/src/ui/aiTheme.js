@@ -1,23 +1,26 @@
 // Colours for the two AI pages (AI analysis, AI forecast) in light and dark.
+// Page, card, border, text and accent match the rest of the app (App.jsx
+// DARK/LIGHT): the pages used their own navy cards and a violet accent, so they
+// looked like another product. The --ai-violet names stay; they hold the app blue.
 // The pages read them as CSS variables, so one switch on the page root flips
 // every text, card and line colour. Status colours (green/amber/red) and the
 // chart lines are the same in both modes and are not listed here.
 const DARK = {
   "--ai-page":   "#030b14",
-  "--ai-card":   "rgba(15,28,52,.9)",
-  "--ai-modal":  "rgba(8,14,28,.98)",
-  "--ai-text":   "#e8f0fb",
+  "--ai-card":   "#05101f",
+  "--ai-modal":  "#05101f",
+  "--ai-text":   "#f0f4f8",
   "--ai-text2":  "#c4d2e3",
   "--ai-sub":    "#94a3b8",
-  "--ai-muted":  "#6b82a6",
+  "--ai-muted":  "#7b8aa3",
   "--ai-link":   "#60a5fa",
   "--ai-link2":  "#93c5fd",
-  "--ai-violet": "#a78bfa",
-  "--ai-violet2":"#c4b5fd",
+  "--ai-violet": "#60a5fa",
+  "--ai-violet2":"#93c5fd",
   "--ai-danger-text": "#fca5a5",
   "--ai-warn-text":   "#fbbf24",
   "--ai-ok-text":     "#34d399",
-  "--ai-border": "rgba(148,163,184,.08)",
+  "--ai-border": "rgba(148,163,184,.1)",
   "--ai-w02": "rgba(255,255,255,.02)",
   "--ai-w04": "rgba(255,255,255,.04)",
   "--ai-w05": "rgba(255,255,255,.05)",
@@ -29,21 +32,21 @@ const DARK = {
   "--ai-w12": "rgba(255,255,255,.12)",
 };
 const LIGHT = {
-  "--ai-page":   "#f6f8fb",
+  "--ai-page":   "#f1f5f9",
   "--ai-card":   "#ffffff",
   "--ai-modal":  "#ffffff",
   "--ai-text":   "#0f172a",
   "--ai-text2":  "#334155",
   "--ai-sub":    "#475569",
-  "--ai-muted":  "#64748b",
+  "--ai-muted":  "#5b6b80",
   "--ai-link":   "#1d4ed8",
   "--ai-link2":  "#1e40af",
-  "--ai-violet": "#6d28d9",
-  "--ai-violet2":"#5b21b6",
+  "--ai-violet": "#1a56db",
+  "--ai-violet2":"#1e40af",
   "--ai-danger-text": "#b91c1c",
   "--ai-warn-text":   "#b45309",
   "--ai-ok-text":     "#047857",
-  "--ai-border": "rgba(15,23,42,.1)",
+  "--ai-border": "rgba(100,116,139,.15)",
   "--ai-w02": "rgba(15,23,42,.025)",
   "--ai-w04": "rgba(15,23,42,.04)",
   "--ai-w05": "rgba(15,23,42,.06)",

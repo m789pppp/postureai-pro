@@ -5,7 +5,7 @@
  * Uses offline AI engine (no backend, no downloads)
  */
 import { aiThemeVars } from "./ui/aiTheme.js";
-import { isScoredSession } from "./lib/sessionStats.js";
+import { isScoredSession, scoreColor, scoreLabel } from "./lib/sessionStats.js";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { geminiAnalysis } from "./gemini.js";
 import { getCached, setCache, getCachedAsync, setFirestoreCache } from "./aiPreloader.js";
@@ -29,12 +29,13 @@ async function callGemini(prompt, systemPrompt, maxTokens = 1000) {
 }
 
 // ── helpers ───────────────────────────────────────────────────────
-const sc = v => v == null ? "#64748b" : v >= 75 ? "#10b981" : v >= 50 ? "#f59e0b" : "#ef4444";
+// Same colour bands as the dashboard and the session list (lib/sessionStats.js).
+// This page used 75/50, so a 72 was green on the dashboard and amber here.
+const sc = v => v == null ? "#64748b" : scoreColor(v);
+// Band names from the same table as the dashboard (85/70/55/40).
 function scoreBand(v, isAr) {
   if (v == null) return isAr ? "غير متاح" : "Not measured";
-  if (v >= 75)   return isAr ? "ممتاز"    : "Excellent";
-  if (v >= 50)   return isAr ? "متوسط"    : "Fair";
-  return isAr ? "يحتاج تحسين" : "Needs work";
+  return scoreLabel(v, isAr);
 }
 const avg = arr => arr.length ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : 0;
 
@@ -101,7 +102,7 @@ function MdText({ text, isAr }) {
       elements.push(
         <div key={key++} style={{
           fontSize: 13, fontWeight: 700, color: "var(--ai-text)",
-          fontFamily: "Syne,sans-serif", letterSpacing: "-.01em",
+          letterSpacing: "-.01em",
           margin: elements.length > 0 ? "14px 0 5px" : "0 0 5px",
           paddingBottom: 5, borderBottom: "1px solid var(--ai-w06)",
         }} dangerouslySetInnerHTML={{ __html: inlineFormat(line.slice(3)) }} />
@@ -204,7 +205,7 @@ function FatigueGauge({ decline, isAr }) {
             style={{ transition: "stroke-dasharray 800ms cubic-bezier(.4,0,.2,1)" }} />
         </svg>
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-          <span style={{ fontFamily: "Syne,sans-serif", fontSize: unmeasured ? 15 : 20, fontWeight: 800, color, lineHeight: 1 }}>{unmeasured ? "—" : decline}</span>
+          <span style={{ fontSize: unmeasured ? 15 : 20, fontWeight: 800, color, lineHeight: 1 }}>{unmeasured ? "—" : decline}</span>
           <span style={{ fontSize: 8, color: "var(--ai-muted)", marginTop: 2, fontWeight: 600, textTransform: "uppercase" }}>{unmeasured ? (isAr ? "غير متاح" : "no data") : (isAr ? "نقطة/جلسة" : "pts / session")}</span>
         </div>
       </div>
@@ -722,18 +723,18 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
   // ── Design tokens — single source of truth ──────────────────────
   const D = {
     // Typography
-    displayFont: "'Syne', 'DM Sans', system-ui, sans-serif",
+    displayFont: "inherit",
     bodyFont:    "'IBM Plex Sans Arabic', 'DM Sans', system-ui, sans-serif",
     // Type scale
     t: {
-      display: { fontSize:22, fontWeight:800, letterSpacing:"-0.03em", lineHeight:1.15, fontFamily:"'Syne','DM Sans',system-ui" },
+      display: { fontSize:22, fontWeight:800, letterSpacing:"-0.01em", lineHeight:1.15, fontFamily:"inherit" },
       h1:      { fontSize:17, fontWeight:700, letterSpacing:"-0.02em", lineHeight:1.25 },
       h2:      { fontSize:14, fontWeight:700, letterSpacing:"-0.01em", lineHeight:1.3  },
       h3:      { fontSize:12, fontWeight:600, letterSpacing:"0",       lineHeight:1.4  },
       body:    { fontSize:13, fontWeight:400,                          lineHeight:1.65 },
       small:   { fontSize:11, fontWeight:400,                          lineHeight:1.55 },
       label:   { fontSize:11.5, fontWeight:600, letterSpacing:"0",   lineHeight:1.2 },
-      num:     { fontSize:24, fontWeight:800, letterSpacing:"-0.04em", lineHeight:1,   fontFamily:"'Syne','DM Sans',system-ui" },
+      num:     { fontSize:24, fontWeight:800, letterSpacing:"-0.01em", lineHeight:1,   fontFamily:"inherit" },
       numSm:   { fontSize:15, fontWeight:700, letterSpacing:"-0.02em", lineHeight:1    },
     },
     // Colors
@@ -920,9 +921,10 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               <div>
                 <div style={{ ...D.t.label, color:D.c.muted, marginBottom:12 }}>{isAr?"توزيع مستويات الأداء":"Performance Distribution"}</div>
                 {[
-                  { lbl:isAr?"ممتاز (80+)":"Excellent (80+)", pct:Math.round(last30Scores.filter(s=>s>=80).length/Math.max(last30Scores.length,1)*100), col:D.c.success },
-                  { lbl:isAr?"جيد (60-79)":"Good (60-79)",    pct:Math.round(last30Scores.filter(s=>s>=60&&s<80).length/Math.max(last30Scores.length,1)*100), col:D.c.accent },
-                  { lbl:isAr?"ضعيف (<60)":"Weak (<60)",      pct:Math.round(last30Scores.filter(s=>s<60).length/Math.max(last30Scores.length,1)*100), col:D.c.danger },
+                  // Same three bands as the Analytics page (70 / 55).
+                  { lbl:isAr?"70 أو أكتر":"70 or more", pct:Math.round(last30Scores.filter(s=>s>=70).length/Math.max(last30Scores.length,1)*100), col:D.c.success },
+                  { lbl:isAr?"من 55 لـ 69":"55 to 69",    pct:Math.round(last30Scores.filter(s=>s>=55&&s<70).length/Math.max(last30Scores.length,1)*100), col:D.c.warning },
+                  { lbl:isAr?"أقل من 55":"Below 55",      pct:Math.round(last30Scores.filter(s=>s<55).length/Math.max(last30Scores.length,1)*100), col:D.c.danger },
                 ].map((b,i)=>(
                   <div key={i} style={{ marginBottom:10 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", marginBottom:5 }}>
