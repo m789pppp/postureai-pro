@@ -19924,7 +19924,10 @@ def log_symptom():
                 continue
             severity = max(1, min(5, int(s.get("severity") or 3)))
             clean.append({"type": stype, "severity": severity})
-        if not clean:
+        # A pain-free day is logged on purpose ("nothing hurts today"), so the
+        # history can tell a good day from a day that was simply not logged.
+        pain_free = bool(data.get("pain_free")) and not symptoms_in
+        if not clean and not pain_free:
             return jsonify({"error": "at least one valid symptom required"}), 400
 
         uid = g.uid
@@ -19933,10 +19936,11 @@ def log_symptom():
             "uid":       uid,
             "date":      day,
             "symptoms":  clean,
+            "pain_free": pain_free,
             "notes":     (data.get("notes") or "").strip()[:500],
             "updated_at": datetime.utcnow().isoformat()+"Z",
         }, merge=False)
-        return jsonify({"ok": True, "date": day, "symptoms": clean})
+        return jsonify({"ok": True, "date": day, "symptoms": clean, "pain_free": pain_free})
     except Exception as e:
         return safe_error(e)
 
