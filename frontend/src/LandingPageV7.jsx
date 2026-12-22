@@ -410,7 +410,14 @@ function Nav({ lang, setLang, onCTA }) {
     document.body.style.overflow = mobileOpen ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [mobileOpen]);
-  const [activeSection,setActiveSection]= useState("");
+  // Each item in the bar is its own page now (owner's ask, 22 Dec 2026), so the
+  // highlighted item is the page you are on.
+  const activeSection = (() => {
+    try {
+      const p = window.location.pathname.replace(/\/+$/, "");
+      return { "/features":"features", "/how-it-works":"how", "/where-we-are":"casestudies", "/pricing":"pricing", "/faq":"faq" }[p] || "";
+    } catch { return ""; }
+  })();
 
   useEffect(() => {
     let ticking = false;
@@ -424,22 +431,7 @@ function Nav({ lang, setLang, onCTA }) {
     return () => window.removeEventListener("scroll", h);
   }, []);
 
-  useEffect(() => {
-    // "faq" was missing, so the FAQ nav link could never show as active even
-    // while you were reading it. The callback also only ever SET the active
-    // section — with no else branch, the last section stayed highlighted after
-    // you scrolled past everything (e.g. sitting in the footer still lit "FAQ").
-    const ids = ["features","casestudies","pricing","how","faq"];
-    const obs = new IntersectionObserver(
-      entries => entries.forEach(e => {
-        if (e.isIntersecting) setActiveSection(e.target.id);
-        else setActiveSection(cur => (cur === e.target.id ? "" : cur));
-      }),
-      { rootMargin:"-20% 0px -50% 0px", threshold: 0.1 }
-    );
-    ids.forEach(id => { const el=document.getElementById(id); if(el) obs.observe(el); });
-    return () => obs.disconnect();
-  }, []);
+
 
   useEffect(() => {
     const h = () => { if(window.innerWidth>860) setMobileOpen(false); };
@@ -452,15 +444,15 @@ function Nav({ lang, setLang, onCTA }) {
   const ar = lang === "ar";
 
   const navItems = ar ? [
-    { label:"المميزات",  href:"#features",    id:"features",    inPage:true },
-    { label:"كيف يعمل", href:"#how",         id:"how",         inPage:true },
-    { label:"أين وصلنا", href:"#casestudies", id:"casestudies", inPage:true },
+    { label:"المميزات",  href:"/features",     id:"features" },
+    { label:"كيف يعمل", href:"/how-it-works", id:"how" },
+    { label:"أين وصلنا", href:"/where-we-are", id:"casestudies" },
     { label:"الأسعار",  href:"/pricing",     id:"pricing" },
     { label:"الأسئلة",  href:"/faq",         id:"faq" },
   ] : [
-    { label:"Features",     href:"#features",    id:"features",    inPage:true },
-    { label:"How it works", href:"#how",         id:"how",         inPage:true },
-    { label:"Where we are", href:"#casestudies", id:"casestudies", inPage:true },
+    { label:"Features",     href:"/features",     id:"features" },
+    { label:"How it works", href:"/how-it-works", id:"how" },
+    { label:"Where we are", href:"/where-we-are", id:"casestudies" },
     { label:"Pricing",      href:"/pricing",     id:"pricing" },
     { label:"FAQ",          href:"/faq",         id:"faq" },
   ];
@@ -2615,14 +2607,14 @@ function Footer({ lang }) {
 
   const cols = ar ? [
     { title:"المنتج", links:[
-      { label:"المميزات",        href:"#features",    anchor:true },
-      { label:"كيف يعمل",        href:"#how",         anchor:true },
+      { label:"المميزات",        href:"/features" },
+      { label:"كيف يعمل",        href:"/how-it-works" },
       { label:"الأسعار",         href:"/pricing" },
       { label:"الأسئلة الشائعة", href:"/faq" },
     ]},
     { title:"للفرق والمؤسسات", links:[
-      { label:"أين وصلنا",          href:"#casestudies", anchor:true },
-      { label:"للجامعات والمدارس",  href:"#schools",     anchor:true },
+      { label:"أين وصلنا",          href:"/where-we-are" },
+      { label:"للجامعات والمدارس",  href:"/where-we-are#schools" },
       { label:"احجز عرضًا",         href:CALENDLY_URL },
     ]},
     { title:"الدعم", links:[
@@ -2637,14 +2629,14 @@ function Footer({ lang }) {
     ]},
   ] : [
     { title:"Product", links:[
-      { label:"Features",     href:"#features", anchor:true },
-      { label:"How it works", href:"#how",      anchor:true },
+      { label:"Features",     href:"/features" },
+      { label:"How it works", href:"/how-it-works" },
       { label:"Pricing",      href:"/pricing" },
       { label:"FAQ",          href:"/faq" },
     ]},
     { title:"Teams & institutions", links:[
-      { label:"Where we are",            href:"#casestudies", anchor:true },
-      { label:"For universities & schools", href:"#schools",  anchor:true },
+      { label:"Where we are",            href:"/where-we-are" },
+      { label:"For universities & schools", href:"/where-we-are#schools" },
       { label:"Book a demo",             href:CALENDLY_URL },
     ]},
     { title:"Support", links:[
@@ -2805,7 +2797,7 @@ function Footer({ lang }) {
 }
 
 // ── Root ──────────────────────────────────────────────────────────
-export default function LandingPage({ onNavigate, lang: langProp, setLang: setLangProp }) {
+export default function LandingPage({ onNavigate, lang: langProp, setLang: setLangProp, section = "home" }) {
   // App.jsx owns `lang` and persists it to localStorage, and it passes both
   // lang and setLang here — but this component used to ignore them and keep a
   // private state seeded only from navigator.language. Two visible bugs came
@@ -2815,11 +2807,18 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
   // (App's own lang never changed). Now the prop is the source of truth when
   // present, with the old local state kept only as a standalone fallback for
   // rendering this page outside App (e.g. a static/marketing mount).
-  const [langLocal, setLangLocal] = useState(
-    typeof navigator !== "undefined" && navigator.language.startsWith("ar") ? "ar" : "en"
-  );
+  // Standalone, the page keeps the language the visitor chose on any of the site's
+  // pages (the same "lang" key /pricing and /faq use), then the browser's.
+  const [langLocal, setLangLocal] = useState(() => {
+    try { const l = localStorage.getItem("lang") || localStorage.getItem("lp_lang"); if (l === "ar" || l === "en") return l; } catch {}
+    return typeof navigator !== "undefined" && navigator.language.startsWith("ar") ? "ar" : "en";
+  });
+  const setLangSaved = useCallback(l => {
+    setLangLocal(l);
+    try { localStorage.setItem("lang", l); localStorage.setItem("lp_lang", l); } catch {}
+  }, []);
   const lang    = langProp    ?? langLocal;
-  const setLang = setLangProp ?? setLangLocal;
+  const setLang = setLangProp ?? setLangSaved;
   // Individual vs Company — drives Hero copy + Pricing plan set across the whole page.
   // Defaults to "company" since this is primarily a B2B workforce intelligence product,
   // but individuals get an equally first-class path via the toggle.
@@ -2857,6 +2856,31 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
     }, 150);
     return () => clearTimeout(t);
   }, []);
+
+  // Features, How it works and Where we are each have their own page, with the same
+  // sections the home page shows (so the two never say different things).
+  const PAGE_TITLES = {
+    features: { en:"Features", ar:"المميزات" },
+    how:      { en:"How it works", ar:"كيف يعمل" },
+    where:    { en:"Where we are", ar:"أين وصلنا" },
+  };
+  useEffect(() => {
+    const t = PAGE_TITLES[section];
+    document.title = t ? `${lang === "ar" ? t.ar : t.en} | Posmoz` : "Posmoz — AI Posture Coaching";
+  }, [section, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (section !== "home") return (
+    <div dir={lang==="ar"?"rtl":"ltr"} style={{ background:LPV7_TOKENS.bg, minHeight:"100dvh", color:LPV7_TOKENS.text, fontFamily:FONT_DISPLAY }}>
+      <GlobalStyle/>
+      <Nav lang={lang} setLang={setLang} onCTA={handleCTA} mode={mode} setMode={setMode}/>
+      <main style={{ paddingTop:64 }}>
+        {section === "features" && <><Features lang={lang}/><SocialProof lang={lang}/></>}
+        {section === "how" && <><SessionJourney lang={lang} id="journey"/><HowItWorks lang={lang}/></>}
+        {section === "where" && <><CaseStudies lang={lang}/><SchoolsSection lang={lang} onCTA={()=>window.open(CALENDLY_URL,"_blank","noopener,noreferrer")}/></>}
+      </main>
+      <FinalCTA lang={lang} onCTA={handleCTA} mode={mode}/>
+      <Footer lang={lang}/>
+    </div>
+  );
 
   return (
     <div dir={lang==="ar"?"rtl":"ltr"} style={{ background:LPV7_TOKENS.bg, minHeight:"100dvh", color:LPV7_TOKENS.text, fontFamily:FONT_DISPLAY }}>

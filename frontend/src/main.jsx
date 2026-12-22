@@ -202,11 +202,13 @@ if (path.startsWith("/verify/")) {
 // repeated the home page's sections with older wording, so the two said
 // different things. They now open the matching section of the home page,
 // which is bilingual and kept current. Old links and bookmarks still work.
+// Since 22 Dec 2026 Features, How it works and Where we are are pages again (the
+// owner's ask): the same bilingual sections as the home page, each on its own page.
 const SECTION_REDIRECTS = {
-  "/product":      "/#features",
-  "/solutions":    "/#casestudies",
-  "/how-it-works": "/#how",
+  "/product":      "/features",
+  "/solutions":    "/where-we-are",
 };
+const SECTION_PAGES = { "/features": "features", "/how-it-works": "how", "/where-we-are": "where" };
 if (SECTION_REDIRECTS[path]) {
   window.location.replace(SECTION_REDIRECTS[path]);
 }
@@ -221,6 +223,7 @@ const APP_PATHS = new Set(["/", "/auth", "/app", "/dashboard", "/billing", "/inv
 const isKnownPath = path === "/" ||
   path.startsWith("/report/") ||
   Object.keys(STANDALONE_ROUTES).includes(path) ||
+  Boolean(SECTION_PAGES[path]) ||
   Boolean(SECTION_REDIRECTS[path]) ||
   APP_PATHS.has(path) ||
   path === "" ||
@@ -304,6 +307,13 @@ if (!isKnownPath) {
     if (!Page) { if (reloadOnceForStaleChunk()) return; }
     createRoot(document.getElementById("root")).render(
       <StrictMode><ErrorBoundary><Page /></ErrorBoundary></StrictMode>
+    );
+  });
+} else if (SECTION_PAGES[path]) {
+  import("./LandingPageV7.jsx").then(({ default: Page }) => {
+    if (!Page) { if (reloadOnceForStaleChunk()) return; }
+    createRoot(document.getElementById("root")).render(
+      <StrictMode><ErrorBoundary><Page section={SECTION_PAGES[path]} /></ErrorBoundary></StrictMode>
     );
   });
 } else if (isRootLanding) {
