@@ -24,6 +24,14 @@ import { BrandMark } from "./ui/BrandMark.jsx";
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com";
 const CALENDLY_URL  = import.meta.env.VITE_CALENDLY_URL  || `mailto:${import.meta.env.VITE_SUPPORT_EMAIL || "m789pppp@gmail.com"}?subject=Demo%20Request%20—%20Posmoz&body=Hi%2C%20I%27d%20like%20to%20book%20a%20demo.%0A%0ACompany%3A%0ATeam%20size%3A%0ACountry%3A`;
 
+// A mailto: link opened with window.open leaves an empty tab behind in some
+// browsers; open it in place. A real booking page (VITE_CALENDLY_URL) still
+// opens in a new tab.
+function openDemoBooking() {
+  if (CALENDLY_URL.startsWith("mailto:")) window.location.href = CALENDLY_URL;
+  else window.open(CALENDLY_URL, "_blank", "noopener,noreferrer");
+}
+
 // ── SPA navigation — dispatches event instead of full-page reload ─
 function navTo(path) {
   if (window.__spaNavigate) {
@@ -482,7 +490,11 @@ function Nav({ lang, setLang, onCTA }) {
         <div className="lp-wrap" style={{ height:68, display:"flex", alignItems:"center", justifyContent:"space-between", gap:16 }}>
 
           {/* ── Logo ── */}
-          <button type="button" onClick={e=>{e.preventDefault(); window.scrollTo({top:0,behavior:"smooth"});}}
+          <button type="button" onClick={e=>{e.preventDefault();
+             // On Features, How it works and Where we are the logo said "home page"
+             // and only scrolled to the top. It goes home from those pages now.
+             if (window.location.pathname !== "/") { window.location.href = "/"; return; }
+             window.scrollTo({top:0,behavior:"smooth"});}}
             aria-label={ar ? "الصفحة الرئيسية" : "Back to top"}
             style={{ display:"flex", alignItems:"center", gap:10, textDecoration:"none", flexShrink:0,
               background:"none", border:"none", padding:0, font:"inherit", color:"inherit", cursor:"pointer" }}>
@@ -2844,7 +2856,7 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
       <main style={{ paddingTop:64 }}>
         {section === "features" && <><Features lang={lang}/><SocialProof lang={lang}/></>}
         {section === "how" && <><SessionJourney lang={lang} id="journey"/><HowItWorks lang={lang}/></>}
-        {section === "where" && <><CaseStudies lang={lang}/><SchoolsSection lang={lang} onCTA={()=>window.open(CALENDLY_URL,"_blank","noopener,noreferrer")}/></>}
+        {section === "where" && <><CaseStudies lang={lang}/><SchoolsSection lang={lang} onCTA={openDemoBooking}/></>}
       </main>
       <FinalCTA lang={lang} onCTA={handleCTA} mode={mode}/>
       <Footer lang={lang}/>
@@ -2871,7 +2883,7 @@ export default function LandingPage({ onNavigate, lang: langProp, setLang: setLa
           every OTHER "Book a Demo" button on this page correctly opens
           CALENDLY_URL. An institution clicking this got dumped into
           signup instead of an actual demo request. */}
-      <SchoolsSection lang={lang} onCTA={()=>window.open(CALENDLY_URL,"_blank","noopener,noreferrer")}/>
+      <SchoolsSection lang={lang} onCTA={openDemoBooking}/>
       <FinalCTA lang={lang} onCTA={handleCTA} mode={mode}/>
       <Footer lang={lang}/>
     </div>

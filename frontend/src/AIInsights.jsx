@@ -789,7 +789,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
               // complete at least 3 sessions" empty state. The two contradicted
               // each other, and the number is the one a reviewer believes.
               { lbl:isAr?"المتوسط":"Avg",   val:sessions?.length?`${avgScore}`:"—", unit:sessions?.length?"/100":"", col:sessions?.length?sc(avgScore):D.c.muted },
-              { lbl:isAr?"هذا الأسبوع":"Week", val:weekAvg??"—", unit:weekAvg!=null?"/100":"", col:sc(weekAvg) },
+              { lbl:isAr?"آخر 7 أيام":"7 days", val:weekAvg??"—", unit:weekAvg!=null?"/100":"", col:sc(weekAvg) },
               { lbl:isAr?"الاتجاه":"Trend", val:trendPct==null?"—":(trendPct>0?"+":"")+trendPct+"%", unit:"", col:trendPct==null?D.c.muted:trendPct>=0?D.c.success:D.c.danger },
               // Was a percentage computed from the weekly posture average. Now
               // the measured points of decline across a session, or an em-dash.
@@ -846,8 +846,8 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
                   {[
                     { icon:"🎯", lbl:isAr?"متوسط كل الجلسات":"All-session avg", val:`${avgScore}/100`, sub: scoreBand(avgScore, isAr), col:sc(avgScore) },
-                    { icon:"📅", lbl:isAr?"جلسات هذا الأسبوع":"Sessions/Week", val:`${_wk.thisWeek.n}`,    sub:isAr?"هذا الأسبوع":"this week", col:"#3b82f6" },
-                    { icon:"📈", lbl:isAr?"التغير الأسبوعي":"Weekly Change",  val:trendPct==null?"—":(trendPct>0?"+":"")+trendPct+"%", sub:trendPct==null?(isAr?"محتاج جلسات في الأسبوعين":"needs sessions in both weeks"):(isAr?"مقارنة بالأسبوع الماضي":"vs last week"), col:trendPct==null?D.c.muted:trendPct>=0?D.c.success:D.c.danger },
+                    { icon:"📅", lbl:isAr?"جلسات آخر 7 أيام":"Sessions, 7 days", val:`${_wk.thisWeek.n}`,    sub:isAr?"آخر 7 أيام":"last 7 days", col:"#3b82f6" },
+                    { icon:"📈", lbl:isAr?"التغير عن الأسبوع اللي قبله":"Change vs the week before",  val:trendPct==null?"—":(trendPct>0?"+":"")+trendPct+"%", sub:trendPct==null?(isAr?"محتاج جلسات في الأسبوعين":"needs sessions in both weeks"):(isAr?"آخر 7 أيام مقابل الـ 7 اللي قبلها":"last 7 days vs the 7 before"), col:trendPct==null?D.c.muted:trendPct>=0?D.c.success:D.c.danger },
                     { icon:"⚡", lbl:isAr?"تراجع داخل الجلسة":"Within-session decline", val:fatigueDecline==null?"—":`${fatigueDecline}${isAr?" نقطة":" pts"}`, sub:fatigueDecline==null?(isAr?"مش متقاس":"Not measured"):fatigueDecline>=15?(isAr?"تراجع كبير":"Marked"):fatigueDecline>=5?(isAr?"تراجع بسيط":"Mild"):(isAr?"بتحافظ على وضعيتك":"Holds position"), col:fatigueDecline==null?D.c.muted:fatigueDecline>=15?D.c.danger:fatigueDecline>=5?D.c.warning:D.c.success },
                   ].map((m,i)=>(
                     <div key={i} style={{ background:D.c.card, border:`1px solid ${D.c.border}`, borderRadius:14, padding:"14px 16px" }}>
@@ -895,8 +895,8 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
                 {/* Week-over-week */}
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8 }}>
                   {[
-                    { lbl:isAr?"هذا الأسبوع":"This week",  val:weekAvg??"—",     col:sc(weekAvg) },
-                    { lbl:isAr?"الأسبوع الماضي":"Last week", val:lastWeekAvg??"—", col:sc(lastWeekAvg) },
+                    { lbl:isAr?"آخر 7 أيام":"Last 7 days",  val:weekAvg??"—",     col:sc(weekAvg) },
+                    { lbl:isAr?"الـ 7 أيام اللي قبلها":"The 7 days before", val:lastWeekAvg??"—", col:sc(lastWeekAvg) },
                     { lbl:isAr?"التغير":"Change",           val:trendPct==null?"—":(trendPct>0?"+":"")+trendPct+"%", col:trendPct==null?D.c.muted:trendPct>=0?D.c.success:D.c.danger },
                   ].map((m,i)=>(
                     <div key={i} style={{ background:D.c.card, border:`1px solid ${D.c.border}`, borderRadius:12, padding:"12px 14px", textAlign:"center" }}>
