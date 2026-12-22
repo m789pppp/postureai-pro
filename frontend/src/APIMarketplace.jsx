@@ -67,7 +67,6 @@ export function APIMarketplace({ profile, cs, lang, onClose }) {
   const [selectedEndpoint, setSelectedEndpoint] = useState(null);
   const [sdkLang, setSdkLang] = useState("js");
   const [copied, setCopied] = useState("");
-  const [usagePeriod, setUsagePeriod] = useState("7d");
   const [selectedPlan, setSelectedPlan] = useState("growth");
 
   const loadKeys = useCallback(async () => {
@@ -98,16 +97,6 @@ export function APIMarketplace({ profile, cs, lang, onClose }) {
 
   useEffect(() => { loadKeys(); loadWebhooks(); }, [loadKeys, loadWebhooks]);
 
-  // Mock usage data — kept as illustrative placeholder for the usage chart;
-  // no backend endpoint for per-day request counts exists yet.
-  // PLACEHOLDER SERIES — not this account's telemetry.
-  //
-  // Fourteen hardcoded numbers, with the period selector only re-slicing the
-  // same array. The code comment called it a placeholder; the USER saw a
-  // request-volume chart with real-looking "N req" tooltips and nothing to
-  // indicate it was invented. Labelled in the UI below until it reads real
-  // usage.
-  const usageData = [820,940,1100,880,1250,1380,1520,1200,1680,1750,1900,2100,1950,2300];
 
   const copy = (text, id) => {
     navigator.clipboard?.writeText(text).catch(()=>{});
@@ -216,9 +205,7 @@ export function APIMarketplace({ profile, cs, lang, onClose }) {
             <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
               <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:12 }}>
                 {[
-                  { label:"API Version", value:"v1.4.2", icon:"🔢", color:"#6366f1" },
-                  { label:"Uptime (30d)",  value:"99.98%", icon:"✅", color:"#10b981" },
-                  { label:"Avg Latency",  value:"142ms", icon:"⚡", color:"#f59e0b" },
+                  { label:"Total requests", value:fmtNum(totalReqs), icon:"📈", color:"#6366f1" },
                   { label:"Endpoints",    value:ENDPOINTS.length, icon:"📡", color:"#0ea5e9" },
                 ].map(m=>(
                   <div key={m.label} style={{ background:cs.bg, borderRadius:14, padding:16, border:`1px solid ${cs.border}` }}>
@@ -462,48 +449,13 @@ export function APIMarketplace({ profile, cs, lang, onClose }) {
           {/* ─── USAGE ─── */}
           {tab==="usage" && (
             <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
-              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                <div style={{ fontWeight:700, color:cs.text, fontSize:16 }}>📊 API Usage</div>
-                <div style={{ display:"flex", gap:6 }}>
-                  {["7d","30d","90d"].map(p=>(
-                    <button key={p} onClick={()=>setUsagePeriod(p)} style={{ background:usagePeriod===p?"rgba(99,102,241,0.15)":"transparent", border:`1px solid ${usagePeriod===p?"#6366f1":cs.border}`, color:usagePeriod===p?"#6366f1":cs.muted, borderRadius:8, padding:"5px 12px", cursor:"pointer", fontSize:12, fontWeight:600 }}>{p}</button>
-                  ))}
-                </div>
+              <div style={{ fontWeight:700, color:cs.text, fontSize:16 }}>📊 API Usage</div>
+              <div style={{ background:cs.bg, borderRadius:12, padding:16, border:`1px solid ${cs.border}`, textAlign:"center" }}>
+                <div style={{ fontSize:24, fontWeight:800, color:"#6366f1" }}>{fmtNum(totalReqs)}</div>
+                <div style={{ fontSize:12, color:cs.muted, marginTop:4 }}>Total requests across your keys</div>
               </div>
-              {/* Simple bar chart */}
-              <div style={{ background:cs.bg, borderRadius:14, padding:20, border:`1px solid ${cs.border}` }}>
-                <div style={{ fontWeight:600, color:cs.text, marginBottom:6, fontSize:13 }}>Requests / Day</div>
-                <div style={{ display:"flex", gap:7, alignItems:"flex-start", marginBottom:12,
-                  padding:"9px 11px", borderRadius:9,
-                  background:"rgba(214,162,76,.08)", border:"1px solid rgba(214,162,76,.26)" }}>
-                  <span style={{ fontSize:12, lineHeight:1.3 }}>⚠️</span>
-                  <span style={{ fontSize:11.5, color:"#D6A24C", lineHeight:1.5 }}>
-                    Sample shape, not your usage. Live API telemetry isn't wired up yet,
-                    so these bars are illustrative.
-                  </span>
-                </div>
-                <div style={{ display:"flex", alignItems:"flex-end", gap:4, height:120 }}>
-                  {usageData.slice(-(usagePeriod==="7d"?7:usagePeriod==="30d"?14:usageData.length)).map((v,i)=>{
-                    const max=Math.max(...usageData);
-                    return <div key={i} style={{ flex:1, background:"linear-gradient(to top,#6366f1,#0ea5e9)", borderRadius:"4px 4px 0 0", height:`${(v/max)*100}%`, minHeight:4, opacity:0.85 }} title={v+" req"} />;
-                  })}
-                </div>
-                <div style={{ display:"flex", justifyContent:"space-between", marginTop:6 }}>
-                  <span style={{ fontSize:11, color:cs.muted }}>Earlier</span>
-                  <span style={{ fontSize:11, color:cs.muted }}>Today</span>
-                </div>
-              </div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
-                {[
-                  { label:"Total Requests", value:fmtNum(totalReqs), color:"#6366f1" },
-                  { label:"Success Rate",   value:"99.2%", color:"#10b981" },
-                  { label:"Avg Response",   value:"142ms", color:"#f59e0b" },
-                ].map(m=>(
-                  <div key={m.label} style={{ background:cs.bg, borderRadius:12, padding:16, border:`1px solid ${cs.border}`, textAlign:"center" }}>
-                    <div style={{ fontSize:24, fontWeight:800, color:m.color }}>{m.value}</div>
-                    <div style={{ fontSize:12, color:cs.muted, marginTop:4 }}>{m.label}</div>
-                  </div>
-                ))}
+              <div style={{ fontSize:12, color:cs.muted, lineHeight:1.6 }}>
+                Requests per day, success rate and response time are not recorded yet, so they are not shown.
               </div>
             </div>
           )}

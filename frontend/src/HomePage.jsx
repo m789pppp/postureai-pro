@@ -2301,7 +2301,7 @@ export function PanelSettings({ user, profile, setProfile, cs, isAr, addToast, o
                 <option value="other">{isAr?"عام / أخرى":"General / Other"}</option>
               </select>
               <div style={{ fontSize:11.5, color:cs.subtle||cs.muted, marginTop:5 }}>
-                {isAr?"بيستخدم في تقرير بصمة الوضعية (Elite) للمقارنة بمعايير مهنتك":"Used in your Posture DNA report (Elite) to benchmark against your profession"}
+                {isAr?"بيتحفظ في حسابك. التقارير بتقارنك بنفسك بس، مش بناس تانية.":"Saved to your profile. Reports compare you only with yourself, not with other people."}
               </div>
             </div>
             <div>

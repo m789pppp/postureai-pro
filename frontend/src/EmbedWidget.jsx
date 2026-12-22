@@ -6,13 +6,6 @@
 import { useState, useEffect } from "react";
 import { apiFetch } from "./services/api.js";
 
-const MOCK_BOARD = [
-  { rank:1, name:"Karim M.",   score:94, streak:14, grade:"A", dept:"Engineering" },
-  { rank:2, name:"Sarah J.",   score:88, streak:7,  grade:"B", dept:"Design" },
-  { rank:3, name:"Priya S.",   score:84, streak:5,  grade:"B", dept:"Product" },
-  { rank:4, name:"Chris P.",   score:79, streak:3,  grade:"C", dept:"Sales" },
-  { rank:5, name:"Mohamed A.", score:73, streak:2,  grade:"C", dept:"Marketing" },
-];
 
 function getMedal(rank) {
   if (rank === 1) return "🥇";
@@ -34,9 +27,9 @@ export default function EmbedWidget() {
   const limit    = parseInt(params.get("limit") || "5");
   const showDept = params.get("dept") !== "false";
 
-  const [board,   setBoard]   = useState(MOCK_BOARD.slice(0, limit));
-  const [org,     setOrg]     = useState({ name: "Posmoz Team", logo: null });
-  const [, setLoading] = useState(false);
+  const [board,   setBoard]   = useState([]);
+  const [org,     setOrg]     = useState({ name: "Posmoz", logo: null });
+  const [loading, setLoading] = useState(!!orgId);
 
   const isDark = theme === "dark";
   const bg     = isDark ? "#0f172a" : "#ffffff";
@@ -78,6 +71,11 @@ export default function EmbedWidget() {
 
       {/* Board */}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {board.length === 0 && (
+          <div style={{ padding: "18px 4px", fontSize: 12, color: dim, textAlign: "center" }}>
+            {loading ? "Loading…" : "No scores to show yet."}
+          </div>
+        )}
         {board.map((member) => (
           <div key={member.rank} style={{
             display: "flex", alignItems: "center", gap: 12,

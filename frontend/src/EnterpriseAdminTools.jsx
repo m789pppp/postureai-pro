@@ -23,21 +23,6 @@ const FEATURE_FLAGS = [
   { id:"ff_kashier_v3",         label:"Kashier API v3",        desc:"Upgrade to Kashier v3 payment API",            enabled:false, rollout:0,   env:"staging" },
 ];
 
-const MOCK_HEALTH = {
-  // These specific rows are NOT live-checked yet — clearly marked as demo
-  // data in the UI rather than presented as real. WebSocket/Redis/Firestore
-  // below are replaced with a real check from /api/admin/system/health.
-  services: [
-    { name:"API Gateway",        status:"healthy", latency:38,  uptime:99.98, load:42, demo:true },
-    { name:"Pollinations AI",    status:"healthy", latency:320, uptime:99.80, load:61, demo:true },
-    { name:"Local AI Engine",    status:"healthy", latency:890, uptime:99.80, load:35, demo:true },
-    { name:"Kashier Payments",   status:"healthy", latency:210, uptime:99.99, load:8,  demo:true },
-    { name:"Resend Email",       status:"healthy", latency:180, uptime:99.90, load:5,  demo:true },
-    { name:"PDF Generator",      status:"healthy", latency:2100,uptime:99.90, load:12, demo:true },
-  ],
-  db: { reads:8420, writes:1240, errors:3, cacheHitRate:94 },
-  queue: { pending:12, processing:4, failed:1, avgWait:"1.2s" },
-};
 
 const STATUS_DOT = { healthy:"#10b981", degraded:"#f59e0b", down:"#ef4444", disabled:"#64748b", unknown:"#64748b", not_configured:"#64748b", info:"#38bdf8" };
 
@@ -45,23 +30,14 @@ export function EnterpriseAdminTools({ profile, cs, lang, onClose }) {
   useBodyScrollLock();
   const [tab, setTab]         = useState("flags");
   const [flags, setFlags]     = useState(FEATURE_FLAGS);
-  const [health]              = useState(MOCK_HEALTH);
   const [realHealth, setRealHealth] = useState(null); // /api/admin/system/health
   const [userSearch, setUserSearch] = useState("");
   const [realUsers, setRealUsers]   = useState([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [impersonating, setImpersonating] = useState(null);
   const [announcement, setAnnouncement]   = useState({ title:"", body:"", type:"info", targets:"all" });
-  const [announcements, setAnnouncements] = useState([
-    { id:"a1", title:"Scheduled maintenance", body:"Brief 5-min downtime Jun 10 02:00 UTC", type:"warning", sent:"2026-06-01", targets:"all" },
-  ]);
-  const [tick, setTick] = useState(0);
+  const [announcements, setAnnouncements] = useState([]);
 
-  // Simulate live metrics for the demo-data rows only (see MOCK_HEALTH note above)
-  useEffect(() => {
-    const t = setInterval(() => setTick(n => n+1), 3000);
-    return () => clearInterval(t);
-  }, []);
 
   // Real system health — calls the actual backend health endpoint. This
   // used to just ping Firestore for a single doc and label that "system
@@ -334,24 +310,6 @@ export function EnterpriseAdminTools({ profile, cs, lang, onClose }) {
                 </div>
               </div>
 
-              <div style={{ fontSize:11, fontWeight:700, color:"#f59e0b", marginBottom:4, marginTop:4, textTransform:"uppercase", letterSpacing:".05em" }}>
-                ⚠ Demo Data — not backed by real counters yet
-              </div>
-              <div style={{ display:"flex", gap:12, flexWrap:"wrap" }}>
-                {[
-                  { label:"DB Reads/min",  value:(health.db.reads + (tick%3)*12).toLocaleString(), color:"#0ea5e9" },
-                  { label:"DB Writes/min", value:(health.db.writes + (tick%5)*4).toLocaleString(), color:"#6366f1" },
-                  { label:"Cache Hit Rate",value:`${health.db.cacheHitRate}%`, color:"#10b981" },
-                  { label:"Queue Pending", value:health.queue.pending, color:"#f59e0b" },
-                  { label:"Queue Failed",  value:health.queue.failed,  color:"#ef4444" },
-                  { label:"DB Errors",     value:health.db.errors,     color:"#ef4444" },
-                ].map(m => (
-                  <div key={m.label} style={{ background:cs.bg, borderRadius:12, padding:"12px 16px", border:`1px solid ${cs.border}`, flex:"1 1 140px" }}>
-                    <div style={{ fontSize:20, fontWeight:800, color:m.color }}>{m.value}</div>
-                    <div style={{ fontSize:11, color:cs.muted, marginTop:4 }}>{m.label}</div>
-                  </div>
-                ))}
-              </div>
             </div>
           )}
 
@@ -440,6 +398,7 @@ export function EnterpriseAdminTools({ profile, cs, lang, onClose }) {
 
               {/* Sent announcements */}
               <div style={{ fontWeight:700, color:cs.text, fontSize:14 }}>Sent</div>
+              {announcements.length===0 && <div style={{ fontSize:13, color:cs.muted }}>None sent from this screen yet.</div>}
               {announcements.map(a => (
                 <div key={a.id} style={{ background:cs.bg, borderRadius:12, padding:16, border:`1px solid ${a.type==="warning"?"rgba(245,158,11,0.3)":a.type==="critical"?"rgba(239,68,68,0.3)":cs.border}` }}>
                   <div style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
@@ -483,23 +442,6 @@ export function EnterpriseAdminTools({ profile, cs, lang, onClose }) {
                 ))}
               </div>
 
-              {/* Live DB metrics */}
-              <div style={{ background:cs.bg, borderRadius:14, padding:20, border:`1px solid ${cs.border}` }}>
-                <div style={{ fontWeight:700, color:cs.text, marginBottom:14, fontSize:14 }}>📊 Live Metrics</div>
-                <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:12 }}>
-                  {[
-                    { label:"Reads / min",    value:(health.db.reads + (tick%3)*12).toLocaleString(), color:"#0ea5e9" },
-                    { label:"Writes / min",   value:(health.db.writes + (tick%5)*4).toLocaleString(), color:"#6366f1" },
-                    { label:"Cache Hit Rate", value:`${health.db.cacheHitRate}%`,                     color:"#10b981" },
-                    { label:"Errors / min",   value:health.db.errors,                                  color:"#ef4444" },
-                  ].map(m => (
-                    <div key={m.label} style={{ textAlign:"center" }}>
-                      <div style={{ fontSize:22, fontWeight:800, color:m.color }}>{m.value}</div>
-                      <div style={{ fontSize:11, color:cs.muted, marginTop:4 }}>{m.label}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
           )}
 
