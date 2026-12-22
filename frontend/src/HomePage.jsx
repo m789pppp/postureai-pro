@@ -35,6 +35,11 @@ import SetupGuide from "./SetupGuide.jsx";
 // entry degrades to what it showed before instead of rendering nothing.
 // Sidebar icons come from one drawn set (Lucide, 24 px grid, 1.8 stroke) so
 // every row has the same weight and corner style.
+// The page fills the width next to the sidebar, like Linear or Stripe, and
+// stops growing only on very wide screens. A 1240 px cap left half of a
+// 1920 px laptop screen empty beside the cards.
+const PAGE_MAX = 1920;
+
 const SIDE_ICONS = {
   grid: House, list: History, barChart: ChartSpline, heartPulse: HeartPulse,
   sparkle: Sparkles, compare: GitCompareArrows, brain: BrainCircuit, crystal: Telescope,
@@ -4297,7 +4302,7 @@ export default function HomePage({
           height:56, boxSizing:"border-box" }}>
           {/* Same width and side padding as the page below, so the title
               sits on the left edge of the cards instead of floating apart. */}
-          <div style={{ height:"100%", maxWidth:1240, marginInlineStart:0, marginInlineEnd:"auto", padding:mobile?"0 14px":"0 32px", boxSizing:"border-box",
+          <div style={{ height:"100%", maxWidth:PAGE_MAX, marginInlineStart:0, marginInlineEnd:"auto", padding:mobile?"0 14px":"0 32px", boxSizing:"border-box",
             display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
           {mobile&&(
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -4345,7 +4350,7 @@ export default function HomePage({
         {/* The page starts next to the sidebar with one fixed gutter (32 px),
             instead of floating in the middle of the screen with a different
             empty gap on each side. */}
-        <div style={{ padding:mobile?"16px 14px":"28px 32px", maxWidth:1240, marginInlineStart:0, marginInlineEnd:"auto", boxSizing:"border-box" }}>
+        <div style={{ padding:mobile?"16px 14px":"28px 32px", maxWidth:PAGE_MAX, marginInlineStart:0, marginInlineEnd:"auto", boxSizing:"border-box" }}>
           {settingsContent || content}
         </div>
         </div>

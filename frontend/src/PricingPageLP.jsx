@@ -34,7 +34,7 @@ const numStyle = (text) => (/[\u0600-\u06FF]/.test(text) ? { fontVariantNumeric:
 // ── Individual Plans ──────────────────────────────────────────────
 // From lib/plans.js, the same source as the in-app pricing page, Billing and
 // the payment handlers, so the price and the list here cannot drift again.
-// There is no free plan: a new account gets 7 days of Pro, then picks a plan.
+// There is no free plan: a new account gets 5 free sessions of Pro, then picks a plan.
 const IND_PLANS = PLANS.map(pl => {
   const below = { professional: "basic", elite: "professional" }[pl.id];
   const feats = FEATURES.filter(f => f.plan === pl.id || (f.value && f.value[pl.id] && f.plan !== pl.id))
@@ -241,14 +241,24 @@ function Cell({ v, ar }) {
 }
 
 const FAQ = [
-  ["Can I switch plans anytime?", "Yes. Send us the new plan on WhatsApp and we change it on your account. A move to a cheaper plan starts when the period you paid for ends."],
-  ["What payment methods?", "We take payment and activate subscriptions over WhatsApp. Send us the plan you want and it is active within 30 minutes."],
-  [{ en: "What happens after the trial?", ar: "إيه اللي بيحصل بعد التجربة؟" },
-   { en: "The 7 days give you every Pro feature. After that you pick a plan to keep using Posmoz. Your sessions and history stay saved.",
-     ar: "الـ 7 أيام فيها كل مزايا Pro. بعدها تختار باقة عشان تكمّل. جلساتك وسجلك بيفضلوا محفوظين." }],
-  ["Discounts for NGOs or universities?", "Yes — 50% off for verified educational institutions and NGOs. Contact us with your organisation details."],
-  ["Is the company plan per active user?", "No — company plans are flat-rate: one fixed monthly price covers your whole team up to that plan's employee cap (30 for Starter, 100 for Growth), regardless of how many are actively using it."],
-  ["Can I get a custom quote?", "Yes. For teams over 200 employees we offer volume discounts. Book a call and we'll build a package for you."],
+  [{ en: "Can I switch plans anytime?", ar: "هل يمكنني تغيير الباقة في أي وقت؟" },
+   { en: "Yes. Send us the new plan on WhatsApp and we change it on your account. A move to a cheaper plan starts when the period you paid for ends.",
+     ar: "نعم. أرسل لنا الباقة الجديدة على واتساب ونغيّرها على حسابك. الانتقال لباقة أرخص يبدأ بعد انتهاء المدة المدفوعة." }],
+  [{ en: "How do I pay?", ar: "كيف أدفع؟" },
+   { en: "For now we take payment and activate subscriptions over WhatsApp, by bank transfer, Vodafone Cash or InstaPay. Send us the plan you want and it is active within 30 minutes of payment.",
+     ar: "حاليًا نستلم الدفع ونفعّل الاشتراك عبر واتساب، بتحويل بنكي أو فودافون كاش أو InstaPay. أرسل لنا الباقة التي تريدها ويُفعَّل الاشتراك خلال 30 دقيقة من الدفع." }],
+  [{ en: "What happens after the free sessions?", ar: "ماذا يحدث بعد الجلسات المجانية؟" },
+   { en: "Every new account gets 5 free sessions with every Pro feature, with no card and no time limit. After the fifth session you pick a plan to keep using Posmoz. Your sessions and history stay saved.",
+     ar: "كل حساب جديد يحصل على 5 جلسات مجانية بكل مميزات Pro، دون بطاقة ودون مدة محددة. بعد الجلسة الخامسة تختار باقة لتكمل. جلساتك وسجلك يبقيان محفوظين." }],
+  [{ en: "Do you have prices for universities and schools?", ar: "هل توجد أسعار للجامعات والمدارس؟" },
+   { en: "Yes. Universities and schools pay 49 EGP per student a month with every Pro feature. For NGOs and charities, contact us and we agree a price with you.",
+     ar: "نعم. الجامعات والمدارس تدفع 49 جنيهًا للطالب في الشهر بكل مميزات Pro. للجمعيات والمؤسسات غير الربحية تواصل معنا ونتفق على السعر." }],
+  [{ en: "Is the company plan per active user?", ar: "هل باقة الشركات بعدد المستخدمين الفعليين؟" },
+   { en: "No. Company plans are a flat monthly price that covers your whole team up to the plan's cap (30 people on Starter, 100 on Growth), however many use it.",
+     ar: "لا. باقات الشركات سعر شهري ثابت يغطي فريقك كله حتى الحد الأقصى للباقة (30 شخصًا في Starter و100 في Growth)، مهما كان عدد من يستخدمه." }],
+  [{ en: "Can I get a custom quote?", ar: "هل يمكنني الحصول على عرض سعر خاص؟" },
+   { en: "Yes. Teams over 100 people go on Enterprise, priced by agreement from $499 a month. Book a call and we build the package with you.",
+     ar: "نعم. الفرق الأكبر من 100 شخص تكون على باقة Enterprise بسعر نتفق عليه يبدأ من 499 دولارًا في الشهر. احجز مكالمة ونجهّز الباقة معك." }],
 ];
 
 export default function PricingPageStandalone() {
