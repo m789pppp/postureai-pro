@@ -6,7 +6,7 @@ import { aiThemeVars } from "./ui/aiTheme.js";
 import { useState, useEffect, useCallback } from "react";
 import {
   cervicalLoadKg, neckFlexionDeg, sessionFatigue,
-  weekWindows, lifetimeSessions, NON_POSTURAL_METRICS,
+  weekWindows, lifetimeSessions, NON_POSTURAL_METRICS, isScoredSession,
 } from "./lib/clinicalMetrics.js";
 import { geminiAnalysis } from "./gemini.js";
 import { getCached, setCache } from "./aiPreloader.js";
@@ -121,7 +121,7 @@ function computeWeeklyForecast(sessions) {
   // fix would be storing the user's timezone and having the cron check
   // against it per-user instead of one fixed offset — flagging rather
   // than silently leaving unfixed.
-  const scored = (sessions || []).filter(s => (s.avg_score || 0) > 0);
+  const scored = (sessions || []).filter(isScoredSession);  // same rule as the dashboard
   if (scored.length < 20) return { ready: false, reason: "not_enough_sessions", n: scored.length };
 
   const buckets = {}; // "weekday-part" -> { scores:[], metricSums:{}, metricCounts:{} }
@@ -240,7 +240,7 @@ function MdText({ text }) {
     }
     // ### Sub-section label
     else if (l.startsWith("### ")) {
-      out.push('<div style="font-size:10px;font-weight:700;color:#1a56db;text-transform:uppercase;letter-spacing:.1em;margin:14px 0 6px;opacity:.9">' + il(l.slice(4)) + '</div>');
+      out.push('<div style="font-size:10px;font-weight:700;color:#1a56db;letter-spacing:0;margin:14px 0 6px;opacity:.9">' + il(l.slice(4)) + '</div>');
     }
     // Numbered list — pill number badge
     else if (/^\d+\.\s/.test(l)) {
@@ -396,7 +396,7 @@ function MetricChip({ label, value, color, raw }) {
       flex: "1 1 auto", minWidth: 72,
     }}>
       <div style={{ fontSize: TOKENS.xs, color: TOKENS.textMuted, fontWeight: TOKENS.bold,
-        letterSpacing: ".07em", textTransform: "uppercase", marginBottom: 5 }}>
+        letterSpacing: ".07em", marginBottom: 5 }}>
         {label}
       </div>
       <div style={{ fontSize: TOKENS.md, fontWeight: TOKENS.black, color, lineHeight: 1 }}>
@@ -480,8 +480,7 @@ function AnomalyRow({ anomaly, isAr }) {
       <div style={{
         background: `${color}18`, border: `1px solid ${color}30`,
         borderRadius: 99, padding: "3px 10px",
-        fontSize: TOKENS.xs, fontWeight: TOKENS.bold, color,
-        textTransform: "uppercase", letterSpacing: ".05em",
+        fontSize: TOKENS.xs, fontWeight: TOKENS.bold, color, letterSpacing: ".05em",
       }}>
         {isAr ? "شذوذ" : "Anomaly"}
       </div>
@@ -1163,8 +1162,7 @@ Max 180 words. Start immediately.`,
                     border: `1px solid ${!anomalyReady ? "rgba(148,163,184,.25)" : anomalies.length > 0 ? "rgba(245,158,11,.3)" : "rgba(16,185,129,.3)"}`,
                     borderRadius: 99, padding: "3px 10px",
                     fontSize: TOKENS.xs, fontWeight: TOKENS.bold,
-                    color: !anomalyReady ? TOKENS.textMuted : anomalies.length > 0 ? "var(--ai-warn-text)" : "var(--ai-ok-text)",
-                    textTransform: "uppercase", letterSpacing: ".05em",
+                    color: !anomalyReady ? TOKENS.textMuted : anomalies.length > 0 ? "var(--ai-warn-text)" : "var(--ai-ok-text)", letterSpacing: ".05em",
                   }}>
                     {!anomalyReady ? (isAr ? "مش متاح" : "Not enough data") : anomalies.length > 0 ? (isAr ? "يستحق الانتباه" : "Needs attention") : (isAr ? "طبيعي" : "Normal")}
                   </div>
@@ -1249,7 +1247,7 @@ Max 180 words. Start immediately.`,
                       textAlign: "center",
                     }}>
                       <div style={{ fontSize: TOKENS.xs, fontWeight: TOKENS.bold, color: TOKENS.textMuted,
-                        letterSpacing: ".07em", textTransform: "uppercase", marginBottom: TOKENS.sp2 }}>
+                        letterSpacing: ".07em", marginBottom: TOKENS.sp2 }}>
                         {m.l}
                       </div>
                       <div style={{ fontSize: TOKENS.lg, fontWeight: TOKENS.black, color: m.c }}>
@@ -1293,7 +1291,7 @@ Max 180 words. Start immediately.`,
                       borderRadius: 16, padding: TOKENS.sp5,
                     }}>
                       <div style={{ fontSize: TOKENS.xs, fontWeight: TOKENS.bold, color: TOKENS.textMuted,
-                        letterSpacing: ".07em", textTransform: "uppercase", marginBottom: TOKENS.sp3 }}>
+                        letterSpacing: ".07em", marginBottom: TOKENS.sp3 }}>
                         {isAr ? "الأسبوع الجاي" : "Next Week"}
                       </div>
                       <div style={{ fontSize: TOKENS.md, color: TOKENS.text, lineHeight: 1.6, marginBottom: TOKENS.sp3 }}>

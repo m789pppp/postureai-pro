@@ -111,8 +111,7 @@ function MdText({ text, isAr }) {
       flushBullets();
       elements.push(
         <div key={key++} style={{
-          fontSize: 10.5, fontWeight: 700, color: "var(--ai-link)",
-          textTransform: "uppercase", letterSpacing: ".06em",
+          fontSize: 10.5, fontWeight: 700, color: "var(--ai-link)", letterSpacing: ".06em",
           margin: "10px 0 4px",
         }} dangerouslySetInnerHTML={{ __html: inlineFormat(line.slice(4)) }} />
       );
@@ -206,10 +205,10 @@ function FatigueGauge({ decline, isAr }) {
         </svg>
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
           <span style={{ fontSize: unmeasured ? 15 : 20, fontWeight: 800, color, lineHeight: 1 }}>{unmeasured ? "—" : decline}</span>
-          <span style={{ fontSize: 8, color: "var(--ai-muted)", marginTop: 2, fontWeight: 600, textTransform: "uppercase" }}>{unmeasured ? (isAr ? "غير متاح" : "no data") : (isAr ? "نقطة/جلسة" : "pts / session")}</span>
+          <span style={{ fontSize: 8, color: "var(--ai-muted)", marginTop: 2, fontWeight: 600 }}>{unmeasured ? (isAr ? "غير متاح" : "no data") : (isAr ? "نقطة/جلسة" : "pts / session")}</span>
         </div>
       </div>
-      <span style={{ fontSize: 11, fontWeight: 700, color, letterSpacing: "0.04em", textTransform: "uppercase" }}>{label}</span>
+      <span style={{ fontSize: 11, fontWeight: 700, color, letterSpacing: "0.04em" }}>{label}</span>
     </div>
   );
 }
@@ -264,7 +263,7 @@ function LoadingDots() {
 
 // ── AITextSection — AI response area with skeleton + error states ──
 function AITextSection({ loading, data, error, onRetry, isAr, D }) {
-  const T = D?.t || { label:{fontSize:9,fontWeight:700,letterSpacing:"0.07em",textTransform:"uppercase"}, small:{fontSize:11}, body:{fontSize:13,lineHeight:1.65} };
+  const T = D?.t || { label:{fontSize:9,fontWeight:700,letterSpacing:"0.07em"}, small:{fontSize:11}, body:{fontSize:13,lineHeight:1.65} };
   const C = D?.c || { text:"var(--ai-text)", sub:"var(--ai-sub)", muted:"var(--ai-muted)", border:"var(--ai-border)", danger:"#ef4444" };
 
   return (
