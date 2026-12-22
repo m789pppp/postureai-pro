@@ -114,7 +114,7 @@ export default function IntroSplash({ lang = "en", onDone }) {
         opacity: phase === "scene" ? 1 : 0, transform: phase === "scene" ? "none" : "scale(.94)",
         transition: "opacity .45s ease, transform .6s cubic-bezier(.4,0,.2,1)",
       }}>
-        <div style={{ width: "min(86vw, 560px)", animation: "pzIntroIn .5s ease backwards" }}>
+        <div style={{ width: "min(90vw, 700px, 120vh)", animation: "pzIntroIn .5s ease backwards" }}>
           <svg ref={svgRef} viewBox="0 0 400 290" width="100%" style={{ display: "block", overflow: "visible" }}>
             {/* floor */}
             <line x1="30" y1="252" x2="380" y2="252" stroke={FURNITURE} strokeWidth="2" strokeLinecap="round" />
