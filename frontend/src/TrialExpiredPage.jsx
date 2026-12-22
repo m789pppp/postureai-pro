@@ -4,6 +4,7 @@
  */
 import { useState } from "react";
 import { PLAN_PRICES, planHighlights } from "./lib/plans.js";
+import { isEgyptVisitor } from "./lib/currency.js";
 import { ONLINE_PAYMENT_LIVE, whatsappRequestLink, activationPromise, SALES_WHATSAPP_DISPLAY } from "./lib/salesWhatsapp.js";
 
 export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, onLogout, cs }) {
@@ -40,12 +41,14 @@ export default function TrialExpiredPage({ profile, darkMode, lang, onUpgrade, o
   };
 
   // Prices and lists from lib/plans.js, so this page can never show another price.
+  // Pounds for someone in Egypt whatever the language, dollars elsewhere.
+  const egp = isEgyptVisitor({ isAr, profile });
   const plans = ["professional", "elite"].map(id => {
     const pr = PLAN_PRICES[id];
     return {
       id, name: id === "professional" ? "Pro" : "Elite", color: id === "professional" ? "#2563eb" : "#10b981",
       badge: id === "professional" ? (isAr ? "ننصح بها" : "Recommended") : undefined,
-      price: isAr ? `${pr.egp_monthly} جنيه` : `$${pr.usd_monthly}`, period: isAr ? "/شهر" : "/mo",
+      price: egp ? (isAr ? `${pr.egp_monthly} جنيه` : `${pr.egp_monthly} EGP`) : `$${pr.usd_monthly}`, period: isAr ? "/شهر" : "/mo",
       features: [isAr ? (id === "professional" ? "كل مزايا Basic" : "كل مزايا Pro") : (id === "professional" ? "Everything in Basic" : "Everything in Pro"),
         ...planHighlights(id, isAr).slice(0, 4)].map(f => `✓ ${f}`),
     };

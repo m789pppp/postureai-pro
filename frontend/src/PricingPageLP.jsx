@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { tr } from "./lib/marketingCopy.js";
 import { ONLINE_PAYMENT_LIVE, SALES_WHATSAPP_DISPLAY, whatsappActivationLink, activationPromise, activateLabel } from "./lib/salesWhatsapp.js";
 import { PageShell, readLang } from "./StandaloneLayout.jsx";
+import { isEgyptVisitor } from "./lib/currency.js";
 import { PLANS, FEATURES } from "./lib/plans.js";
 
 /** A label from plans.js ({en, ar}) or a string the marketing dictionary translates. */
@@ -266,7 +267,9 @@ export default function PricingPageStandalone() {
   const ar = lang === "ar";
   const [mode, setMode] = useState("individual");
   const [billing, setBilling] = useState("yearly");
-  const [egp, setEgp] = useState(false);
+  // Start from the time zone and language so an Egyptian visitor sees pounds even
+  // before (or without) the IP lookup below.
+  const [egp, setEgp] = useState(() => isEgyptVisitor({ isAr: readLang() === "ar" }));
 
   useEffect(() => {
     try {
