@@ -120,7 +120,7 @@ export function SharedNav({ lang, setLang, activePage }) {
         <div className="sn-wrap">
 
           {/* ── Logo ── */}
-          <a href="/" style={{ display:"flex", alignItems:"center", gap:10, textDecoration:"none", flexShrink:0 }}>
+          <a href="/#landing" style={{ display:"flex", alignItems:"center", gap:10, textDecoration:"none", flexShrink:0 }}>
             <BrandMark size={30}/>
             <div style={{ lineHeight:1.2 }}>
               <div dir="ltr" style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</div>
@@ -284,7 +284,7 @@ export function SharedFooter({ lang }) {
 
             {/* ── Brand column ── */}
             <div>
-              <a href="/" style={{ display:"flex", alignItems:"center", gap:9, textDecoration:"none", marginBottom:18 }}>
+              <a href="/#landing" style={{ display:"flex", alignItems:"center", gap:9, textDecoration:"none", marginBottom:18 }}>
                 <BrandMark size={30}/>
                 <div>
                   <div dir="ltr" style={{ fontWeight:800, fontSize:15, color:"#f1f5f9", letterSpacing:".18em", fontFamily:"'Inter','DM Sans',system-ui,sans-serif" }}>POSMOZ</div>

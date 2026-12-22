@@ -405,7 +405,7 @@ export function ScoreReveal({ score, show, isAr }) {
           marginTop: 8,
           fontFamily: "var(--font-display)", fontSize: "var(--text-lg)",
           fontWeight: 700, color,
-          animation: "fadeIn 400ms 100ms both",
+          animation: "fadeIn 400ms 100ms backwards",
         }}>
           {score >= 85 ? (isAr ? "ممتاز 💪" : "Excellent 💪")
            : score >= 70 ? (isAr ? "جيد 👍" : "Good 👍")
@@ -420,7 +420,7 @@ export function ScoreReveal({ score, show, isAr }) {
 // ── TRANSITION PAGE ───────────────────────────────────────────────
 export function PageTransition({ children, id }) {
   return (
-    <div key={id} style={{ animation: "pageIn 300ms var(--ease-spring) both" }}>
+    <div key={id} style={{ animation: "pageIn 300ms var(--ease-spring) backwards" }}>
       {children}
       <style>{`@keyframes pageIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}`}</style>
     </div>
@@ -434,7 +434,7 @@ export function SwipeHint({ isAr }) {
       display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
       padding: "var(--space-3)",
       fontSize: "var(--text-xs)", color: "var(--color-muted)", fontWeight: 500,
-      animation: "fadeIn 600ms 800ms both",
+      animation: "fadeIn 600ms 800ms backwards",
     }}>
       <span style={{ animation: "swipeAnim 1.5s ease-in-out infinite" }}>
         {isAr ? "→" : "←"}

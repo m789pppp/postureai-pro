@@ -261,7 +261,7 @@ function StepWelcome({ isAr, onNext, name, acctType }) {
             border:`1px solid ${isCompany?"rgba(5,150,105,.22)":"rgba(26,86,219,.22)"}`,
             borderRadius:99,padding:"6px 14px",fontSize:12,fontWeight:600,
             color:isCompany?"#34d399":"#60a5fa",
-            animation:show?`ob-fadeIn 300ms ${400+i*60}ms both`:"none",
+            animation:show?`ob-fadeIn 300ms ${400+i*60}ms backwards`:"none",
             display:"inline-flex",alignItems:"center",gap:6,
           }}><Icon name={ico} size={14} color="currentColor"/>{f}</span>
         ))}
@@ -305,7 +305,7 @@ function StepProfile({ isAr, profile, setProfile, onNext, onBack }) {
           onChange={e=>setProfile(p=>({...p,name:e.target.value}))}
           placeholder={isAr?"أحمد مصطفى":"Jane Smith"}/>
         {isCompany?(
-          <div style={{animation:`ob-fadeIn 250ms ${SPRING} both`}}>
+          <div style={{animation:`ob-fadeIn 250ms ${SPRING} backwards`}}>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
               <Input label={isAr?"اسم الشركة":"Company name"} value={profile.company||""}
                 onChange={e=>setProfile(p=>({...p,company:e.target.value}))}
@@ -321,7 +321,7 @@ function StepProfile({ isAr, profile, setProfile, onNext, onBack }) {
             </div>
           </div>
         ):(
-          <div style={{animation:`ob-fadeIn 250ms ${SPRING} both`}}>
+          <div style={{animation:`ob-fadeIn 250ms ${SPRING} backwards`}}>
             <Input label={isAr?"تخصصك / وظيفتك":"Your role / job"} value={profile.jobTitle||""}
               onChange={e=>setProfile(p=>({...p,jobTitle:e.target.value}))}
               placeholder={isAr?"مطور، محاسب، مصمم...":"Developer, accountant, designer..."}/>
@@ -508,7 +508,7 @@ function StepGoals({ isAr, profile, setProfile, onNext, onBack }) {
               background: on ? "rgba(16,185,129,.1)" : "rgba(255,255,255,.03)",
               border: `1.5px solid ${on ? "rgba(16,185,129,.4)" : "rgba(148,163,184,.1)"}`,
               transition: `all 180ms ${SPRING}`,
-              animation: `ob-fadeIn 300ms ${i * 40}ms both`,
+              animation: `ob-fadeIn 300ms ${i * 40}ms backwards`,
               transform: on ? "scale(1.02)" : "scale(1)",
             }}>
               <span style={{ display:"inline-flex", flexShrink:0 }}>
@@ -596,7 +596,7 @@ function StepDemoWorkspace({ isAr, onNext, onBack }) {
 
       {/* Dashboard tab */}
       {tab === "dashboard" && (
-        <div style={{ animation: "ob-fadeIn 250ms both" }}>
+        <div style={{ animation: "ob-fadeIn 250ms backwards" }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 12 }}>
             {[
               { l: isAr ? "متوسط الصحة" : "Health Avg", v: avgScore, sfx: "/100", c: sc(avgScore) },
@@ -636,14 +636,14 @@ function StepDemoWorkspace({ isAr, onNext, onBack }) {
 
       {/* Analytics tab */}
       {tab === "analytics" && (
-        <div style={{ animation: "ob-fadeIn 250ms both", display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ animation: "ob-fadeIn 250ms backwards", display: "flex", flexDirection: "column", gap: 10 }}>
           {[
             { label: isAr ? "خطر الإرهاق" : "Burnout Risk",      value: 28, color: "#10b981" },
             { label: isAr ? "مؤشر التركيز" : "Focus Index",       value: 74, color: "#1a56db" },
             { label: isAr ? "الإنتاجية" : "Productivity Index",   value: 81, color: "#0891b2" },
             { label: isAr ? "نقاط الرقبة" : "Neck Risk",          value: 42, color: "#f59e0b" },
           ].map((m, i) => (
-            <div key={i} style={{ animation: `ob-fadeIn 300ms ${i * 70}ms both` }}>
+            <div key={i} style={{ animation: `ob-fadeIn 300ms ${i * 70}ms backwards` }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
                 <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 500 }}>{m.label}</span>
                 <span style={{ fontSize: 12, fontWeight: 700, color: m.color }}>{m.value}%</span>
@@ -658,13 +658,13 @@ function StepDemoWorkspace({ isAr, onNext, onBack }) {
 
       {/* AI Insights tab */}
       {tab === "ai" && (
-        <div style={{ animation: "ob-fadeIn 250ms both" }}>
+        <div style={{ animation: "ob-fadeIn 250ms backwards" }}>
           {[
             { ico: "bulb", color: "#10b981", title: isAr ? "وضعيتك تتحسن" : "Your posture is improving", body: isAr ? "تحسّن بنسبة 8% مقارنةً بالأسبوع الماضي. حافظ على هذا المستوى!" : "You've improved 8% vs last week. Keep this momentum going!" },
             { ico: "alertTriangle", color: "#f59e0b", title: isAr ? "اضبط ارتفاع الشاشة" : "Adjust your monitor height", body: isAr ? "كاميرا الجانب تشير إلى ميل الرأس للأمام. ارفع الشاشة 3-4 سم." : "Side camera detects forward head tilt. Raise monitor by 3-4cm." },
             { ico: "crystal", color: "#7c3aed", title: isAr ? "توقع الأسبوع القادم" : "Next week forecast", body: isAr ? "بناءً على الاتجاه الحالي، متوسطك سيصل 80/100 الأسبوع القادم." : "Based on your current trend, you'll hit 80/100 next week." },
           ].map((item, i) => (
-            <div key={i} style={{ background: `${item.color}08`, border: `1px solid ${item.color}18`, borderRadius: 11, padding: "12px 14px", marginBottom: 10, display: "flex", gap: 10, animation: `ob-fadeIn 300ms ${i * 100}ms both` }}>
+            <div key={i} style={{ background: `${item.color}08`, border: `1px solid ${item.color}18`, borderRadius: 11, padding: "12px 14px", marginBottom: 10, display: "flex", gap: 10, animation: `ob-fadeIn 300ms ${i * 100}ms backwards` }}>
               <div style={{ width: 32, height: 32, borderRadius: 9, background: `${item.color}14`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name={item.ico} size={16} color={item.color}/></div>
               <div>
                 <div style={{ fontFamily: SYNE, fontSize: 12, fontWeight: 700, color: "#e8f0fe", marginBottom: 3 }}>{item.title}</div>
@@ -776,7 +776,7 @@ function StepWalkthrough({ isAr, profile, onNext, onBack }) {
       </div>
 
       {/* Current tour */}
-      <div key={current.id} style={{ background: `${current.color}08`, border: `1px solid ${current.color}20`, borderRadius: 14, padding: 18, marginBottom: 16, animation: "ob-fadeIn 250ms both" }}>
+      <div key={current.id} style={{ background: `${current.color}08`, border: `1px solid ${current.color}20`, borderRadius: 14, padding: 18, marginBottom: 16, animation: "ob-fadeIn 250ms backwards" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
           <div style={{ width: 40, height: 40, borderRadius: 11, background: `${current.color}14`, border: `1px solid ${current.color}25`, display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name={current.ico} size={19} color={current.color}/></div>
           <div style={{ fontFamily: SYNE, fontSize: 14, fontWeight: 800, color: "#e8f0fe" }}>{isAr ? current.titleAr : current.title}</div>
@@ -784,7 +784,7 @@ function StepWalkthrough({ isAr, profile, onNext, onBack }) {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {current.steps.map((s, i) => (
-            <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", animation: `ob-fadeIn 250ms ${i * 80}ms both` }}>
+            <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", animation: `ob-fadeIn 250ms ${i * 80}ms backwards` }}>
               <div style={{ width: 24, height: 24, borderRadius: "50%", background: `${current.color}14`, border: `1px solid ${current.color}25`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: current.color, flexShrink: 0 }}>{i + 1}</div>
               <div style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.6, paddingTop: 2 }}>{s}</div>
             </div>
@@ -867,7 +867,7 @@ function StepIntegrations({ isAr, profile, setProfile, onNext, onBack }) {
               background: isSelected ? `${opt.color}0a` : "rgba(255,255,255,.03)",
               border: `1.5px solid ${isSelected ? `${opt.color}35` : "rgba(148,163,184,.1)"}`,
               borderRadius: 12, transition: `all 200ms ${SPRING}`,
-              animation: `ob-fadeIn 300ms ${i * 70}ms both`,
+              animation: `ob-fadeIn 300ms ${i * 70}ms backwards`,
             }}>
               {/* Was an emoji per service, two of which (🟦 Teams, 🔵 Jira)
                    were literally coloured squares. A monogram in the brand's
@@ -957,7 +957,7 @@ function StepFinish({ isAr, profile, onComplete }) {
         <div style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".09em", color: "#8b9bb4", marginBottom: 12 }}>{isAr ? "ملخص الإعداد" : "Setup Summary"}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           {summary.map((s, i) => (
-            <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", animation: `ob-fadeIn 300ms ${i * 80}ms both` }}>
+            <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", animation: `ob-fadeIn 300ms ${i * 80}ms backwards` }}>
               <span style={{ display:"inline-flex", flexShrink:0 }}>
                 <Icon name={s.ico} size={16} color="#60a5fa"/>
               </span>
@@ -978,7 +978,7 @@ function StepFinish({ isAr, profile, onComplete }) {
           { ico: "barChart", text: isAr ? "بعد 3 جلسات ستُفتح التحليلات المتقدمة" : "After 3 sessions, advanced analytics will unlock", color: "#0891b2" },
           { ico: "crystal",  text: isAr ? "بعد أسبوع ستبدأ التنبيهات التنبؤية" : "After a week, predictive burnout alerts will activate", color: "#7c3aed" },
         ].map((item, i) => (
-          <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderBottom: i < 2 ? "1px solid rgba(148,163,184,.08)" : "none", animation: `ob-fadeIn 300ms ${i * 100}ms both` }}>
+          <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderBottom: i < 2 ? "1px solid rgba(148,163,184,.08)" : "none", animation: `ob-fadeIn 300ms ${i * 100}ms backwards` }}>
             <div style={{ width: 28, height: 28, borderRadius: 8, background: `${item.color}14`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name={item.ico} size={14} color={item.color}/></div>
             <div style={{ fontSize: 12, color: "#94a3b8", lineHeight: 1.6, paddingTop: 4 }}>{item.text}</div>
           </div>
@@ -1122,7 +1122,7 @@ export function OnboardingWizard({ user, lang = "en", onComplete, onSkip }) {
         display: "flex", flexDirection: "column", overflow: "hidden",
         boxShadow: "0 32px 80px rgba(0,0,0,.7), 0 0 0 1px rgba(26,86,219,.12)",
         direction: isAr ? "rtl" : "ltr",
-        animation: "ob-slideUp 400ms cubic-bezier(0.16,1,0.3,1) both",
+        animation: "ob-slideUp 400ms cubic-bezier(0.16,1,0.3,1) backwards",
       }}>
 
         {/* ── Header ──

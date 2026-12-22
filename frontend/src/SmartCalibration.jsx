@@ -590,7 +590,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         @keyframes pzFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
         @keyframes pzPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
         @keyframes pzBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-        .pz-fade{animation:pzFade .35s ease both}
+        .pz-fade{animation:pzFade .35s ease backwards}
         @media (prefers-reduced-motion: reduce){.pz-fade,.pz-pop{animation:none!important}}
       `}</style>
 
@@ -759,7 +759,7 @@ function DoneScreen({ result, t, btn, auto, onContinue, onRetry }) {
   return (
     <div className="pz-fade" style={{ width: "min(560px, 100%)", textAlign: "center" }}>
       <div className="pz-pop" style={{ width: 84, height: 84, borderRadius: "50%", margin: "0 auto 16px", background: "rgba(16,185,129,.15)", border: "2px solid #10b981",
-        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40, color: "#10b981", animation: "pzPop .5s ease both" }}>✓</div>
+        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40, color: "#10b981", animation: "pzPop .5s ease backwards" }}>✓</div>
       <div style={{ fontSize: 26, fontWeight: 800 }}>{t.doneTitle}</div>
       <div style={{ fontSize: 14, color: "#94a3b8", marginTop: 4, marginBottom: 20 }}>{auto ? t.doneSub : t.warnTitle}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, marginBottom: 16 }}>

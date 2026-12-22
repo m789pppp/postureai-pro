@@ -54,7 +54,7 @@ const GLOBAL_CSS = `
   @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
   @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-  .animate-in{animation:fadeIn .3s ease both}
+  .animate-in{animation:fadeIn .3s ease backwards}
   .row-hover{transition:background .15s}
   .row-hover:hover{background:rgba(255,255,255,.025)!important}
 `;

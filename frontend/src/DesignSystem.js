@@ -159,12 +159,12 @@ input,select,button,textarea{font-family:inherit}
 @keyframes ds-glow{0%,100%{box-shadow:0 0 20px rgba(99,102,241,.28)}50%{box-shadow:0 0 36px rgba(99,102,241,.52)}}
 @keyframes ds-shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
 @keyframes ds-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
-.ds-fade-1{animation:ds-fadeUp .3s .04s both}
-.ds-fade-2{animation:ds-fadeUp .3s .09s both}
-.ds-fade-3{animation:ds-fadeUp .3s .14s both}
-.ds-fade-4{animation:ds-fadeUp .3s .19s both}
-.ds-fade-5{animation:ds-fadeUp .3s .24s both}
-.ds-fade-6{animation:ds-fadeUp .3s .29s both}
+.ds-fade-1{animation:ds-fadeUp .3s .04s backwards}
+.ds-fade-2{animation:ds-fadeUp .3s .09s backwards}
+.ds-fade-3{animation:ds-fadeUp .3s .14s backwards}
+.ds-fade-4{animation:ds-fadeUp .3s .19s backwards}
+.ds-fade-5{animation:ds-fadeUp .3s .24s backwards}
+.ds-fade-6{animation:ds-fadeUp .3s .29s backwards}
 .ds-row-hov:hover{background:rgba(255,255,255,.025)!important}
 .ds-card-hov{transition:border-color .18s,transform .18s,box-shadow .18s}
 .ds-card-hov:hover{border-color:rgba(99,102,241,.3)!important;transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.3)}

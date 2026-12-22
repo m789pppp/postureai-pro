@@ -262,7 +262,7 @@ export default function SharedReportPage() {
         <div style={{ fontSize:48, marginBottom:16 }}>🔒</div>
         <h2 style={{ color:"#f1f5f9", marginBottom:8 }}>Report Unavailable</h2>
         <p style={{ color:"#94a3b8" }}>{error}</p>
-        <a href="/" style={{ ...SRP_TOKENS.btn, marginTop:24, display:"inline-block", textDecoration:"none" }}>
+        <a href="/#landing" style={{ ...SRP_TOKENS.btn, marginTop:24, display:"inline-block", textDecoration:"none" }}>
           Open Posmoz →
         </a>
       </div>

@@ -196,7 +196,7 @@ function Bubble({ msg, isAr, index, onReact, onRegenerate }) {
       onMouseLeave={()=>setHovered(false)}
       style={{ display:"flex",gap:10,alignItems:"flex-start",
         flexDirection: isUser?(isAr?"row":"row-reverse"):"row",
-        animation:`msgIn .26s ${T.spring} both`,
+        animation:`msgIn .26s ${T.spring} backwards`,
         animationDelay:`${Math.min(index*.04,.2)}s`,
         position:"relative",
       }}>
@@ -733,7 +733,7 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
     <div role="dialog" aria-modal="true" aria-label="Posmoz Coach" dir={dir} style={{
       position:"fixed",inset:0,zIndex:2000,background:T.bg,color:T.text,
       display:"flex",flexDirection:"column",fontFamily:FONT,
-      animation:"bIn .18s ease both",
+      animation:"bIn .18s ease backwards",
     }}>
       <style>{`
         @keyframes bIn{from{opacity:0}to{opacity:1}}
@@ -833,7 +833,7 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
         {showSuggs&&(
           <div style={{
             padding:"6px 20px 12px",display:"flex",gap:8,flexWrap:"wrap",flexShrink:0,
-            animation:"msgIn .3s ease .12s both",
+            animation:"msgIn .3s ease .12s backwards",
           }}>
             {suggs.map((s,i)=>(
               <button key={i} className="cChip" onClick={()=>sendMessage(s.label)} style={{

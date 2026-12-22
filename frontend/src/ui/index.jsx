@@ -386,9 +386,9 @@ export function EmptyState({ icon = "📭", title, desc, action, cs, minimal }) 
   );
   return (
     <div style={{ textAlign:"center", padding:"48px 20px",
-      animation:"fade-up .35s ease both" }}>
+      animation:"fade-up .35s ease backwards" }}>
       <div style={{ fontSize:44, marginBottom:14, filter:"drop-shadow(0 4px 12px rgba(0,0,0,.3))",
-        animation:"pop .4s cubic-bezier(.34,1.56,.64,1) both" }}>{icon}</div>
+        animation:"pop .4s cubic-bezier(.34,1.56,.64,1) backwards" }}>{icon}</div>
       {title && <div style={{ fontSize:15, fontWeight:700, color:UI_TOKENS.text,
         marginBottom:6, letterSpacing:"-.02em" }}>{title}</div>}
       {desc && <div style={{ fontSize:12, color:UI_TOKENS.muted, lineHeight:1.7,
@@ -461,7 +461,7 @@ export function ZeroDashboard({ isAr, onStart }) {
     <div style={{ padding:"32px 20px", textAlign:"center", animation:"fade-up .35s ease" }}>
       {/* illustration */}
       <div style={{ fontSize:64, marginBottom:8, lineHeight:1,
-        animation:"pop .5s cubic-bezier(.34,1.56,.64,1) both" }}>🏃</div>
+        animation:"pop .5s cubic-bezier(.34,1.56,.64,1) backwards" }}>🏃</div>
       <div style={{ fontSize:20, fontWeight:800, color:UI_TOKENS.text, letterSpacing:"-.04em",
         marginBottom:6 }}>
         {isAr ? "ابدأ رحلتك مع Posmoz" : "Your journey starts here"}
@@ -478,7 +478,7 @@ export function ZeroDashboard({ isAr, onStart }) {
             background:UI_TOKENS.card, border:`1px solid ${UI_TOKENS.border}`,
             borderRadius:14, padding:"14px 16px",
             display:"flex", alignItems:"center", gap:14,
-            animation:`fade-up .35s ${i*.08}s ease both`,
+            animation:`fade-up .35s ${i*.08}s ease backwards`,
           }}>
             <div style={{ width:40, height:40, borderRadius:12, flexShrink:0,
               background:`rgba(99,102,241,.12)`,
@@ -544,7 +544,7 @@ export function OnboardingWizard({ steps, onComplete, isAr }) {
           ))}
         </div>
         {/* content */}
-        <div style={{ textAlign:"center", animation:"fade-up .25s ease both" }}>
+        <div style={{ textAlign:"center", animation:"fade-up .25s ease backwards" }}>
           <div style={{ fontSize:56, marginBottom:12, lineHeight:1 }}>{s.icon}</div>
           <div style={{ fontSize:18, fontWeight:800, color:UI_TOKENS.text, letterSpacing:"-.03em",
             marginBottom:8 }}>{s.title}</div>
@@ -579,7 +579,7 @@ export function SuccessCheck({ size = 64, color = "#10b981", onDone, delay = 600
   return (
     <div style={{
       display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
-      gap:10, animation:"pop .4s cubic-bezier(.34,1.56,.64,1) both",
+      gap:10, animation:"pop .4s cubic-bezier(.34,1.56,.64,1) backwards",
     }}>
       <svg width={size} height={size} viewBox="0 0 52 52">
         <circle cx="26" cy="26" r="25" fill={`${color}18`}
@@ -625,7 +625,7 @@ export function CountUp({ to, duration = 1200, suffix = "", style }) {
     frame.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame.current);
   }, [to, duration]);
-  return <span style={{ animation:"count-up .3s ease both", ...style }}>{val}{suffix}</span>;
+  return <span style={{ animation:"count-up .3s ease backwards", ...style }}>{val}{suffix}</span>;
 }
 
 // ─────────────────────────────────────────────────────────────────

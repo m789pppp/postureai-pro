@@ -6433,7 +6433,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
       {/* Logo icon — large, centred, glowing */}
       <div style={{
-        animation: "splash-in .55s cubic-bezier(.16,1,.3,1) both, icon-glow 2.4s ease 0.6s infinite",
+        animation: "splash-in .55s cubic-bezier(.16,1,.3,1) backwards, icon-glow 2.4s ease 0.6s infinite",
         marginBottom: 22,
       }}>
         <BrandMark size={80} tile/>
@@ -6441,7 +6441,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
       {/* Brand name */}
       <div style={{
-        animation: "splash-in .55s cubic-bezier(.16,1,.3,1) .08s both",
+        animation: "splash-in .55s cubic-bezier(.16,1,.3,1) .08s backwards",
         fontSize: 22, fontWeight: 800,
         color: darkMode ? "#f0f6ff" : "#0f172a",
         letterSpacing: "-.03em",
@@ -6450,7 +6450,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
       {/* Tagline */}
       <div style={{
-        animation: "splash-in .55s cubic-bezier(.16,1,.3,1) .15s both",
+        animation: "splash-in .55s cubic-bezier(.16,1,.3,1) .15s backwards",
         fontSize: 13, color: darkMode ? "#475569" : "#94a3b8",
         marginBottom: 32, fontWeight: 400,
       }}>
@@ -6459,7 +6459,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
       {/* Progress bar */}
       <div style={{
-        animation: "splash-in .4s ease .2s both",
+        animation: "splash-in .4s ease .2s backwards",
         width: 220, height: 3,
         background: darkMode ? "rgba(148,163,184,.1)" : "rgba(100,116,139,.1)",
         borderRadius: 99, overflow: "hidden",

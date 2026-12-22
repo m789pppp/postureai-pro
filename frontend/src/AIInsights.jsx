@@ -282,7 +282,7 @@ function AITextSection({ loading, data, error, onRetry, isAr, D }) {
         </div>
       )}
       {!loading && data && (
-        <div style={{ ...T.body, color:"var(--ai-text2)", animation:"fadeIn 300ms both" }}>
+        <div style={{ ...T.body, color:"var(--ai-text2)", animation:"fadeIn 300ms backwards" }}>
           <MdText text={data} isAr={isAr}/>
         </div>
       )}
@@ -754,7 +754,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
   return (
     <div role="dialog" aria-modal="true" aria-label={isAr ? "تحليل AI" : "AI analysis"}
       style={{ ...aiThemeVars(dark), position:"fixed", inset:0, background:"var(--ai-page)", color:"var(--ai-text)", zIndex:2000, display:"flex", flexDirection:"column",
-        paddingTop:"env(safe-area-inset-top)", animation:"fadeIn 180ms ease both" }}>
+        paddingTop:"env(safe-area-inset-top)", animation:"fadeIn 180ms ease backwards" }}>
       <style>{"@keyframes fadeIn{from{opacity:0}to{opacity:1}}"}</style>
       <div style={{
         width:"100%", maxWidth:860, margin:"0 auto", flex:1, minHeight:0,
