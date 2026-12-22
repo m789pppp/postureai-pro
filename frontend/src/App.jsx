@@ -2170,7 +2170,14 @@ export default function App(){
   const [pendingFamilyInvite, setPendingFamilyInvite] = useState(_fbp.get("family_invite") || null);
   const [showEmailVerify, setShowEmailVerify] = useState(false);
   const [showChangePw,    setShowChangePw]    = useState(false);
+  // Start session pressed: from the tap until the camera starts opening (the
+  // callers wait ~200 ms before startCamera), the Live page showed its idle
+  // screen (last-session tiles, the "Press Start session" card) for a moment
+  // before the setup card replaced it. Every in-app route to "live" starts the
+  // camera, so going there marks the page as launching; startCamera clears it.
+  const [liveLaunching, setLiveLaunching] = useState(false);
   const setPage = (p) => {
+    setLiveLaunching(p === "live");
     if (p === "live" || p === "setup") {
       window.history.replaceState({}, "", "#" + p);
     } else {
@@ -2188,6 +2195,13 @@ export default function App(){
     // leaving the one thing a "live" session is actually for invisible.
     try { window.scrollTo(0, 0); } catch {}
   };
+  // If the camera never gets started (the page bounced elsewhere first), don't
+  // leave the Live page stuck on the setup card.
+  useEffect(() => {
+    if (!liveLaunching) return;
+    const t = setTimeout(() => setLiveLaunching(false), 2500);
+    return () => clearTimeout(t);
+  }, [liveLaunching]);
   // Listen for browser back/forward
   const panelBackRef = useRef(null); // closes the panel on top; see "one way back" below
   useEffect(() => {
@@ -2209,7 +2223,7 @@ export default function App(){
       // very first check in startCamera(), before getUserMedia is even
       // called) — reset unconditionally so it can't get stuck open and
       // block clicks on whatever page the back button lands on.
-      if(newPage!=="live"){ setShowHealthConsent(false); setPreviewPhase(null); }
+      if(newPage!=="live"){ setShowHealthConsent(false); setPreviewPhase(null); setLiveLaunching(false); }
       setPageRaw(newPage);
       try { window.scrollTo(0, 0); } catch {}
     };
@@ -4974,6 +4988,7 @@ export default function App(){
   }, [runLoop, camActive, isPaused]);
 
   async function startCamera(){
+    setLiveLaunching(false);
     // Guards a real bug: cameraStatus==="requesting" is the only thing that
     // disables this button, but setCameraStatus() is async — a fast
     // double-click/double-tap can fire startCamera() twice before React
@@ -7404,7 +7419,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
   // Start session pressed, camera still opening: show the setup card straight
   // away instead of the idle "last session" tiles and the empty score chart.
-  const camOpening = cameraStatus==="requesting" && !camActive && !previewPhase;
+  const camOpening = (cameraStatus==="requesting" || liveLaunching) && !camActive && !previewPhase;
+  // Countdown done, scoring not started yet (up to ~1.2 s): not idle either.
+  const sessionStarting = startingSession && !camActive;
   return(<ErrorBoundary><>
     {_showValidation && <ValidationReadout analysis={analysis} isAr={isAr} calib={calibData}/>}
     <style>{`
@@ -7801,7 +7818,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             the last session (and today's count) instead; the live tiles take over once
             a session is running or has just produced numbers. */}
         {(()=>{
-          const idle=!camActive && !previewPhase && !sessionTime && !avg && !camOpening;
+          const idle=!camActive && !previewPhase && !sessionTime && !avg && !camOpening && !sessionStarting;
           if(!idle) return null;
           const last=userSessions?.[0];
           const dOf=x=>{ const d=x?.created_at?.toDate?.()??new Date(x?.created_at||0); return d; };
@@ -8463,7 +8480,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             plain welcome only shows for an already-calibrated user who
             simply hasn't run a session yet. */}
         {/* Before a front-camera session: what it is, which desk, and live framing checks. */}
-        {!camActive && !previewPhase && !camOpening && (!calibData ? true : sessionTime===0 && avg===0) && (()=>{
+        {!camActive && !previewPhase && !camOpening && !sessionStarting && (!calibData ? true : sessionTime===0 && avg===0) && (()=>{
           const needsCalib = !calibData;
           const col = needsCalib ? "#D6A24C" : (TN?.color || "#1a56db");
           return (
@@ -8690,7 +8707,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         )}
 
         {/* #9 Weekly pattern card */}
-        {weeklyPattern&&!camActive&&(
+        {weeklyPattern&&!camActive&&!previewPhase&&!camOpening&&!sessionStarting&&(
           <div style={{margin:"0 16px 16px",background:"rgba(99,102,241,.05)",border:"1px solid rgba(99,102,241,.2)",borderRadius:12,padding:"12px 14px"}}>
             <div style={{fontSize:10,fontWeight:700,color:darkMode?"#a5b4fc":"#4338ca",textTransform:"uppercase",letterSpacing:".05em",marginBottom:8}}>
               📊 {isAr?"نمط هذا الأسبوع":"This Week's Pattern"}
@@ -8728,7 +8745,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* Unified Live Header moved to full-width sticky bar above the grid */}
 
         {/* ── Quick Start Banner (for users who skipped onboarding) ─── */}
-        {profile?.onboarding_done?.[0]==="skipped" && !score && !camActive && !previewPhase && (
+        {profile?.onboarding_done?.[0]==="skipped" && !score && !camActive && !previewPhase && !camOpening && !sessionStarting && (
           <div style={{margin:"10px 14px",background:"rgba(26,86,219,.08)",border:"1px solid rgba(26,86,219,.2)",borderRadius:12,padding:"10px 14px",display:"flex",alignItems:"center",gap:10}}>
             <span style={{fontSize:18}}>👋</span>
             <div style={{flex:1}}>
@@ -9024,7 +9041,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               scoring hasn't started), so without excluding them this rendered on
               top of those overlays' own text simultaneously, garbled — and during
               the starting gap specifically, it read as the session resetting. */}
-          {!camActive && !previewPhase && !startingSession && cameraStatus!=="requesting" && (
+          {!camActive && !previewPhase && !startingSession && !liveLaunching && cameraStatus!=="requesting" && (
             <div style={{
               position:"absolute",inset:0,display:"flex",flexDirection:"column",
               alignItems:"center",justifyContent:"center",gap:10,
@@ -9953,7 +9970,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {/* Company setup nudge — only for accounts that signed up as a
             company/HR account and haven't finished linking to their org yet,
             not individual paying customers on Pro/Elite */}
-        {profile&&profile.acct_type==="company"&&profile.user_type!=="employee"&&!profile.company_id&&!camActive&&!previewPhase&&(
+        {profile&&profile.acct_type==="company"&&profile.user_type!=="employee"&&!profile.company_id&&!camActive&&!previewPhase&&!camOpening&&!sessionStarting&&(
           <div style={{margin:"10px 14px",background:"rgba(79,174,142,.05)",border:"1px solid rgba(79,174,142,.15)",borderRadius:8,padding:"8px 12px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
             <span style={{fontSize:11,color:cs.muted}}>🏢 {isAr?"إعداد مساحة الشركة":"Set up company workspace"}</span>
             <button className="liveui-focusable" onClick={()=>setShowCompanyOnboard(true)}
