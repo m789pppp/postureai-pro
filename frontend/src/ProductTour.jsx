@@ -73,7 +73,7 @@ const TOUR_STEPS = [
   {
     id: "done",
     title: "You're all set! 🎉",
-    body: "That's the full tour. Start your first session now — most users see measurable improvement within 2 weeks.",
+    body: "That's the full tour. Start your first session now.",
     target: null,
     position: "center",
     icon: "🎉",
