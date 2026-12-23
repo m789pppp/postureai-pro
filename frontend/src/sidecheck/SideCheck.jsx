@@ -177,7 +177,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
   const [rater, setRater] = useState(() => localStorage.getItem("posmoz_sidecheck_rater") || "");
   const [posture, setPosture] = useState("standing");
   const [keepPhoto, setKeepPhoto] = useState(true);
-  const [model, setModel] = useState({ status: "loading" });
+  const [model, setModel] = useState({ status: "idle" });
   const [trials, setTrials] = useState(loadTrials);
   const [photo, setPhoto] = useState(null);          // { canvas, width, height, blob, photoId, rollDeg }
   const [busy, setBusy] = useState(false);
@@ -197,22 +197,33 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
   useEffect(() => { localStorage.setItem(LS_KEY, JSON.stringify(trials)); }, [trials]);
   useEffect(() => { localStorage.setItem("posmoz_sidecheck_rater", rater); }, [rater]);
 
+  // The pose model is built when the first photo comes in, not when Side check opens.
+  // Building it compiles its GPU programs on the main thread and holds the page for
+  // a few seconds; opening Side check to read the guide used to pay that, and the
+  // hold could land after the sheet was closed, on the dashboard (23 Dec, a 6 s
+  // frame). Now it happens once, behind "Finding the points".
+  const modelLoad = useRef(null), closed = useRef(false);
+  const ensureModel = useCallback(() => {
+    if (!modelLoad.current) {
+      setModel({ status: "loading" });
+      modelLoad.current = (async () => {
+        try {
+          const { mod, fileset, source } = await loadVision();
+          const made = await createTask(mod.PoseLandmarker, fileset, [...new Set([source.pose, ...MP_SOURCES.map(m => m.pose)])],
+            { runningMode: "IMAGE", numPoses: 1, outputSegmentationMasks: true });
+          if (closed.current) { made.task.close?.(); return; }
+          landmarker.current = made.task;
+          refiner.current = await loadRefineModel();
+          const ref = refiner.current ? `+${REFINE_VERSION}` : "";
+          if (!closed.current) setModel({ status: "ready", pipeline: `${pipelineId({ vision: { mode: "main", delegate: made.delegate } })}+${SIDE_CHECK_VERSION}${ref}` });
+        } catch { if (!closed.current) setModel({ status: "error", pipeline: `manual-only+${SIDE_CHECK_VERSION}` }); }
+      })();
+    }
+    return modelLoad.current;
+  }, []);
   useEffect(() => {
-    let dead = false;
-    (async () => {
-      try {
-        const { mod, fileset, source } = await loadVision();
-        const made = await createTask(mod.PoseLandmarker, fileset, [...new Set([source.pose, ...MP_SOURCES.map(m => m.pose)])],
-          { runningMode: "IMAGE", numPoses: 1, outputSegmentationMasks: true });
-        if (dead) { made.task.close?.(); return; }
-        landmarker.current = made.task;
-        refiner.current = await loadRefineModel();
-        if (dead) return;
-        const ref = refiner.current ? `+${REFINE_VERSION}` : "";
-        setModel({ status: "ready", pipeline: `${pipelineId({ vision: { mode: "main", delegate: made.delegate } })}+${SIDE_CHECK_VERSION}${ref}` });
-      } catch { if (!dead) setModel({ status: "error", pipeline: `manual-only+${SIDE_CHECK_VERSION}` }); }
-    })();
-    return () => { dead = true; landmarker.current?.close?.(); };
+    closed.current = false;
+    return () => { closed.current = true; landmarker.current?.close?.(); landmarker.current = null; modelLoad.current = null; };
   }, []);
 
   useEffect(() => {
@@ -227,6 +238,9 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
     setBusy(true); setNote("");
     try {
       const img = await toWorkingImage(blob);
+      // let "Finding the points" paint before the model build holds the page
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+      await ensureModel();
       let guess = null, modelFailed = !landmarker.current;
       if (landmarker.current) {
         try { guess = detectPoints(landmarker.current, img, posture === "sitting" ? refiner.current : null); }
@@ -241,7 +255,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
     } catch (e) {
       setNote(`${t.readErr} (${e?.message || e})`);
     } finally { setBusy(false); }
-  }, [t, posture]);
+  }, [t, posture, ensureModel]);
 
   // In the app a person measures themselves, so the study fields are not asked for.
   const pid = embedded ? (participantId.trim() || "me") : participantId.trim();
@@ -499,8 +513,9 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
               <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onFile} />
             </div>
             <div style={{ ...S.small, marginBlockStart: 8 }}>
-              {model.status === "loading" ? t.loading : model.status === "error" ? t.modelErr : ""}
-              {busy ? t.finding : ""}
+              {busy ? <><span className="sc-spin" aria-hidden="true" /> {model.status === "loading" ? t.loading : t.finding}</>
+                : model.status === "error" ? t.modelErr : ""}
+              <style>{`.sc-spin{display:inline-block;width:12px;height:12px;margin-inline-end:6px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:scSpin .8s linear infinite}@keyframes scSpin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion: reduce){.sc-spin{animation:none}}`}</style>
             </div>
             <div style={{ ...S.small, marginBlockStart: 4 }}>{t.localOnly}</div>
             {!embedded && <div style={{ ...S.small, marginBlockStart: 8 }}>{t.basis}</div>}
