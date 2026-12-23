@@ -165,16 +165,28 @@ const vis = (p, min = 0.6) => !!p && (p.visibility ?? 1) >= min;
  * @param {number} o.luma      mean frame brightness 0–255 or NaN
  * @param {number} o.motion    recent movement in shoulder-widths per second
  */
-export function framingChecks({ pose, people = 1, head = null, distCm = NaN, luma = NaN, motion = NaN }) {
+/** Head pitch window for the neutral, in degrees, relative to looking at the camera (see framingChecks). */
+export const LEVEL_PITCH_RANGE = [-8, 22];
+
+export function framingChecks({ pose, people = 1, head = null, distCm = NaN, luma = NaN, motion = NaN, pitchRel = NaN }) {
   const items = [];
   const add = (key, ok, value = null) => items.push({ key, ok: !!ok, value });
 
   const found = !!pose && vis(pose[11]) && vis(pose[12]) && vis(pose[0], 0.5);
   add("person", found && people <= 1, people);
   if (!found) {
-    ["centered", "headroom", "distance", "facing", "lighting", "still"].forEach(k => add(k, false));
+    ["level", "centered", "headroom", "distance", "facing", "lighting", "still"].forEach(k => add(k, false));
     return finish(items);
   }
+  // Looking down at the keyboard or a phone, or tipping the head back, while the
+  // neutral is taken: that pose would become "upright" for every session after (23 Dec:
+  // "I was sitting wrong and it took it"). pitchRel is the head's pitch minus the angle
+  // at which the camera sees the eyes, so it reads ~0 when looking at the camera,
+  // +5..15° when looking at the screen under it, whatever the camera's own tilt.
+  // Checked before head height: a head bowed 30° also sits low in the picture, and the
+  // person was told to tilt the screen instead of to look up.
+  add("level", !Number.isFinite(pitchRel) || (pitchRel > LEVEL_PITCH_RANGE[0] && pitchRel < LEVEL_PITCH_RANGE[1]), pitchRel);
+
   const midX = (pose[11].x + pose[12].x) / 2;
   add("centered", midX > 0.38 && midX < 0.62, midX);
 
@@ -192,6 +204,7 @@ export function framingChecks({ pose, people = 1, head = null, distCm = NaN, lum
     ? Math.abs(head.yaw) < 12 && Math.abs(head.roll) < 10
     : Math.abs((pose[7].x + pose[8].x) / 2 - pose[0].x) < 0.25 * swFrac;
   add("facing", facingOk, head ? head.yaw : null);
+
 
   add("lighting", !Number.isFinite(luma) || (luma > 55 && luma < 215), luma);
   add("still", Number.isFinite(motion) && motion < 0.25, motion);

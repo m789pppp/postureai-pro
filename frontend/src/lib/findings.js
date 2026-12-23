@@ -216,8 +216,8 @@ const LIB = {
   trunk_rotation: {
     title: { en: "Torso turned", ar: "الجذع ملفوف" },
     what: (m, ar) => ar
-      ? `جذعك مِلفوف حوالي ${n1(m.value)}° عن مواجهة الكاميرا.`
-      : `Your torso is turned about ${n1(m.value)}° away from facing the camera.`,
+      ? `جذعك مِلفوف حوالي ${n1(Math.abs(m.value))}° عن مواجهة الكاميرا.`
+      : `Your torso is turned about ${n1(Math.abs(m.value))}° away from facing the camera.`,
     why: (m, ar) => ar
       ? `اللف المستمر بيخلي الجذع في وضع غير متماثل لفترة طويلة، وده غالباً بيرجع لإعداد المكتب أكتر من العادة.`
       : `Sustained rotation holds the trunk asymmetrically for long stretches, and it usually traces back to the desk layout rather than to habit.`,
@@ -259,8 +259,8 @@ const LIB = {
   head_yaw: {
     title: { en: "Head turned", ar: "الرأس ملفوفة" },
     what: (m, ar) => ar
-      ? `راسك ملفوفة حوالي ${n1(m.value)}° عن مواجهة الكاميرا.`
-      : `Your head is turned about ${n1(m.value)}° away from facing the camera.`,
+      ? `راسك ملفوفة حوالي ${n1(Math.abs(m.value))}° عن مواجهة الكاميرا.`
+      : `Your head is turned about ${n1(Math.abs(m.value))}° away from facing the camera.`,
     why: (m, ar) => ar
       ? `اللف المستمر للرأس بيقصّر عضلات جنب واحد من الرقبة، وبيقلّل كمان دقة باقي القياسات لأن نص الوجه بيختفي عن الكاميرا.`
       : `Sustained head rotation shortens the muscles on one side of the neck, and it also degrades the other readings, because half the face turns away from the camera.`,

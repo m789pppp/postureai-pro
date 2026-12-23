@@ -75,6 +75,7 @@ export const NEUTRAL_POSE = {
   lateralLeanDeg:   0,  // torso sideways (+ = toward subject's right)
   trunkRotDeg:      0,  // axial twist of the shoulder line (+ = subject's left shoulder forward)
   headYawDeg:       0,  // head turn (+ = subject looks to their left)
+  headRollDeg:      0,  // head tilted sideways, ear toward shoulder (+ = toward the subject's right)
   shoulderElevCm:   0,  // both shoulders raised
   shoulderTiltDeg:  0,  // one shoulder higher (+ = subject's left higher)
   forwardHeadCm:    0,  // head translated forward without rotating (true FHP)
@@ -172,6 +173,7 @@ export function buildSubject3D(pose = {}, body = {}) {
   // one: you turn your head within the neck, then the neck tips forward.
   const applyHead = (p) => {
     let q = p;
+    if (P.headRollDeg)  q = rotZ(q, -P.headRollDeg);
     if (P.headYawDeg)   q = rotY(q, P.headYawDeg);
     if (P.neckFlexDeg)  q = rotX(q, P.neckFlexDeg);
     return q;

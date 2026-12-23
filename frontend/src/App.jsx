@@ -361,6 +361,8 @@ const LIGHT = {bg:"#f1f5f9",card:"#ffffff",card2:"#f8fafc",border:"rgba(100,116,
 
 
 // ── Helpers ───────────────────────────────────────────────────────
+// Score history bar height (px, of 68): 40 and below is the stub, 100 the full bar.
+const histBarH = v => Math.max(4, Math.round(Math.min(1, Math.max(0, (v-40)/60))*64));
 const sc    = v => v>=70?"#4FAE8E":v>=55?"#D6A24C":"#C6604F"; // aligned to gradeScore's tier boundaries (85/70/55/40) — see postureEngine.js
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 // ── API wrappers (use service layer with auth) ────────────────────
@@ -407,6 +409,7 @@ function analyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,
     personalised:       eng.personalised,
     fatigue_adjusted_score: eng.fatigue_adjusted_score,
     severeSustained:    !!eng.severeSustained,
+    scoreCap:           eng.scoreCap ?? 100,
     // Rebuild lms refs for drawFront overlay
     lms: _buildLmsRefs(lms,W,H),
     raw: {neckLean:eng.metrics?.neck_lean?.value, headTilt:eng.metrics?.head_tilt?.value,
@@ -2849,8 +2852,12 @@ export default function App(){
   // time the camera preview shows on this device, and from the preview after that.
   const[showSetupGuide,setShowSetupGuide]=useState(false);
   const SETUP_GUIDE_KEY="posmoz_setup_guide_v1";
+  // First time on this device: before the calibration (how to place the laptop comes
+  // first), or at the preview when there is no calibration step. Never on the way from
+  // the calibration to the 3-2-1: it opened over the countdown there (23 Dec rig).
   useEffect(()=>{
-    if(previewPhase!=="preview") return;
+    if(previewPhase!=="preview" && previewPhase!=="calibrate") return;
+    if(previewPhase==="preview" && startAfterCalibRef.current) return;
     let seen=false; try{ seen=!!localStorage.getItem(SETUP_GUIDE_KEY); }catch{ /* private mode: show it */ }
     if(!seen) setShowSetupGuide(true);
   },[previewPhase]);
@@ -3004,8 +3011,8 @@ export default function App(){
         <div style={{padding:"22px 26px"}}>
           <p style={{color:cs.text,fontSize:13.5,lineHeight:1.7,margin:"0 0 14px"}}>
             {isAr
-              ? "Posmoz أداة توعية بوضعية الجسم للاستخدام العام — وليست جهازاً طبياً ولا بديلاً عن استشارة أخصائي. القياسات والتقارير تقريبية والغرض منها التوعية فقط."
-              : "Posmoz is a general wellness tool for posture awareness — not a medical device and not a substitute for professional advice. Measurements and reports are approximate and for informational purposes only."}
+              ? "Posmoz أداة توعية بوضعية الجسم للاستخدام العام، وليست جهازاً طبياً ولا بديلاً عن استشارة أخصائي. القياسات والتقارير تقريبية والغرض منها التوعية فقط."
+              : "Posmoz is a general wellness tool for posture awareness. It is not a medical device and not a substitute for professional advice. Measurements and reports are approximate and for informational purposes only."}
           </p>
           {/* This modal used to be a medical disclaimer with one passing
               mention of on-device processing. For a webcam product that is
@@ -3395,6 +3402,13 @@ export default function App(){
   }
   // Calibration closed (done or skipped): if it was opened by "Start", start now. The
   // wizard has released its camera by then; the short delay lets the OS hand it over.
+  // A fresh calibration answers "did you change place?": the card, the "Your setup
+  // changed, recalibrate" line and the camera-moved hold all go. They stayed up after
+  // a recalibration on 23 Dec, still comparing against the old one.
+  const clearSetupChange = () => {
+    setSetupChanged(null); setupCheckRef.current=null;
+    camBaseRef.current=null; camHoldRef.current=false; camMoveSinceRef.current=null;
+  };
   const resumePendingStart = () => {
     setQuickCalib(null);
     setCalibStream(null);
@@ -4201,7 +4215,10 @@ export default function App(){
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
             if(rawResult) rawResult.precision=prec;
             if(setupCheckRef.current){
-              setupCheckRef.current.push(prec);
+              // Same distance the meter shows (the engine's, scaled at calibration), not the
+              // iris one: the two disagreed by ~30 cm without the card, so the card said
+              // "80 to 94 cm" while the meter said 64 (23 Dec).
+              setupCheckRef.current.push({ ...prec, distCm: Number.isFinite(rawResult?.distCm) && rawResult.distCm>0 ? rawResult.distCm : prec.distCm });
               if(performance.now()-setupStartRef.current > SETUP_WINDOW_S*1000){
                 const r=setupCheckRef.current.decide(); setupCheckRef.current=null;
                 if(r && !effCalib?.camera_mismatch) setSetupChanged(r);
@@ -4345,7 +4362,9 @@ export default function App(){
             // The floor still wins over the average, but the number walks down to it
             // at most 8 points a second instead of jumping 25 points in one frame,
             // which read as the score crashing. Going up is not limited.
-            const floorTarget = (finalResult.severeSustained && smoothed1!=null)
+            // Any held fault's cap (moderate too), not only a severe one: a head tilted 10°
+            // for 10 s still read "Excellent 87" through the average (23 Dec rig).
+            const floorTarget = ((finalResult.scoreCap ?? 100) < 100 && smoothed1!=null)
               ? Math.min(smoothed1, finalResult.overall)
               : (smoothed1 ?? finalResult.overall);
             const prevShown = shownScoreRef.current;
@@ -7265,6 +7284,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         const enriched = { ...d, baseline_avg_score: currentAvgScore || null };
         setCalibData(enriched);
         setCalibStale(false);
+        clearSetupChange();
         setShowCalibWizard(false);
         addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
         resumePendingStart();
@@ -7926,7 +7946,23 @@ async function downloadPDF(sessionOverride, isClinical=false){
           <SessionEntryPanel entry={entry} isAr={isAr} cs={cs} setupType={setupType} onSetupType={setSetupType}
             onStart={confirmStartSession} onCancel={camOpening?()=>backFromLive():cancelPreview} onGuide={()=>setShowSetupGuide(true)}/>
         )}
-        {(camActive || previewPhase==="countdown" || sessionTime>0 || avg>0) && previewPhase!=="preview" && (
+        {/* The 3-2-1 before scoring: one calm panel beside the camera. It used to show
+            the session tiles empty ("--", 0:00, 0%) with "Position yourself in frame,
+            then press Start" under them, after Start had already been pressed (23 Dec). */}
+        {(previewPhase==="countdown" || startingSession) && !camActive && sessionTime===0 && !isMobile && (
+          <div aria-live="polite" style={{margin:"14px 16px 0",padding:"48px 20px",textAlign:"center",background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12}}>
+            <div style={{fontSize:40,fontWeight:800,color:cs.text,fontVariantNumeric:"tabular-nums",lineHeight:1}}>
+              {previewPhase==="countdown" ? countdownN : "…"}
+            </div>
+            <div style={{fontSize:16,fontWeight:700,color:cs.text,marginTop:14}}>
+              {previewPhase==="countdown" ? (isAr?"الجلسة هتبدأ":"Your session is starting") : (isAr?"بنبدأ الجلسة":"Starting your session")}
+            </div>
+            <div style={{fontSize:13,color:cs.muted,marginTop:6,lineHeight:1.5}}>
+              {isAr?"اقعد زي ما بتقعد عادي وبص للشاشة.":"Sit the way you normally do and look at the screen."}
+            </div>
+          </div>
+        )}
+        {(camActive || sessionTime>0 || avg>0) && previewPhase!=="preview" && previewPhase!=="countdown" && (
         <SectionCard title={isAr?"ملخص الجلسة":"Session Summary"} icon="barChart" cs={cs} style={{margin:"14px 16px 0"}}>
           <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
             <StatTile cs={cs} label={isAr?"متوسط الجلسة":"Session average"} value={avg||"--"} tone={avg?(avg>=70?"good":avg>=55?"warn":"bad"):"neutral"}/>
@@ -7944,7 +7980,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
             - later (sidebar, nudge, "you changed place"): showCalibWizard; a running
               session is paused first (camera released), so the wizard opens its own */}
         {(previewPhase==="calibrate" || showCalibWizard) && (
-          <div style={isMobile?{}:{position:"relative",margin:"14px 16px 0",height:"min(78vh, 760px)",minHeight:460,borderRadius:14,overflow:"hidden"}}>
+          <div ref={el=>{ if(el && !el.dataset.scrolled){ el.dataset.scrolled="1"; try{ el.scrollIntoView({block:"start"}); }catch{ /* ignore */ } } }}
+            style={isMobile?{}:{position:"relative",margin:"8px 12px 0",height:"calc(100vh - 64px)",minHeight:460,borderRadius:14,overflow:"hidden",scrollMarginTop:56}}>
           <ErrorBoundary key="calibwizard-live">
             <CalibrationWizard embedded={!isMobile} uid={profile?.uid} onStepChange={onCalibStep}
               stream={previewPhase==="calibrate" ? streamRef.current : null}
@@ -7952,7 +7989,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null}
               cs={cs} lang={lang}
               onDone={d=>{
-                setCalibData(d); setCalibStale(false); setShowCalibWizard(false);
+                setCalibData(d); setCalibStale(false); clearSetupChange(); setShowCalibWizard(false);
                 addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
                 if(previewPhase==="calibrate"){ setPreviewPhase("preview"); startAfterCalibRef.current=true; setTimeout(()=>confirmStartRef.current?.(),250); }
                 else resumePendingStart();
@@ -7972,7 +8009,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             column overflowed while this panel stayed mostly empty. Same blocks,
             same data, same gating; only where they sit changed. Left: score, the
             one status line and the coach tip. Right: the measurements. */}
-        {(camActive || previewPhase==="countdown") && previewPhase!=="calibrate" && !showCalibWizard && (
+        {camActive && previewPhase!=="calibrate" && !showCalibWizard && (
         <div style={{margin:"14px 16px 0",display:"grid",gap:12,alignItems:"start",
           gridTemplateColumns: isMobile ? "1fr" : "minmax(0,1fr) minmax(0,1fr)"}}>
           <div style={camActive?{background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12,overflow:"hidden",minWidth:0}:{minWidth:0}}>
@@ -8610,7 +8647,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
         {/* Score history chart: only once a session has numbers; before that it
             was forty empty bars under the setup card. */}
-        {(camActive || history.length>0) && previewPhase!=="preview" && !camOpening && (
+        {(camActive || history.length>0) && previewPhase!=="preview" && previewPhase!=="calibrate" && !showCalibWizard && !camOpening && (
         <div style={{margin:"0 16px 12px",background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12,padding:"12px 14px"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
             <div style={{fontSize:10,fontWeight:700,color:cs.muted,textTransform:"uppercase",letterSpacing:".05em"}}>
@@ -8623,9 +8660,11 @@ async function downloadPDF(sessionOverride, isClinical=false){
             )}
           </div>
           <div style={{display:"flex",alignItems:"flex-end",gap:2,height:68,position:"relative"}}>
-            <div style={{position:"absolute",left:0,right:0,top:`${(1-80/100)*68}px`,
+            {/* The bars start at 40, not 0: scores live between ~55 and 95, and on a
+                0-100 scale 77 and 94 looked the same height (23 Dec). */}
+            <div style={{position:"absolute",left:0,right:0,top:`${68-histBarH(80)}px`,
               borderTop:"1px dashed rgba(79,174,142,.2)",pointerEvents:"none"}}/>
-            <div style={{position:"absolute",left:0,right:0,top:`${(1-60/100)*68}px`,
+            <div style={{position:"absolute",left:0,right:0,top:`${68-histBarH(60)}px`,
               borderTop:"1px dashed rgba(214,162,76,.18)",pointerEvents:"none"}}/>
             {(history.length?history:Array(40).fill(0)).map((s,i)=>{
               const isLast=i===history.length-1;
@@ -8665,7 +8704,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   <div style={{
                     width:"100%", borderRadius:"3px 3px 0 0",
                     minHeight:2,
-                    height: s ? Math.max(2,Math.round(s*.64)) : 2,
+                    height: s ? histBarH(s) : 2,
                     background: s ? sc(s) : cs.inp,
                     transition:"height .3s ease",
                     opacity: s ? (hoverBarIdx===i ? 1 : 0.8) : 1,
@@ -8906,7 +8945,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             left:isAr?8:"auto", right:isAr?"auto":8, zIndex:20,
             width:32,height:32,borderRadius:8,
             background:"rgba(2,8,16,.8)",border:"1px solid rgba(255,255,255,.15)",
-            backdropFilter:"blur(6px)",color:"#e2e8f0",cursor:"pointer",
+            color:"#e2e8f0",cursor:"pointer",
             display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,
           }}><Icon name={isFs?"collapse":"expand"} size={15} color="#e2e8f0"/></button>
 
@@ -8933,7 +8972,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               left:isAr?"auto":8, right:isAr?8:"auto", zIndex:20,
               width:32,height:32,borderRadius:8,
               background:"rgba(2,8,16,.8)",border:"1px solid rgba(255,255,255,.15)",
-              backdropFilter:"blur(6px)",color:"#e2e8f0",cursor:"pointer",
+              color:"#e2e8f0",cursor:"pointer",
               display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,
             }}>🧪</button>
           )}
@@ -8949,7 +8988,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <div style={{
               position:"absolute",inset:0,display:"flex",flexDirection:"column",
               alignItems:"center",justifyContent:"center",gap:14,
-              background:"rgba(2,8,16,.88)",backdropFilter:"blur(4px)",zIndex:15,
+              background:"rgba(2,8,16,.88)",zIndex:15,
             }}>
               <div style={{width:44,height:44,border:"3px solid rgba(255,255,255,.08)",
                 borderTopColor:TN?.color||"#1a56db",borderRadius:"50%",animation:"spin .9s linear infinite"}}/>
@@ -9026,7 +9065,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           {recheck && camActive && (
             <div style={{position:"absolute",left:12,right:12,bottom:12,zIndex:6,display:"flex",alignItems:"center",
               gap:12,flexWrap:"wrap",justifyContent:"space-between",padding:"10px 14px",borderRadius:14,
-              background:"rgba(15,23,42,.82)",backdropFilter:"blur(6px)",direction:isAr?"rtl":"ltr"}}>
+              background:"rgba(15,23,42,.82)",direction:isAr?"rtl":"ltr"}}>
               <div style={{minWidth:0}}>
                 <div style={{fontSize:13.5,fontWeight:800,color:"#fff"}}>
                   {isAr?"نراجع قعدتك قبل ما نكمّل":"Checking your position before we continue"}
@@ -9136,7 +9175,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <div style={{
               position:"absolute",inset:0,display:"flex",flexDirection:"column",
               alignItems:"center",justifyContent:"center",gap:10,
-              background:"rgba(2,8,16,.55)",backdropFilter:"blur(2px)",
+              background:"rgba(2,8,16,.55)",
               pointerEvents:"none",
             }}>
               {/* Was one static "Tap Start Analysis" message regardless of
@@ -9170,7 +9209,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <div style={{
               position:"absolute",inset:0,display:"flex",flexDirection:"column",
               alignItems:"center",justifyContent:"center",gap:10,
-              background:"rgba(2,8,16,.55)",backdropFilter:"blur(2px)",
+              background:"rgba(2,8,16,.55)",
               pointerEvents:"none",
               // Already-allowed cameras open in well under a second; the hint
               // only appears if the browser is still asking after that.
@@ -9186,13 +9225,16 @@ async function downloadPDF(sessionOverride, isClinical=false){
               "camera denied" / "too close" etc. announced as they happen,
               instead of only being able to discover it by re-reading the
               page. */}
+          {/* No backdrop-filter on anything over the video (23 Dec): a blur over a playing
+              video is redrawn on every video frame, which is real work for a laptop's GPU.
+              The chips already have near-solid backgrounds. */}
           <div aria-live="polite" style={{position:"absolute",top:8,left:isAr?"auto":8,right:isAr?8:"auto"}}>
             {(()=>{
               const pill=(dot,label)=>(
                 <div style={{
                   background:"rgba(2,8,16,.85)",borderRadius:99,
                   padding:"4px 10px",display:"flex",alignItems:"center",gap:5,
-                  fontSize:10,color:"#fff",backdropFilter:"blur(6px)",
+                  fontSize:10,color:"#fff",
                   border:`1px solid ${dot}30`,
                   fontVariantNumeric:"tabular-nums",
                 }}>
@@ -9287,7 +9329,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   <div style={{
                     background:"rgba(2,8,16,.85)",borderRadius:99,padding:"4px 10px",
                     display:"flex",alignItems:"center",gap:5,fontSize:10,fontWeight:700,
-                    color:col,backdropFilter:"blur(6px)",border:`1px solid ${col}40`,
+                    color:col,border:`1px solid ${col}40`,
                   }}>
                     {label}
                     {!badQuality && distCm!=null && !inRange && (
@@ -9329,7 +9371,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           // face and shoulders stay clear. The details are in the panel beside.
           <div style={{position:"absolute", top:10, left:isAr?10:"auto", right:isAr?"auto":10, zIndex:10,
             display:"flex", alignItems:"center", gap:8, padding:"6px 12px 6px 6px", borderRadius:99,
-            background:"rgba(2,8,20,.72)", backdropFilter:"blur(8px)", border:"1px solid rgba(255,255,255,.1)"}}>
+            background:"rgba(2,8,20,.72)", border:"1px solid rgba(255,255,255,.1)"}}>
             <div style={{width:34,height:34,borderRadius:"50%",
               background:`conic-gradient(${scoreTierColor(score)} ${score*3.6}deg, rgba(255,255,255,.08) 0deg)`,
               display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:"#f0f6ff",
@@ -9374,7 +9416,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               // mirror too or the two will start overlapping in Arabic.
               <div style={{position:"absolute",
                 left:isAr?46:8, right:isAr?8:46, bottom:isFs?68:8,
-                background:"rgba(2,8,16,.9)",backdropFilter:"blur(6px)",
+                background:"rgba(2,8,16,.9)",
                 border:`1.5px solid ${cue.col}`,borderRadius:12,
                 padding:"10px 12px",display:"flex",alignItems:"center",gap:10,
                 boxShadow:`0 4px 18px ${cue.col}55`,animation:"fadeUp .3s ease"}}>
@@ -9401,7 +9443,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 disabled={resumingCam} style={{
                 minWidth:140,
                 background: isPaused ? "linear-gradient(135deg,rgba(79,174,142,.25),rgba(5,150,105,.18))" : "rgba(2,8,16,.72)",
-                backdropFilter:"blur(8px)",
+                
                 color: isPaused ? "#6ee7b7" : "#fff",
                 border:`1px solid ${isPaused?"rgba(79,174,142,.5)":"rgba(255,255,255,.18)"}`,borderRadius:12,
                 padding:"12px 18px",fontSize:13,fontWeight:700,
@@ -9415,7 +9457,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               <button className="liveui-focusable" onClick={stopCamera} disabled={isSavingSession} style={{
                 minWidth:140,
                 background: isSavingSession ? "rgba(2,8,16,.5)" : "rgba(198,96,79,.28)",
-                backdropFilter:"blur(8px)",
+                
                 color: isSavingSession ? "#94a3b8" : "#fca5a5",
                 border:`1px solid ${isSavingSession?"rgba(255,255,255,.1)":"rgba(198,96,79,.55)"}`,borderRadius:12,
                 padding:"12px 18px",fontSize:13,fontWeight:700,
