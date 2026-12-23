@@ -97,6 +97,13 @@ export function openPrintableCard(lang = "en") {
 button{display:block;margin:10mm auto;padding:3mm 8mm;font-size:11pt}@media print{button{display:none}}
 </style></head><body><div class="sheet"><div class="pair">${back(0)}<div class="fold"></div>${front(0)}</div>
 <div class="note">${note}</div><button onclick="window.print()">${ar ? "اطبع" : "Print"}</button></div></body></html>`;
+  // A blob page, not document.write into about:blank: the tab then has its own address,
+  // survives a reload and does not read as an empty "about:blank" tab (23 Dec).
+  try {
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    const w = window.open(url, "_blank");
+    if (w) return true;
+  } catch { /* fall back below */ }
   const w = window.open("", "_blank");
   if (!w) return false;
   w.document.open(); w.document.write(html); w.document.close();

@@ -7,7 +7,7 @@ import { aiThemeVars } from "./ui/aiTheme.js";
 import { useState, useEffect, useCallback } from "react";
 import {
   cervicalLoadKg, neckFlexionDeg, sessionFatigue,
-  weekWindows, lifetimeSessions, NON_POSTURAL_METRICS, isScoredSession,
+  weekWindows, lifetimeSessions, NON_POSTURAL_METRICS, isScoredSession, sessionTimeMs,
 } from "./lib/clinicalMetrics.js";
 import { geminiAnalysis } from "./gemini.js";
 import { getCached, setCache } from "./aiPreloader.js";
@@ -783,7 +783,10 @@ export function PredictiveAI({ profile, sessions = [], cs, lang = "en", onClose 
 
   const anomalyRes   = detectAnomalies(scoredSessions);
   const anomalyReady = anomalyRes !== null;
-  const anomalies    = anomalyRes || [];
+  // Only the last 90 days are listed and counted: a session from May counted the same
+  // as one from this week (23 Dec). The mean and spread still come from all sessions.
+  const ANOMALY_DAYS = 90;
+  const anomalies    = (anomalyRes || []).filter(a => { const t = sessionTimeMs(a.session); return !t || Date.now() - t <= ANOMALY_DAYS * 864e5; });
   const fore         = forecast(recent14.length >= 3 ? recent14 : allScores.slice().reverse());
   const forecastTrend = fore?.trend || "stable";
   const weeklyForecast = computeWeeklyForecast(sessions);
@@ -878,7 +881,7 @@ YOU MUST USE EXACTLY THIS STRUCTURE (use ## for section headers):
 ## Fatigue Assessment
 [2 sentences. ${fatigueDecline==null
   ? "No within-session decline could be measured — explain what that means and what would produce the measurement (longer sessions), without describing a physiological state."
-  : `Interpret the ${fatigueDecline}-point decline across a session: which muscles stop holding position first, and what the pattern indicates.`}]
+  : `Describe the ${fatigueDecline}-point decline across a session: when it starts and which reading changes most. Do not name muscles or a condition.`}]
 
 ## Warning Signs
 1. [specific warning with clinical mechanism]
@@ -1055,9 +1058,9 @@ Max 180 words. Start immediately.`,
             <MetricChip label={isAr ? "المؤشر المركّب" : "Composite index"}
               value={riskScore == null ? (isAr ? "مش متاح" : "—") : `${riskScore}/100`} raw
               color={riskScore == null ? TOKENS.textMuted : riskColor(riskScore)} />
-            <MetricChip label={isAr ? "الاتجاه" : "Trend"}
+            <MetricChip label={isAr ? "الاتجاه، آخر 14 جلسة" : "Trend, last 14 sessions"}
               value={trendLabel}  color={trendColor} raw />
-            <MetricChip label={isAr ? "الشذوذات" : "Anomalies"}
+            <MetricChip label={isAr ? "جلسات غير معتادة، آخر 90 يوم" : "Unusual sessions, last 90 days"}
               value={anomalyReady ? `${anomalies.length}` : (isAr ? "مش متاح" : "—")}
               color={!anomalyReady ? TOKENS.textMuted : anomalies.length > 3 ? "#ef4444" : anomalies.length > 0 ? "#f59e0b" : "#10b981"}
               raw />
@@ -1212,7 +1215,7 @@ Max 180 words. Start immediately.`,
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: TOKENS.sp2 }}>
                   {[
                     {
-                      l: isAr ? "الاتجاه" : "Trend",
+                      l: isAr ? "الاتجاه، آخر 14 جلسة" : "Trend, last 14 sessions",
                       v: trendLabel, c: trendColor,
                     },
                     {

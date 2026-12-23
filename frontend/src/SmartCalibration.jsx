@@ -128,8 +128,9 @@ const TXT = {
     hints: {
       person: "Make sure only you are in view, head and shoulders visible",
       centeredL: "Move a little to your left", centeredR: "Move a little to your right",
-      headroomHigh: "Tilt the screen back a bit — your eyes are too high in the frame",
-      headroomLow: "Tilt the screen forward a bit — your head is too low",
+      headroomHigh: "Your eyes are too high in the frame. Tilt the screen back a bit",
+      headroomLow: "Your head is too low in the frame. Tilt the screen forward a bit",
+      headroomShoulders: "Move back a little so your shoulders show at the bottom",
       far: "Come a little closer", near: "Move back a little",
       facing: "Look straight at the camera", dark: "Add light in front of you", bright: "Avoid strong light behind you",
       still: "Hold still for a moment",
@@ -184,8 +185,9 @@ const TXT = {
     hints: {
       person: "اتأكد إنك لوحدك في الصورة وراسك وكتفك باينين",
       centeredL: "اتحرك شوية ناحية شمالك", centeredR: "اتحرك شوية ناحية يمينك",
-      headroomHigh: "ميّل الشاشة لورا شوية — عينك عالية في الصورة",
-      headroomLow: "ميّل الشاشة لقدام شوية — راسك واطية",
+      headroomHigh: "عينك عالية في الصورة، ميّل الشاشة لورا شوية",
+      headroomLow: "راسك واطية في الصورة، ميّل الشاشة لقدام شوية",
+      headroomShoulders: "ارجع لورا شوية عشان كتافك تبان تحت",
       far: "قرّب شوية", near: "ارجع لورا شوية",
       facing: "بص للكاميرا على طول", dark: "زوّد النور اللي قدامك", bright: "ابعد عن النور القوي اللي وراك",
       still: "اثبت لحظة",
@@ -589,7 +591,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const hintFor = (key, value) => {
     const h = t.hints;
     if (key === "centered") return value < 0.5 ? h.centeredL : h.centeredR;
-    if (key === "headroom") return value < 0.18 ? h.headroomHigh : h.headroomLow;
+    // The head can sit well (eyes between 18 and 48 % from the top) while the check still
+    // fails because the shoulders are at the bottom edge. That used to say "your head is
+    // too low" to someone whose face was in the top third (23 Dec).
+    if (key === "headroom") return value < 0.18 ? h.headroomHigh : value > 0.48 ? h.headroomLow : h.headroomShoulders;
     if (key === "distance") {
       if (Number.isFinite(value) && value > 1) return value > DIST_RANGE_CM[1] ? h.far : h.near;
       return value < 0.22 ? h.far : h.near;
