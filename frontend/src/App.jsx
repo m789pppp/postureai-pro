@@ -3968,7 +3968,11 @@ export default function App(){
         client.pose.faceDetector=client.face;
         // Main thread: load and warm up the face model now, once, instead of inside the
         // first frames of every live session (where it froze the camera view).
-        if(client.mode==="main") client.pose.faceTask=createMainThreadFace();
+        // Off the session page the face model waits for the next idle moment: building
+        // both right after each other held the page for one long stretch (23 Dec).
+        if(client.mode==="main") client.pose.faceTask = page==="live" ? createMainThreadFace()
+          : new Promise(ok=>{ const go=()=>ok(createMainThreadFace());
+              if(window.requestIdleCallback) window.requestIdleCallback(go,{timeout:4000}); else setTimeout(go,1500); });
         mpRef.current=client.pose;window.__mpPose=client.pose;setMpStatus("ready");
         if(client.source!=="self-hosted"){
           console.warn("[mediapipe] loaded from the CDN — the self-hosted assets in public/mediapipe are missing. Run `npm run build` (or scripts/fetch-mediapipe.mjs) so filtered networks still work.");

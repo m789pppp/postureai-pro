@@ -705,6 +705,14 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
                   <span aria-hidden="true" style={{ width:7, height:7, borderRadius:"50%", background: done ? "#10b981" : "#f59e0b", marginInlineStart:2 }}/>
                 </button>
               ); })()}
+            {/* The two measurement tools sit together: calibration (the card or phone code,
+                for the session camera) and Side check (the neck angle from a side photo).
+                Side check is an angle, so it needs no card. */}
+            {/* Side check: CVA from a side photo, with the points checked by hand. It is
+                a sheet over this page (SideCheckHost.jsx), loaded only when opened. */}
+            <button type="button" onClick={openSideCheck} style={secondaryBtn(cs)}>
+              <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
+            </button>
             {userSessions.length===0 && !sessionsLoading && (
               <button type="button" onClick={()=>setShowDemoSession(true)} style={secondaryBtn(cs)}>
                 <NavIcon name="eye" size={14} color={cs.text}/>{isAr?"شاهد جلسة تجريبية":"Watch a demo session"}
@@ -715,11 +723,6 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
               <NavIcon name="laptop" size={14} color={cs.text}/>{isAr?"إزاي تجهّز مكانك":"Set up your desk"}
             </button>
             {showSetupGuide && <SetupGuide isAr={isAr} cs={cs} onDone={()=>setShowSetupGuide(false)} onClose={()=>setShowSetupGuide(false)}/>}
-            {/* Side check: CVA from a side photo, with the points checked by hand. It is
-                a sheet over this page (SideCheckHost.jsx), loaded only when opened. */}
-            <button type="button" onClick={openSideCheck} style={secondaryBtn(cs)}>
-              <NavIcon name="angle" size={14} color={cs.text}/>{isAr?"قياس الرقبة من صورة جانبية":"Neck angle from a side photo"}
-            </button>
           </div>
         </div>
       </div>
@@ -3713,6 +3716,15 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
                 background:"transparent", color:cs.text, border:`1px solid ${cs.border}`, fontFamily:"inherit",
                 fontSize:13.5, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
               <NavIcon name="target" size={15} color={cs.text}/>{isAr?"المعايرة":"Calibration"}
+            </button>
+          )}
+          {/* Side check next to calibration: both are the measuring tools. */}
+          {onCalibrate && (
+            <button type="button" onClick={openSideCheck}
+              style={{ width:"100%", minHeight:38, marginTop:6, padding:"8px 10px", borderRadius:10,
+                background:"transparent", color:cs.text, border:`1px solid ${cs.border}`, fontFamily:"inherit",
+                fontSize:13.5, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+              <NavIcon name="angle" size={15} color={cs.text}/>Side check
             </button>
           )}
         </div>

@@ -235,6 +235,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
 
   const videoRef = useRef(null), canvasRef = useRef(null), lumaCanvas = useRef(null), cardCanvas = useRef(null);
   const streamRef = useRef(null), poseRef = useRef(null), faceRef = useRef(null), rafRef = useRef(null);
+  const sharedRef = useRef({ pose: false, face: false });
   const stepRef = useRef(step); stepRef.current = step;
   const st = useRef(quick ? { wantCard: false } : {});   // mutable loop state
   // Card result → loop state (same path for the automatic finish and "skip the desk step").
@@ -261,9 +262,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     rafRef.current = null;
     if (streamRef.current && streamRef.current !== extRef.current) streamRef.current.getTracks().forEach(tr => tr.stop());
     streamRef.current = null;
-    try { poseRef.current?.close(); } catch { /* already closed */ }
-    try { faceRef.current?.close(); } catch { /* already closed */ }
-    poseRef.current = null; faceRef.current = null;
+    // The app's own models (see useSharedModels below) stay open for the session.
+    if (!sharedRef.current.pose) { try { poseRef.current?.close(); } catch { /* already closed */ } }
+    if (!sharedRef.current.face) { try { faceRef.current?.close(); } catch { /* already closed */ } }
+    poseRef.current = null; faceRef.current = null; sharedRef.current = { pose: false, face: false };
     tiltRef.current?.stop(); tiltRef.current = null;
   }, []);
   useEffect(() => () => stopAll(), [stopAll]);
@@ -428,16 +430,44 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         st.current.deviceId = set.deviceId || null;
       } catch { setError(t.errCam); return; }
 
-      const { mod, fileset: fr, source } = await loadVision();
-      const urls = k => [...new Set([source[k], ...MP_SOURCES.map(m => m[k])])];
-      const make = async (Cls, model, extra) => (await createTask(Cls, fr, model, { runningMode: "VIDEO", ...extra })).task;
-      const POSE_MODEL = urls("pose"), FACE_MODEL = urls("face");
-      poseRef.current = await make(mod.PoseLandmarker, POSE_MODEL, {
-        numPoses: 2, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
-      try {
-        faceRef.current = await make(mod.FaceLandmarker, FACE_MODEL, {
-          numFaces: 1, outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false });
-      } catch (e) { console.warn("Face landmarker unavailable:", e?.message); faceRef.current = null; }
+      // The app loads the pose and face models once, in the background, for the
+      // live session (App.jsx, visionClient.js). Building a second pair here froze
+      // the page and the video for about 3.5 s at "Loading AI models" (23 Dec, long
+      // frames of 3536 and 1166 ms): starting a model compiles its GPU programs on
+      // the main thread. The shared ones are already compiled and warmed up, so they
+      // are used when they exist. They run on the main thread ("main" mode), which
+      // answers for the frame it is given; the worker client answers one frame late,
+      // which the card step cannot use, so in worker mode this still builds its own.
+      // The shared pose looks for one person, so the "someone else in the picture"
+      // check only applies when calibration had to build its own model.
+      // If the app is still loading them, wait for those rather than build a second pair.
+      for (let i = 0; i < 60 && typeof window !== "undefined" && !window.__mpPose && window.__mpLoading && !destroyed; i++) {
+        await new Promise(r => setTimeout(r, 250));
+      }
+      if (destroyed) return;
+      const shared = typeof window !== "undefined" ? window.__mpPose : null;
+      if (shared?.detectForVideo && shared.info?.mode === "main") {
+        poseRef.current = shared; sharedRef.current.pose = true;
+        try {
+          const f = await shared.faceTask;
+          if (f?.detectForVideo) { faceRef.current = f; sharedRef.current.face = true; }
+        } catch { /* built below */ }
+      }
+      if (!poseRef.current || !faceRef.current) {
+        const { mod, fileset: fr, source } = await loadVision();
+        const urls = k => [...new Set([source[k], ...MP_SOURCES.map(m => m[k])])];
+        const make = async (Cls, model, extra) => (await createTask(Cls, fr, model, { runningMode: "VIDEO", ...extra })).task;
+        if (!poseRef.current) {
+          poseRef.current = await make(mod.PoseLandmarker, urls("pose"), {
+            numPoses: 2, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+        }
+        if (!faceRef.current) {
+          try {
+            faceRef.current = await make(mod.FaceLandmarker, urls("face"), {
+              numFaces: 1, outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false });
+          } catch (e) { console.warn("Face landmarker unavailable:", e?.message); faceRef.current = null; }
+        }
+      }
       if (destroyed) return;
 
       const v = videoRef.current;
