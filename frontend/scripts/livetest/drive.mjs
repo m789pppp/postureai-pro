@@ -27,16 +27,27 @@ await new Promise((ok, bad) => { server.stdout.on("data", d => String(d).include
 const stopServer = () => { try { process.kill(-server.pid); } catch { server.kill(); } };
 
 const browser = await chromium.launch({ executablePath: CHROMIUM || undefined, args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-const ctx = await browser.newContext({ viewport: { width: Number(arg("w", 1440)), height: Number(arg("h", 860)) }, permissions: ["camera"], serviceWorkers: "block" });
+const ctx = await browser.newContext({ viewport: { width: Number(arg("w", 1440)), height: Number(arg("h", 860)) }, permissions: ["camera"], serviceWorkers: "block", acceptDownloads: true });
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", e => errors.push(String(e.stack || e.message).slice(0, 400)));
 page.on("console", m => { if (m.type() === "error" && !/\/api\/|localhost:5050|Failed to load resource/.test(m.text())) errors.push("console: " + m.text().slice(0, 300)); });
-await page.addInitScript((lang) => {
+await page.addInitScript(([lang, recOn]) => {
   try {
     localStorage.setItem("cookie_consent", "all"); localStorage.setItem("posmoz_was_logged", "1");
     if (lang) localStorage.setItem("lang", lang);
     localStorage.removeItem("posmoz_exp");
+  } catch { /* ignore */ }
+  // what the settings plan listens for: speech, tones, desktop notifications
+  window.__rec = { speak: [], tones: 0, notifs: [] };
+  if (recOn) try {
+    const sp = window.speechSynthesis;
+    if (sp) { const orig = sp.speak.bind(sp); sp.speak = u => { window.__rec.speak.push(u?.text || ""); try { orig(u); } catch { /* headless */ } }; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) { const o = AC.prototype.createOscillator; AC.prototype.createOscillator = function () { window.__rec.tones++; return o.call(this); }; }
+    function N(title, opts) { window.__rec.notifs.push(title + " | " + (opts?.body || "")); this.close = () => {}; }
+    N.permission = "granted"; N.requestPermission = async () => "granted";
+    window.Notification = N;
   } catch { /* ignore */ }
   // camera: the scene, painted 30 times a second
   navigator.mediaDevices.getUserMedia = async () => {
@@ -52,7 +63,7 @@ await page.addInitScript((lang) => {
   // long frames, as the laptop measurements were taken
   window.__lf = [];
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.duration > 150) window.__lf.push({ t: Math.round(e.startTime), d: Math.round(e.duration), js: Math.round((e.scripts || []).reduce((a, x) => a + x.duration, 0)), render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0), top: [...(e.scripts || [])].sort((a, b) => b.duration - a.duration).slice(0, 2).map(x => `${x.invoker}|${x.sourceFunctionName}|${(x.sourceURL || "").split("/").pop()}|${Math.round(x.duration)}`) }); }).observe({ type: "long-animation-frame", buffered: true }); } catch { /* ignore */ }
-}, arg("lang"));
+}, [arg("lang"), PLAN === "settings"]);
 
 const T0 = Date.now();
 const ts = () => ((Date.now() - T0) / 1000).toFixed(1).padStart(6);
