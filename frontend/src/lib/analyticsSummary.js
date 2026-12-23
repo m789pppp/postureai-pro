@@ -18,10 +18,15 @@ const durS = (s) => {
   const v = Number(s?.duration_s ?? s?.duration_sec ?? s?.duration ?? 0);
   return Number.isFinite(v) && v > 0 ? v : 0;
 };
+// A stored score of exactly 0 with no measured value is a reading that was
+// never taken (older sessions saved it that way). Counting it made Analytics
+// list "Shoulder Balance 0" and "Spine 0" (23 Dec).
 const metricScore = (m) => {
-  if (typeof m === "number") return Number.isFinite(m) ? m : null;
+  if (typeof m === "number") return Number.isFinite(m) && m > 0 ? m : null;
   if (!m || m.reliable === false) return null;
-  return Number.isFinite(m.score) ? m.score : null;
+  if (!Number.isFinite(m.score)) return null;
+  if (m.score === 0 && !Number.isFinite(Number(m.value))) return null;
+  return m.score;
 };
 
 export const RANGES = { "7d": 7, "30d": 30, "90d": 90, all: null };

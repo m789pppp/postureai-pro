@@ -21,7 +21,7 @@
     "validation:analyze": "node ../validation/analyze.mjs",
     "test:blur": "node src/lib/faceBlur.test.mjs",
     "test:pdf": "node src/lib/pdfReports.test.mjs",
-    "test:clinical": "node src/lib/clinicalMetrics.test.mjs && node src/lib/sessionStats.test.mjs && node src/lib/aiGuard.test.mjs && node src/lib/arDays.test.mjs && node src/lib/goodPose.test.mjs && node --test src/lib/alertEscalation.test.mjs src/lib/habitScore.test.mjs src/lib/analyticsSummary.test.mjs",
+    "test:clinical": "node src/lib/clinicalMetrics.test.mjs && node src/lib/sessionStats.test.mjs && node src/lib/aiGuard.test.mjs && node src/lib/arDays.test.mjs && node src/lib/goodPose.test.mjs && node --test src/lib/alertEscalation.test.mjs src/lib/habitScore.test.mjs src/lib/analyticsSummary.test.mjs src/lib/sessionTime.test.mjs",
     "test:posture": "npm run test:engine && npm run test:accuracy && npm run test:contract && npm run test:card && npm run test:score",
     "test:voice": "node src/lib/voiceCoach.test.mjs",
     "test:qa": "node src/lib/qaAccuracy.test.mjs",

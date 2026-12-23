@@ -18,9 +18,18 @@ const METRIC_LABELS = {
 };
 
 /* ── Styles ── */
+// Tips saved with older sessions can carry a made-up centimetre figure
+// ("raise monitor 81cm") and dashes; show them without either.
+function cleanTip(t) {
+  return String(t || "")
+    .replace(/\s*[—–-]\s*raise monitor \d+\s*cm to bring it to eye level/gi, ". Bring the top of the screen to about eye level")
+    .replace(/\s*[—–-]\s*ارفع الشاشة \d+\s*سم لمستوى العين/g, ". خلّي أعلى الشاشة عند مستوى عينك تقريبًا")
+    .replace(/\s+[—–]\s+/g, ". ");
+}
+
 const SRP_TOKENS = {
   page: {
-    minHeight:"100dvh", background:"#030b14", color:"#f1f5f9",
+    minHeight:"100dvh", background:"#0b1220", color:"#f1f5f9",
     fontFamily:"'IBM Plex Sans Arabic', 'DM Sans', system-ui, sans-serif",
   },
   center: {
@@ -33,7 +42,7 @@ const SRP_TOKENS = {
     animation:"spin 0.8s linear infinite",
   },
   header: {
-    background:"#0a1628", borderBottom:"1px solid #1e293b",
+    background:"#0b1220", borderBottom:"1px solid rgba(148,163,184,.14)",
     padding:"0 24px",
   },
   headerInner: {
@@ -58,7 +67,7 @@ const SRP_TOKENS = {
   title: { fontSize:22, fontWeight:800, color:"#f1f5f9", margin:0 },
   subtitle: { fontSize:13, color:"#64748b", marginTop:6 },
   card: {
-    background:"#0f1e2e", border:"1px solid #1e293b",
+    background:"#111a2e", border:"1px solid rgba(148,163,184,.14)",
     borderRadius:14, padding:"20px 22px",
   },
   scoreRing: {
@@ -251,7 +260,7 @@ export default function SharedReportPage() {
     <div style={{ ...SRP_TOKENS.page, direction: isAr ? 'rtl' : 'ltr' }}>
       <div style={SRP_TOKENS.center}>
         <div style={SRP_TOKENS.spinner} />
-        <p style={{ color:"#94a3b8", marginTop:16 }}>Loading report…</p>
+        <p style={{ color:"#94a3b8", marginTop:16 }}>{isAr ? "بنحمّل التقرير" : "Loading report"}</p>
       </div>
     </div>
   );
@@ -259,11 +268,10 @@ export default function SharedReportPage() {
   if (error) return (
     <div style={{ ...SRP_TOKENS.page, direction: isAr ? 'rtl' : 'ltr' }}>
       <div style={SRP_TOKENS.center}>
-        <div style={{ fontSize:48, marginBottom:16 }}>🔒</div>
-        <h2 style={{ color:"#f1f5f9", marginBottom:8 }}>Report Unavailable</h2>
+        <h2 style={{ color:"#f1f5f9", marginBottom:8 }}>{isAr ? "التقرير مش متاح" : "Report unavailable"}</h2>
         <p style={{ color:"#94a3b8" }}>{error}</p>
         <a href="/#landing" style={{ ...SRP_TOKENS.btn, marginTop:24, display:"inline-block", textDecoration:"none" }}>
-          Open Posmoz →
+          {isAr ? "افتح Posmoz" : "Open Posmoz"}
         </a>
       </div>
     </div>
@@ -281,13 +289,13 @@ export default function SharedReportPage() {
     duration:  isAr ? "المدة" : "Duration",
     alerts:    isAr ? "تنبيهات" : "Alerts",
     timeline:  isAr ? "مسار النقاط" : "Score Timeline",
-    aiLabel:   isAr ? "🤖 تحليل Posmoz AI" : "🤖 POSMOZ AI ANALYSIS",
+    aiLabel:   isAr ? "ملاحظة Posmoz Coach" : "Posmoz Coach note",
     zoneTitle: isAr ? "خريطة مناطق العمود الفقري" : "Spinal Zone Risk Map",
-    zoneNote:  isAr ? "اضغط على المنطقة للتفاصيل. ليس تشخيصاً طبياً." : "Click a zone to see details. Not a medical diagnosis.",
+    zoneNote:  isAr ? "اضغط على المنطقة للتفاصيل. ده تقدير من كاميرا، مش تشخيص." : "Tap a zone for details. A camera estimate, not a diagnosis.",
     metricsTitle: isAr ? "تفاصيل المقاييس" : "Posture Metrics Breakdown",
-    ctaBtn:    isAr ? "جرّب Posmoz مجاناً ←" : "Try Posmoz Free →",
+    ctaBtn:    isAr ? "ابدأ بـ 5 جلسات مجانية" : "Start with 5 free sessions",
     expired:   isAr ? "الرابط غير متاح" : "Report Unavailable",
-    poweredBy: isAr ? "مشغّل بواسطة Posmoz · ليس تشخيصاً طبياً" : "Powered by Posmoz · Not a medical diagnosis",
+    poweredBy: isAr ? "Posmoz · تقدير من كاميرا، مش تشخيص" : "Posmoz · A camera estimate, not a diagnosis",
     sessionStart: isAr ? "بداية الجلسة" : "Session start",
     final:     isAr ? "النهاية" : "Final",
   };
@@ -387,13 +395,13 @@ export default function SharedReportPage() {
         {/* Title */}
         <div style={SRP_TOKENS.titleBlock}>
           <h1 style={SRP_TOKENS.title}>
-            {data.display_name}'s Posture Analysis
-            {data.session_num ? ` — Session #${data.session_num}` : ""}
+            {isAr ? `تحليل وضعية ${data.display_name || ""}` : `${data.display_name || ""}'s posture report`}
+            {data.session_num ? (isAr ? ` · جلسة رقم ${data.session_num}` : ` · Session ${data.session_num}`) : ""}
           </h1>
           <p style={SRP_TOKENS.subtitle}>
-            {data.mode === "side" ? "Side camera" : "Front camera"} ·{" "}
+            {data.mode === "side" ? (isAr ? "كاميرا جانبية" : "Side camera") : (isAr ? "كاميرا أمامية" : "Front camera")} ·{" "}
             {fmtDate(data.created_at?.toDate?.() || data.created_at)} ·{" "}
-            Shared {fmtDate(sharedAt)}
+            {isAr ? "اتشارك" : "Shared"} {fmtDate(sharedAt)}
           </p>
         </div>
 
@@ -406,7 +414,7 @@ export default function SharedReportPage() {
             </div>
             <div style={{ flex:1 }}>
               <div style={{ fontSize:22, fontWeight:700, color:col }}>{scoreGrade(avg)}</div>
-              <div style={{ fontSize:13, color:"#94a3b8", marginTop:4 }}>Overall Posture Score</div>
+              <div style={{ fontSize:13, color:"#94a3b8", marginTop:4 }}>{T.score}</div>
               <div style={{ display:"flex", gap:20, marginTop:12 }}>
                 {[
                   [`${data.good_pct||0}%`, T.good],
@@ -426,7 +434,7 @@ export default function SharedReportPage() {
         {/* Sparkline */}
         {hist.length > 2 && (
           <div style={{ ...SRP_TOKENS.card, marginBottom:20 }}>
-            <h2 style={SRP_TOKENS.sectionTitle}>Score Timeline</h2>
+            <h2 style={SRP_TOKENS.sectionTitle}>{T.timeline}</h2>
             <div style={{ background:"#0c1528", borderRadius:8, padding:"12px 8px 4px" }}>
               <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
                 {/* Was a hardcoded [50,65,80,95] row laid out above the chart,
@@ -442,9 +450,9 @@ export default function SharedReportPage() {
               </div>
               <Sparkline data={hist} color={col} height={56} />
               <div style={{ display:"flex", justifyContent:"space-between", marginTop:6 }}>
-                <span style={{ fontSize:10, color:"#64748b" }}>{isAr ? `بداية → ${hist[0]}` : `Session start → ${hist[0]}`}</span>
+                <span style={{ fontSize:10, color:"#64748b" }}>{T.sessionStart}: {hist[0]}</span>
                 <span style={{ fontSize:10, color:col, fontWeight:700 }}>
-                  Final → {hist[hist.length-1]}
+                  {T.final}: {hist[hist.length-1]}
                 </span>
               </div>
             </div>
@@ -455,17 +463,17 @@ export default function SharedReportPage() {
         {data.ai_tip && (
           <div style={{ ...SRP_TOKENS.card, border:"1px solid #1e3a5f", background:"#0c1929", marginBottom:20 }}>
             <div style={{ fontSize:10, fontWeight:700, color:"#3b82f6", letterSpacing:"0.06em", marginBottom:10 }}>
-              🤖 POSMOZ AI ANALYSIS
+              {T.aiLabel}
             </div>
-            <p style={{ fontSize:13.5, color:"#cbd5e1", lineHeight:1.7 }}>{data.ai_tip}</p>
+            <p style={{ fontSize:13.5, color:"#cbd5e1", lineHeight:1.7 }}>{cleanTip(data.ai_tip)}</p>
           </div>
         )}
 
         {/* Zonal risk map — interactive */}
         <div style={{ ...SRP_TOKENS.card, marginBottom:20 }}>
-          <h2 style={SRP_TOKENS.sectionTitle}>Spinal Zone Risk Map</h2>
+          <h2 style={SRP_TOKENS.sectionTitle}>{T.zoneTitle}</h2>
           <p style={{ fontSize:11, color:"#64748b", marginBottom:16 }}>
-            Click a zone to see contributing metrics. Not a medical diagnosis.
+            {T.zoneNote}
           </p>
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             {zones.map(({k,title,region,detail}) => {
@@ -569,12 +577,12 @@ export default function SharedReportPage() {
           <div style={{ display:"flex", flexDirection:"column", gap:10, marginBottom:20 }}>
             {data.pain_summary && (
               <div style={{ ...SRP_TOKENS.card, background:"#1c1208", border:"1px solid #92400e" }}>
-                <p style={{ fontSize:13, color:"#fbbf24" }}>{data.pain_summary}</p>
+                <p style={{ fontSize:13, color:"#fbbf24" }}>{cleanTip(data.pain_summary)}</p>
               </div>
             )}
             {data.improvement_tip && (
               <div style={{ ...SRP_TOKENS.card, background:"#0a1f12", border:"1px solid #166534" }}>
-                <p style={{ fontSize:13, color:"#86efac" }}>{data.improvement_tip}</p>
+                <p style={{ fontSize:13, color:"#86efac" }}>{cleanTip(data.improvement_tip)}</p>
               </div>
             )}
           </div>
@@ -582,22 +590,21 @@ export default function SharedReportPage() {
 
         {/* Footer CTA */}
         <div style={{ ...SRP_TOKENS.card, textAlign:"center", background:"#0f1729" }}>
-          <div style={{ fontSize:13, color:"#64748b", marginBottom:4 }}>
-            This report was generated by Posmoz
+          <div style={{ fontSize:13, color:"#94a3b8", marginBottom:4 }}>
+            {isAr ? "التقرير ده معمول بـ Posmoz" : "This report was made with Posmoz"}
           </div>
-          <div style={{ fontSize:11, color:"#475569" }}>
-            Link expires {fmtDate(expiresAt)} · Views: {(data.view_count||0)+1}
+          <div style={{ fontSize:11, color:"#64748b" }}>
+            {isAr ? `الرابط بينتهي ${fmtDate(expiresAt)} · المشاهدات: ${(data.view_count||0)+1}` : `Link expires ${fmtDate(expiresAt)} · Views: ${(data.view_count||0)+1}`}
           </div>
-          <a href="https://postureai-pro-omega-nine.vercel.app" target="_blank" rel="noopener noreferrer"
-            style={{ ...SRP_TOKENS.btn, display:"inline-block", marginTop:16, textDecoration:"none" }}>
-            Try Posmoz Free →
+          <a href="/" style={{ ...SRP_TOKENS.btn, display:"inline-block", marginTop:16, textDecoration:"none" }}>
+            {T.ctaBtn}
           </a>
         </div>
       </main>
 
       {/* Powered by footer */}
       <footer style={{ textAlign:"center", padding:"24px 0 40px", color:"#334155", fontSize:11 }}>
-        Powered by Posmoz · Not a medical diagnosis
+        {T.poweredBy}
       </footer>
     </div>
   );

@@ -4,6 +4,7 @@
  * Weekly insights · Smart recommendations
  * Uses offline AI engine (no backend, no downloads)
  */
+import { scrollPanelTop } from "./ui/PanelKit.jsx";
 import { aiThemeVars } from "./ui/aiTheme.js";
 import { isScoredSession, scoreColor, scoreLabel } from "./lib/sessionStats.js";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -809,7 +810,7 @@ Max 290 words. Specific to ${ctx.name || "this user"}'s actual data.`,
         {/* ═══ TAB BAR ══════════════════════════════════════════════ */}
         <div style={{ display:"flex", borderBottom:`1px solid ${D.c.border}`, flexShrink:0, overflowX:"auto" }}>
           {TABS.map(t=>(
-            <button key={t.id} onClick={()=>setTab(t.id)} style={{
+            <button key={t.id} onClick={(e)=>{ setTab(t.id); scrollPanelTop(e.currentTarget); }} style={{
               flex:1, padding:"13px 8px", fontFamily:"inherit",
               background:"none", border:"none",
               borderBottom:`2px solid ${tab===t.id?D.c.accent:"transparent"}`,

@@ -2,6 +2,7 @@
  * Posmoz — Predictive AI Engine v2.0
  * Typography + layout overhaul: consistent font scale, spacing, hierarchy
  */
+import { scrollPanelTop } from "./ui/PanelKit.jsx";
 import { aiThemeVars } from "./ui/aiTheme.js";
 import { useState, useEffect, useCallback } from "react";
 import {
@@ -69,7 +70,7 @@ const DAY_PART = {
   morning:   { en: "morning",   ar: "الصبح",    range: [6, 12] },
   afternoon: { en: "afternoon", ar: "بعد الضهر", range: [12, 17] },
   evening:   { en: "evening",   ar: "بالليل",    range: [17, 21] },
-  night:     { en: "late night",ar: "بالليل بدري",range: [21, 24] },
+  night:     { en: "late night",ar: "آخر الليل",range: [21, 24] },
 };
 function _dayPartOf(hour) {
   for (const [k, v] of Object.entries(DAY_PART)) {
@@ -163,7 +164,9 @@ function computeWeeklyForecast(sessions) {
   if (weeksSeen.size < 3) return { ready: false, reason: "not_enough_weeks", n: scored.length };
 
   const candidates = Object.values(buckets)
-    .filter(b => b.scores.length >= 3)
+    // At least 5 sessions in a slot: with 3, one bad session read as 33%
+    // and three as "100%" (23 Dec).
+    .filter(b => b.scores.length >= 5)
     .map(b => {
       const avgScore = b.scores.reduce((a, c) => a + c, 0) / b.scores.length;
       // This was rendered as "there's a {problemPct}% chance of {region}
@@ -182,7 +185,12 @@ function computeWeeklyForecast(sessions) {
       const worstMetric = Object.entries(b.metricSums)
         .map(([k, sum]) => ({ key: k, avg: sum / b.metricCounts[k] }))
         .sort((a, c) => a.avg - c.avg)[0];
-      return { ...b, avgScore, problemPct, worstMetric, n: b.scores.length };
+      const others = scored.filter(x => {
+        const dd = x.created_at?.toDate?.() ?? new Date(x.created_at || 0);
+        return !(dd.getDay() === b.weekday && _dayPartOf(dd.getHours()) === b.part);
+      }).map(x => x.avg_score).filter(Number.isFinite);
+      const otherAvg = others.length ? others.reduce((a, c) => a + c, 0) / others.length : null;
+      return { ...b, avgScore, problemPct, badCount, otherAvg, worstMetric, n: b.scores.length };
     })
     .sort((a, c) => c.problemPct - a.problemPct || a.avgScore - c.avgScore);
 
@@ -725,9 +733,6 @@ export function PredictiveAI({ profile, sessions = [], cs, lang = "en", onClose 
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState("");
   const [symptomInsights, setSymptomInsights] = useState(null); // from the symptom correlation engine
-  const [reminderSaving, setReminderSaving] = useState(false);
-  const [reminderSaved,  setReminderSaved]  = useState(!!profile?.predictive_stretch_reminder?.enabled);
-  const [reminderError,  setReminderError]  = useState(false);
   const isAr = lang === "ar";
 
   useEffect(() => {
@@ -991,35 +996,8 @@ Max 180 words. Start immediately.`,
     </div>
   );
 
-  const saveStretchReminder = async () => {
-    if (!weeklyForecast?.ready || !uid) return;
-    if (!profile?.whatsapp_phone) return; // nothing to deliver to — button below stays disabled + note stays visible
-    setReminderSaving(true); setReminderError(false);
-    try {
-      const region = WF_REGION_LABEL[weeklyForecast.worstMetric?.key] || { en: "your posture", ar: "وضعيتك" };
-      // Reminder fires 1 day before the predicted risk window, at a fixed
-      // 10am slot — reuses the same hourly whatsapp-cron.js infra as the
-      // daily session reminder (api/habits/whatsapp-cron.js), just keyed
-      // to a specific weekday instead of every day.
-      const reminderWeekday = (weeklyForecast.weekday + 6) % 7; // day before
-      await updateUserProfile(uid, {
-        predictive_stretch_reminder: {
-          enabled: true,
-          weekday: reminderWeekday,
-          hour: 14, // 2pm Cairo time
-          target_weekday: weeklyForecast.weekday,
-          target_part: weeklyForecast.part,
-          region_en: region.en, region_ar: region.ar,
-        },
-      });
-      setReminderSaved(true);
-    } catch (e) {
-      console.error("[predictive reminder]", e);
-      setReminderError(true);
-    } finally {
-      setReminderSaving(false);
-    }
-  };
+  // The WhatsApp stretch reminder was removed: WhatsApp sending is not set up,
+  // so the button saved a reminder that never arrived (his ask, 23 Dec).
 
   const TABS = [
     { id: "burnout",  icon: "📉", en: "Fatigue",   ar: "الإجهاد"  },
@@ -1092,7 +1070,7 @@ Max 180 words. Start immediately.`,
           flexShrink: 0, overflowX: "auto",
         }}>
           {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{
+            <button key={t.id} onClick={(e)=>{ setTab(t.id); scrollPanelTop(e.currentTarget); }} style={{
               flex: 1, padding: `${TOKENS.sp3}px ${TOKENS.sp2}px`,
               background: "none", border: "none",
               borderBottom: `2px solid ${tab === t.id ? TOKENS.accent : "transparent"}`,
@@ -1294,69 +1272,58 @@ Max 180 words. Start immediately.`,
                 const region = WF_REGION_LABEL[weeklyForecast.worstMetric?.key] || { en: "posture", ar: "وضعيتك" };
                 const dayName = WEEKDAY_LABELS[isAr ? "ar" : "en"][weeklyForecast.weekday];
                 const partName = DAY_PART[weeklyForecast.part][isAr ? "ar" : "en"];
-                const reminderDay = WEEKDAY_LABELS[isAr ? "ar" : "en"][(weeklyForecast.weekday + 6) % 7];
+                const wf = weeklyForecast;
+                const gap = Number.isFinite(wf.otherAvg) ? Math.round(wf.otherAvg - wf.avgScore) : null;
+                const card = { background: "var(--ai-w04, rgba(148,163,184,.06))", border: `1px solid ${TOKENS.border}`, borderRadius: 14, padding: TOKENS.sp4 };
+                const label = { fontSize: TOKENS.xs, fontWeight: TOKENS.bold, color: TOKENS.textMuted, marginBottom: 6 };
+                const body = { fontSize: TOKENS.md, color: TOKENS.text, lineHeight: 1.65 };
                 return (
                   <>
-                    <div style={{
-                      background: `linear-gradient(135deg, ${riskColor(weeklyForecast.problemPct)}18, transparent)`,
-                      border: `1px solid ${riskColor(weeklyForecast.problemPct)}40`,
-                      borderRadius: 16, padding: TOKENS.sp5,
-                    }}>
-                      <div style={{ fontSize: TOKENS.xs, fontWeight: TOKENS.bold, color: TOKENS.textMuted,
-                        letterSpacing: ".07em", marginBottom: TOKENS.sp3 }}>
-                        {isAr ? "الأسبوع الجاي" : "Next Week"}
+                    {/* What the data shows, in numbers the person can check. */}
+                    <div style={card}>
+                      <div style={label}>{isAr ? "أضعف وقت عندك" : "Your weakest time"}</div>
+                      <div style={{ fontSize: TOKENS.lg || 20, fontWeight: TOKENS.bold, color: riskColor(wf.problemPct), marginBottom: 6 }}>
+                        {isAr ? `${dayName} ${partName}` : `${dayName} ${partName}`}
                       </div>
-                      <div style={{ fontSize: TOKENS.md, color: TOKENS.text, lineHeight: 1.6, marginBottom: TOKENS.sp3 }}>
-                        {/* Was "there's a {problemPct}% chance of {region}
-                            discomfort" — a pain probability. The number is the
-                            share of PAST sessions in this slot that scored under
-                            65; nothing here observes discomfort. Same number,
-                            described as the observation it is. */}
+                      <div style={body}>
                         {isAr
-                          ? <><strong style={{color:riskColor(weeklyForecast.problemPct)}}>{weeklyForecast.problemPct}%</strong> من جلساتك يوم {dayName} {partName} كانت وضعيتك فيها ضعيفة ({weeklyForecast.n} جلسة)، وأكتر حاجة اتأثرت هي {region.ar}.</>
-                          : <>In <strong style={{color:riskColor(weeklyForecast.problemPct)}}>{weeklyForecast.problemPct}%</strong> of your {dayName} {partName} sessions ({weeklyForecast.n} recorded) your posture scored poorly, most often affecting your {region.en}.</>}
+                          ? <>في <strong>{wf.badCount} من {wf.n}</strong> جلسات في الوقت ده، السكور كان أقل من 65. أكتر حاجة بتقل فيها: {region.ar}.</>
+                          : <>In <strong>{wf.badCount} of {wf.n}</strong> sessions at this time your score was under 65. The weakest area: {region.en}.</>}
                       </div>
-                      <div style={{ fontSize: TOKENS.sm, color: TOKENS.textSub, lineHeight: 1.6,
-                        borderTop: `1px solid ${TOKENS.border}`, paddingTop: TOKENS.sp3 }}>
+                      {gap != null && gap > 0 && (
+                        <div style={{ ...body, fontSize: TOKENS.sm, color: TOKENS.textSub, marginTop: 6 }}>
+                          {isAr
+                            ? `متوسطك في الوقت ده ${Math.round(wf.avgScore)}، وفي باقي الأوقات ${Math.round(wf.otherAvg)} (فرق ${gap} نقطة).`
+                            : `Your average at this time is ${Math.round(wf.avgScore)}, and ${Math.round(wf.otherAvg)} at other times (${gap} points apart).`}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* What to do, inside the app, for that one slot. */}
+                    <div style={card}>
+                      <div style={label}>{isAr ? "خطة الأسبوع ده" : "This week's plan"}</div>
+                      <ol style={{ ...body, margin: 0, paddingInlineStart: 20, display: "grid", gap: 6 }}>
+                        <li>{isAr ? `يوم ${dayName} ${partName}: ابدأ جلسة Posmoz قبل ما تشتغل، علشان التنبيهات تلحقك بدري.` : `On ${dayName} ${partName}, start a Posmoz session before you begin work, so alerts catch it early.`}</li>
+                        <li>{isAr ? "قبل الجلسة دي، بص على كارت التجهيز: الشاشة والمسافة والكرسي." : "Before that session, go through the setup card: screen, distance and chair."}</li>
+                        <li>{isAr ? "بعد الجلسة، قارن السكور بآخر مرة في نفس الوقت من صفحة Compare." : "After it, compare the score with the last session at the same time in Compare."}</li>
+                      </ol>
+                    </div>
+
+                    {/* What it gets them: a goal they can see next week. */}
+                    <div style={card}>
+                      <div style={label}>{isAr ? "هتستفيد إيه" : "What you get"}</div>
+                      <div style={body}>
                         {isAr
-                          ? <>توصيتنا: stretch 10 دقايق كل {reminderDay}، وهننبهك {reminderDay} الساعة 2 الضهر.</>
-                          : <>Our recommendation: 10-min stretch every {reminderDay}, and we'll remind you {reminderDay} at 2pm.</>}
+                          ? `الهدف إن متوسطك في ${dayName} ${partName} يقرب من باقي أوقاتك${gap != null && gap > 0 ? ` (${Math.round(wf.otherAvg)})` : ""}. الصفحة دي بتتحدث مع كل جلسة جديدة، فهتشوف لو الوقت ده اتحسن.`
+                          : `The goal is to bring your ${dayName} ${partName} average up to your other times${gap != null && gap > 0 ? ` (${Math.round(wf.otherAvg)})` : ""}. This page updates with every session, so you will see whether that time improves.`}
                       </div>
                     </div>
 
                     <div style={{ fontSize: TOKENS.xs, color: TOKENS.textMuted, lineHeight: 1.6, padding: `0 ${TOKENS.sp1}px` }}>
                       {isAr
-                        ? `مبني على ${weeklyForecast.n} جلسة سابقة يوم ${dayName} ${partName} — ده نمط استكشافي مش تشخيص طبي.`
-                        : `Based on ${weeklyForecast.n} previous sessions on ${dayName} ${partName} — this is an exploratory pattern, not a medical diagnosis.`}
+                        ? `مبني على ${wf.n} جلسة في ${dayName} ${partName}. ده نمط في جلساتك، مش تشخيص.`
+                        : `Based on ${wf.n} sessions on ${dayName} ${partName}. A pattern in your sessions, not a diagnosis.`}
                     </div>
-
-                    {!profile?.whatsapp_phone && !reminderSaved && (
-                      <div style={{ fontSize: TOKENS.xs, color: TOKENS.textMuted }}>
-                        {isAr ? "محتاج تضيف رقم واتساب في الإعدادات الأول عشان التذكير يوصلك" : "Add your WhatsApp number in Settings first so the reminder can reach you"}
-                      </div>
-                    )}
-                    <button
-                      onClick={saveStretchReminder}
-                      disabled={reminderSaving || reminderSaved || !profile?.whatsapp_phone}
-                      style={{
-                        padding: `${TOKENS.sp3}px ${TOKENS.sp4}px`, borderRadius: 12,
-                        background: reminderSaved ? "rgba(16,185,129,.12)" : (!profile?.whatsapp_phone ? "var(--ai-w06)" : TOKENS.accent),
-                        border: reminderSaved ? "1px solid rgba(16,185,129,.35)" : "none",
-                        color: reminderSaved ? "#10b981" : (!profile?.whatsapp_phone ? TOKENS.textMuted : "#fff"),
-                        fontSize: TOKENS.base, fontWeight: TOKENS.bold,
-                        cursor: (reminderSaved || !profile?.whatsapp_phone) ? "default" : "pointer",
-                      }}>
-                      {reminderSaved
-                        ? (isAr ? `✓ مفعّل — هننبهك ${reminderDay} الساعة 2` : `✓ Enabled — we'll remind you ${reminderDay} at 2pm`)
-                        : reminderSaving
-                        ? "…"
-                        : (isAr ? `🔔 فعّل التذكير عبر واتساب` : `🔔 Enable WhatsApp reminder`)}
-                    </button>
-                    {reminderError && (
-                      <div style={{ fontSize: TOKENS.xs, color: "#ef4444" }}>
-                        {isAr ? "تعذر حفظ التذكير — حاول تاني" : "Couldn't save the reminder — please try again"}
-                      </div>
-                    )}
                   </>
                 );
               })()}

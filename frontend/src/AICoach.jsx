@@ -1,3 +1,4 @@
+import { SymptomAPI } from "./services/api.js";
 import { isScoredSession } from "./lib/sessionStats.js";
 import { plainAlert } from "./lib/aiGuard.js";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -382,6 +383,15 @@ ${load==null
 اللغة: عامية مصرية. مصطلحات طبية مع شرح.
 
 ${EVIDENCE_RULES}
+## RECENT SESSIONS (newest first: date, score, minutes, main alert)
+${(ctx.recent_sessions||[]).length?(ctx.recent_sessions.map(r=>`- ${r.date}: ${r.score}/100, ${r.min} min${r.top?`, ${r.top}`:""}`).join("\n")):"none"}
+## SYMPTOM LOG (user's own check-ins, 1-5)
+${(ctx.symptoms||[]).length?(ctx.symptoms.map(l=>`- ${l.date}: ${l.items}`).join("\n")):"none logged"}
+
+CONVERSATION:
+- Use the sessions and the symptom log above by date when they bear on the question (for example: "on 22 Dec your score was 66 and the main alert was...").
+- Say you are not a doctor, or that the camera gives estimates, at most once in a conversation. Do not repeat it or the red-flag list in every reply; bring red flags up only when the user describes one.
+- Do not repeat advice you already gave in this conversation. If they ask again, go one step further or ask one short question.
 (ردّك برضه بالعامية المصرية بس.)
 
 [CTXDATA:${JSON.stringify({avg:ctx.avg_score??null, avgRecent:ctx.recent_avg??null, recentN:ctx.recent_n??0, sessions:ctx.sessions_count??null, sessionsExact:!!ctx.sessions_exact, weekAvg:wa??null, lastWeekAvg:ctx.last_week_avg??null, weekSessions:ctx.week_sessions??0, trendPct:tr??null, neckRisk:nr??null, cervicalLoadKg:load??null, neckFlexionDeg:flex??null, fatigueDecline:fd??null, calibrated:!!ctx.has_calibration, reliabilityPct:ctx.reliability_pct??null, alerts:al, lang:"ar"})}]`;
@@ -418,6 +428,15 @@ ${load==null
 - 220w max conversation | 400w max for full plans.
 
 ${EVIDENCE_RULES}
+## RECENT SESSIONS (newest first: date, score, minutes, main alert)
+${(ctx.recent_sessions||[]).length?(ctx.recent_sessions.map(r=>`- ${r.date}: ${r.score}/100, ${r.min} min${r.top?`, ${r.top}`:""}`).join("\n")):"none"}
+## SYMPTOM LOG (user's own check-ins, 1-5)
+${(ctx.symptoms||[]).length?(ctx.symptoms.map(l=>`- ${l.date}: ${l.items}`).join("\n")):"none logged"}
+
+CONVERSATION:
+- Use the sessions and the symptom log above by date when they bear on the question (for example: "on 22 Dec your score was 66 and the main alert was...").
+- Say you are not a doctor, or that the camera gives estimates, at most once in a conversation. Do not repeat it or the red-flag list in every reply; bring red flags up only when the user describes one.
+- Do not repeat advice you already gave in this conversation. If they ask again, go one step further or ask one short question.
 
 [CTXDATA:${JSON.stringify({avg:ctx.avg_score??null, avgRecent:ctx.recent_avg??null, recentN:ctx.recent_n??0, sessions:ctx.sessions_count??null, sessionsExact:!!ctx.sessions_exact, weekAvg:wa??null, lastWeekAvg:ctx.last_week_avg??null, weekSessions:ctx.week_sessions??0, trendPct:tr??null, neckRisk:nr??null, cervicalLoadKg:load??null, neckFlexionDeg:flex??null, fatigueDecline:fd??null, calibrated:!!ctx.has_calibration, reliabilityPct:ctx.reliability_pct??null, alerts:al, lang:isAr?"ar":"en"})}]`;
 }
@@ -466,6 +485,19 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
         });
     }).catch(() => {});
   },[profile]);
+
+  // The Symptom log (last 30 days). The coach used to read only the old
+  // "where does it hurt" profile field and ignored a pain logged a minute
+  // earlier (23 Dec).
+  const [symptomLogs,setSymptomLogs]=useState([]);
+  useEffect(()=>{
+    let off=false;
+    SymptomAPI.history("30d").then(d=>{
+      const list=Array.isArray(d)?d:(d?.logs||d?.history||d?.data||[]);
+      if(!off) setSymptomLogs(list.slice(-14).map(l=>({date:l.date,items:(l.symptoms||[]).map(x=>`${x.type} ${x.severity}/5`).join(", ")||(l.pain_free?"pain-free":"")})).filter(l=>l.items));
+    }).catch(()=>{});
+    return ()=>{ off=true; };
+  },[]);
 
   // Build context
   const context = useMemo(()=>{
@@ -556,11 +588,20 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
       // input available, and until now it reached nothing.
       pain_area:profile?.pain_area||null,
       user_name:profile?.name?.split(" ")[0]||"",top_alerts:topAlerts,
+      // The last 10 scored sessions, one line each, so answers can point at
+      // real sessions instead of repeating the same general advice.
+      recent_sessions:(sessions||[]).filter(isScoredSession).slice(0,10).map(s=>{
+        const d=s.created_at?.toDate?.()??new Date(s.created_at||0);
+        const top=(s.alert_causes||s.alerts||[]).map(a=>typeof a==="string"?a:(a?.cause||a?.label||"")).filter(Boolean)[0];
+        return { date:isNaN(d)?"":d.toISOString().slice(0,10), score:Math.round(s.avg_score||0),
+          min:Math.round((s.duration_s||0)/60), top:top?plainAlert(top,isAr):null };
+      }),
+      symptoms:symptomLogs,
     };
     // calibration and _tier were missing from the deps, so a calibration that
     // resolved after mount left has_calibration false forever and the user was
     // permanently told their readings were generic.
-  },[sessions,calibration,_tier,profile]);
+  },[sessions,calibration,_tier,profile,symptomLogs,isAr]);
 
   // Welcome message — seeded ONCE, and only once there is data to greet with.
   //
@@ -793,7 +834,9 @@ function FreeChatCoach({ profile, sessions=[], calibration, cs, lang="en", effec
               </div>
             </div>
           )}
-          {messages.map((msg,i)=>(
+          {/* An empty reply that is still streaming is not drawn: the typing
+              dots below stand for it, so the wait shows once, not twice. */}
+          {messages.map((msg,i)=>(msg.streaming&&!msg.content) ? null : (
             <Bubble key={msg.ts+i} msg={msg} isAr={isAr} index={i}
               onReact={handleReact}
               onRegenerate={i===messages.length-1?handleRegenerate:undefined}
