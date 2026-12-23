@@ -18,7 +18,7 @@ import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import {
   framingChecks, poseMotion, irisDiameterPx, headPoseFromMatrix, focalFromHfov,
   distanceFromIris, robustMean, median, calibrationQuality,
-  DIST_RANGE_CM,
+  DIST_RANGE_CM, LEVEL_PITCH_RANGE,
 } from "./features/analysis/calibrationCore.js";
 import { captureSignature, saveReferenceSignature } from "./features/analysis/cameraDrift.js";
 import { bboxFromPose } from "./features/analysis/rtmwCore.js";
@@ -27,6 +27,7 @@ import { createCardSession, NEED_VIEWS } from "./features/analysis/cardSession.j
 import { HEAD_PITCH_SIGN } from "./features/analysis/liveEnhancer.js";
 import { startTiltReader } from "./features/analysis/deviceTilt.js";
 import ExerciseFigure, { hasFigure } from "./components/ExerciseFigure.jsx";
+import { BrandMark } from "./ui/BrandMark.jsx";
 
 const INTRO_FIG = ["setup_sit", "setup_card", "setup_tall"];   // drawn figures for the three intro steps (fallback)
 // Illustrations for the three intro steps (owner-supplied, 22 Dec 2026).
@@ -61,6 +62,29 @@ function qrSvg(text) {
 const CAPTURE_MS = 3000;       // seconds of *good* (all-green) time we measure
 const TARGET_FRAMES = 30;      // frames expected in that time even on a slow CPU-only laptop
 const READY_HOLD_MS = 1200;
+const PREP_MS = 2500;         // "sit up tall · 3 2 1" before the neutral is measured
+
+/**
+ * Why this neutral must not be kept, or null. Medians over the captured frames:
+ *   level  head pitch outside LEVEL_PITCH_RANGE (looking down at the keyboard, or back)
+ *   tilt   eyes more than 8° off level (the same 8° the old warning used)
+ *   neck   head (ear midpoint) more than 15° to one side of the shoulder midpoint
+ */
+function neutralProblem(frames, W, H) {
+  const med = xs => { const a = xs.filter(Number.isFinite).sort((p, q) => p - q); return a.length ? a[a.length >> 1] : NaN; };
+  const pr = med(frames.map(f => f.pitchRel));
+  if (frames.filter(f => Number.isFinite(f.pitchRel)).length >= 5 && !(pr > LEVEL_PITCH_RANGE[0] && pr < LEVEL_PITCH_RANGE[1])) return "level";
+  const deg = r => r * 180 / Math.PI;
+  const tilt = med(frames.map(({ pose: q }) => q[2] && q[5] ? Math.abs(deg(Math.atan2((q[5].y - q[2].y) * H, (q[5].x - q[2].x) * W))) : NaN).map(a => a > 90 ? 180 - a : a));
+  if (tilt > 8) return "tilt";
+  const neck = med(frames.map(({ pose: q }) => {
+    if (!q[7] || !q[8] || !q[11] || !q[12]) return NaN;
+    const ex = (q[7].x + q[8].x) / 2 * W, ey = (q[7].y + q[8].y) / 2 * H, sx = (q[11].x + q[12].x) / 2 * W, sy = (q[11].y + q[12].y) / 2 * H;
+    return Math.abs(deg(Math.atan2(ex - sx, sy - ey)));
+  }));
+  if (neck > 15) return "neck";
+  return null;
+}
 const CARD_STALL_MS = 6000;      // no tag this long → show help (Apple HIG: assist as soon as progress stalls)
 const AUTO_CONTINUE_MS = 2600;   // success screen → session, when nothing needs the person's attention    // all checks green this long → capture starts
 const MAX_CAPTURE_MS = 15000;
@@ -92,7 +116,7 @@ function storeFocal(camKey, focalPx) {
 
 const TXT = {
   en: {
-    title: "Smart Calibration", sub: "Measures your neutral posture — about 10 seconds",
+    title: "Smart Calibration", sub: "Measures your neutral posture, about 10 seconds",
     steps: ["Frame", "Card", "Neutral"], quickTitle: "Quick check",
     introTitle: "Let's set you up", introSub: "About 30 seconds, once. After this every number is in real degrees and centimetres.",
     introSteps: [["🪑", "Sit the way you work", "Laptop where it usually is, light in front of you"], ["🪪", "Card on your forehead", "Slowly nod and turn your head"], ["🧍", "Sit tall for 3 seconds", "This becomes your own neutral"]],
@@ -114,7 +138,7 @@ const TXT = {
     intro: ["Sit upright the way you want to sit while working", "Laptop at its usual spot, screen tilted toward you", "Good light in front of you, not behind"],
     start: "Start", skip: "Skip for now", loading: "Loading AI models…",
     setup: "Get into position", setupSub: "Capture starts automatically when everything is green",
-    capture: "Hold still — measuring", paused: "Paused — ", readyMsg: "Perfect — hold still",
+    capture: "Hold still, measuring", paused: "Paused: ", readyMsg: "Perfect, hold still",
     done: "Calibration complete", finish: "Start analysis →", retry: "Recalibrate",
     card: {
       title: "Posmoz card", print: "Print the card", withCard: "Calibrate with the card", noCard: "Continue without a card",
@@ -122,10 +146,13 @@ const TXT = {
       views: "Hold the card flat on your forehead (or your cheek, beside the eye), tag facing the camera, and slowly nod and turn your head", flat: "Optional: lay the card flat on the desk where the camera can see it, to read the camera's tilt",
       skipFlat: "Skip this step", counter: "Angles captured",
       hints: { show: "Put the card on your forehead, tag facing the camera", closer: "Bring your face a little closer to the camera", tiltMore: "Slowly nod and turn your head", turnOther: "Now the other way",
-               hold: "Hold still a second", good: "Got it", lookStraight: "Look straight at the camera, card on your forehead", layFlat: "Lay it flat on the desk", holdFlat: "Hold — reading the desk angle", done: "Done" },
+               hold: "Hold still a second", good: "Got it", lookStraight: "Look straight at the camera, card on your forehead", layFlat: "Lay it flat on the desk", holdFlat: "Hold, reading the desk angle", done: "Done" },
       retry: "Those angles didn't agree. Let's take them again, a bit slower.",
     },
-    checks: { person: "Only you", centered: "Centered", headroom: "Head height", distance: "Distance", facing: "Facing camera", lighting: "Lighting", still: "Still" },
+    checks: { person: "Only you", centered: "Centered", headroom: "Head height", distance: "Distance", facing: "Facing camera", level: "Head level", lighting: "Lighting", still: "Still" },
+    prepTitle: "Sit up tall", prepSub: "Comfortable, not stiff: shoulders back and down, chin level, eyes on the screen",
+    redo: { level: "You were looking down or up. Look at the screen and we'll take it again.", tilt: "Your head was tilted to one side. Keep it level and we'll take it again.",
+            neck: "You were leaning to one side. Sit straight and we'll take it again.", spine: "Your back was leaning. Sit straight and we'll take it again." },
     hints: {
       person: "Make sure only you are in view, head and shoulders visible",
       centeredL: "Move a little to your left", centeredR: "Move a little to your right",
@@ -133,24 +160,25 @@ const TXT = {
       headroomLow: "Your head is too low in the frame. Tilt the screen forward a bit",
       headroomShoulders: "Move back a little so your shoulders show at the bottom",
       far: "Come a little closer", near: "Move back a little",
+      lookDown: "You're looking down. Look at the screen", lookUp: "Your head is tipped back. Look straight at the screen",
       facing: "Look straight at the camera", dark: "Add light in front of you", bright: "Avoid strong light behind you",
       still: "Hold still for a moment",
     },
-    quality: "Calibration quality", grade: { high: "High precision", good: "Good", low: "Low — recalibrate recommended" },
+    quality: "Calibration quality", grade: { high: "High precision", good: "Good", low: "Low, recalibrate recommended" },
     reasons: { few_frames: "Not enough steady frames", movement: "You moved during measurement", outliers: "Some frames were unstable",
-               distance_estimated: "Distance estimated (calibrate with the Posmoz card for real cm)", no_face_model: "Face model unavailable — head pose estimated" },
+               distance_estimated: "Distance estimated (calibrate with the Posmoz card for real cm)", no_face_model: "Face model unavailable, head pose estimated" },
     distEst: "estimated", distMeas: "measured", distCard: "card", cam: "camera",
     labels: { neck: "Neck", tilt: "Head tilt", shoulder: "Shoulders", spine: "Spine", head: "Head pitch", dist: "Distance" },
     errCam: "Camera access denied. Please allow the camera and try again.",
     errModel: "Couldn't load the AI models. Check your internet connection and try again.",
     errFrames: "Couldn't get enough steady frames. Check the list below and try again.",
-    warnNeck: "Neck was leaning during calibration — sit taller and recalibrate.",
-    warnTilt: "Head was tilted — check chair and monitor height.",
-    warnSpine: "Back was leaning — sit against the backrest and recalibrate.",
+    warnNeck: "Neck was leaning during calibration. Sit taller and recalibrate.",
+    warnTilt: "Head was tilted. Check chair and monitor height.",
+    warnSpine: "Back was leaning. Sit against the backrest and recalibrate.",
     warnTitle: "Notes on your calibration posture",
   },
   ar: {
-    title: "المعايرة الذكية", sub: "بتقيس وضعك الطبيعي — حوالي ١٠ ثواني",
+    title: "المعايرة الذكية", sub: "بتقيس وضعك الطبيعي في حوالي ١٠ ثواني",
     steps: ["الإطار", "الكارت", "وضعك الطبيعي"], quickTitle: "فحص سريع",
     introTitle: "يلا نظبطك", introSub: "حوالي ٣٠ ثانية ومرة واحدة بس. بعدها كل رقم بيطلع بالدرجة والسم الحقيقيين.",
     introSteps: [["🪑", "اقعد زي ما بتشتغل", "اللابتوب في مكانه والنور قدامك"], ["🪪", "الكارت على جبهتك", "هز راسك بالراحة فوق وتحت ويمين وشمال"], ["🧍", "اقعد مفرود ٣ ثواني", "ده هيبقى وضعك الطبيعي"]],
@@ -172,7 +200,7 @@ const TXT = {
     intro: ["اقعد مستقيم بالشكل اللي عايز تشتغل بيه", "اللابتوب في مكانه المعتاد والشاشة مايلة ناحيتك", "خلي النور قدامك مش وراك"],
     start: "ابدأ", skip: "تخطي دلوقتي", loading: "جاري تحميل موديلات الذكاء الاصطناعي…",
     setup: "اظبط مكانك", setupSub: "التصوير هيبدأ لوحده لما كل حاجة تبقى خضرا",
-    capture: "اثبت — جاري القياس", paused: "متوقف — ", readyMsg: "تمام — اثبت كده",
+    capture: "اثبت، جاري القياس", paused: "متوقف: ", readyMsg: "تمام، اثبت كده",
     done: "المعايرة خلصت", finish: "ابدأ التحليل ←", retry: "أعد المعايرة",
     card: {
       title: "كارت Posmoz", print: "اطبع الكارت", withCard: "عاير بالكارت", noCard: "كمّل من غير كارت",
@@ -180,10 +208,13 @@ const TXT = {
       views: "حط الكارت مفرود على جبهتك (أو على خدك جنب عينك) والمربع باصص للكاميرا، وهز راسك بالراحة فوق وتحت ويمين وشمال", flat: "اختياري: حط الكارت نايم على الترابيزة في مكان الكاميرا شايفاه عشان نعرف ميل الكاميرا",
       skipFlat: "تخطّى الخطوة دي", counter: "زوايا اتسجلت",
       hints: { show: "حط الكارت على جبهتك والمربع باصص للكاميرا", closer: "قرّب وشك من الكاميرا شوية", tiltMore: "هز راسك بالراحة فوق وتحت ويمين وشمال", turnOther: "دلوقتي ناحية تانية",
-               hold: "اثبت ثانية", good: "تمام", lookStraight: "بص للكاميرا على طول والكارت على جبهتك", layFlat: "حطه نايم على الترابيزة", holdFlat: "اثبت — بقيس ميل الترابيزة", done: "خلصنا" },
+               hold: "اثبت ثانية", good: "تمام", lookStraight: "بص للكاميرا على طول والكارت على جبهتك", layFlat: "حطه نايم على الترابيزة", holdFlat: "اثبت، بقيس ميل الترابيزة", done: "خلصنا" },
       retry: "الزوايا مطلعتش متفقة. هناخدها تاني بالراحة شوية.",
     },
-    checks: { person: "إنت بس", centered: "في النص", headroom: "ارتفاع الراس", distance: "المسافة", facing: "باصص للكاميرا", lighting: "الإضاءة", still: "ثابت" },
+    checks: { person: "إنت بس", centered: "في النص", headroom: "ارتفاع الراس", distance: "المسافة", facing: "باصص للكاميرا", level: "راسك مستقيمة", lighting: "الإضاءة", still: "ثابت" },
+    prepTitle: "اقعد مفرود", prepSub: "مرتاح مش متشنج: كتافك لورا ولتحت، دقنك مستوية، وعينك على الشاشة",
+    redo: { level: "كنت باصص لتحت أو لفوق. بص للشاشة وهناخدها تاني.", tilt: "راسك كانت مايلة على جنب. خليها مستقيمة وهناخدها تاني.",
+            neck: "كنت مايل على جنب. اقعد مستقيم وهناخدها تاني.", spine: "ضهرك كان مايل. اقعد مستقيم وهناخدها تاني." },
     hints: {
       person: "اتأكد إنك لوحدك في الصورة وراسك وكتفك باينين",
       centeredL: "اتحرك شوية ناحية شمالك", centeredR: "اتحرك شوية ناحية يمينك",
@@ -191,20 +222,21 @@ const TXT = {
       headroomLow: "راسك واطية في الصورة، ميّل الشاشة لقدام شوية",
       headroomShoulders: "ارجع لورا شوية عشان كتافك تبان تحت",
       far: "قرّب شوية", near: "ارجع لورا شوية",
+      lookDown: "انت باصص لتحت. بص للشاشة", lookUp: "راسك مرجوعة لورا. بص للشاشة على طول",
       facing: "بص للكاميرا على طول", dark: "زوّد النور اللي قدامك", bright: "ابعد عن النور القوي اللي وراك",
       still: "اثبت لحظة",
     },
-    quality: "جودة المعايرة", grade: { high: "دقة عالية", good: "كويسة", low: "ضعيفة — يُفضّل تعيدها" },
+    quality: "جودة المعايرة", grade: { high: "دقة عالية", good: "كويسة", low: "ضعيفة، يُفضّل تعيدها" },
     reasons: { few_frames: "اللقطات الثابتة مش كفاية", movement: "اتحركت أثناء القياس", outliers: "فيه لقطات مش مستقرة",
-               distance_estimated: "المسافة تقديرية (عاير بكارت Posmoz عشان سم حقيقي)", no_face_model: "موديل الوش مش متاح — ميل الراس تقديري" },
+               distance_estimated: "المسافة تقديرية (عاير بكارت Posmoz عشان سم حقيقي)", no_face_model: "موديل الوش مش متاح، ميل الراس تقديري" },
     distEst: "تقديرية", distMeas: "مقاسة", distCard: "بالكارت", cam: "الكاميرا",
     labels: { neck: "الرقبة", tilt: "ميل الراس", shoulder: "الكتفين", spine: "الضهر", head: "انحناء الراس", dist: "المسافة" },
     errCam: "الكاميرا مرفوضة. اسمح بالكاميرا وجرّب تاني.",
     errModel: "ما قدرتش أحمّل موديلات الذكاء الاصطناعي. اتأكد من النت وجرّب تاني.",
     errFrames: "ما قدرتش آخد لقطات ثابتة كفاية. بص على القايمة تحت وجرّب تاني.",
-    warnNeck: "رقبتك كانت مايلة وقت المعايرة — اقعد أطول وأعدها.",
-    warnTilt: "راسك كانت مايلة — راجع ارتفاع الكرسي والشاشة.",
-    warnSpine: "ضهرك كان مايل — اسند على الكرسي وأعد المعايرة.",
+    warnNeck: "رقبتك كانت مايلة وقت المعايرة. اقعد أطول وأعدها.",
+    warnTilt: "راسك كانت مايلة. راجع ارتفاع الكرسي والشاشة.",
+    warnSpine: "ضهرك كان مايل. اسند على الكرسي وأعد المعايرة.",
     warnTitle: "ملاحظات على وضعك وقت المعايرة",
   },
 };
@@ -229,6 +261,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const [checks, setChecks] = useState(null);
   const [live, setLive] = useState({ distCm: NaN, distSource: "estimated" });
   const [progress, setProgress] = useState(0);
+  const [prepLeft, setPrepLeft] = useState(0);
+  const [redoMsg, setRedoMsg] = useState("");
   const [cardState, setCardState] = useState(null);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
@@ -550,7 +584,13 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         if (newPose) { s.prev = pose; s.prevMoveT = now; }
         s.prevT = now;
         const distCm = distanceFromIris(s.irisPx, s.focal, s.irisMm);
-        const ch = framingChecks({ pose, people, head: s.head, distCm, luma: s.luma, motion: s.motion });
+        // head pitch against the line from the camera to the eyes (see framingChecks "level")
+        s.pitchRel = NaN;
+        if (s.head && pose && s.focal > 0) {
+          const eyeY = ((pose[2]?.y ?? pose[0].y) + (pose[5]?.y ?? pose[0].y)) / 2 * s.H;
+          s.pitchRel = HEAD_PITCH_SIGN * s.head.pitch - Math.atan((s.H / 2 - eyeY) / s.focal) * 180 / Math.PI;
+        }
+        const ch = framingChecks({ pose, people, head: s.head, distCm, luma: s.luma, motion: s.motion, pitchRel: s.pitchRel });
 
         const mode = stepRef.current;
         if (mode === "card") {
@@ -582,17 +622,33 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           if (s.readySince && now - s.readySince > READY_HOLD_MS) {
             s.readySince = null;
             if (s.wantCard && !s.cardResult) { s.cardSeenAt = now; setCardState(null); setStep("card"); }
-            else { s.frames = []; s.readyMs = 0; s.captureStart = now; setError(""); setStep("capture"); }
+            else { s.frames = []; s.readyMs = 0; s.prepUntil = now + PREP_MS; s.captureStart = now + PREP_MS; setPrepLeft(Math.ceil(PREP_MS / 1000)); setError(""); setStep("capture"); }
           }
         } else if (mode === "capture") {
-          if (ch.ready) {
-            // in worker mode only a new pose is a new frame; repeats would weight the median
-            if (freshPose || !s.async) s.frames.push({ pose: pose.map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })), head: s.head, irisPx: s.irisPx });
-            s.readyMs += Math.min(dtMs, 500);   // a stalled frame can't count as a long steady stretch (≥2 fps devices)
+          // a short count-in first: "sit up tall", so the neutral is the posture they mean to keep
+          if (now < (s.prepUntil || 0)) {
+            const left = Math.ceil((s.prepUntil - now) / 1000);
+            if (left !== s.prepShown) { s.prepShown = left; setPrepLeft(left); }
+          } else {
+            if (s.prepShown) { s.prepShown = 0; setPrepLeft(0); }
+            if (ch.ready) {
+              // in worker mode only a new pose is a new frame; repeats would weight the median
+              if (freshPose || !s.async) s.frames.push({ pose: pose.map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })), head: s.head, irisPx: s.irisPx, pitchRel: s.pitchRel });
+              s.readyMs += Math.min(dtMs, 500);   // a stalled frame can't count as a long steady stretch (≥2 fps devices)
+            }
+            const p = Math.min(1, s.readyMs / CAPTURE_MS);
+            setProgress(p);
+            if ((p >= 1 && s.frames.length >= MIN_FRAMES) || now - s.captureStart > MAX_CAPTURE_MS) {
+              // A neutral taken leaning, tilted or looking down is refused and taken again
+              // (twice at most; after that it is kept with its warning, as before).
+              const why = s.frames.length >= MIN_FRAMES ? neutralProblem(s.frames, s.W, s.H) : null;
+              if (why && (s.redoCount || 0) < 2) {
+                s.redoCount = (s.redoCount || 0) + 1;
+                s.frames = []; s.readyMs = 0; s.prepUntil = now + PREP_MS + 1500; s.captureStart = s.prepUntil;
+                setRedoMsg(t.redo[why]); setProgress(0);
+              } else { s.redoCount = 0; setRedoMsg(""); cancelAnimationFrame(rafRef.current); rafRef.current = null; finishRef.current(); return; }
+            }
           }
-          const p = Math.min(1, s.readyMs / CAPTURE_MS);
-          setProgress(p);
-          if ((p >= 1 && s.frames.length >= MIN_FRAMES) || now - s.captureStart > MAX_CAPTURE_MS) { cancelAnimationFrame(rafRef.current); rafRef.current = null; finishRef.current(); return; }
         }
         if (s.n % 4 === 0) {
           const key = `${ch.ready}|${ch.firstFail}|${ch.items.map(i => +i.ok).join("")}`;
@@ -621,6 +677,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       return value < 0.22 ? h.far : h.near;
     }
     if (key === "lighting") return value < 55 ? h.dark : h.bright;
+    if (key === "level") return value > 0 ? h.lookDown : h.lookUp;
     return h[key];
   };
   const firstHint = checks && !checks.ready ? hintFor(checks.firstFail, checks.items.find(i => i.key === checks.firstFail)?.value) : null;
@@ -657,6 +714,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     // with the phone the person holds a phone, not a card: the "show" and "look straight" hints say so
     subline = cardState?.stall ? (phone ? (st.current.luma < 70 ? t.phone.stallDark : t.phone.stall) : t.stallCard) : phone && h === "show" ? t.phone.hint : t.card.hints[h];
     good = cardState?.hint === "good" || cardState?.hint === "holdFlat";
+  } else if (step === "capture" && prepLeft > 0) {
+    headline = `${t.prepTitle} · ${prepLeft}`;
+    subline = redoMsg || t.prepSub;
+    good = false;
   } else if (step === "capture") {
     headline = t.neutralTitle;
     subline = checks?.ready ? `${t.capture} · ${Math.round(progress * 100)}%` : `${t.paused}${firstHint || ""}`;
@@ -669,14 +730,15 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       <style>{`
         @keyframes pzFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
         @keyframes pzPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+        @keyframes pzDraw{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
         @keyframes pzBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
         .pz-fade{animation:pzFade .35s ease backwards}
-        @media (prefers-reduced-motion: reduce){.pz-fade,.pz-pop{animation:none!important}}
+        @media (prefers-reduced-motion: reduce){.pz-fade,.pz-pop,.pz-pop path{animation:none!important}}
       `}</style>
 
       {/* top bar: brand · steps · close */}
       <div style={{ display: "flex", alignItems: "center", gap: embedded ? 8 : 12, padding: embedded ? "8px 10px" : "14px 18px", borderBottom: "1px solid rgba(148,163,184,.12)" }}>
-        <div style={{ width: 30, height: 30, borderRadius: 9, background: "linear-gradient(135deg,#1a56db,#10b981)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 }}>P</div>
+        <BrandMark size={30} tile />
         <div style={{ fontSize: 14, fontWeight: 700 }}>{title}</div>
         <div style={{ flex: 1, display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }} aria-label="progress">
           {stepIdx >= 0 && stepLabels.map((l, i) => {
@@ -710,7 +772,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
                 </div>
               ))}
             </div>
-            <button onClick={() => begin(true)} style={{ ...btn("linear-gradient(135deg,#1a56db,#0ea5e9)"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.go}</button>
+            <button onClick={() => begin(true)} style={{ ...btn("#1a56db"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.go}</button>
             <div style={{ display: "flex", justifyContent: "center", gap: 18, flexWrap: "wrap", fontSize: 13 }}>
               <button onClick={() => begin(false)} style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.noCardNow}</button>
               <button onClick={() => setStep("phone")} style={{ background: "none", border: "none", color: "#93c5fd", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.phoneLink}</button>
@@ -736,7 +798,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
               aria-label={tagUrl} dangerouslySetInnerHTML={{ __html: qrSvg(tagUrl) }} />
             <div dir="ltr" style={{ fontSize: 12.5, color: "#cbd5e1", marginBottom: 14, wordBreak: "break-all", userSelect: "all" }}>{tagUrl}</div>
             <div style={{ fontSize: 12.5, color: "#94a3b8", lineHeight: 1.7, marginBottom: 16, textAlign: "start" }}>{t.phone.note}</div>
-            <button onClick={() => begin(true, true)} style={{ ...btn("linear-gradient(135deg,#1a56db,#0ea5e9)"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.phone.start}</button>
+            <button onClick={() => begin(true, true)} style={{ ...btn("#1a56db"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.phone.start}</button>
             <button onClick={() => setStep("intro")} style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.phone.back}</button>
           </div>
         )}
@@ -744,7 +806,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         {running && (
           <>
             {/* the stage keeps the camera's 16:9 so the outline and the video line up */}
-            <div style={{ position: "relative", width: embedded ? "min(100%, calc((100vh - 300px) * 16 / 9))" : "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", flexShrink: 0, marginInline: "auto", borderRadius: embedded ? 12 : 18, overflow: "hidden", background: "#000",
+            {/* Embedded (the live page): the picture takes all the height there is, and the
+                instruction sits on it, so the face is big on a short laptop screen. At
+                1536x674 it was 665x374 px with the text under it (23 Dec). */}
+            <div style={{ position: "relative", width: embedded ? "min(100%, calc((100vh - 140px) * 16 / 9))" : "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", flexShrink: 0, marginInline: "auto", borderRadius: embedded ? 12 : 18, overflow: "hidden", background: "#000",
               boxShadow: `0 0 0 2px ${good ? "rgba(16,185,129,.7)" : "rgba(148,163,184,.15)"}, 0 24px 60px rgba(0,0,0,.5)`, transition: "box-shadow .3s" }}>
               <video ref={videoRef} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
               <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transform: "scaleX(-1)" }} />
@@ -761,18 +826,32 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
                   <div style={{ fontSize: 11.5, color: "#cbd5e1", marginTop: 2 }}>{t.likeThis}</div>
                 </div>
               )}
+              {step === "capture" && prepLeft > 0 && (
+                <div key={prepLeft} aria-hidden="true" className="pz-pop" style={{ position: "absolute", top: "18%", insetInlineEnd: "7%", width: 92, height: 92, borderRadius: "50%",
+                  border: "2px solid rgba(110,231,183,.7)", background: "rgba(2,6,23,.55)", display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: 46, fontWeight: 800, color: "#6ee7b7", fontVariantNumeric: "tabular-nums", animation: "pzPop .45s ease backwards" }}>{prepLeft}</div>
+              )}
               {modelsReady && Number.isFinite(live.distCm) && (
                 <div style={{ position: "absolute", top: 10, insetInlineStart: 10, background: "rgba(2,6,23,.7)", fontSize: 12, padding: "5px 10px", borderRadius: 99 }}>
-                  📏 <bdi dir="ltr">~{Math.round(live.distCm)} cm</bdi> · {live.distSource === "estimated" ? t.distEst : live.distSource === "card" ? t.distCard : t.distMeas}
+                  <bdi dir="ltr">~{Math.round(live.distCm)} cm</bdi> · {live.distSource === "estimated" ? t.distEst : live.distSource === "card" ? t.distCard : t.distMeas}
+                </div>
+              )}
+              {embedded && modelsReady && (
+                <div style={{ position: "absolute", left: 12, right: 12, bottom: 12, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+                  <div key={step + (prepLeft > 0 ? "-prep" : "")} className="pz-fade" style={{ width: "min(620px, 100%)", textAlign: "center", background: "rgba(2,6,23,.8)", borderRadius: 12, padding: "10px 14px" }}>
+                    <div style={{ fontSize: 18, fontWeight: 800 }}>{headline}</div>
+                    <div aria-live="polite" style={{ fontSize: 14.5, marginTop: 4, minHeight: 20, color: good ? "#6ee7b7" : (cardState?.stall && step === "card") || redoMsg ? "#fcd34d" : "#cbd5e1" }}>{subline}</div>
+                  </div>
                 </div>
               )}
             </div>
 
             {/* one instruction at a time, big */}
-            <div key={headline} className="pz-fade" style={{ textAlign: "center", marginTop: embedded ? 8 : 14, width: "min(640px, 100%)" }}>
-              <div style={{ fontSize: embedded ? 16 : 20, fontWeight: 800 }}>{headline}</div>
+            {embedded ? null : (
+            <div key={step + (prepLeft > 0 ? "-prep" : "")} className="pz-fade" style={{ textAlign: "center", marginTop: 14, width: "min(640px, 100%)" }}>
+              <div style={{ fontSize: 20, fontWeight: 800 }}>{headline}</div>
               <div aria-live="polite" style={{ fontSize: 14.5, marginTop: 6, minHeight: 22, color: good ? "#6ee7b7" : cardState?.stall && step === "card" ? "#fcd34d" : "#cbd5e1", transition: "color .25s" }}>{subline}</div>
-            </div>
+            </div>)}
 
             {step === "card" && (
               <div style={{ marginTop: 10, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
@@ -841,7 +920,10 @@ function DoneScreen({ result, t, btn, auto, onContinue, onRetry }) {
   return (
     <div className="pz-fade" style={{ width: "min(560px, 100%)", textAlign: "center" }}>
       <div className="pz-pop" style={{ width: 84, height: 84, borderRadius: "50%", margin: "0 auto 16px", background: "rgba(16,185,129,.15)", border: "2px solid #10b981",
-        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40, color: "#10b981", animation: "pzPop .5s ease backwards" }}>✓</div>
+        display: "flex", alignItems: "center", justifyContent: "center", color: "#10b981", animation: "pzPop .5s ease backwards" }}>
+        <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M11 23 l8 8 l15 -17" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"
+          style={{ strokeDasharray: 40, strokeDashoffset: 0, animation: "pzDraw .45s .25s ease backwards" }} /></svg>
+      </div>
       <div style={{ fontSize: 26, fontWeight: 800 }}>{t.doneTitle}</div>
       <div style={{ fontSize: 14, color: "#94a3b8", marginTop: 4, marginBottom: 20 }}>{auto ? t.doneSub : t.warnTitle}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, marginBottom: 16 }}>
@@ -946,8 +1028,28 @@ function draw(canvas, pose, W, H, ready, progress) {
   const g = paintFrame(ctx, W, H, col);
   ctx.save();
   if (progress != null) {
-    ctx.lineWidth = Math.max(5, W / 180); ctx.strokeStyle = "#10b981"; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.ellipse(g.hx, g.hy, g.rx + 12, g.ry + 12, 0, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2); ctx.stroke();
+    // Measuring: a ring of short ticks around the head that light up as the neutral is
+    // taken (the enrolment ring people know from face unlock), and a faint line that
+    // sweeps from the head to the shoulders, so it reads as a scan in progress.
+    const N = 72, lw = Math.max(3, W / 320);
+    ctx.lineCap = "round"; ctx.lineWidth = lw;
+    for (let k = 0; k < N; k++) {
+      const a = -Math.PI / 2 + (k / N) * Math.PI * 2, on = k / N < progress;
+      const c = Math.cos(a), sn = Math.sin(a), r0 = 16, r1 = on ? 34 : 28;
+      ctx.strokeStyle = on ? "#10b981" : "rgba(255,255,255,.28)";
+      ctx.beginPath();
+      ctx.moveTo(g.hx + (g.rx + r0) * c, g.hy + (g.ry + r0) * sn);
+      ctx.lineTo(g.hx + (g.rx + r1) * c, g.hy + (g.ry + r1) * sn);
+      ctx.stroke();
+    }
+    if (progress < 1) {
+      const top = g.hy - g.ry, bottom = pose ? Math.max(pose[11].y, pose[12].y) * H : g.hy + g.ry * 2.2;
+      const y = top + ((performance.now() / 1400) % 1) * Math.max(20, bottom - top);
+      const grad = ctx.createLinearGradient(0, y - 18, 0, y + 2);
+      grad.addColorStop(0, "rgba(16,185,129,0)"); grad.addColorStop(1, "rgba(16,185,129,.35)");
+      ctx.fillStyle = grad; ctx.fillRect(g.hx - g.rx * 3.2, y - 18, g.rx * 6.4, 20);
+      ctx.fillStyle = "rgba(110,231,183,.85)"; ctx.fillRect(g.hx - g.rx * 3.2, y, g.rx * 6.4, Math.max(1.5, W / 640));
+    }
   }
   if (pose) {
     // the few points the measurement uses, small and quiet (not a full skeleton)

@@ -1024,6 +1024,7 @@ export function resetProportions() {
   analyzeMP._hipsState = null;
   analyzeMP._severeDwell = null;
   analyzeMP._moderateDwell = null;
+  analyzeMP._mildDwell = null;
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -3258,12 +3259,17 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
   const _severeCandidates = { neck, headTilt, shoulder, spine, fhp, rounded, yaw, elbow, monitor, shoulderElev, torsoFlex, trunkRot, distance: _distanceFault };
   if (!analyzeMP._severeDwell) analyzeMP._severeDwell = Object.create(null);
   const _severeDwell = analyzeMP._severeDwell;
-  let _anySevereSustained = false;
+  let _anySevereSustained = false, _severeSustainedN = 0, _extremeSustained = false;
   for (const _k in _severeCandidates) {
     const _m = _severeCandidates[_k];
     if (_m?.reliable && _m?.severity === "severe") {
       if (_severeDwell[_k] == null) _severeDwell[_k] = _nowMs;
-      if (_nowMs - _severeDwell[_k] >= SCORE_FLOOR_DWELL_MS) _anySevereSustained = true;
+      if (_nowMs - _severeDwell[_k] >= SCORE_FLOOR_DWELL_MS) {
+        _anySevereSustained = true; _severeSustainedN++;
+        // far past the severe line: the module's own score at its floor (head 35° down,
+        // 20° back, 20° sideways, 8 cm+ forward on the rig)
+        if (Number.isFinite(_m.score) && _m.score <= 20) _extremeSustained = true;
+      }
     } else {
       _severeDwell[_k] = null;
     }
@@ -3299,8 +3305,25 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
   // scored 93-94 overall, because head pitch carries 6% of the weighted score.
   const _extensionSustained = monitor?.reliable && monitor?.direction === "above" &&
     _moderateDwell.monitor != null && _nowMs - _moderateDwell.monitor >= SCORE_FLOOR_DWELL_MS;
-  const overall = _anySevereSustained ? Math.min(_rawOverall, 69)
-    : ((_anyModerateSustained && ext?.moderateCap) || _extensionSustained) ? Math.min(_rawOverall, 84) : _rawOverall;   // moderateCap opt-in: see experiments.js
+  //
+  // Graded (23 Dec): every held fault used to land on the same 69, so a head 35° down
+  // read exactly like one 25° down, and a moderate fault (a head 20° down: RULA's neck
+  // band 3) still read "Excellent". A person testing it saw the score "not move".
+  // Now, held for SCORE_FLOOR_DWELL_MS: moderate -> at most 79 (Good, not Excellent),
+  // severe -> at most 64 (Fair), far past severe or two severe faults -> at most 49
+  // (Poor). The bands follow the grade boundaries (85/70/55/40); the angles that
+  // reach them are the modules' own (RULA 10/20 for the neck, ISO 11226's 25° limit
+  // and no extension). Looking up keeps its own rule: any held extension is at most 79.
+  // A head held 15°+ down (mild, RULA's neck band 2) is the most common desk fault and
+  // the first one a person tries: it reads "Good", not "Excellent". Head pitch only:
+  // it comes from the face model (±2°), not from the noisier landmark depth.
+  if (!analyzeMP._mildDwell) analyzeMP._mildDwell = { monitor: null };
+  const _mildHead = monitor?.reliable && monitor?.severity === "mild";
+  if (_mildHead) { if (analyzeMP._mildDwell.monitor == null) analyzeMP._mildDwell.monitor = _nowMs; } else analyzeMP._mildDwell.monitor = null;
+  const _mildHeadSustained = _mildHead && _nowMs - analyzeMP._mildDwell.monitor >= SCORE_FLOOR_DWELL_MS;
+  const _cap = _anySevereSustained ? ((_extremeSustained || _severeSustainedN >= 2) ? 49 : 64)
+    : (_anyModerateSustained || _extensionSustained) ? 79 : _mildHeadSustained ? 84 : 100;
+  const overall = Math.min(_rawOverall, _cap);
 
   // Mispositioning is charged twice — once by capping distSc (which makes the
   // distance metric reflect reality) and once by positionPenalty (the ergonomic
@@ -3522,10 +3545,12 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
     headYaw,
     detected: true,
     fatigue_adjusted_score: Math.max(0, overall - fatiguePenalty),
-    // A fault has read severe for ALERT_DWELL_MS: the score is held at or below
-    // 69 ("Fair"). The live page shows this at once instead of letting a
+    // A fault has read severe for SCORE_FLOOR_DWELL_MS: the score is held at or below
+    // 64 ("Fair"), 49 when far past severe. The live page shows this at once instead of letting a
     // 10-second display average keep "Good" on screen.
     severeSustained: _anySevereSustained,
+    // The cap in force this frame (100 = none): moderate 79, severe 64, far past it 49.
+    scoreCap: _cap,
     calibrationStatus: quality.reason,
     // True when the postural angles were scored against the user's own
     // calibrated neutral rather than population defaults.

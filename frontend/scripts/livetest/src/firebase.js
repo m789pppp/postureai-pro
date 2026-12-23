@@ -20,6 +20,7 @@ export const SUPPORT_EMAIL = "support@example.invalid", ADMIN_PHONE = "", AUTO_A
 export const auth = { currentUser: USER };
 export const db = {};
 export const serverTimestamp = () => new Date();
+export const SESSION_FETCH_CAP = 2000;
 export const onAuthStateChanged = cb => { const t = setTimeout(() => cb(USER), 0); return () => clearTimeout(t); };
 export const getUserProfile = async () => ({ ...PROFILE });
 export const COMPANY_DOMAINS = [];

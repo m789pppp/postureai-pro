@@ -1043,14 +1043,18 @@ console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
   const mod = isolated(22, 100), mild = isolated(17, 100), norm = isolated(8, 100), sev = isolated(30, 100);
   if (VERBOSE) console.log(`    head only: 8° → ${norm?.score}, 17° → ${mild?.score}, 22° → ${mod?.score}, 30° → ${sev?.score}`);
   check("A head held 22° down (moderate) cannot read as Excellent", mod?.score <= 84 && mod?.score >= 70, `score ${mod?.score}`);
-  check("A head held 30° down (severe, past the ISO limit) is capped at 69", sev?.score <= 69, `score ${sev?.score}`);
+  check("A head held 30° down (severe, past the ISO limit) is capped under Good", sev?.score <= 64, `score ${sev?.score}`);
   // A glance is not a posture. The cap waits for a 4-second hold (ISO 11226 static
   // posture), so looking down at a phone for 2 seconds leaves the grade alone.
   const glance = isolated(30, 40), justOver = isolated(30, 70);
   check("Looking 30° down for 2 s does not cap the overall score", glance?.score >= 85, `score ${glance?.score}`);
   check("The cap waits until the hold passes 4 s", justOver?.score >= 85 && sev?.score <= 69, `3.5 s ${justOver?.score}, 5 s ${sev?.score}`);
-  check("A mild or normal head pitch is not capped", mild?.score >= 85 && norm?.score >= 85, `17° → ${mild?.score}, 8° → ${norm?.score}`);
-  check("The moderate cap is opt-in: without it the score is what the weights give", isolated(22, 40, false)?.score >= 85, `score ${isolated(22, 40, false)?.score}`);
+  // Graded caps (23 Dec): held mild head pitch reads Good (≤84), moderate ≤79, severe ≤64.
+  check("A normal head pitch (8°) is not capped", norm?.score >= 85, `8° → ${norm?.score}`);
+  check("A mild head pitch (17°) held reads Good, not Excellent", mild?.score <= 84 && mild?.score >= 70, `17° → ${mild?.score}`);
+  check("A moderate head pitch (22°) held is at most 79", mod?.score <= 79, `22° → ${mod?.score}`);
+  check("Each step down costs more: 8° > 17° > 22° > 30°", norm?.score > mild?.score && mild?.score > mod?.score && mod?.score > sev?.score,
+    `${norm?.score} > ${mild?.score} > ${mod?.score} > ${sev?.score}`);
   check("A brief moderate reading (under the dwell time) is not capped", isolated(22, 6)?.score >= 85, `score ${isolated(22, 6)?.score}`);
 
   // Face lost at a steep angle: the reading is held while the landmarks still say "down".

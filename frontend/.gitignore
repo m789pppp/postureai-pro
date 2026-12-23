@@ -37,3 +37,4 @@ perf-results/
 
 # Live-session smoke test build (scripts/livetest)
 dist-livetest/
+dist-scene/

@@ -409,6 +409,7 @@ function analyzeMP(lms,W,H,mode,distCalibFactor,sessionStartMs,calibKnownDistCm,
     personalised:       eng.personalised,
     fatigue_adjusted_score: eng.fatigue_adjusted_score,
     severeSustained:    !!eng.severeSustained,
+    scoreCap:           eng.scoreCap ?? 100,
     // Rebuild lms refs for drawFront overlay
     lms: _buildLmsRefs(lms,W,H),
     raw: {neckLean:eng.metrics?.neck_lean?.value, headTilt:eng.metrics?.head_tilt?.value,
@@ -2851,8 +2852,12 @@ export default function App(){
   // time the camera preview shows on this device, and from the preview after that.
   const[showSetupGuide,setShowSetupGuide]=useState(false);
   const SETUP_GUIDE_KEY="posmoz_setup_guide_v1";
+  // First time on this device: before the calibration (how to place the laptop comes
+  // first), or at the preview when there is no calibration step. Never on the way from
+  // the calibration to the 3-2-1: it opened over the countdown there (23 Dec rig).
   useEffect(()=>{
-    if(previewPhase!=="preview") return;
+    if(previewPhase!=="preview" && previewPhase!=="calibrate") return;
+    if(previewPhase==="preview" && startAfterCalibRef.current) return;
     let seen=false; try{ seen=!!localStorage.getItem(SETUP_GUIDE_KEY); }catch{ /* private mode: show it */ }
     if(!seen) setShowSetupGuide(true);
   },[previewPhase]);
@@ -3006,8 +3011,8 @@ export default function App(){
         <div style={{padding:"22px 26px"}}>
           <p style={{color:cs.text,fontSize:13.5,lineHeight:1.7,margin:"0 0 14px"}}>
             {isAr
-              ? "Posmoz أداة توعية بوضعية الجسم للاستخدام العام — وليست جهازاً طبياً ولا بديلاً عن استشارة أخصائي. القياسات والتقارير تقريبية والغرض منها التوعية فقط."
-              : "Posmoz is a general wellness tool for posture awareness — not a medical device and not a substitute for professional advice. Measurements and reports are approximate and for informational purposes only."}
+              ? "Posmoz أداة توعية بوضعية الجسم للاستخدام العام، وليست جهازاً طبياً ولا بديلاً عن استشارة أخصائي. القياسات والتقارير تقريبية والغرض منها التوعية فقط."
+              : "Posmoz is a general wellness tool for posture awareness. It is not a medical device and not a substitute for professional advice. Measurements and reports are approximate and for informational purposes only."}
           </p>
           {/* This modal used to be a medical disclaimer with one passing
               mention of on-device processing. For a webcam product that is
@@ -4357,7 +4362,9 @@ export default function App(){
             // The floor still wins over the average, but the number walks down to it
             // at most 8 points a second instead of jumping 25 points in one frame,
             // which read as the score crashing. Going up is not limited.
-            const floorTarget = (finalResult.severeSustained && smoothed1!=null)
+            // Any held fault's cap (moderate too), not only a severe one: a head tilted 10°
+            // for 10 s still read "Excellent 87" through the average (23 Dec rig).
+            const floorTarget = ((finalResult.scoreCap ?? 100) < 100 && smoothed1!=null)
               ? Math.min(smoothed1, finalResult.overall)
               : (smoothed1 ?? finalResult.overall);
             const prevShown = shownScoreRef.current;
@@ -7973,7 +7980,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
             - later (sidebar, nudge, "you changed place"): showCalibWizard; a running
               session is paused first (camera released), so the wizard opens its own */}
         {(previewPhase==="calibrate" || showCalibWizard) && (
-          <div style={isMobile?{}:{position:"relative",margin:"14px 16px 0",height:"min(78vh, 760px)",minHeight:460,borderRadius:14,overflow:"hidden"}}>
+          <div ref={el=>{ if(el && !el.dataset.scrolled){ el.dataset.scrolled="1"; try{ el.scrollIntoView({block:"start"}); }catch{ /* ignore */ } } }}
+            style={isMobile?{}:{position:"relative",margin:"8px 12px 0",height:"calc(100vh - 64px)",minHeight:460,borderRadius:14,overflow:"hidden",scrollMarginTop:56}}>
           <ErrorBoundary key="calibwizard-live">
             <CalibrationWizard embedded={!isMobile} uid={profile?.uid} onStepChange={onCalibStep}
               stream={previewPhase==="calibrate" ? streamRef.current : null}
@@ -8639,7 +8647,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
         {/* Score history chart: only once a session has numbers; before that it
             was forty empty bars under the setup card. */}
-        {(camActive || history.length>0) && previewPhase!=="preview" && !camOpening && (
+        {(camActive || history.length>0) && previewPhase!=="preview" && previewPhase!=="calibrate" && !showCalibWizard && !camOpening && (
         <div style={{margin:"0 16px 12px",background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12,padding:"12px 14px"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
             <div style={{fontSize:10,fontWeight:700,color:cs.muted,textTransform:"uppercase",letterSpacing:".05em"}}>
@@ -8937,7 +8945,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             left:isAr?8:"auto", right:isAr?"auto":8, zIndex:20,
             width:32,height:32,borderRadius:8,
             background:"rgba(2,8,16,.8)",border:"1px solid rgba(255,255,255,.15)",
-            backdropFilter:"blur(6px)",color:"#e2e8f0",cursor:"pointer",
+            color:"#e2e8f0",cursor:"pointer",
             display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,
           }}><Icon name={isFs?"collapse":"expand"} size={15} color="#e2e8f0"/></button>
 
@@ -8964,7 +8972,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               left:isAr?"auto":8, right:isAr?8:"auto", zIndex:20,
               width:32,height:32,borderRadius:8,
               background:"rgba(2,8,16,.8)",border:"1px solid rgba(255,255,255,.15)",
-              backdropFilter:"blur(6px)",color:"#e2e8f0",cursor:"pointer",
+              color:"#e2e8f0",cursor:"pointer",
               display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,
             }}>🧪</button>
           )}
@@ -8980,7 +8988,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <div style={{
               position:"absolute",inset:0,display:"flex",flexDirection:"column",
               alignItems:"center",justifyContent:"center",gap:14,
-              background:"rgba(2,8,16,.88)",backdropFilter:"blur(4px)",zIndex:15,
+              background:"rgba(2,8,16,.88)",zIndex:15,
             }}>
               <div style={{width:44,height:44,border:"3px solid rgba(255,255,255,.08)",
                 borderTopColor:TN?.color||"#1a56db",borderRadius:"50%",animation:"spin .9s linear infinite"}}/>
@@ -9057,7 +9065,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           {recheck && camActive && (
             <div style={{position:"absolute",left:12,right:12,bottom:12,zIndex:6,display:"flex",alignItems:"center",
               gap:12,flexWrap:"wrap",justifyContent:"space-between",padding:"10px 14px",borderRadius:14,
-              background:"rgba(15,23,42,.82)",backdropFilter:"blur(6px)",direction:isAr?"rtl":"ltr"}}>
+              background:"rgba(15,23,42,.82)",direction:isAr?"rtl":"ltr"}}>
               <div style={{minWidth:0}}>
                 <div style={{fontSize:13.5,fontWeight:800,color:"#fff"}}>
                   {isAr?"نراجع قعدتك قبل ما نكمّل":"Checking your position before we continue"}
@@ -9167,7 +9175,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <div style={{
               position:"absolute",inset:0,display:"flex",flexDirection:"column",
               alignItems:"center",justifyContent:"center",gap:10,
-              background:"rgba(2,8,16,.55)",backdropFilter:"blur(2px)",
+              background:"rgba(2,8,16,.55)",
               pointerEvents:"none",
             }}>
               {/* Was one static "Tap Start Analysis" message regardless of
@@ -9201,7 +9209,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <div style={{
               position:"absolute",inset:0,display:"flex",flexDirection:"column",
               alignItems:"center",justifyContent:"center",gap:10,
-              background:"rgba(2,8,16,.55)",backdropFilter:"blur(2px)",
+              background:"rgba(2,8,16,.55)",
               pointerEvents:"none",
               // Already-allowed cameras open in well under a second; the hint
               // only appears if the browser is still asking after that.
@@ -9217,13 +9225,16 @@ async function downloadPDF(sessionOverride, isClinical=false){
               "camera denied" / "too close" etc. announced as they happen,
               instead of only being able to discover it by re-reading the
               page. */}
+          {/* No backdrop-filter on anything over the video (23 Dec): a blur over a playing
+              video is redrawn on every video frame, which is real work for a laptop's GPU.
+              The chips already have near-solid backgrounds. */}
           <div aria-live="polite" style={{position:"absolute",top:8,left:isAr?"auto":8,right:isAr?8:"auto"}}>
             {(()=>{
               const pill=(dot,label)=>(
                 <div style={{
                   background:"rgba(2,8,16,.85)",borderRadius:99,
                   padding:"4px 10px",display:"flex",alignItems:"center",gap:5,
-                  fontSize:10,color:"#fff",backdropFilter:"blur(6px)",
+                  fontSize:10,color:"#fff",
                   border:`1px solid ${dot}30`,
                   fontVariantNumeric:"tabular-nums",
                 }}>
@@ -9318,7 +9329,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   <div style={{
                     background:"rgba(2,8,16,.85)",borderRadius:99,padding:"4px 10px",
                     display:"flex",alignItems:"center",gap:5,fontSize:10,fontWeight:700,
-                    color:col,backdropFilter:"blur(6px)",border:`1px solid ${col}40`,
+                    color:col,border:`1px solid ${col}40`,
                   }}>
                     {label}
                     {!badQuality && distCm!=null && !inRange && (
@@ -9360,7 +9371,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           // face and shoulders stay clear. The details are in the panel beside.
           <div style={{position:"absolute", top:10, left:isAr?10:"auto", right:isAr?"auto":10, zIndex:10,
             display:"flex", alignItems:"center", gap:8, padding:"6px 12px 6px 6px", borderRadius:99,
-            background:"rgba(2,8,20,.72)", backdropFilter:"blur(8px)", border:"1px solid rgba(255,255,255,.1)"}}>
+            background:"rgba(2,8,20,.72)", border:"1px solid rgba(255,255,255,.1)"}}>
             <div style={{width:34,height:34,borderRadius:"50%",
               background:`conic-gradient(${scoreTierColor(score)} ${score*3.6}deg, rgba(255,255,255,.08) 0deg)`,
               display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:"#f0f6ff",
@@ -9405,7 +9416,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               // mirror too or the two will start overlapping in Arabic.
               <div style={{position:"absolute",
                 left:isAr?46:8, right:isAr?8:46, bottom:isFs?68:8,
-                background:"rgba(2,8,16,.9)",backdropFilter:"blur(6px)",
+                background:"rgba(2,8,16,.9)",
                 border:`1.5px solid ${cue.col}`,borderRadius:12,
                 padding:"10px 12px",display:"flex",alignItems:"center",gap:10,
                 boxShadow:`0 4px 18px ${cue.col}55`,animation:"fadeUp .3s ease"}}>
@@ -9432,7 +9443,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 disabled={resumingCam} style={{
                 minWidth:140,
                 background: isPaused ? "linear-gradient(135deg,rgba(79,174,142,.25),rgba(5,150,105,.18))" : "rgba(2,8,16,.72)",
-                backdropFilter:"blur(8px)",
+                
                 color: isPaused ? "#6ee7b7" : "#fff",
                 border:`1px solid ${isPaused?"rgba(79,174,142,.5)":"rgba(255,255,255,.18)"}`,borderRadius:12,
                 padding:"12px 18px",fontSize:13,fontWeight:700,
@@ -9446,7 +9457,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               <button className="liveui-focusable" onClick={stopCamera} disabled={isSavingSession} style={{
                 minWidth:140,
                 background: isSavingSession ? "rgba(2,8,16,.5)" : "rgba(198,96,79,.28)",
-                backdropFilter:"blur(8px)",
+                
                 color: isSavingSession ? "#94a3b8" : "#fca5a5",
                 border:`1px solid ${isSavingSession?"rgba(255,255,255,.1)":"rgba(198,96,79,.55)"}`,borderRadius:12,
                 padding:"12px 18px",fontSize:13,fontWeight:700,
