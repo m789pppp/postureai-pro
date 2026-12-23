@@ -361,6 +361,8 @@ const LIGHT = {bg:"#f1f5f9",card:"#ffffff",card2:"#f8fafc",border:"rgba(100,116,
 
 
 // ── Helpers ───────────────────────────────────────────────────────
+// Score history bar height (px, of 68): 40 and below is the stub, 100 the full bar.
+const histBarH = v => Math.max(4, Math.round(Math.min(1, Math.max(0, (v-40)/60))*64));
 const sc    = v => v>=70?"#4FAE8E":v>=55?"#D6A24C":"#C6604F"; // aligned to gradeScore's tier boundaries (85/70/55/40) — see postureEngine.js
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 // ── API wrappers (use service layer with auth) ────────────────────
@@ -3395,6 +3397,13 @@ export default function App(){
   }
   // Calibration closed (done or skipped): if it was opened by "Start", start now. The
   // wizard has released its camera by then; the short delay lets the OS hand it over.
+  // A fresh calibration answers "did you change place?": the card, the "Your setup
+  // changed, recalibrate" line and the camera-moved hold all go. They stayed up after
+  // a recalibration on 23 Dec, still comparing against the old one.
+  const clearSetupChange = () => {
+    setSetupChanged(null); setupCheckRef.current=null;
+    camBaseRef.current=null; camHoldRef.current=false; camMoveSinceRef.current=null;
+  };
   const resumePendingStart = () => {
     setQuickCalib(null);
     setCalibStream(null);
@@ -4201,7 +4210,10 @@ export default function App(){
             if(rawResult && prec.distCm!=null && prec.distSource==="calibrated") rawResult.distCm=prec.distCm;
             if(rawResult) rawResult.precision=prec;
             if(setupCheckRef.current){
-              setupCheckRef.current.push(prec);
+              // Same distance the meter shows (the engine's, scaled at calibration), not the
+              // iris one: the two disagreed by ~30 cm without the card, so the card said
+              // "80 to 94 cm" while the meter said 64 (23 Dec).
+              setupCheckRef.current.push({ ...prec, distCm: Number.isFinite(rawResult?.distCm) && rawResult.distCm>0 ? rawResult.distCm : prec.distCm });
               if(performance.now()-setupStartRef.current > SETUP_WINDOW_S*1000){
                 const r=setupCheckRef.current.decide(); setupCheckRef.current=null;
                 if(r && !effCalib?.camera_mismatch) setSetupChanged(r);
@@ -7265,6 +7277,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         const enriched = { ...d, baseline_avg_score: currentAvgScore || null };
         setCalibData(enriched);
         setCalibStale(false);
+        clearSetupChange();
         setShowCalibWizard(false);
         addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
         resumePendingStart();
@@ -7926,7 +7939,23 @@ async function downloadPDF(sessionOverride, isClinical=false){
           <SessionEntryPanel entry={entry} isAr={isAr} cs={cs} setupType={setupType} onSetupType={setSetupType}
             onStart={confirmStartSession} onCancel={camOpening?()=>backFromLive():cancelPreview} onGuide={()=>setShowSetupGuide(true)}/>
         )}
-        {(camActive || previewPhase==="countdown" || sessionTime>0 || avg>0) && previewPhase!=="preview" && (
+        {/* The 3-2-1 before scoring: one calm panel beside the camera. It used to show
+            the session tiles empty ("--", 0:00, 0%) with "Position yourself in frame,
+            then press Start" under them, after Start had already been pressed (23 Dec). */}
+        {(previewPhase==="countdown" || startingSession) && !camActive && sessionTime===0 && !isMobile && (
+          <div aria-live="polite" style={{margin:"14px 16px 0",padding:"48px 20px",textAlign:"center",background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12}}>
+            <div style={{fontSize:40,fontWeight:800,color:cs.text,fontVariantNumeric:"tabular-nums",lineHeight:1}}>
+              {previewPhase==="countdown" ? countdownN : "…"}
+            </div>
+            <div style={{fontSize:16,fontWeight:700,color:cs.text,marginTop:14}}>
+              {previewPhase==="countdown" ? (isAr?"الجلسة هتبدأ":"Your session is starting") : (isAr?"بنبدأ الجلسة":"Starting your session")}
+            </div>
+            <div style={{fontSize:13,color:cs.muted,marginTop:6,lineHeight:1.5}}>
+              {isAr?"اقعد زي ما بتقعد عادي وبص للشاشة.":"Sit the way you normally do and look at the screen."}
+            </div>
+          </div>
+        )}
+        {(camActive || sessionTime>0 || avg>0) && previewPhase!=="preview" && previewPhase!=="countdown" && (
         <SectionCard title={isAr?"ملخص الجلسة":"Session Summary"} icon="barChart" cs={cs} style={{margin:"14px 16px 0"}}>
           <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
             <StatTile cs={cs} label={isAr?"متوسط الجلسة":"Session average"} value={avg||"--"} tone={avg?(avg>=70?"good":avg>=55?"warn":"bad"):"neutral"}/>
@@ -7952,7 +7981,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null}
               cs={cs} lang={lang}
               onDone={d=>{
-                setCalibData(d); setCalibStale(false); setShowCalibWizard(false);
+                setCalibData(d); setCalibStale(false); clearSetupChange(); setShowCalibWizard(false);
                 addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
                 if(previewPhase==="calibrate"){ setPreviewPhase("preview"); startAfterCalibRef.current=true; setTimeout(()=>confirmStartRef.current?.(),250); }
                 else resumePendingStart();
@@ -7972,7 +8001,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             column overflowed while this panel stayed mostly empty. Same blocks,
             same data, same gating; only where they sit changed. Left: score, the
             one status line and the coach tip. Right: the measurements. */}
-        {(camActive || previewPhase==="countdown") && previewPhase!=="calibrate" && !showCalibWizard && (
+        {camActive && previewPhase!=="calibrate" && !showCalibWizard && (
         <div style={{margin:"14px 16px 0",display:"grid",gap:12,alignItems:"start",
           gridTemplateColumns: isMobile ? "1fr" : "minmax(0,1fr) minmax(0,1fr)"}}>
           <div style={camActive?{background:cs.card,border:`1px solid ${cs.border}`,borderRadius:12,overflow:"hidden",minWidth:0}:{minWidth:0}}>
@@ -8623,9 +8652,11 @@ async function downloadPDF(sessionOverride, isClinical=false){
             )}
           </div>
           <div style={{display:"flex",alignItems:"flex-end",gap:2,height:68,position:"relative"}}>
-            <div style={{position:"absolute",left:0,right:0,top:`${(1-80/100)*68}px`,
+            {/* The bars start at 40, not 0: scores live between ~55 and 95, and on a
+                0-100 scale 77 and 94 looked the same height (23 Dec). */}
+            <div style={{position:"absolute",left:0,right:0,top:`${68-histBarH(80)}px`,
               borderTop:"1px dashed rgba(79,174,142,.2)",pointerEvents:"none"}}/>
-            <div style={{position:"absolute",left:0,right:0,top:`${(1-60/100)*68}px`,
+            <div style={{position:"absolute",left:0,right:0,top:`${68-histBarH(60)}px`,
               borderTop:"1px dashed rgba(214,162,76,.18)",pointerEvents:"none"}}/>
             {(history.length?history:Array(40).fill(0)).map((s,i)=>{
               const isLast=i===history.length-1;
@@ -8665,7 +8696,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   <div style={{
                     width:"100%", borderRadius:"3px 3px 0 0",
                     minHeight:2,
-                    height: s ? Math.max(2,Math.round(s*.64)) : 2,
+                    height: s ? histBarH(s) : 2,
                     background: s ? sc(s) : cs.inp,
                     transition:"height .3s ease",
                     opacity: s ? (hoverBarIdx===i ? 1 : 0.8) : 1,

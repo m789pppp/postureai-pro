@@ -110,6 +110,7 @@ const TXT = {
     frameTitle: "Fit yourself in the outline", cardTitle: "Card on your forehead", neutralTitle: "Sit tall and look at the screen",
     doneTitle: "You're all set", doneSub: "Your session starts now", continueNow: "Start now",
     factDist: "Distance", factCam: "Camera tilt", factQuality: "Calibration",
+    gradeNoCard: "Good, no card", camNoCard: "needs the card",
     intro: ["Sit upright the way you want to sit while working", "Laptop at its usual spot, screen tilted toward you", "Good light in front of you, not behind"],
     start: "Start", skip: "Skip for now", loading: "Loading AI models…",
     setup: "Get into position", setupSub: "Capture starts automatically when everything is green",
@@ -167,6 +168,7 @@ const TXT = {
     frameTitle: "خلّي نفسك جوه الإطار", cardTitle: "الكارت على جبهتك", neutralTitle: "اقعد مفرود وبص للشاشة",
     doneTitle: "كده جاهز", doneSub: "الجلسة هتبدأ دلوقتي", continueNow: "ابدأ دلوقتي",
     factDist: "المسافة", factCam: "ميل الكاميرا", factQuality: "المعايرة",
+    gradeNoCard: "كويسة، من غير كارت", camNoCard: "محتاج الكارت",
     intro: ["اقعد مستقيم بالشكل اللي عايز تشتغل بيه", "اللابتوب في مكانه المعتاد والشاشة مايلة ناحيتك", "خلي النور قدامك مش وراك"],
     start: "ابدأ", skip: "تخطي دلوقتي", loading: "جاري تحميل موديلات الذكاء الاصطناعي…",
     setup: "اظبط مكانك", setupSub: "التصوير هيبدأ لوحده لما كل حاجة تبقى خضرا",
@@ -831,8 +833,10 @@ function DoneScreen({ result, t, btn, auto, onContinue, onRetry }) {
   const dist = result.distance_calibrated_cm || result.distance_estimate_cm;
   const facts = [
     [t.factDist, dist ? `${dist} cm` : "—", result.distance_calibrated_cm ? t.distMeas : t.distEst],
-    [t.factCam, Number.isFinite(result.camera?.pitch_deg) ? `${result.camera.pitch_deg}°` : "—", ""],
-    [t.factQuality, q ? t.grade[q.grade] : "—", q ? `${q.score}/100` : ""],
+    [t.factCam, Number.isFinite(result.camera?.pitch_deg) ? `${result.camera.pitch_deg}°` : "—", Number.isFinite(result.camera?.pitch_deg) ? "" : t.camNoCard],
+    // "High precision" only when the card measured the distance; without it the
+    // distance is an estimate, so it said "High precision" on an estimate (23 Dec).
+    [t.factQuality, q ? (q.grade === "high" && !result.distance_calibrated_cm ? t.gradeNoCard : t.grade[q.grade]) : "—", q ? `${q.score}/100` : ""],
   ];
   return (
     <div className="pz-fade" style={{ width: "min(560px, 100%)", textAlign: "center" }}>

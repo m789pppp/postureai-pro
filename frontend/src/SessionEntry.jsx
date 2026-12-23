@@ -184,7 +184,8 @@ export function SessionEntryOverlay({ frame, entry, isAr, fit = "cover" }) {
       const r = Math.max(14, earSpan * 0.62);
       skel = (
         <g stroke={col} strokeWidth={4} strokeLinecap="round" fill="none" opacity={0.95}>
-          <circle cx={nose.x} cy={nose.y - r * 0.15} r={r} />
+          {/* once they fit, the outline's own head is enough: two circles read as a glitch (23 Dec) */}
+          {!allGood && <circle cx={nose.x} cy={nose.y - r * 0.15} r={r} />}
           <line x1={nose.x} y1={nose.y + r * 0.85} x2={mid.x} y2={mid.y} />
           <line x1={lS.x} y1={lS.y} x2={rS.x} y2={rS.y} />
           <circle cx={lS.x} cy={lS.y} r={5} fill={col} />
