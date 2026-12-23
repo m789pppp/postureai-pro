@@ -29,6 +29,12 @@ const TXT = {
     steps: ["Take a photo or choose one", "The model places two points", "Check both points and drag them if needed", "Save. The angle is kept on this device"],
     sources: "Sources: Mahmoud et al. 2019 (doi 10.1007/s12178-019-09594-y); Sheikhhoseini et al. 2018 (doi 10.1016/j.jmpt.2018.02.002).",
     show: "What is Side check?", hide: "Hide",
+    quickTitle: "In short",
+    quick: [
+      ["Someone takes a photo of you from the side", "Not a selfie and not from behind. If nobody is around, put the phone on a stand at shoulder height and use its timer."],
+      ["Posmoz puts two dots", "One on the ear opening, one on the bony bump at the bottom of the back of the neck (C7). Check them and drag them if they are off."],
+      ["You get your neck angle", "A bigger angle means the head sits more over the shoulders. Measure again later in the same place and compare the two numbers."],
+    ],
   },
   ar: {
     title: "Side check بيعمل إيه؟",
@@ -47,6 +53,12 @@ const TXT = {
     steps: ["صوّر أو اختار صورة", "الموديل بيحط نقطتين", "راجع النقطتين واسحبهم لو محتاج", "احفظ، والزاوية بتتسجل على جهازك"],
     sources: "المصادر: Mahmoud et al. 2019 (doi 10.1007/s12178-019-09594-y)، Sheikhhoseini et al. 2018 (doi 10.1016/j.jmpt.2018.02.002).",
     show: "يعني إيه Side check؟", hide: "اخفي",
+    quickTitle: "باختصار",
+    quick: [
+      ["حد تاني يصوّرك من الجنب", "مش سيلفي ومش من ورا. لو مفيش حد، حط الموبايل على حامل في مستوى كتفك واستخدم المؤقت بتاعه."],
+      ["Posmoz بيحط نقطتين", "واحدة على فتحة الودن، وواحدة على العضمة البارزة في آخر الرقبة من ورا (C7). راجعهم واسحبهم لو مش في مكانهم."],
+      ["بتاخد زاوية رقبتك", "كل ما الزاوية تكبر كل ما راسك تكون فوق كتفك أكتر. قيس تاني بعدين في نفس المكان وقارن الرقمين."],
+    ],
   },
 };
 
@@ -105,6 +117,32 @@ function SetupFigure({ t, th }) {
       <text x="200" y={head[1] - 8} fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="middle">{t.shoulder}</text>
       <text x="262" y="20" fontSize="10.5" fill={th.muted} fontFamily="inherit" textAnchor="middle">{t.topView}</text>
     </svg>
+  );
+}
+
+/** Three steps in plain words, shown above everything else (his ask, 23 Dec:
+ *  "as someone who doesn't understand anything, there has to be a summary"). */
+export function SideCheckQuick({ isAr, th }) {
+  const t = isAr ? TXT.ar : TXT.en;
+  return (
+    <section aria-label={t.quickTitle} style={{ background: th.card, border: `1px solid ${th.line}`, borderRadius: 14, padding: 16 }}>
+      <h2 style={{ margin: "0 0 12px", fontSize: 17, fontWeight: 800, color: th.text }}>{t.quickTitle}</h2>
+      <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 12 }}>
+        {t.quick.map(([head, body], i) => (
+          <li key={head} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+            <span style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 999, background: th.acc, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 14 }}>{i + 1}</span>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: th.text }}>{head}</div>
+              <div style={{ fontSize: 13.5, color: th.sub, lineHeight: 1.6, marginTop: 2 }}>{body}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBlockStart: 12 }}>
+        <AngleFigure deg={55} label={t.upright} th={th} />
+        <AngleFigure deg={40} label={t.forward} th={th} />
+      </div>
+    </section>
   );
 }
 

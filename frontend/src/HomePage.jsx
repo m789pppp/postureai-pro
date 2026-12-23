@@ -3818,11 +3818,6 @@ function Sidebar({ userRole, tab, setTab, profile, isAr, cs, setPage, startCamer
 // What is built but not switched on yet. `now` is what a person can do today
 // instead, so the list never reads as a dead end.
 const ROADMAP_ITEMS = [
-  { Icon: Smartphone, en:"WhatsApp session reminders", ar:"تذكير بالجلسة على واتساب",
-    stage:{ en:"Being set up", ar:"بنجهّزه" },
-    enDesc:"A short daily message that reminds you to start your session.",
-    arDesc:"رسالة قصيرة كل يوم تفكّرك تبدأ جلستك.",
-    now:{ en:"For now: browser notifications in Settings", ar:"دلوقتي: إشعارات المتصفح من الإعدادات" } },
   { Icon: Stethoscope, en:"Book a physiotherapist", ar:"احجز مع أخصائي علاج طبيعي",
     stage:{ en:"After clinic partners", ar:"بعد اتفاق العيادات" },
     enDesc:"Booking with partner physiotherapy clinics from inside the app.",

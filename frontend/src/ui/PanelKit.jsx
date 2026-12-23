@@ -178,3 +178,20 @@ export function Skeleton({ cs: csIn, heights = [96, 180, 140] }) {
 }
 
 export default PanelShell;
+
+/**
+ * Scroll to the top of the panel that holds `node` (and the window). Used when
+ * a tab changes inside a panel: the new tab used to open at the old tab's
+ * scroll position, part-way down (23 Dec).
+ */
+export function scrollPanelTop(node) {
+  try {
+    let el = node?.parentElement;
+    while (el && el !== document.body) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) { el.scrollTop = 0; break; }
+      el = el.parentElement;
+    }
+    window.scrollTo(0, 0);
+  } catch { /* nothing to scroll */ }
+}

@@ -187,6 +187,15 @@ export function SymptomCorrelation({ cs: csIn, lang = "en", onClose }) {
   }, []);
   useEffect(() => { loadRecent(); }, [loadRecent]);
 
+  // Days per symptom at 3 or more (what the comparison needs), last 30 days.
+  const progress = useMemo(() => {
+    const days = {};
+    (recent || []).forEach((l) => (l.symptoms || []).forEach((sym) => {
+      if ((Number(sym.severity) || 0) >= 3) (days[sym.type] ||= new Set()).add(l.date);
+    }));
+    return Object.entries(days).map(([type, set]) => ({ type, days: set.size })).sort((a, b) => b.days - a.days);
+  }, [recent]);
+
   const todayKey = lastDays(1)[0];
   const byDay = useMemo(() => Object.fromEntries((recent || []).map((l) => [l.date, l])), [recent]);
   const todayLog = byDay[todayKey];
@@ -492,11 +501,32 @@ export function SymptomCorrelation({ cs: csIn, lang = "en", onClose }) {
           {loadingInsights ? <Skeleton cs={cs} heights={[110, 110]} />
             : insightsError ? <Note cs={cs} tone="error" action={<Button cs={cs} onClick={loadInsights}>{isAr ? "جرّب تاني" : "Try again"}</Button>}>{insightsError}</Note>
             : !insights?.length ? (
-              <Note cs={cs} action={<Button cs={cs} onClick={() => setTab("checkin")}>{isAr ? "سجّل النهارده" : "Log today"}</Button>}>
-                {note && /least/i.test(note)
-                  ? (isAr ? "سجّل أعراضك في 3 أيام مختلفة على الأقل، في أيام فيها جلسات، وهتظهر المقارنة هنا." : "Log symptoms on at least 3 different days that also have sessions, and the comparison appears here.")
-                  : (isAr ? "لسه مفيش فرق واضح بين أيام الأعراض وباقي الأيام. كمّل تسجيل كام يوم كمان." : "No clear difference between symptom days and other days yet. Keep logging for a few more days.")}
-              </Note>
+              <>
+                <Note cs={cs} action={<Button cs={cs} onClick={() => setTab("checkin")}>{isAr ? "سجّل النهارده" : "Log today"}</Button>}>
+                  {note && /least/i.test(note)
+                    ? (isAr ? "كل عرض محتاج 3 أيام بدرجة 3 أو أكتر، في أيام فيها جلسات، علشان المقارنة تظهر هنا." : "Each symptom needs 3 days at 3 or more, on days that also have a session, before the comparison shows here.")
+                    : (isAr ? "لسه مفيش فرق واضح بين أيام الأعراض وباقي الأيام. كمّل تسجيل كام يوم كمان." : "No clear difference between symptom days and other days yet. Keep logging for a few more days.")}
+                </Note>
+                {/* Where each symptom stands, so the tab is never just the
+                    explanation with nothing under it (23 Dec). */}
+                {progress.length > 0 && (
+                  <Card cs={cs} title={isAr ? "وصلت لفين" : "Where you are"}>
+                    <div style={{ display: "grid", gap: 10 }}>
+                      {progress.map((p) => (
+                        <div key={p.type}>
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, color: cs.text, marginBottom: 5 }}>
+                            <span>{symName(p.type, isAr)}</span>
+                            <span style={{ color: cs.muted }}>{isAr ? `${Math.min(p.days, 3)} من 3 أيام` : `${Math.min(p.days, 3)} of 3 days`}</span>
+                          </div>
+                          <div style={{ height: 6, borderRadius: 99, background: cs.inp, overflow: "hidden" }}>
+                            <div style={{ width: `${Math.min(100, Math.round(p.days / 3 * 100))}%`, height: "100%", background: "#1a56db" }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                )}
+              </>
             ) : (
               <div className="pk-stagger" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 12 }}>
                 {insights.map((ins, i) => {

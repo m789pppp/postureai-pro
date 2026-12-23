@@ -18,7 +18,7 @@ import {
 } from "../features/analysis/sideCheck.js";
 import { loadRefineModel, refinePoints, toGray, REFINE_VERSION } from "../features/analysis/c7Refine.js";
 import { putPhoto, getPhoto, deletePhoto } from "./photoStore.js";
-import SideCheckGuide from "./SideCheckGuide.jsx";
+import SideCheckGuide, { SideCheckQuick } from "./SideCheckGuide.jsx";
 import { BackButton } from "../ui/BackButton.jsx";
 import { ACCENT, FONT, usePanelKitCSS } from "../ui/PanelKit.jsx";
 
@@ -70,6 +70,8 @@ const T = {
     back: "Back to Posmoz", close: "Close",
     start: "Measure now", saveFor: "Each photo is saved on this device so you can compare later.",
     studyTitle: "Study details",
+    bandOk: "Over 50°: above the cut-off studies use for forward head (Diab and Moustafa 2012 took 50° or less, doi 10.1177/0269215511419536).",
+    bandFwd: "50° or less: the cut-off studies use for forward head (Diab and Moustafa 2012, doi 10.1177/0269215511419536). It is a measurement, not a diagnosis.",
   },
   ar: {
     title: "Side check", sub: "زاوية الرقبة CVA من صورة جانبية",
@@ -106,6 +108,8 @@ const T = {
     back: "ارجع لـ Posmoz", close: "قفل",
     start: "ابدأ القياس", saveFor: "كل صورة بتتحفظ على جهازك عشان تقارن بعدين.",
     studyTitle: "بيانات الدراسة",
+    bandOk: "أكتر من 50°: فوق الحد اللي الدراسات بتستخدمه للراس لقدام (Diab and Moustafa 2012 استخدموا 50° أو أقل، doi 10.1177/0269215511419536).",
+    bandFwd: "50° أو أقل: ده الحد اللي الدراسات بتستخدمه للراس لقدام (Diab and Moustafa 2012، doi 10.1177/0269215511419536). ده قياس، مش تشخيص.",
   },
 };
 
@@ -467,6 +471,7 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
         </div>
       </header>
       <div style={S.wrap}>
+        {!photo && !camera && <SideCheckQuick isAr={isAr} th={th} />}
         {!photo && !camera && <SideCheckGuide isAr={isAr} th={th} howList={embedded ? t.how.filter((_, i) => i !== 2) : t.how} />}
 
         {!photo && !camera && (
@@ -551,6 +556,11 @@ export default function SideCheck({ embedded = false, onClose } = {}) {
               <div style={{ marginBlockStart: 10, padding: 10, borderRadius: 10, background: th.warnBg, color: th.warn, fontSize: 14 }}>
                 <div style={{ fontWeight: 700 }}>{t.checkTitle}</div>
                 {failed.map(c => <div key={c.id}>{t.checks[c.id]}</div>)}
+              </div>
+            )}
+            {manualCva != null && (
+              <div style={{ marginBlockStart: 10, padding: "10px 12px", borderRadius: 10, background: th.soft, fontSize: 14, lineHeight: 1.6, color: th.text }}>
+                {manualCva > 50 ? t.bandOk : t.bandFwd}
               </div>
             )}
             <div style={{ ...S.small, marginBlockStart: 10 }}>{t.meaning}</div>

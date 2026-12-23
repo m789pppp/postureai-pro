@@ -97,7 +97,12 @@ import ResetPasswordPage    from "./ResetPasswordPage.jsx";
 import EmailVerificationPage from "./EmailVerificationPage.jsx";
 import ChangePasswordPage    from "./ChangePasswordPage.jsx";
 import TrialExpiredPage      from "./TrialExpiredPage.jsx";
-import HomePage from "./HomePage.jsx";
+import HomePageRaw from "./HomePage.jsx";
+// While a full-screen panel covers the dashboard, the dashboard does not
+// re-render: opening Analytics or the Symptom log re-drew the whole dashboard
+// behind it first, which read as a freeze on every press (23 Dec). It renders
+// again, with the latest props, as soon as the panel closes.
+const HomePage = React.memo(HomePageRaw, (prev, next) => !!next.__frozen);
 import BreakPage from "./BreakPage.jsx";
 import { drawFaceBlur } from "./lib/faceBlur.js";
 import AccountSwitcher from "./AccountSwitcher.jsx";
@@ -6430,7 +6435,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
   // button takes that entry back off, so Back never needs two presses.
   const PANELS=[["showAIInsights",showAIInsights,setShowAIInsights],["showAIReports",showAIReports,setShowAIReports],["showAPIMarketplace",showAPIMarketplace,setShowAPIMarketplace],["showAccountActivity",showAccountActivity,setShowAccountActivity],["showAuditSystem",showAuditSystem,setShowAuditSystem],["showBilling",showBilling,setShowBilling],["showBillingDashboard",showBillingDashboard,setShowBillingDashboard],["showCalibWizard",showCalibWizard,setShowCalibWizard],["showCertModal",showCertModal,setShowCertModal],["showChangePw",showChangePw,setShowChangePw],["showChurnPrediction",showChurnPrediction,setShowChurnPrediction],["showClinical",showClinical,setShowClinical],["showCoach",showCoach,setShowCoach],["showCustomAlertRules",showCustomAlertRules,setShowCustomAlertRules],["showCustomerSuccess",showCustomerSuccess,setShowCustomerSuccess],["showDashboard",showDashboard,setShowDashboard],["showDevPortal",showDevPortal,setShowDevPortal],["showEnterpriseRBAC",showEnterpriseRBAC,setShowEnterpriseRBAC],["showGamification",showGamification,setShowGamification],["showGrowthHub",showGrowthHub,setShowGrowthHub],["showHelp",showHelp,setShowHelp],["showInsuranceModal",showInsuranceModal,setShowInsuranceModal],["showIntegrationsHub",showIntegrationsHub,setShowIntegrationsHub],["showMFASetup",showMFASetup,setShowMFASetup],["showMultiTenant",showMultiTenant,setShowMultiTenant],["showNotificationsHub",showNotificationsHub,setShowNotificationsHub],["showOnboardingAnalytics",showOnboardingAnalytics,setShowOnboardingAnalytics],["showPredictiveAI",showPredictiveAI,setShowPredictiveAI],["showQATest",showQATest,setShowQATest],["showQuarterlyReport",showQuarterlyReport,setShowQuarterlyReport],["showReferralProgram",showReferralProgram,setShowReferralProgram],["showSchoolsModal",showSchoolsModal,setShowSchoolsModal],["showSecurityCenter",showSecurityCenter,setShowSecurityCenter],["showSessionComparison",showSessionComparison,setShowSessionComparison],["showSymptomCorrelation",showSymptomCorrelation,setShowSymptomCorrelation],["showTrendChart",showTrendChart,setShowTrendChart],["showUpgrade",showUpgrade,setShowUpgrade],["showWhiteLabel",showWhiteLabel,setShowWhiteLabel],["showWorkforceAnalytics",showWorkforceAnalytics,setShowWorkforceAnalytics]];
   // Panels built on ui/PanelKit.jsx carry their own Back button in a sticky header.
-  const OWN_BACK_PANELS=new Set(["showSymptomCorrelation","showSessionComparison","showCoach","showDashboard","showBillingDashboard","showAIInsights","showPredictiveAI"]);
+  const OWN_BACK_PANELS=new Set(["showTrendChart","showSymptomCorrelation","showSessionComparison","showCoach","showDashboard","showBillingDashboard","showAIInsights","showPredictiveAI"]);
   const openPanelNames=PANELS.filter(p=>p[1]).map(p=>p[0]);
   const panelOrderRef=useRef([]);
   {
@@ -7292,6 +7297,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           downloadPostureDNAReport() itself correctly checking effectiveTier
           and being willing to run for them. */}
       <HomePage
+        __frozen={!!topPanel}
         onCalibrateLive={calibrateInLive}
         user={user} profile={profile} cs={cs} lang={lang} isAr={isAr} dir={dir}
         userSessions={userSessions} setUserSessions={setUserSessions} sessionsLoading={sessionsLoading}

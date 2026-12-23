@@ -362,8 +362,17 @@ export const NON_POSTURAL_METRICS = new Set([
  * `created_at_ms` is a client-clock copy written alongside it.
  */
 export function sessionTimeMs(s) {
-  const t = s?.created_at?.toDate?.()?.getTime?.()
-         ?? (s?.created_at?.seconds != null ? s.created_at.seconds * 1000 : null);
+  const c = s?.created_at;
+  let t = c?.toDate?.()?.getTime?.()
+       ?? (c?.seconds != null ? c.seconds * 1000 : null)
+       ?? (c?._seconds != null ? c._seconds * 1000 : null);
+  // Sessions saved through the server or the offline queue carry created_at as
+  // an ISO string, a Date or epoch ms. Those used to read as 0, so Analytics
+  // ("All") saw 49 of 165 sessions and 1 h 33 of 246 minutes (23 Dec).
+  if (t == null && c != null) {
+    const v = c instanceof Date ? c.getTime() : typeof c === "number" ? c : Date.parse(c);
+    if (Number.isFinite(v) && v > 0) t = v;
+  }
   return t ?? s?.created_at_ms ?? 0;
 }
 
