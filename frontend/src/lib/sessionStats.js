@@ -169,3 +169,19 @@ export function withSessionStats(profile, sessions, now = Date.now()) {
     _stats: st,
   };
 }
+
+// Session average, recency-weighted: later samples get up to 3x the weight of
+// the first ones, so 45 min of slumping after 5 good minutes shows. One
+// function for both the live "Session average" tile and the saved avg_score,
+// so the two can never disagree again.
+export function sessionAverage(hist) {
+  const h = (hist || []).filter(Number.isFinite);
+  const n = h.length;
+  if (!n) return 0;
+  let wSum = 0, wTotal = 0;
+  h.forEach((s, i) => {
+    const w = 1 + (i / Math.max(n - 1, 1)) * 2;
+    wSum += s * w; wTotal += w;
+  });
+  return Math.round(wSum / wTotal);
+}

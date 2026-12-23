@@ -2005,8 +2005,15 @@ function analyzeShoulderElevation(lms, W, H, prop, calib = null) {
   const _nx = -(_uy / _ul), _ny = _ux / _ul;   // unit normal, down when upright
   const lEarPx = { x: g(PL.L_EAR).x * W, y: g(PL.L_EAR).y * H };
   const rEarPx = { x: g(PL.R_EAR).x * W, y: g(PL.R_EAR).y * H };
+  // Divide by the MEASURED shoulder separation (shWidthPxRaw), the same
+  // denominator calibration uses for rounded_neutral. prop.shWidthPx swaps in
+  // an eye-span estimate when no distance was measured (card skipped), and
+  // with that estimate the live ratio no longer matches the calibrated one:
+  // a relaxed user then read as "shoulders held up 10-37%" from the first
+  // second (seen in a real session, 23 Dec).
+  const _shDen = Math.max(prop.shWidthPxRaw ?? prop.shWidthPx, 1);
   const _proj = (sh, ear) =>
-    ((sh.x - ear.x) * _nx + (sh.y - ear.y) * _ny) / Math.max(prop.shWidthPx, 1);
+    ((sh.x - ear.x) * _nx + (sh.y - ear.y) * _ny) / _shDen;
   const lGap = _proj(prop.lSh, lEarPx);
   const rGap = _proj(prop.rSh, rEarPx);
   const elevRatio = (lGap + rGap) / 2;
@@ -2017,7 +2024,7 @@ function analyzeShoulderElevation(lms, W, H, prop, calib = null) {
   if (vis(PL.NOSE)) {
     const earMid = { x: (lEarPx.x + rEarPx.x) / 2, y: (lEarPx.y + rEarPx.y) / 2 };
     const nosePx = { x: g(PL.NOSE).x * W, y: g(PL.NOSE).y * H };
-    const noseDrop = ((nosePx.x - earMid.x) * _nx + (nosePx.y - earMid.y) * _ny) / Math.max(prop.shWidthPx, 1);
+    const noseDrop = ((nosePx.x - earMid.x) * _nx + (nosePx.y - earMid.y) * _ny) / _shDen;
     const noseBase = _feedBaseline(_noseEarBase, noseDrop);
     headDown = noseBase !== null && Number.isFinite(noseDrop) && noseDrop - noseBase > HEAD_DOWN_SHRUG_GATE;
   }
@@ -2663,8 +2670,8 @@ function buildAlerts(modules, distCm, lo, hi, nowMs = Date.now()) {
     // With the 3-D head pose the angle is real, so the alert follows its severity
     // band (20 deg down / 10 deg up from neutral) instead of a centimetre offset
     // tuned for the compressed landmark proxy.
-    add("mon_low",   monitor.reliable && monitor.direction === "below" && (String(monitor.method).startsWith("face_3d") ? monitor.severity !== "normal" : monitor.offsetCm > (monitor.personalised ? 5 : 14)), `Looking down ~${monitor.offsetCm}cm below eye level — raise your monitor, or if you're checking a phone/notes, keep it brief`, imp("monitor", monitor)),
-    add("mon_hi",    monitor.reliable && monitor.direction === "above" && (String(monitor.method).startsWith("face_3d") ? monitor.severity !== "normal" : monitor.offsetCm > (monitor.personalised ? 5 : 14)), `Looking up ~${monitor.offsetCm}cm above eye level — lower your monitor`, imp("monitor", monitor)),
+    add("mon_low",   monitor.reliable && monitor.direction === "below" && (String(monitor.method).startsWith("face_3d") ? monitor.severity !== "normal" : monitor.offsetCm > (monitor.personalised ? 5 : 14)), (Number.isFinite(monitor.pitchDeg) ? `Looking down about ${Math.round(Math.abs(monitor.pitchDeg))}° from your usual head position. If it is the screen, raise it. If it is a phone or notes, bring them up` : `Looking down from your usual head position. If it is the screen, raise it. If it is a phone or notes, bring them up`), imp("monitor", monitor)),
+    add("mon_hi",    monitor.reliable && monitor.direction === "above" && (String(monitor.method).startsWith("face_3d") ? monitor.severity !== "normal" : monitor.offsetCm > (monitor.personalised ? 5 : 14)), (Number.isFinite(monitor.pitchDeg) ? `Looking up about ${Math.round(Math.abs(monitor.pitchDeg))}° from your usual head position. Lower the screen a little` : `Looking up from your usual head position. Lower the screen a little`), imp("monitor", monitor)),
     // Hand/chin-prop occlusion — see analyzeMP() for detection logic. This
     // is deliberately informational-only (no score weight): we can't
     // quantify the actual neck angle once an ear is occluded, so this just
@@ -3496,7 +3503,7 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
       trunk_rotation:    { value: trunkRot.angle,      score: trunkRot.score,  unit: "°",  label: "Trunk rotation",   reliable: trunkRot.reliable, severity: trunkRot.severity },
       shoulder_elevation:{ value: shoulderElev.elevPct, score: shoulderElev.score, unit: "%", label: "Shoulder elevation (shrug)", reliable: shoulderElev.reliable, learning: shoulderElev.learning, asymmetric: shoulderElev.asymmetric ?? null , severity: shoulderElev.severity },
       elbow_angle:       { value: elbow.angle,      score: elbow.score,    unit: "°",  label: "Elbow angle",         reliable: elbow.reliable, severity: elbow.severity },
-      monitor_height:    { value: monitor.offsetCm, score: monitor.score,  unit: "cm", label: "Monitor height offset",direction: monitor.direction, reliable: monitor.reliable, severity: monitor.severity },
+      monitor_height:    { value: monitor.offsetCm, score: monitor.score,  unit: "cm", label: "Monitor height offset",direction: monitor.direction, pitchDeg: monitor.pitchDeg, reliable: monitor.reliable, severity: monitor.severity },
       session_fatigue:   { value: fatiguePenalty,   score: Math.max(0, overall - fatiguePenalty), unit: "pts", label: "Fatigue adjustment", session_min: sessionMin },
       position_penalty:  { value: positionPenalty,  score: Math.max(0, 100 - positionPenalty),    unit: "pts", label: "Positioning adjustment", reason: qualityReason },
       confidence_val:    { value: detectionConfidence, score: detectionConfidence, unit: "%", label: "Detection confidence" },

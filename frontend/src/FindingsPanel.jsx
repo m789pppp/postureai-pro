@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { buildFindings, findingsSummary, shortAction } from "./lib/findings.js";
 
 /**
@@ -142,6 +142,28 @@ function SummaryRow({ finding: f, cs }) {
   );
 }
 
+const HOLD_MS = 3000;      // keep a finding this long after it was last seen
+const REORDER_MS = 6000;   // re-rank at most this often
+
+function stabilize(res, st) {
+  const now = Date.now();
+  for (const f of res.findings) st.seen[f.id] = { f, t: now };
+  const live = Object.values(st.seen).filter(x => now - x.t < HOLD_MS).map(x => x.f);
+  for (const id of Object.keys(st.seen)) if (now - st.seen[id].t >= HOLD_MS) delete st.seen[id];
+  let findings;
+  if (now - st.at >= REORDER_MS || !st.order.length) {
+    const rank = new Map(res.findings.map((f, i) => [f.id, i]));
+    findings = live.sort((a, b) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99));
+    st.order = findings.map(f => f.id); st.at = now;
+  } else {
+    const pos = new Map(st.order.map((id, i) => [id, i]));
+    findings = live.sort((a, b) => (pos.get(a.id) ?? 99 + st.order.length) - (pos.get(b.id) ?? 99 + st.order.length));
+    for (const f of findings) if (!pos.has(f.id)) st.order.push(f.id);
+  }
+  return { ...res, findings, total: findings.length,
+    allClear: findings.length === 0 && res.measured > 0 };
+}
+
 /**
  * @param metrics   the engine's `metrics` payload
  * @param limit     0 = all
@@ -154,7 +176,13 @@ export default function FindingsPanel({
 }) {
   const [showAll, setShowAll] = useState(false);
   const lang = isAr ? "ar" : "en";
-  const res  = buildFindings(metrics, { lang, calibrated });
+  const raw  = buildFindings(metrics, { lang, calibrated });
+  // Live readings update four times a second. Re-sorting on every update made
+  // the top card change every second in a real session (23 Dec), so nobody
+  // could read it. The live panel keeps its order for a few seconds, and a
+  // finding that drops out for a moment stays until it has been gone 3 s.
+  const stableRef = useRef({ order: [], at: 0, seen: {} });
+  const res = variant === "summary" ? raw : stabilize(raw, stableRef.current);
   const muted  = cs?.muted || "#94a3b8";
   const text   = cs?.text  || "#e6edf3";
   const border = cs?.border || "rgba(148,163,184,.14)";

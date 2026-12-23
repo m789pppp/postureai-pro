@@ -44,6 +44,9 @@ const WEIGHT_KEY = {
   torso_flexion: "torso", trunk_rotation: "twist", elbow_angle: "elbow",
 };
 
+/** Readings smaller than this (in the metric's own unit) are not shown as findings. */
+export const NOISE_FLOOR = { head_tilt: 2, shoulder_level: 2, head_yaw: 4 };
+
 export const SEVERITY_ORDER = { severe: 3, moderate: 2, mild: 1, normal: 0 };
 
 export const SEVERITY_LABEL = {
@@ -290,16 +293,25 @@ const LIB = {
   monitor_height: {
     title: { en: "Monitor height", ar: "ارتفاع الشاشة" },
     what: (m, ar) => {
-      const dir = m.direction === "below" ? (ar ? "تحت" : "below") : (ar ? "فوق" : "above");
-      return ar ? `مستوى نظرك حوالي ${n1(m.value)} سم ${dir} مستوى العين.`
-                : `Your gaze line is about ${n1(m.value)}cm ${dir} eye level.`;
+      // The camera measures the head's angle, not where the screen is, so say
+      // the angle. A centimetre figure (distance x tan(angle)) read as "your
+      // screen is 35 cm too low" even when the person was looking at a phone.
+      const down = m.direction === "below";
+      const deg = Number.isFinite(m.pitchDeg) ? Math.round(Math.abs(m.pitchDeg)) : null;
+      if (deg != null)
+        return ar ? `راسك ${down ? "نازلة" : "طالعة"} حوالي ${deg}° عن وضعك الطبيعي.`
+                  : `Your head is tipped about ${deg}° ${down ? "down" : "up"} from your usual position.`;
+      return ar ? `راسك ${down ? "نازلة" : "طالعة"} عن وضعك الطبيعي.`
+                : `Your head is tipped ${down ? "down" : "up"} from your usual position.`;
     },
     why: (m, ar) => ar
       ? `الشاشة الواطية بتخلّيك تبص لتحت طول اليوم، وده أشهر سبب ميكانيكي لتقدّم الرأس. الشاشة العالية أوي بتخلّيك ترفع دقنك، وده بيضغط خلف الرقبة.`
       : `A low screen makes you look down all day, which is the most common mechanical cause of forward head position. Too high and you tip your chin up, which compresses the back of the neck.`,
-    act: (m, ar) => ar
-      ? `خلّي أعلى الشاشة عند مستوى عينك تقريباً. كتاب أو اتنين تحت اللابتوب بيحلّوها — ولو عملت كده استخدم كيبورد خارجي.`
-      : `Set the top of the screen at roughly eye level. A couple of books under a laptop does it — and if you raise a laptop, use an external keyboard.`,
+    act: (m, ar) => m.direction === "above"
+      ? (ar ? `نزّل الشاشة شوية لحد ما أعلاها يبقى عند مستوى عينك أو تحته بشوية.`
+            : `Lower the screen a little so its top sits at or just below eye level.`)
+      : (ar ? `لو بتبص على الشاشة، ارفعها لحد ما أعلاها يبقى عند مستوى عينك تقريبًا (كتاب أو اتنين تحت اللابتوب مع كيبورد منفصل). لو بتبص على موبايل أو ورق، ارفعهم لمستوى أعلى.`
+            : `If you are looking at the screen, raise it until its top is near eye level (a couple of books under a laptop, with a separate keyboard). If it is a phone or notes, hold them higher.`),
     unmeasured: { en: "Needs eyes and ears visible. Without calibration this reading carries a face-shape bias, so it is only reported when clearly off.",
                   ar: "محتاج العينين والودنين يبانوا. من غير معايرة القراءة فيها انحياز لشكل الوش، فبتتقال بس لما تكون واضحة." },
   },
@@ -350,6 +362,10 @@ export function buildFindings(metrics, { lang = "en", calibrated = false, limit 
     // The engine's classification, never a second one derived from the score.
     const severity = m.severity || "normal";
     if (severity === "normal" && !includeNormal) continue;
+    // Below these sizes a reading is landmark noise, not a posture: "Head roll
+    // 1° off level · Mild" was shown in a real session (23 Dec).
+    const floor = NOISE_FLOOR[id];
+    if (floor && Number.isFinite(m.value) && Math.abs(m.value) < floor && severity !== "severe" && !includeNormal) continue;
 
     const w = WEIGHTS_FRONT[WEIGHT_KEY[id]] ?? 0.05;
     const title = lib.title[ar ? "ar" : "en"];
