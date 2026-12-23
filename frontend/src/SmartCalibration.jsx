@@ -387,7 +387,12 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       calib.distCalibFactor = Math.round(distNow * ipdFrac * 1e5) / 1e5;
       calib.knownDistCm = Math.round(distNow);
     } else if (Number.isFinite(distNow)) {
-      calib.distance_estimate_cm = Math.round(distNow);   // shown, not used for scoring
+      calib.distance_estimate_cm = Math.round(distNow);
+      // Without the card the distance is an estimate, but the session must use
+      // the SAME estimate the done screen showed: it used a second method
+      // (shoulder width) and said 80 cm here, then 56 and 47 cm at setup
+      // (23 Dec). Kept apart from distCalibFactor so readings stay marked "≈".
+      if (ipdFrac > 0) calib.distEstimateFactor = Math.round(distNow * ipdFrac * 1e5) / 1e5;
     }
 
     // background signature for "camera moved since calibration" — kept on this device only
@@ -450,14 +455,33 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       const tick = () => {
         if (destroyed) return;
         rafRef.current = requestAnimationFrame(tick);
+        const t0 = performance.now();
+        try { step1(); } finally {
+          const spent = performance.now() - t0;
+          if (spent > 30) s.idleUntil = performance.now() + Math.min(spent, 250);
+        }
+      };
+      const step1 = () => {
         if (v.readyState < 2) return;
         const now = performance.now();
+        // Frame budget: after a frame that took T ms of work, leave at least T ms
+        // free before the next one, so the browser keeps painting the video and
+        // the page. Running pose + face + code finder back to back on every frame
+        // held the main thread 150-300 ms at a time, and the picture fell seconds
+        // behind the camera (23 Dec, card step never filled).
+        if (s.idleUntil && now < s.idleUntil) return;
         s.n++;
+        const mode0 = stepRef.current;
         let pose = null, people = 0;
-        try {
-          const res = poseRef.current.detectForVideo(v, now);
-          people = res.landmarks?.length || 0; pose = res.landmarks?.[0] || null;
-        } catch { return; }
+        // The card step does not need the body every frame: the code and the
+        // face do the work there. Pose runs on every 6th frame to keep framing.
+        if (mode0 !== "card" || s.n % 6 === 0 || !s.prevPose) {
+          try {
+            const res = poseRef.current.detectForVideo(v, now);
+            people = res.landmarks?.length || 0; pose = res.landmarks?.[0] || null;
+            s.prevPose = pose; s.prevPeople = people;
+          } catch { return; }
+        } else { pose = s.prevPose; people = s.prevPeople || 0; }
         if (faceRef.current && s.n % 2 === 0) {
           try {
             const fres = faceRef.current.detectForVideo(v, now);
