@@ -8072,7 +8072,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             <div style={{display:"flex",alignItems:"center",gap:8}}>
               <div style={{width:8,height:8,borderRadius:"50%",background:scoreTierColor(scoreStatus?.score??100),flexShrink:0,boxShadow:`0 0 6px ${scoreTierColor(scoreStatus?.score??100)}`}}/>
               <span style={{fontSize:11,color:scoreTierColor(scoreStatus?.score??100),fontWeight:600}}>
-                {isAr?`النتيجة ${scoreStatus?.score}/100 — ${scoreStatus?.grade}`:`Score ${scoreStatus?.score}/100 — ${scoreStatus?.grade}`}
+                {isAr?`النتيجة ${scoreStatus?.score}/100 · ${scoreStatus?.grade}`:`Score ${scoreStatus?.score}/100 · ${scoreStatus?.grade}`}
                 {/* "Personalised" only when the calibration still fits this camera and setup;
                     otherwise the score is against default values and says so. */}
                 {camActive&&(baselineIsPersonal(calibState)
@@ -9712,8 +9712,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
               </div>
               <div style={{fontSize:10,color:cs.muted,marginTop:6,lineHeight:1.55}}>
                 {alertSensitivity==="strict"
-                  ? (isAr?`ينبّه تحت ${SENS.gate} بعد ${SENS.dwellMs/1000} ثانية — وكمان على الانحرافات الصغيرة.`
-                        :`Alerts below ${SENS.gate}, held for ${SENS.dwellMs/1000}s — small drifts included.`)
+                  ? (isAr?`ينبّه تحت ${SENS.gate} بعد ${SENS.dwellMs/1000} ثانية، وكمان على الانحرافات الصغيرة.`
+                        :`Alerts below ${SENS.gate}, held for ${SENS.dwellMs/1000}s, small drifts included.`)
                   : alertSensitivity==="relaxed"
                   ? (isAr?`ينبّه بس تحت ${SENS.gate} وبعد ${SENS.dwellMs/1000} ثانية متواصلة.`
                         :`Only below ${SENS.gate}, and only after ${SENS.dwellMs/1000}s of it.`)
@@ -9893,9 +9893,11 @@ async function downloadPDF(sessionOverride, isClinical=false){
               they're one compact row now: a small icon toggle for the
               chime, a dropdown for the interval — 6 buttons down to 2
               controls. */}
-          {breakReminder&&!showBreak&&(
+          {/* Shown with the reminder off too: picking "Off" used to hide this
+              whole row, leaving no way to turn the reminder back on. */}
+          {!showBreak&&(
           <div style={{display:"flex",alignItems:"center",gap:8}}>
-            <button className="liveui-focusable" onClick={()=>setMuted(v=>!v)}
+            {breakReminder&&<button className="liveui-focusable" onClick={()=>setMuted(v=>!v)}
               title={muted?(isAr?"صوت تذكير الاستراحة: متوقف":"Break-reminder chime: OFF"):(isAr?"صوت تذكير الاستراحة: شغّال":"Break-reminder chime: ON")}
               aria-label={muted?(isAr?"صوت تذكير الاستراحة: متوقف":"Break-reminder chime: off"):(isAr?"صوت تذكير الاستراحة: شغّال":"Break-reminder chime: on")}
               aria-pressed={!muted}
@@ -9906,7 +9908,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 display:"flex",alignItems:"center",justifyContent:"center",
               }}>
               <Icon name={muted?"bellOff":"bell"} size={15}/>
-            </button>
+            </button>}
             <div style={{
               flex:1,display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,
               background:"rgba(148,163,184,.06)",border:`1px solid ${cs.border}`,borderRadius:8,
@@ -9947,7 +9949,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               actually press. Same colors/behaviour (still opens billing on
               tap) — just visually demoted so the page doesn't read as "100
               options, none of them mine" for Free/Basic/Pro users. */}
-          {(!tierAtLeast(effectiveTier,"elite")||!tierAtLeast(effectiveTier,"professional")||(histRef.current?.length>0&&!canUse(effectiveTier,"session_pdf")))&&(
+          {(!tierAtLeast(effectiveTier,"professional")||(histRef.current?.length>0&&!canUse(effectiveTier,"session_pdf")))&&(
             <div style={{display:"flex",flexWrap:"wrap",gap:6,paddingTop:2}}>
               {!tierAtLeast(effectiveTier,"professional")&&(
                 <button className="liveui-focusable" onClick={()=>{
@@ -9962,19 +9964,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   <span style={{fontSize:8,color:"#a78bfa",fontWeight:800,letterSpacing:".04em"}}>PRO</span>
                 </button>
               )}
-              {!tierAtLeast(effectiveTier,"elite")&&(
-                <button className="liveui-focusable" onClick={()=>{
-                  addToast(isAr?"المدرب الصوتي متاح لباقة Elite فقط":"Voice coach is an Elite feature","warn");
-                  setShowBilling(true);
-                }} style={{
-                  background:cs.inp,border:`1px solid ${cs.border}`,borderRadius:8,
-                  padding:"5px 10px",fontSize:10,fontWeight:600,color:cs.muted,cursor:"pointer",
-                  display:"flex",alignItems:"center",gap:4,
-                }}>
-                  <Icon name="lock" size={11} color={cs.muted}/>{isAr?"مدرب صوتي":"Voice coach"}
-                  <span style={{fontSize:8,color:"#4FAE8E",fontWeight:800,letterSpacing:".04em"}}>ELITE</span>
-                </button>
-              )}
+              {/* The "Voice coach ELITE" chip that stood here is gone: voice coach
+                  is a Pro feature (lib/plans.js), and the row above already
+                  offers it with "Available on the Pro plan" below Pro. */}
               {histRef.current?.length>0&&!canUse(effectiveTier,"session_pdf")&&(
                 <button className="liveui-focusable" onClick={()=>{
                   addToast(isAr?"تقرير PDF للجلسة متاح في كل الخطط المدفوعة":"The session PDF is on every paid plan","warn");

@@ -448,20 +448,22 @@ function resolveThr(calib, calibKey, defIdeal, defOk, defBad) {
 
 export function gradeScore(s)   { return s >= 85 ? "Excellent" : s >= 70 ? "Good" : s >= 55 ? "Fair" : s >= 40 ? "Poor" : "Critical"; }
 export function gradeScoreAr(s) { return s >= 85 ? "ممتاز"     : s >= 70 ? "جيد"  : s >= 55 ? "مقبول" : s >= 40 ? "ضعيف" : "خطر"; }
-/** One-line health context shown below the score badge */
+/** One-line context shown below the score badge. Plain and measurable on
+ *  purpose: the score is a distance from the user's own neutral, so it does not
+ *  claim an injury or a "chronic strain risk" it has no evidence for. */
 export function gradeContext(s, ar = false) {
   if (ar) {
-    if (s >= 85) return "وضعية ممتازة — استمر على هذا";
-    if (s >= 70) return "وضعية جيدة — تحسينات بسيطة ممكنة";
-    if (s >= 55) return "ضغط متوسط على الرقبة والعمود — انتبه للتنبيهات";
-    if (s >= 40) return "ضغط مرتفع — خطر توتر عضلي مزمن على المدى البعيد";
-    return "وضعية خطرة — صحّح فوراً للحماية من الإصابة";
+    if (s >= 85) return "وضعية ممتازة، كمّل كده";
+    if (s >= 70) return "وضعية كويسة، تعديلات بسيطة";
+    if (s >= 55) return "متوسطة، اتبع التنبيهات";
+    if (s >= 40) return "ضعيفة، عدّل قعدتك";
+    return "بعيد جدًا عن وضعك الطبيعي، ارجعله دلوقتي";
   }
-  if (s >= 85) return "Excellent posture — keep it up";
-  if (s >= 70) return "Good posture — minor tweaks possible";
-  if (s >= 55) return "Moderate spinal load — watch the alerts";
-  if (s >= 40) return "High load — chronic muscle strain risk over time";
-  return "Critical posture — correct now to avoid injury";
+  if (s >= 85) return "Excellent posture. Keep it up";
+  if (s >= 70) return "Good posture. Small adjustments help";
+  if (s >= 55) return "Fair. Follow the alerts";
+  if (s >= 40) return "Poor. Adjust your position";
+  return "Far from your neutral. Sit back into it now";
 }
 export function scoreColor(s)   { return s >= 70 ? "#10b981"   : s >= 55 ? "#f59e0b" : "#ef4444"; } // aligned to gradeScore's tier boundaries (85/70/55/40)
 
