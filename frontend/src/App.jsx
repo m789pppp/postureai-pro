@@ -2868,7 +2868,7 @@ export default function App(){
         const lms=det?.landmarks?.[0]||null;
         let distCm=null;
         if(lms){
-          const d=estimateDistanceCm(lms,vid.videoWidth,vid.videoHeight,0,effCalib?.distCalibFactor||null);
+          const d=estimateDistanceCm(lms,vid.videoWidth,vid.videoHeight,0,effCalib?.distCalibFactor||effCalib?.distEstimateFactor||null);
           if(Number.isFinite(d)){ dists.push(d); if(dists.length>5) dists.shift(); }
           const sorted=[...dists].sort((a,b)=>a-b); distCm=sorted[Math.floor(sorted.length/2)];
         } else dists.length=0;
@@ -3347,6 +3347,7 @@ export default function App(){
   const startCameraRef = useRef(null);     // latest startCamera (assigned where it is declared)
   const autoConfirmRef = useRef(false);    // skip the "Start session" tap right after calibrating
   const confirmStartRef = useRef(null);
+  const startAfterCalibRef = useRef(false);
   // Calibration asked for while a session is running (the in-session nudge, the sidebar,
   // "you changed place"): the calibration opens its own camera and models, and running
   // both at once is what makes a laptop stutter. So the session is PAUSED (timer frozen,
@@ -3501,6 +3502,8 @@ export default function App(){
   // Normalize T_ so live dashboard always has .name and .color
   const T_norm=T_?{name:T_.name,color:T_.color,colorDim:T_.colorDim||`${T_.color}18`}:null;
   const [isMobile, setIsMobile] = React.useState(()=> typeof window !== "undefined" && window.innerWidth < 768);
+  // Calibration shown in the wide panel of the live page (desktop): the side camera column is hidden meanwhile.
+  const calibOpenWide = !isMobile && (previewPhase==="calibrate" || showCalibWizard) && page==="live";
   React.useEffect(()=>{ const fn=()=>setIsMobile(window.innerWidth<768); window.addEventListener("resize",fn); return ()=>window.removeEventListener("resize",fn); },[]);
   // optDist used to be a hardcoded literal here, duplicating MODES.laptop.distRange
   // in postureEngine.js — a second, independent copy of the exact same number
@@ -4161,7 +4164,10 @@ export default function App(){
           const head3dOn=HEAD3D||(Number.isFinite(effCalib?.head_pose_neutral?.pitch)&&!effCalib?.camera_mismatch)||!!enhancerRef.current?.hasMeasuredNeutral?.();
           const headPose=head3dOn?(enhancerRef.current?.headPitch?.(performance.now())??null):null;
           const engineExt=(head3dOn||HEAD3D||EXP_EDGE||EXP_FHPGUARD||EXP_TRUNKLEAN||EXP_MODCAP||EXP_TILTGUARD)?{...(head3dOn&&!HEAD3D&&headPose?{head:headPose}:{}),...(HEAD3D?{head:headPose,moderateCap:true}:{}),...(EXP_EDGE?{edgeGuard:true}:{}),...(EXP_FHPGUARD?{fhpGuard:true}:{}),...(EXP_TRUNKLEAN?{trunkLean:true}:{}),...(EXP_MODCAP?{moderateCap:true}:{}),...(EXP_TILTGUARD?{tiltGuard:true}:{})}:null;
-          const rawResult=analyzeMP(lms,W,H,mode,effCalib?.distCalibFactor,sessRef.current,effCalib?.knownDistCm,effCalib,engineExt); // Side mode removed app-wide
+          const rawResult=analyzeMP(lms,W,H,mode,effCalib?.distCalibFactor||effCalib?.distEstimateFactor||null,sessRef.current,effCalib?.knownDistCm,effCalib,engineExt);
+          // The estimate factor makes the session agree with the calibration's
+          // distance, but it is still an estimate: keep the "≈".
+          if(!effCalib?.distCalibFactor && rawResult?.metrics?.screen_distance) rawResult.metrics.screen_distance.calibrated=false; // Side mode removed app-wide
           if(rawResult) rawResult.pipeline=pipelineRef.current; // which models produced this reading (one frame behind)
           // Live precision layer: runs beside the engine; it only replaces the distance
           // when this camera was calibrated with a measured distance (iris + real focal).
@@ -5177,7 +5183,12 @@ export default function App(){
     if(countdownIvRef.current) return;
     // No start from a bad position: the reference for the session is taken
     // here. The button is disabled too; this covers a stale click.
-    if(!entryAllGoodRef.current) return;
+    // Straight after a calibration the person was just checked by it (framing,
+    // light, sitting still, the neutral), so the session starts as the done
+    // screen promises. Before, this returned silently and the setup card came
+    // back with "Sit up on the chair, not leaning back" (23 Dec).
+    const afterCalib = startAfterCalibRef.current; startAfterCalibRef.current=false;
+    if(!entryAllGoodRef.current && !afterCalib) return;
     {
       const a=[...entryPitchRef.current].sort((x,y)=>x-y);
       entryNeutralRef.current=a.length>=6?a[Math.floor(a.length/2)]:null;
@@ -7550,7 +7561,10 @@ async function downloadPDF(sessionOverride, isClinical=false){
       addToast(_coSavedLive?(isAr?"تم إنشاء شركتك":"Company created"):(isAr?"الشركة اتعرضت بس الحفظ فشل — جرب تاني":"Company set up locally but saving failed — please try again"),_coSavedLive?"success":"warn");}}/></ErrorBoundary>}
     <div dir={dir} style={{
       display:"grid",
-      gridTemplateColumns: isMobile ? "1fr" : "1fr 380px",
+      // While calibrating, the calibration uses the whole width: the small
+      // camera on the side showed the same picture a second time, so it was
+      // not clear which one to look at (23 Dec).
+      gridTemplateColumns: (isMobile || calibOpenWide) ? "1fr" : "1fr 380px",
       gridTemplateRows:"auto 1fr",
       minHeight:"100vh", width:"100%",
       background:cs.bg, color:cs.text,
@@ -7900,7 +7914,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               onDone={d=>{
                 setCalibData(d); setCalibStale(false); setShowCalibWizard(false);
                 addToast(isAr?"تم حفظ المعايرة ✓":"Calibration saved ✓","success");
-                if(previewPhase==="calibrate"){ setPreviewPhase("preview"); setTimeout(()=>confirmStartRef.current?.(),250); }
+                if(previewPhase==="calibrate"){ setPreviewPhase("preview"); startAfterCalibRef.current=true; setTimeout(()=>confirmStartRef.current?.(),250); }
                 else resumePendingStart();
               }}
               onSkip={()=>{
@@ -8770,7 +8784,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         // on mobile, where the columns stack and there is no seam to divide
         borderLeft:  isMobile ? "none" : (isAr ? "none" : `1px solid ${cs.border}`),
         borderRight: isMobile ? "none" : (isAr ? `1px solid ${cs.border}` : "none"),
-        display:"flex", flexDirection:"column",
+        display: calibOpenWide ? "none" : "flex", flexDirection:"column",
         maxHeight: isMobile ? "auto" : "100vh",
         overflowY:"auto",
         // Reverted per explicit user preference: camera stays small (320px)
