@@ -24,7 +24,7 @@ function cleanTip(t) {
   return String(t || "")
     .replace(/\s*[—–-]\s*raise monitor \d+\s*cm to bring it to eye level/gi, ". Bring the top of the screen to about eye level")
     .replace(/\s*[—–-]\s*ارفع الشاشة \d+\s*سم لمستوى العين/g, ". خلّي أعلى الشاشة عند مستوى عينك تقريبًا")
-    .replace(/\s+[—–]\s+/g, ". ");
+    .replace(/\s+[—–]\s+(\S)/g, (_, c) => ". " + c.toUpperCase());
 }
 
 const SRP_TOKENS = {
