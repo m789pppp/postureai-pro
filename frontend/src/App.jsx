@@ -13,7 +13,9 @@ import { openSideCheck, setSideCheckAccess } from "./SideCheckHost.jsx";
 import { arDays } from "./lib/arDays.js";
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo, startTransition } from "react";
 import { createPortal } from "react-dom";
-import { withSessionStats, computeSessionStats, isScoredSession } from "./lib/sessionStats.js";
+import { withSessionStats, computeSessionStats, isScoredSession, sessionAverage } from "./lib/sessionStats.js";
+// Seconds at the start of a session with no score shown (pose model and smoothing settle).
+const WARMUP_S = 8;
 import { API_BASE_URL } from "./config/api.js";
 import { CAMERA_VERSION, consentDocPath, makeConsentGrant, hasCurrentConsent, ageFromDob } from "./lib/consent.js";
 import { decimate, sessionTrend, NON_POSTURAL_METRICS } from "./lib/clinicalMetrics.js";
@@ -938,9 +940,13 @@ function _roundRect(ctx,x,y,w,h,r){
  * average so it stays steady; this chip answers within about a second, so a
  * person who straightens up sees it at once.
  */
-function NowChip({ v, isAr, light = false, withHint = false }) {
+function NowChip({ v, isAr, light = false, withHint = false, metrics = null }) {
   if (!Number.isFinite(v)) return null;
-  const good = v >= 70, fair = v >= 55;
+  // A reading marked "Needs attention" beside a chip that says "Good" told the
+  // person two things at once (23 Dec). While any reading is severe the chip
+  // says "Watch it" at best.
+  const severeNow = !!metrics && Object.values(metrics).some(m => m && m.reliable !== false && m.severity === "severe");
+  const good = v >= 70 && !severeNow, fair = v >= 55 || (v >= 70 && severeNow);
   const col = good ? (light ? "#15803d" : "#34d399") : fair ? (light ? "#b45309" : "#fbbf24") : (light ? "#b91c1c" : "#f87171");
   const word = good ? (isAr ? "مظبوط" : "Good") : fair ? (isAr ? "خلّي بالك" : "Watch it") : (isAr ? "عدّل قعدتك" : "Adjust now");
   return (
@@ -2346,7 +2352,11 @@ export default function App(){
   // seconds of a session (the pose model and smoothing settle), with enough
   // light, and with the person in the picture. Before this the first frames,
   // dark rooms and empty frames showed numbers like "forward head 136 cm".
-  const liveReadable = !lowLight && !personAbsent && sessionTime >= 5;
+  const liveReadable = !lowLight && !personAbsent && sessionTime >= WARMUP_S;
+  // The first seconds of a session: no score, no reading cards, no average.
+  // The pose model and the smoothing settle first, so the first number the
+  // person sees is one we stand behind (his ask after the 23 Dec session).
+  const warmingUp = camActive && !isPaused && sessionTime < WARMUP_S;
   const[alertCounts,setAlertCounts]=useState({total:0,neck:0,dist:0});
   const[alerts,setAlerts]=useState([]);
   // "Select mode to begin" was the default before Phone/Side modes were
@@ -3271,6 +3281,14 @@ export default function App(){
     else                       { st.off++; }
     if (key && st.on >= CUE_ON_PUSHES) st.shown = cue;
     if (!key && st.off >= CUE_OFF_PUSHES) { st.shown = null; st.key = null; }
+    // The shown cue's own fault has not been seen for a while (other faults
+    // keep taking turns without one earning its hold): drop it. Before this,
+    // "Move back from the screen" stayed up for a minute after the person had
+    // moved back, while the panel beside it talked about shoulders (23 Dec).
+    if (st.shown) {
+      if (key === st.shown.text) st.shownMiss = 0;
+      else if ((st.shownMiss = (st.shownMiss || 0) + 1) >= CUE_OFF_PUSHES * 2) { st.shown = null; st.shownMiss = 0; }
+    }
     // A different fault taking over replaces the old one only once it has
     // earned its own hold, so the two cannot alternate frame to frame.
     if (key && st.shown && st.shown.text !== key && st.on < CUE_ON_PUSHES) return st.shown;
@@ -3422,6 +3440,8 @@ export default function App(){
   const pushSessionScore=useCallback((v)=>{
     if(!Number.isFinite(v)) return;
     const now=Date.now();
+    // Warm-up seconds are not part of the session's average.
+    if(sessRef.current && now-sessRef.current < WARMUP_S*1000) return;
     if(now-fullHistLastMsRef.current < 2000) return;
     fullHistLastMsRef.current=now;
     fullHistRef.current.push(v);
@@ -4125,7 +4145,9 @@ export default function App(){
           let fusedLms=rawLms;
           try{ fusedLms=enhancerRef.current.fuse(rawLms,vidRef.current,W,H,performance.now()); }catch(e){ fusedLms=rawLms; }
           const lms=lmSmootherRef.current.smooth(fusedLms);
-          totalRef.current++;
+          // Warm-up seconds don't count toward "good posture %".
+          const _inWarm=!!sessRef.current && Date.now()-sessRef.current<WARMUP_S*1000;
+          if(!_inWarm) totalRef.current++;
           // Head pitch (looking down / up) comes from the face model's 3-D head
           // pose when it is fresh; the engine falls back to its landmark proxy
           // otherwise. See analyzeMonitorHeight in postureEngine.js.
@@ -4268,7 +4290,7 @@ export default function App(){
             const finalResult = result;
             // "Good posture" means the Good band (70+, gradeScore). It counted from 65, so a
             // session held at the severe-fault floor (69) still read "100% good posture".
-            if(finalResult.overall>=70){goodRef.current++;}
+            if(!_inWarm&&finalResult.overall>=70){goodRef.current++;}
             // Score pipeline: buffer(60frames) → calibration → EMA smoother → UI
             const smoothed1=pushScore(finalResult.overall);
             // The 10-second display average kept "Good" on screen for the whole of a
@@ -4483,6 +4505,9 @@ export default function App(){
                 lightAlRef.current=now;
                 setAlertMsg({text:isAr?"الإضاءة ضعيفة جدًا — حسّن الإضاءة لقراءة أدق":"Lighting too low — improve lighting for an accurate reading",type:"warn"});
               }
+            }else if(sessRef.current && now-sessRef.current<WARMUP_S*1000){
+              // Warm-up: no alerts before the first score is shown.
+              goodSinceRef.current=0; badRef.current=0;
             }else if(gateScore<SENS.gate){
               goodSinceRef.current=0;
               escRef.current.markBad();
@@ -5468,16 +5493,7 @@ export default function App(){
     // the earliest frames. This means 45 min of slumping after 5 min of
     // good posture is correctly reflected — not averaged away.
     // Weight grows linearly from 1 (first frame) to 3 (last frame).
-    const avg = hist.length ? (() => {
-      const n = hist.length;
-      let wSum = 0, wTotal = 0;
-      hist.forEach((s, i) => {
-        const w = 1 + (i / Math.max(n - 1, 1)) * 2; // 1..3
-        wSum   += s * w;
-        wTotal += w;
-      });
-      return Math.round(wSum / wTotal);
-    })() : 0;
+    const avg = sessionAverage(hist);
     const dur  = sessRef.current ? Math.floor((Date.now()-sessRef.current)/1000) : 0;
     const gPct = totalRef.current ? Math.round(goodRef.current/totalRef.current*100) : 0;
     // Meta/diagnostic fields the engine attaches to every metrics object,
@@ -5523,8 +5539,10 @@ export default function App(){
         const unit = m.unit || "";
         // Build specific, values-based tip
         const specific = {
-          neck_lean:       { en: val!=null?`Neck lean ${val}${unit} — raise monitor ${Math.round(Math.max(5,val*1.5))}cm to bring it to eye level`:"Raise your monitor to eye level",
-                             ar: val!=null?`ميل الرقبة ${val}${unit} — ارفع الشاشة ${Math.round(Math.max(5,val*1.5))} سم لمستوى العين`:"ارفع الشاشة لمستوى العين" },
+          // No centimetre figure: nothing measures how far the screen is from
+          // eye level (the old "raise monitor 81cm" was 1.5 x the angle).
+          neck_lean:       { en: val!=null?`Neck lean ${val}${unit}. Bring the top of the screen to about eye level`:"Bring the top of the screen to about eye level",
+                             ar: val!=null?`ميل الرقبة ${val}${unit}. خلّي أعلى الشاشة عند مستوى عينك تقريبًا`:"خلّي أعلى الشاشة عند مستوى عينك تقريبًا" },
           spine_lean:      { en: val!=null?`Trunk lean ${val}${unit} — push hips to back of chair, engage lumbar support`:"Sit fully back with lumbar support",
                              ar: val!=null?`ميل الجذع ${val}${unit} — ادفع الوركين للخلف في الكرسي واستخدم الدعم القطني`:"اجلس للخلف مع دعم قطني" },
           screen_distance: { en: val!=null?`Screen is ${val}cm — ideal is 50–70cm (${val<50?"move screen further":"move closer"})`:"Move screen to 50–70cm",
@@ -5812,7 +5830,10 @@ export default function App(){
     stopCamera();
     setCamActive(false);
     // stopCamera() already says whether the session was saved (or why not).
-    if(hadSession) setSessionResult(null);
+    // Its summary (set by stopCamera for a scored session) is kept and shown
+    // over the dashboard: leaving by Back used to clear it, so a person who
+    // ended a 6-minute session never saw what it found (23 Dec).
+    void hadSession;
     // Play the exit fade before actually changing the page so the
     // transition feels intentional rather than an instant blank-swap.
     navigateFromLive("home");
@@ -6355,7 +6376,10 @@ async function downloadPDF(sessionOverride, isClinical=false){
 
   const score=analysis?.overall||0;
   const gPct=totalRef.current?Math.round(goodRef.current/totalRef.current*100):0;
-  const avg=history.length?Math.round(history.reduce((a,b)=>a+b,0)/history.length):0;
+  // Same number that gets saved (recency-weighted mean of the whole session).
+  // This tile used to average the last 40 frames (about 2 s), so it moved with
+  // the live score and showed 91 while the saved average was 66.
+  const avg=sessionAverage(fullHistRef.current?.length ? fullHistRef.current : (camActive ? [] : history));
   const distCm=analysis?.distCm||(analysis?.metrics?.distance?.value)||null;
   // ── Role Detection ─────────────────────────────────────────────
   // platform_admin: is_admin=true in Firestore (set manually, never by client)
@@ -7851,7 +7875,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         {(camActive || previewPhase==="countdown" || sessionTime>0 || avg>0) && previewPhase!=="preview" && (
         <SectionCard title={isAr?"ملخص الجلسة":"Session Summary"} icon="barChart" cs={cs} style={{margin:"14px 16px 0"}}>
           <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
-            <StatTile cs={cs} label={isAr?"متوسط النقاط":"Avg Score"} value={avg||"--"} tone={avg?(avg>=70?"good":avg>=55?"warn":"bad"):"neutral"}/>
+            <StatTile cs={cs} label={isAr?"متوسط الجلسة":"Session average"} value={avg||"--"} tone={avg?(avg>=70?"good":avg>=55?"warn":"bad"):"neutral"}/>
             <StatTile cs={cs} label={isAr?"وقت الجلسة":"Session Time"} value={fmtTime(sessionTime)} tone="neutral"/>
             <StatTile cs={cs} label={isAr?"وضعية جيدة":"Good Posture"} value={gPct+"%"} tone="good"/>
             <StatTile cs={cs} label={isAr?"التنبيهات":"Alerts"} value={alertCounts.total} tone={alertCounts.total>0?"warn":"neutral"}/>
@@ -7903,14 +7927,25 @@ async function downloadPDF(sessionOverride, isClinical=false){
             is the "score never small" primary read-out the design brief
             calls for, shown once real analysis is flowing (same gating the
             on-video badge already uses: `analysis && score>0`). */}
-        {analysis && score>0 && (
+        {warmingUp && (
+          <div aria-live="polite" style={{padding:"22px 14px 18px",textAlign:"center"}}>
+            <div style={{fontSize:15,fontWeight:700,color:cs.text}}>{isAr?"بنتعرف عليك":"Getting to know you"}</div>
+            <div style={{fontSize:12,color:cs.muted,marginTop:4,lineHeight:1.5}}>
+              {isAr?"اقعد عادي وبص للشاشة. السكور هيظهر بعد ثواني.":"Sit as you normally do and look at the screen. Your score appears in a few seconds."}
+            </div>
+            <div style={{height:6,borderRadius:99,background:cs.border,margin:"12px auto 0",maxWidth:220,overflow:"hidden"}}>
+              <div style={{height:"100%",width:`${Math.min(100,Math.round(sessionTime/WARMUP_S*100))}%`,background:"#1a56db",transition:"width .9s linear"}}/>
+            </div>
+          </div>
+        )}
+        {analysis && score>0 && !warmingUp && (
           <div style={{padding:"16px 14px 4px",display:"flex",justifyContent:"center"}}>
             <ScoreGauge cs={cs} score={score} grade={isAr?gradeScoreAr(score):gradeScore(score)}/>
           </div>
         )}
-        {analysis && score>0 && Number.isFinite(analysis?.now_score) && (
+        {analysis && score>0 && !warmingUp && Number.isFinite(analysis?.now_score) && (
           <div style={{display:"flex",justifyContent:"center",padding:"0 14px 6px"}}>
-            <NowChip v={analysis.now_score} isAr={isAr} light={!darkMode} withHint/>
+            <NowChip v={analysis.now_score} isAr={isAr} light={!darkMode} withHint metrics={analysis.metrics}/>
           </div>
         )}
 
@@ -7934,7 +7969,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             calibration applies AND posture is currently good, that's now
             one row instead of two stacked ones; it only gets its own row
             when there's no score-status row to attach to. */}
-        {scoreStatus&&alertMsg.type!=="warn"&&alertMsg.type!=="bad"&&(
+        {!warmingUp&&scoreStatus&&alertMsg.type!=="warn"&&alertMsg.type!=="bad"&&(
           <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`}}>
             {/* Was hardcoded to always render green regardless of the actual
                 score — this row can render whenever there's no active
@@ -7987,7 +8022,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
         })()}
 
         {/* Alert message — warn/bad/info only */}
-        {!!alertMsg.text&&(alertMsg.type==="warn"||alertMsg.type==="bad"||alertMsg.type==="good"||(alertMsg.type==="info"&&!scoreStatus))&&(
+        {!warmingUp&&!!alertMsg.text&&(alertMsg.type==="warn"||alertMsg.type==="bad"||alertMsg.type==="good"||(alertMsg.type==="info"&&!scoreStatus))&&(
         <div style={{padding:"10px 14px",borderBottom:`1px solid ${cs.border}`}}>
           <div style={abox(alertMsg.type)}>{alertMsg.text}</div>
         </div>
@@ -8407,7 +8442,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
             {isAr?"للوقاية: تقديرية وممكن يكون فيها أخطاء. للقياس الدقيق استخدم ":"For prevention: estimates that can be off. For an accurate measurement use "}
             <button type="button" onClick={openSideCheck} style={{background:"none",border:"none",padding:0,color:"#60a5fa",fontWeight:600,cursor:"pointer",font:"inherit",textDecoration:"underline"}}>Side check</button>
           </div>
-          {analysis?.metrics
+          {warmingUp
+            ? <div style={{fontSize:12,color:cs.muted}}>{isAr?"القراءات هتظهر بعد ما نتعرف عليك.":"Readings appear once we know how you sit."}</div>
+            : analysis?.metrics
             ? (
                 // Was thirteen rows of "label … value … bar". A reading is not
                 // a finding: it never said whether the number was bad, why it
@@ -9244,7 +9281,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
               display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:"#f0f6ff",
               fontVariantNumeric:"tabular-nums"}}>{score}</div>
             <div style={{fontSize:13,fontWeight:700,color:scoreTierColor(score)}}>{isAr?gradeScoreAr(score):gradeScore(score)}</div>
-            <NowChip v={analysis?.now_score} isAr={isAr}/>
+            <NowChip v={analysis?.now_score} isAr={isAr} metrics={analysis?.metrics}/>
           </div>
         )}
           {/* (Removed the redundant bottom-left score box — the score already
