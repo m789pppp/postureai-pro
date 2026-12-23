@@ -1720,7 +1720,7 @@ export function PanelSessions({ userSessions, sessionsLoading, profile, cs, isAr
           { label:isAr?"عدد الجلسات":"Sessions", val:totalSessions },
           { label:isAr?"متوسط النتيجة":"Average score", val:avgScore, color: stats.avg!=null ? bandColor(stats.avg) : null, note: stats.avg!=null ? bandLabel(stats.avg,isAr) : null },
           { label:isAr?"أحسن نتيجة":"Best score", val:bestScore, color: stats.best!=null ? bandColor(stats.best) : null, note: spanNote },
-          { label:isAr?"وقت الجلسات":"Time tracked", val: isAr ? `${totalMins||0} د` : `${totalMins||0} min`, note: spanNote },
+          { label:isAr?"الوقت المقاس":"Time measured", val: isAr ? `${totalMins||0} د` : `${totalMins||0} min`, note: spanNote },
         ].map(m=>(
           <div key={m.label} style={tile}>
             <div style={{ fontSize:12.5, color:cs.muted, fontWeight:600 }}>{m.label}</div>

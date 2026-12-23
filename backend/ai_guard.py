@@ -35,8 +35,9 @@ def guard_system_prompt(system_prompt):
 
 
 # Symptoms that need a doctor, in English and Arabic (Egyptian and MSA forms).
+# r"numb" alone also matched "number(s)"/"numbered" in generated analysis prompts.
 _RED_FLAGS = [
-    r"numb", r"tingl", r"pins and needles", r"chest (pain|pressure|tight)", r"heart attack",
+    r"\bnumb(?:ness|ed|ing|s)?\b", r"tingl", r"pins and needles", r"chest (pain|pressure|tight)", r"heart attack",
     r"weakness in (my )?(arm|hand|leg)", r"can'?t (feel|move) my", r"faint", r"passed out",
     r"worst headache", r"sudden (severe )?headache", r"bladder", r"bowel", r"after (a |the )?(fall|accident|crash)",
     r"تنميل", r"تنمل", r"خدر", r"منمل", r"ألم في (ال)?صدر", r"الم في (ال)?صدر", r"وجع في (ال)?صدر", r"ضيق في (ال)?صدر",

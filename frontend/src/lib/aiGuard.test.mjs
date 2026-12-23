@@ -6,6 +6,8 @@ assert.ok(guardPrompt("x").endsWith(AI_GUARD));
 assert.equal(guardPrompt(guardPrompt("x")).split("FIXED RULES").length, 2);
 assert.equal(safetyPrefix([{ role: "user", content: "عندي تنميل في دراعي الشمال" }]), SAFETY_PREFIX_AR);
 assert.equal(safetyPrefix([{ role: "user", content: "chest pressure and a numb hand" }]), SAFETY_PREFIX_EN);
+assert.equal(safetyPrefix([{ role: "user", content: "numbness in my fingers" }]), SAFETY_PREFIX_EN);
+assert.equal(safetyPrefix([{ role: "user", content: "## HOW TO READ THESE NUMBERS\nUse numbered protocols" }]), "");
 assert.equal(safetyPrefix([{ role: "user", content: "best chair height?" }]), "");
 assert.equal(withSafetyPrefix(SAFETY_PREFIX_EN, SAFETY_PREFIX_EN + "x"), SAFETY_PREFIX_EN + "x");
 assert.equal(withSafetyPrefix(SAFETY_PREFIX_EN, "x"), SAFETY_PREFIX_EN + "x");

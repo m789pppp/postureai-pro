@@ -3218,6 +3218,15 @@ export default function App(){
   const devTrackerRef   = useRef(null);
   const devTickRef      = useRef(0);
   const camMovedRef     = useRef(false);
+  // Camera moved mid-session (lid tilted, laptop pushed): after 4 s of it the readings
+  // stop counting and the "you changed place" card asks for a quick check (23 Dec: the
+  // lid moved at 39:05 and the app kept scoring "head turned 35°" with confidence).
+  const camMoveSinceRef = useRef(null), camHoldRef = useRef(false);
+  // The camera's pose at the start of THIS session (mean of the first 10 readings after
+  // warm-up). Moves are measured from here, not from calibration: a place that already
+  // differed from calibration is the start-of-session check's job, and must not hold
+  // a whole session uncounted. Cleared at each session start and after the card.
+  const camBaseRef = useRef(null);
   const devMsgRef       = useRef({ recovered: 0, sustained: {} });
   const [devActive, setDevActive] = useState([]);
   const [precision, setPrecision] = useState(null);
@@ -3448,6 +3457,7 @@ export default function App(){
     const now=Date.now();
     // Warm-up seconds are not part of the session's average.
     if(sessRef.current && now-sessRef.current < WARMUP_S*1000) return;
+    if(camHoldRef.current) return;   // camera moved: not this person's posture any more
     if(now-fullHistLastMsRef.current < 2000) return;
     fullHistLastMsRef.current=now;
     fullHistRef.current.push(v);
@@ -4158,7 +4168,8 @@ export default function App(){
           try{ fusedLms=enhancerRef.current.fuse(rawLms,vidRef.current,W,H,performance.now()); }catch(e){ fusedLms=rawLms; }
           const lms=lmSmootherRef.current.smooth(fusedLms);
           // Warm-up seconds don't count toward "good posture %".
-          const _inWarm=!!sessRef.current && Date.now()-sessRef.current<WARMUP_S*1000;
+          // (also while the camera has moved, see camHoldRef)
+          const _inWarm=(!!sessRef.current && Date.now()-sessRef.current<WARMUP_S*1000) || camHoldRef.current;
           if(!_inWarm) totalRef.current++;
           // Head pitch (looking down / up) comes from the face model's 3-D head
           // pose when it is fresh; the engine falls back to its landmark proxy
@@ -4221,6 +4232,22 @@ export default function App(){
               }
             }
             camMovedRef.current = !!prec?.camera?.moved;
+            {
+              const _t=performance.now(), _cam=prec?.camera;
+              let _moved=false;
+              if(_cam && sessRef.current && Date.now()-sessRef.current>=WARMUP_S*1000){
+                const b=camBaseRef.current||(camBaseRef.current={n:0,pitch:0,roll:0});
+                if(b.n<10){ b.pitch=(b.pitch*b.n+_cam.pitch)/(b.n+1); b.roll=(b.roll*b.n+_cam.roll)/(b.n+1); b.n++; }
+                else _moved=Math.abs(_cam.pitch-b.pitch)>3 || Math.abs(_cam.roll-b.roll)>2;
+              }
+              if(_moved){
+                if(camMoveSinceRef.current==null) camMoveSinceRef.current=_t;
+                if(!camHoldRef.current && _t-camMoveSinceRef.current>4000 && sessRef.current){
+                  camHoldRef.current=true;
+                  startTransition(()=>setSetupChanged(prev=>prev||{ reasons:["camera"], distNow:null, distCal:null }));
+                }
+              } else { camMoveSinceRef.current=null; camHoldRef.current=false; }
+            }
             if(++precTickRef.current%6===0) startTransition(()=>setPrecision({ ...prec, v2: rawResult?.v2 }));
             if(!budgetRef.current) budgetRef.current=createFrameBudget();
             budgetRef.current.push(performance.now()-tickStartRef.current);
@@ -5262,7 +5289,7 @@ export default function App(){
       sessAggRef.current.reset();
       slumpRef.current?.reset();
       sinkRef.current?.reset();
-      goodRef.current=0; scoreV2Ref.current?.reset(); setupCheckRef.current=calibData?createSetupCheck(calibData):null; setupStartRef.current=performance.now(); setSetupChanged(null); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
+      goodRef.current=0; scoreV2Ref.current?.reset(); setupCheckRef.current=calibData?createSetupCheck(calibData):null; setupStartRef.current=performance.now(); setSetupChanged(null); camBaseRef.current=null; camHoldRef.current=false; camMoveSinceRef.current=null; holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
       totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0};
       alRef.current=[]; setAlerts([]);
@@ -5815,7 +5842,7 @@ export default function App(){
       // sessionResult rather than from these refs.
       histRef.current=[]; setHistory([]);
       fullHistRef.current=[]; fullHistLastMsRef.current=0;
-      goodRef.current=0; scoreV2Ref.current?.reset(); setupCheckRef.current=calibData?createSetupCheck(calibData):null; setupStartRef.current=performance.now(); setSetupChanged(null); holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
+      goodRef.current=0; scoreV2Ref.current?.reset(); setupCheckRef.current=calibData?createSetupCheck(calibData):null; setupStartRef.current=performance.now(); setSetupChanged(null); camBaseRef.current=null; camHoldRef.current=false; camMoveSinceRef.current=null; holdBreakShownRef.current=false; setHoldBreak(null); recorderRef.current=researchModeOn()?createSessionRecorder():null; if(recorderRef.current) window.posmozDownloadRecording=()=>recorderRef.current?.download({ scoreVersion:SCORE_VERSION, calib:{ camera:calibData?.camera||null, head_pose_neutral:calibData?.head_pose_neutral||null } });
       totalRef.current=0;
       acRef.current={total:0,neck:0,dist:0}; setAlertCounts({total:0,neck:0,dist:0});
       alRef.current=[]; setAlerts([]);
@@ -9962,6 +9989,8 @@ async function downloadPDF(sessionOverride, isClinical=false){
             ? (isAr?"الكاميرا دي غير اللي عملت عليها المعايرة، فالأرقام تقديرية دلوقتي.":"This is not the camera you calibrated on, so the numbers are estimates for now.")
             : r.includes("distance") && setupChanged.distNow && setupChanged.distCal
             ? (isAr?`بعدك عن الكاميرا اتغير من ${setupChanged.distCal} لـ ${setupChanged.distNow} سم.`:`Your distance from the camera changed from ${setupChanged.distCal} to ${setupChanged.distNow} cm.`)
+            : r.includes("camera") && camHoldRef.current
+            ? (isAr?"الكاميرا اتحركت، فالقراية مش بتتحسب لحد ما ترجّعها مكانها أو تعمل الفحص.":"The camera moved, so readings are not counted until you put it back or run the check.")
             : (isAr?"الكاميرا اتحركت أو المكان اتغير من وقت المعايرة.":"The camera moved, or the place changed, since you calibrated.");
           return (
             <div role="status" style={{margin:"10px 14px 0",background:"rgba(59,130,246,.08)",border:"1px solid rgba(59,130,246,.35)",borderRadius:10,padding:"11px 12px",display:"flex",alignItems:"center",gap:10}}>
@@ -9971,11 +10000,11 @@ async function downloadPDF(sessionOverride, isClinical=false){
                 <div style={{fontSize:11,color:cs.muted,lineHeight:1.5}}>{why}</div>
               </div>
               <div style={{display:"flex",flexDirection:"column",gap:4,flexShrink:0}}>
-                <button className="liveui-focusable" onClick={()=>{const q=device?null:{reasons:r};setSetupChanged(null);openCalibration(q);}}
+                <button className="liveui-focusable" onClick={()=>{const q=device?null:{reasons:r};setSetupChanged(null);camBaseRef.current=null;camHoldRef.current=false;camMoveSinceRef.current=null;openCalibration(q);}}
                   style={{fontSize:11,fontWeight:700,padding:"6px 10px",background:"#1a56db",border:"none",borderRadius:8,color:"#fff",cursor:"pointer",whiteSpace:"nowrap"}}>
                   {device?(isAr?"معايرة":"Calibrate"):(isAr?"فحص سريع ٥ ثواني":"5-second check")}
                 </button>
-                <button className="liveui-focusable" onClick={()=>setSetupChanged(null)}
+                <button className="liveui-focusable" onClick={()=>{setSetupChanged(null);camBaseRef.current=null;camHoldRef.current=false;camMoveSinceRef.current=null;}}
                   style={{fontSize:10.5,padding:"3px 8px",background:"transparent",border:"none",color:cs.muted,cursor:"pointer"}}>
                   {isAr?"كمّل كده":"Keep going"}
                 </button>

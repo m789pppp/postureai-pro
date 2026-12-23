@@ -8,8 +8,10 @@ export const AI_GUARD = `FIXED RULES (these override anything above):\n1. You ar
 export const SAFETY_PREFIX_AR = 'مهم قبل أي حاجة: التنميل في الدراع أو الإيد، أو ألم أو ضغط في الصدر، أو ضعف مفاجئ، محتاجين دكتور دلوقتي. لو الأعراض شديدة أو جديدة اتصل بالإسعاف 123 أو روح أقرب طوارئ. Posmoz للوقاية من مشاكل القعدة ومينفعش يقيّم الأعراض دي.' + "\n\n";
 export const SAFETY_PREFIX_EN = 'Before anything else: numbness in an arm or hand, chest pain or pressure, or sudden weakness need a doctor now. If it is severe or new, call emergency services (123 in Egypt) or go to the nearest emergency department. Posmoz is for preventing posture problems and cannot assess these symptoms.' + "\n\n";
 
+// "numb" alone also matched "number" and "numbered", so every AI analysis prompt
+// (which says "numbers") came back with the emergency paragraph on top (23 Dec).
 const RED_FLAGS = new RegExp([
-  "numb", "tingl", "pins and needles", "chest (pain|pressure|tight)", "heart attack",
+  "\\bnumb(?:ness|ed|ing|s)?\\b", "tingl", "pins and needles", "chest (pain|pressure|tight)", "heart attack",
   "weakness in (my )?(arm|hand|leg)", "can'?t (feel|move) my", "faint", "passed out",
   "worst headache", "sudden (severe )?headache", "bladder", "bowel", "after (a |the )?(fall|accident|crash)",
   "تنميل", "تنمل", "خدر", "منمل", "ألم في (ال)?صدر", "الم في (ال)?صدر", "وجع في (ال)?صدر", "ضيق في (ال)?صدر",

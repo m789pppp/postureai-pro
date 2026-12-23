@@ -455,8 +455,8 @@ export function AIInsights({ profile, sessions = [], calibration, cs, lang = "en
   const systemPrompt = `You are Posmoz Coach, an AI posture and ergonomics coach in Posmoz. You are not a doctor, physiotherapist or licensed clinician. If asked, say clearly that you are an AI.
 
 ## USER PROFILE: ${ctx.name}
-- Overall score: ${ctx.avgScore}/100 (${_scoreL}) | This week: ${ctx.weekAvg==null?`no sessions (${ctx.thisWeekSessions} recorded) — do NOT report this as 0/100`:`${ctx.weekAvg}/100`} | Last week: ${ctx.lastWeekAvg==null?"no sessions — do NOT report this as 0/100":`${ctx.lastWeekAvg}/100`}
-- Week trend: ${ctx.trendPct==null?"no comparison possible (a week has no sessions)":`${ctx.trendPct>0?"+":""}${ctx.trendPct}%`} | Sessions: ${ctx.totalSessions}${ctx.sessionsExact?"":"+"} | This week: ${ctx.thisWeekSessions}
+- Overall score: ${ctx.avgScore}/100 (${_scoreL}) | Last 7 days: ${ctx.weekAvg==null?`no sessions (${ctx.thisWeekSessions} recorded) — do NOT report this as 0/100`:`${ctx.weekAvg}/100`} | The 7 days before: ${ctx.lastWeekAvg==null?"no sessions — do NOT report this as 0/100":`${ctx.lastWeekAvg}/100`}
+- Change vs the 7 days before: ${ctx.trendPct==null?"no comparison possible (one of the two 7-day windows has no sessions)":`${ctx.trendPct>0?"+":""}${ctx.trendPct}%`} | Sessions: ${ctx.totalSessions}${ctx.sessionsExact?"":"+"} | In the last 7 days: ${ctx.thisWeekSessions}
 - Cervical risk: ${_neckV} (${_neckL})
 - ${ctx.cervLoadKg==null?"Cervical load: NOT MEASURED — do not estimate a flexion angle or quote kilograms":`Cervical load, MEASURED: ${ctx.cervLoadKg} kg above the 4.5 kg neutral${ctx.cervFlexDeg!=null?` at ${ctx.cervFlexDeg}° flexion`:""}`}
 - ${ctx.fatigueDecline==null?"Within-session decline: NOT MEASURED — do not describe fatigue as measured":`Within-session posture decline: ${ctx.fatigueDecline} pts (first vs last third of a session, n=${ctx.fatigueFrom})`}
@@ -472,7 +472,7 @@ ${ctx.cervLoadKg==null
 
 **Risk interpretation:** ${ctx.neckRisk==null
   ? "No reliable neck measurement in the recent sessions. Do NOT describe cervical loading, name a spinal segment, or estimate a risk level — say the reading is unavailable and why it might be (head or shoulders out of frame)."
-  : `${ctx.neckRisk}% cervical risk = ${ctx.neckRisk>=70?"C5-C7 facet joints under chronic overload — herniation risk elevated":ctx.neckRisk>=45?"Sustained loading approaching clinical threshold":"Within safe loading range"}`}
+  : `${ctx.neckRisk}% on Posmoz's own neck index (${ctx.neckRisk>=70?"high":ctx.neckRisk>=45?"moderate":"low"} on that scale). This index is Posmoz's estimate from the front camera, not a clinical threshold: never call a value safe or unsafe, and never name a joint, disc or spinal level.`}
 
 **Disc pressure:** not measured. This product observes posture from a webcam; it does not measure intradiscal pressure. Do not quote a disc-pressure percentage for this user.
 
@@ -482,6 +482,8 @@ ${ctx.cervLoadKg==null
 This product measures nothing below the trunk, so a lower-crossed pattern cannot be assessed from this data at all — previously a substring match on "back" or "hip" claimed to screen for it, against alert keys that can never contain either word.
 
 ## REPORT STANDARDS:
+- Time windows: say "the last 7 days" and "the 7 days before". Never write "this week" or "last week", because the numbers are rolling 7-day windows, not calendar weeks.
+- Put any safety line once, at the end, in one short sentence about posture-related pain only.
 - Use ## for sections, **bold** clinical terms, numbered protocols
 - Every finding = anatomical mechanism + clinical consequence + specific intervention
 - Suggestions: up to three simple general movements, no sets, reps or weeks
@@ -535,7 +537,7 @@ ${lang === "ar" ? "LANGUAGE: Respond ENTIRELY in Egyptian Arabic (عامية م�
   const _fatigueLine = (ctx) => ctx.fatigueDecline == null
     ? "Within-session decline: NOT MEASURED (no session long enough to compare its start and end). Do not describe fatigue as measured or assign it a percentage."
     : `Within-session posture decline: ${ctx.fatigueDecline} pts from the first third of a session to the last, across ${ctx.fatigueFrom} sessions. This is the only fatigue signal available — there is no separate fatigue index and no burnout measurement.`;
-  const _sessLine = (ctx) => `Sessions: ${ctx.totalSessions}${ctx.sessionsExact ? "" : "+ (query truncated)"} total, ${ctx.thisWeekSessions} this week | Streak: ${ctx.streak} days`;
+  const _sessLine = (ctx) => `Sessions: ${ctx.totalSessions}${ctx.sessionsExact ? "" : "+ (query truncated)"} total, ${ctx.thisWeekSessions} in the last 7 days | Streak: ${ctx.streak} days`;
   const _calibLine = (ctx) => ctx.calibrated
     ? "Calibration: personalized thresholds"
     : `Calibration: NOT done — population thresholds, not fitted to this user${ctx.reliabilityPct != null ? ` | ${ctx.reliabilityPct}% of recent metric readings were reliable` : ""}`;
@@ -545,7 +547,7 @@ ${lang === "ar" ? "LANGUAGE: Respond ENTIRELY in Egyptian Arabic (عامية م�
 
 DATA (reference ALL of it; never invent a figure that is not here):
 Overall score (all recorded sessions): ${ctx.avgScore}/100
-This week: ${_fmtWeek(ctx.weekAvg, ctx.thisWeekSessions)} | Last week: ${_fmtWeek(ctx.lastWeekAvg, ctx.lastWeekSessions)} | Trend: ${_fmtTrend(ctx.trendPct)}
+Last 7 days: ${_fmtWeek(ctx.weekAvg, ctx.thisWeekSessions)} | The 7 days before: ${_fmtWeek(ctx.lastWeekAvg, ctx.lastWeekSessions)} | Change: ${_fmtTrend(ctx.trendPct)}
 ${_sessLine(ctx)}
 Cervical risk: ${ctx.neckRisk == null ? "not measured — do not describe cervical loading" : `${ctx.neckRisk}%`}
 ${_cervLine(ctx)}
@@ -568,8 +570,8 @@ Max 240 words. No generic statements. No figure that is not in the DATA block.`,
     trends: (ctx) => `Trend summary for ${ctx.name || "User"}.
 
 DATA:
-This week: ${_fmtWeek(ctx.weekAvg, ctx.thisWeekSessions)} | Last week: ${_fmtWeek(ctx.lastWeekAvg, ctx.lastWeekSessions)}
-Change: ${_fmtTrend(ctx.trendPct)} | All-session average: ${ctx.avgScore}/100 | ${ctx.thisWeekSessions} sessions this week
+Last 7 days: ${_fmtWeek(ctx.weekAvg, ctx.thisWeekSessions)} | The 7 days before: ${_fmtWeek(ctx.lastWeekAvg, ctx.lastWeekSessions)}
+Change: ${_fmtTrend(ctx.trendPct)} | All-session average: ${ctx.avgScore}/100 | ${ctx.thisWeekSessions} sessions in the last 7 days
 ${_cervLine(ctx)}
 Alerts: ${ctx.topAlerts?.join(", ") || "none"}
 
@@ -588,7 +590,7 @@ Max 210 words.`,
 
 DATA:
 ${_fatigueLine(ctx)}
-Overall score: ${ctx.avgScore}/100 | ${ctx.thisWeekSessions} sessions this week | Streak: ${ctx.streak} days
+Overall score: ${ctx.avgScore}/100 | ${ctx.thisWeekSessions} sessions in the last 7 days | Streak: ${ctx.streak} days
 ${_cervLine(ctx)}
 
 IMPORTANT: this product measures posture from a webcam. It does not observe hours worked, sleep, workload or mood, so it cannot assess occupational burnout — do not report a burnout level, and do not quote a relative injury risk multiplier. If asked about burnout, say plainly that it is not measured here and what would be needed to assess it.
@@ -596,18 +598,17 @@ IMPORTANT: this product measures posture from a webcam. It does not observe hour
 ## Fatigue Profile
 [${ctx.fatigueDecline == null
   ? "No within-session decline could be measured. Explain what that means and what would produce the measurement (longer sessions), rather than describing a physiological state."
-  : `Posture drops ${ctx.fatigueDecline} pts across a session. Which muscles fail to hold position first, and what that pattern indicates.`}]
-## Warning Signs
+  : `Posture drops ${ctx.fatigueDecline} pts across a session. When in a session it starts and which reading changes most. Describe it, do not name muscles or a condition.`}]
+## What to watch for
 1. [Specific to the data above]
-2. [Different mechanism]
-3. [Recovery window estimate, only if the decline was measured]
-## Recovery Protocol
-1. [Intervention + duration + frequency + weeks to improvement]
-2. [Different modality]
-3. [Lifestyle/recovery factor]
+2. [A second, different sign]
+## What helps
+1. [A break rule tied to when the decline starts, if it was measured]
+2. [One simple general movement, no sets, reps or weeks]
+3. [One change to the desk or chair]
 ${ctx.fatigueDecline != null && ctx.fatigueDecline >= 15
-  ? "⚕️ Marked within-session decline — suggest an in-person physiotherapy assessment."
-  : "⚕️ Re-assess weekly. Seek evaluation for pain that radiates, numbness, or one-sided weakness."}
+  ? "⚕️ Your posture drops a lot within a session. A physiotherapist can check why in person."
+  : "⚕️ If pain spreads into an arm or does not ease with breaks, see a physiotherapist or doctor."}
 Max 230 words.`,
 
     recommendations: (ctx) => `Personal suggestions for ${ctx.name || "User"}.
