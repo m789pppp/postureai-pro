@@ -103,7 +103,7 @@ const TXT = {
       note: "The phone gives your camera's lens, so the distance from your eye is in real cm. Your eye size is taken as the adult average (11.7 mm), which puts the distance within about 4 % for most people.",
       hint: "Hold the phone flat on your forehead, screen facing the camera",
       howTitle: "How to hold it", howSteps: ["Open the link on your phone and turn the brightness all the way up", "Hold the phone flat against your forehead, screen toward the laptop camera", "Nod slowly up and down, then left and right, until the bars turn green"],
-      onHead: "Phone on your forehead", flat: "Optional: lay the phone flat on the desk, screen up, where the camera can see it, to measure the camera's tilt", stall: "Can't see the code yet: turn the phone's brightness up and tilt it a little if light reflects off the screen." },
+      onHead: "Phone on your forehead", flat: "Optional: lay the phone flat on the desk, screen up, where the camera can see it, to measure the camera's tilt", stall: "Can't see the code yet: turn the phone's brightness up and tilt it a little if light reflects off the screen.", stallDark: "Can't see the code yet: the room is dark, so the bright phone screen washes out. Lower the phone brightness to about half, or turn on a light in front of you." },
     likeThis: "Like this",
     stallCard: "Can't see the card yet: make sure the whole black square is visible and there's no glare on it.",
     noCardInstead: "Continue without the card",
@@ -160,7 +160,7 @@ const TXT = {
       note: "الموبايل بيعرّفنا عدسة الكاميرا، فالمسافة من عينك بتطلع بالسم الحقيقي. مقاس عينك بيتحسب من متوسط الكبار (11.7 مم)، وده بيخلي المسافة مضبوطة في حدود 4% تقريبًا لمعظم الناس.",
       hint: "امسك الموبايل مفرود على جبهتك والشاشة ناحية الكاميرا",
       howTitle: "إزاي تمسكه", howSteps: ["افتح الرابط على الموبايل وعلّي الإضاءة للآخر", "حط الموبايل مفرود على جبهتك، والشاشة ناحية كاميرا اللابتوب", "حرّك راسك بالراحة فوق وتحت، وبعدين يمين وشمال، لحد ما الشُرط تخضر"],
-      onHead: "الموبايل على جبهتك", flat: "اختياري: حط الموبايل نايم على الترابيزة والشاشة لفوق في مكان الكاميرا شايفاه، عشان نعرف ميل الكاميرا", stall: "لسه مش شايف الكود: علّي إضاءة الموبايل، وميّله شوية لو فيه نور بيعكس على الشاشة." },
+      onHead: "الموبايل على جبهتك", flat: "اختياري: حط الموبايل نايم على الترابيزة والشاشة لفوق في مكان الكاميرا شايفاه، عشان نعرف ميل الكاميرا", stall: "لسه مش شايف الكود: علّي إضاءة الموبايل، وميّله شوية لو فيه نور بيعكس على الشاشة.", stallDark: "لسه مش شايف الكود: الأوضة ضلمة فشاشة الموبايل بتطلع منوّرة زيادة. وطّي إضاءة الموبايل للنص تقريبًا، أو ولّع نور قدامك." },
     likeThis: "زي كده",
     stallCard: "لسه مش شايف الكارت: اتأكد إن المربع الأسود باين كله ومفيش نور بيعكس عليه.",
     noCardInstead: "كمّل من غير كارت",
@@ -448,7 +448,15 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
       }
       if (destroyed) return;
       const shared = typeof window !== "undefined" ? window.__mpPose : null;
-      if (shared?.detectForVideo && shared.info?.mode === "main") {
+      // Worker mode: pose and face run off the page in the app's vision worker. Each call
+      // returns the newest finished result (or "pending"), about one inference behind the
+      // frame; the loop below keeps the last result until a new one arrives.
+      if (shared?.detectForVideo && shared.info?.mode === "worker" && shared.faceDetector?.detectForVideo) {
+        poseRef.current = shared; sharedRef.current.pose = true;
+        faceRef.current = shared.faceDetector; sharedRef.current.face = true;
+        st.current.async = true;
+      }
+      if (!poseRef.current && shared?.detectForVideo && shared.info?.mode === "main") {
         poseRef.current = shared; sharedRef.current.pose = true;
         try {
           const f = await shared.faceTask;
@@ -507,16 +515,21 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         let pose = null, people = 0;
         // The card step does not need the body every frame: the code and the
         // face do the work there. Pose runs on every 6th frame to keep framing.
-        if (mode0 !== "card" || s.n % 6 === 0 || !s.prevPose) {
+        let freshPose = false;
+        if (s.async || mode0 !== "card" || s.n % 6 === 0 || !s.prevPose) {
           try {
             const res = poseRef.current.detectForVideo(v, now);
-            people = res.landmarks?.length || 0; pose = res.landmarks?.[0] || null;
-            s.prevPose = pose; s.prevPeople = people;
+            if (res?.pending) { pose = s.prevPose; people = s.prevPeople || 0; }
+            else {
+              people = res.landmarks?.length || 0; pose = res.landmarks?.[0] || null;
+              s.prevPose = pose; s.prevPeople = people; freshPose = true;
+            }
           } catch { return; }
         } else { pose = s.prevPose; people = s.prevPeople || 0; }
-        if (faceRef.current && s.n % 2 === 0) {
+        if (faceRef.current && (s.async || s.n % 2 === 0)) {
           try {
             const fres = faceRef.current.detectForVideo(v, now);
+            if (!fres) throw 0;                       // worker: nothing new yet, keep the last
             const face = fres.faceLandmarks?.[0];
             s.head = fres.facialTransformationMatrixes?.[0] ? headPoseFromMatrix(fres.facialTransformationMatrixes[0].data) : null;
             const ip = irisDiameterPx(face, s.W, s.H);
@@ -527,11 +540,13 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         }
         if (s.n % 15 === 0) s.luma = frameLuma(v, lumaCanvas);
         const dtMs = s.prevT ? now - s.prevT : 0;
-        if (pose && s.prev) {
-          const m = poseMotion(s.prev, pose, (now - s.prevT) / 1000);
+        const newPose = freshPose || !s.async;   // worker: a repeated pose is not a still frame
+        if (newPose && pose && s.prev) {
+          const m = poseMotion(s.prev, pose, (now - s.prevMoveT) / 1000);
           s.motion = Number.isFinite(s.motion) ? s.motion * 0.8 + m * 0.2 : m;
         }
-        s.prev = pose; s.prevT = now;
+        if (newPose) { s.prev = pose; s.prevMoveT = now; }
+        s.prevT = now;
         const distCm = distanceFromIris(s.irisPx, s.focal, s.irisMm);
         const ch = framingChecks({ pose, people, head: s.head, distCm, luma: s.luma, motion: s.motion });
 
@@ -540,7 +555,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           // detection is ~10-30 ms on a laptop; every 2nd frame keeps the preview smooth
           const tag = s.n % 2 === 0 ? detectTagInVideo(v, cardCanvas.current || (cardCanvas.current = document.createElement("canvas")), 800, { last: s.lastTag }) : undefined;
           if (tag !== undefined) {
-            const cs = s.card.feed(tag, s.faceRead?.n === s.n ? s.faceRead : null);
+            // Main thread: face and code read from the same frame. Worker: the face result
+            // is up to ~3 frames older; the card step asks the person to hold still.
+            const faceOk = s.faceRead && (s.async ? s.n - s.faceRead.n <= 3 : s.faceRead.n === s.n);
+            const cs = s.card.feed(tag, faceOk ? s.faceRead : null);
             s.lastTag = tag;
             if (tag) s.cardSeenAt = now;
             const stall = !tag && now - (s.cardSeenAt ?? now) > CARD_STALL_MS;
@@ -566,7 +584,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           }
         } else if (mode === "capture") {
           if (ch.ready) {
-            s.frames.push({ pose: pose.map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })), head: s.head, irisPx: s.irisPx });
+            // in worker mode only a new pose is a new frame; repeats would weight the median
+            if (freshPose || !s.async) s.frames.push({ pose: pose.map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility })), head: s.head, irisPx: s.irisPx });
             s.readyMs += Math.min(dtMs, 500);   // a stalled frame can't count as a long steady stretch (≥2 fps devices)
           }
           const p = Math.min(1, s.readyMs / CAPTURE_MS);
@@ -634,7 +653,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     headline = cardState?.phase === "flat" ? (phone ? t.phone.flat : t.card.flat) : phone ? t.phone.onHead : t.cardTitle;
     const h = cardState?.hint || "show";
     // with the phone the person holds a phone, not a card: the "show" and "look straight" hints say so
-    subline = cardState?.stall ? (phone ? t.phone.stall : t.stallCard) : phone && h === "show" ? t.phone.hint : t.card.hints[h];
+    subline = cardState?.stall ? (phone ? (st.current.luma < 70 ? t.phone.stallDark : t.phone.stall) : t.stallCard) : phone && h === "show" ? t.phone.hint : t.card.hints[h];
     good = cardState?.hint === "good" || cardState?.hint === "holdFlat";
   } else if (step === "capture") {
     headline = t.neutralTitle;
@@ -723,7 +742,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         {running && (
           <>
             {/* the stage keeps the camera's 16:9 so the outline and the video line up */}
-            <div style={{ position: "relative", width: embedded ? "100%" : "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", borderRadius: embedded ? 12 : 18, overflow: "hidden", background: "#000",
+            <div style={{ position: "relative", width: embedded ? "min(100%, calc((100vh - 300px) * 16 / 9))" : "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", flexShrink: 0, marginInline: "auto", borderRadius: embedded ? 12 : 18, overflow: "hidden", background: "#000",
               boxShadow: `0 0 0 2px ${good ? "rgba(16,185,129,.7)" : "rgba(148,163,184,.15)"}, 0 24px 60px rgba(0,0,0,.5)`, transition: "box-shadow .3s" }}>
               <video ref={videoRef} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
               <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transform: "scaleX(-1)" }} />

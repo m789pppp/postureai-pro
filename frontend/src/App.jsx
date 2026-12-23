@@ -139,7 +139,11 @@ import { experimentEnabled, activeExperiments } from "./features/analysis/experi
 import { diagInstall, diagFrame, diagSet } from "./features/analysis/diag.js";
 const DiagPanel = lazy(() => import("./features/analysis/DiagPanel.jsx"));
 const HEAD3D = experimentEnabled("head3d");
-const EXP_WORKER = experimentEnabled("worker");
+// Inference in the vision worker is the default since 23 Dec: on his laptop (GPU) the main-
+// thread pose model held the dashboard 6.9 s while loading and live frames took 150-555 ms;
+// in the worker the page had no frame over 250 ms through setup and session. ?exp=mainthread
+// puts it back on the main thread on a device.
+const EXP_WORKER = !experimentEnabled("mainthread");
 const EXP_ADAPTIVE = experimentEnabled("adaptive");
 // "diag": an on-screen readout for testers to copy when they report a problem (diag.js)
 const EXP_DIAG = experimentEnabled("diag");
@@ -3969,9 +3973,8 @@ export default function App(){
     // especially for subtle angles (neck lean, spine lean).
     const load=async()=>{
       try{
-        // EXPERIMENT "worker": inference in a worker measured well on one machine
-        // with no GPU, and was never run on a real GPU before it reached users.
-        // Off by default again: inference runs on the main thread as it always had.
+        // Worker by default (see EXP_WORKER); the client falls back to the main thread
+        // by itself if the worker cannot start or stops answering.
         const client=await createVisionClient({worker:EXP_WORKER});
         // `face` is the worker's face detector, handed to the precision
         // layer so it does not load a second runtime on the main thread.
