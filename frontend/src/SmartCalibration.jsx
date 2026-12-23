@@ -103,7 +103,7 @@ const TXT = {
       note: "The phone gives your camera's lens, so the distance from your eye is in real cm. Your eye size is taken as the adult average (11.7 mm), which puts the distance within about 4 % for most people.",
       hint: "Hold the phone flat on your forehead, screen facing the camera",
       howTitle: "How to hold it", howSteps: ["Open the link on your phone and turn the brightness all the way up", "Hold the phone flat against your forehead, screen toward the laptop camera", "Nod slowly up and down, then left and right, until the bars turn green"],
-      onHead: "Phone on your forehead", flat: "Optional: lay the phone flat on the desk, screen up, where the camera can see it, to measure the camera's tilt", stall: "Can't see the code yet: turn the phone's brightness up and tilt it a little if light reflects off the screen." },
+      onHead: "Phone on your forehead", flat: "Optional: lay the phone flat on the desk, screen up, where the camera can see it, to measure the camera's tilt", stall: "Can't see the code yet: turn the phone's brightness up and tilt it a little if light reflects off the screen.", stallDark: "Can't see the code yet: the room is dark, so the bright phone screen washes out. Lower the phone brightness to about half, or turn on a light in front of you." },
     likeThis: "Like this",
     stallCard: "Can't see the card yet: make sure the whole black square is visible and there's no glare on it.",
     noCardInstead: "Continue without the card",
@@ -160,7 +160,7 @@ const TXT = {
       note: "الموبايل بيعرّفنا عدسة الكاميرا، فالمسافة من عينك بتطلع بالسم الحقيقي. مقاس عينك بيتحسب من متوسط الكبار (11.7 مم)، وده بيخلي المسافة مضبوطة في حدود 4% تقريبًا لمعظم الناس.",
       hint: "امسك الموبايل مفرود على جبهتك والشاشة ناحية الكاميرا",
       howTitle: "إزاي تمسكه", howSteps: ["افتح الرابط على الموبايل وعلّي الإضاءة للآخر", "حط الموبايل مفرود على جبهتك، والشاشة ناحية كاميرا اللابتوب", "حرّك راسك بالراحة فوق وتحت، وبعدين يمين وشمال، لحد ما الشُرط تخضر"],
-      onHead: "الموبايل على جبهتك", flat: "اختياري: حط الموبايل نايم على الترابيزة والشاشة لفوق في مكان الكاميرا شايفاه، عشان نعرف ميل الكاميرا", stall: "لسه مش شايف الكود: علّي إضاءة الموبايل، وميّله شوية لو فيه نور بيعكس على الشاشة." },
+      onHead: "الموبايل على جبهتك", flat: "اختياري: حط الموبايل نايم على الترابيزة والشاشة لفوق في مكان الكاميرا شايفاه، عشان نعرف ميل الكاميرا", stall: "لسه مش شايف الكود: علّي إضاءة الموبايل، وميّله شوية لو فيه نور بيعكس على الشاشة.", stallDark: "لسه مش شايف الكود: الأوضة ضلمة فشاشة الموبايل بتطلع منوّرة زيادة. وطّي إضاءة الموبايل للنص تقريبًا، أو ولّع نور قدامك." },
     likeThis: "زي كده",
     stallCard: "لسه مش شايف الكارت: اتأكد إن المربع الأسود باين كله ومفيش نور بيعكس عليه.",
     noCardInstead: "كمّل من غير كارت",
@@ -653,7 +653,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
     headline = cardState?.phase === "flat" ? (phone ? t.phone.flat : t.card.flat) : phone ? t.phone.onHead : t.cardTitle;
     const h = cardState?.hint || "show";
     // with the phone the person holds a phone, not a card: the "show" and "look straight" hints say so
-    subline = cardState?.stall ? (phone ? t.phone.stall : t.stallCard) : phone && h === "show" ? t.phone.hint : t.card.hints[h];
+    subline = cardState?.stall ? (phone ? (st.current.luma < 70 ? t.phone.stallDark : t.phone.stall) : t.stallCard) : phone && h === "show" ? t.phone.hint : t.card.hints[h];
     good = cardState?.hint === "good" || cardState?.hint === "holdFlat";
   } else if (step === "capture") {
     headline = t.neutralTitle;
@@ -742,7 +742,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         {running && (
           <>
             {/* the stage keeps the camera's 16:9 so the outline and the video line up */}
-            <div style={{ position: "relative", width: embedded ? "100%" : "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", borderRadius: embedded ? 12 : 18, overflow: "hidden", background: "#000",
+            <div style={{ position: "relative", width: embedded ? "min(100%, calc((100vh - 300px) * 16 / 9))" : "min(100%, calc((100vh - 250px) * 16 / 9))", aspectRatio: "16/9", flexShrink: 0, marginInline: "auto", borderRadius: embedded ? 12 : 18, overflow: "hidden", background: "#000",
               boxShadow: `0 0 0 2px ${good ? "rgba(16,185,129,.7)" : "rgba(148,163,184,.15)"}, 0 24px 60px rgba(0,0,0,.5)`, transition: "box-shadow .3s" }}>
               <video ref={videoRef} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
               <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transform: "scaleX(-1)" }} />
