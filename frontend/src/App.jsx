@@ -97,7 +97,12 @@ import ResetPasswordPage    from "./ResetPasswordPage.jsx";
 import EmailVerificationPage from "./EmailVerificationPage.jsx";
 import ChangePasswordPage    from "./ChangePasswordPage.jsx";
 import TrialExpiredPage      from "./TrialExpiredPage.jsx";
-import HomePage from "./HomePage.jsx";
+import HomePageRaw from "./HomePage.jsx";
+// While a full-screen panel covers the dashboard, the dashboard does not
+// re-render: opening Analytics or the Symptom log re-drew the whole dashboard
+// behind it first, which read as a freeze on every press (23 Dec). It renders
+// again, with the latest props, as soon as the panel closes.
+const HomePage = React.memo(HomePageRaw, (prev, next) => !!next.__frozen);
 import BreakPage from "./BreakPage.jsx";
 import { drawFaceBlur } from "./lib/faceBlur.js";
 import AccountSwitcher from "./AccountSwitcher.jsx";
@@ -7292,6 +7297,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           downloadPostureDNAReport() itself correctly checking effectiveTier
           and being willing to run for them. */}
       <HomePage
+        __frozen={!!topPanel}
         onCalibrateLive={calibrateInLive}
         user={user} profile={profile} cs={cs} lang={lang} isAr={isAr} dir={dir}
         userSessions={userSessions} setUserSessions={setUserSessions} sessionsLoading={sessionsLoading}
