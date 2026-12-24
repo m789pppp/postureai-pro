@@ -910,7 +910,7 @@ export async function generateTeamPDF({ users = [], company = "", dateRange = 30
 // ══════════════════════════════════════════════════════════════════════
 // PROGRESS REPORT (many sessions)
 // ══════════════════════════════════════════════════════════════════════
-export async function generateLongitudinalPDF({ sessions = [], profile, user, lang = "en", aiSummary = "", reportKind = "longitudinal" }) {
+export async function generateLongitudinalPDF({ sessions = [], profile, user, lang = "en", aiSummary = "", reportKind = "longitudinal", neck = null }) {
   if (!sessions.length) throw new Error(lang === "ar" ? "لا توجد جلسات لهذا التقرير." : "No sessions available for this report.");
   const R = await createReport({ lang, title: lang === "ar" ? "تقرير التقدم" : "Progress Report", short: lang === "ar" ? "تقرير التقدم" : "Progress Report" });
   const ar = R.isAr;
@@ -963,6 +963,10 @@ export async function generateLongitudinalPDF({ sessions = [], profile, user, la
     R.h2(ar ? "ملخص المدرب" : "Coach summary", ar ? "من Posmoz Coach، مساعد آلي وليس أخصائياً" : "From Posmoz Coach, an AI assistant, not a clinician");
     R.para(aiText);
   }
+
+  // Side check: the neck angle (CVA) measured from a side photo, the measuring path
+  // next to the webcam's prevention score. Kept on the device, so only when present.
+  if (neck?.latest) _neckSection(R, neck, ar);
 
   R.h2(ar ? "النتيجة عبر الجلسات" : "Score across sessions",
     ar ? "كل نقطة جلسة، والخط الأزرق متوسط آخر 5 جلسات." : "Each dot is a session; the blue line is the average of the last 5.", { keep: 62 });
@@ -1019,9 +1023,24 @@ export async function generateLongitudinalPDF({ sessions = [], profile, user, la
   return R.finish(fileName(reportKind === "ai" ? "Progress Report with Coach Summary" : "Progress Report"));
 }
 
+function _neckSection(R, neck, ar) {
+  const { latest, prev, change, forward } = neck;
+  R.h2(ar ? "زاوية الرقبة من صورة جانبية" : "Neck angle from a side photo",
+    ar ? "قياس Side check (CVA)، مش جزء من نتيجة الجلسات" : "Side check measurement (CVA), not part of the session score", { keep: 50 });
+  R.stats([
+    { value: `${latest.cva}°`, label: ar ? `آخر قياس · ${fmtDate(latest.at, ar)}` : `Latest · ${fmtDate(latest.at, ar)}`, color: forward ? C.fair : C.good },
+    { value: prev ? `${prev.cva}°` : "-", label: ar ? "القياس السابق" : "The one before", color: C.ink },
+    { value: change == null ? "-" : `${change > 0 ? "+" : ""}${change}°`, label: ar ? "التغير" : "Change", color: change == null ? C.ink : change > 0.5 ? C.good : change < -0.5 ? C.low : C.ink },
+  ]);
+  R.para(forward
+    ? (ar ? "50° أو أقل: الحد الذي تستخدمه الدراسات لميل الرأس للأمام (Diab and Moustafa 2012). هذا قياس وليس تشخيصاً." : "50° or less: the cut-off studies use for forward head posture (Diab and Moustafa 2012). A measurement, not a diagnosis.")
+    : (ar ? "أكثر من 50°: فوق الحد الذي تستخدمه الدراسات لميل الرأس للأمام (Diab and Moustafa 2012)." : "Over 50°: above the cut-off studies use for forward head posture (Diab and Moustafa 2012)."),
+    { color: C.muted });
+}
+
 /** The coach-summary version of the progress report. */
-export async function generateAIPDF({ sessions = [], profile, aiSummary = "", lang = "en" }) {
-  return generateLongitudinalPDF({ sessions, profile, lang, aiSummary, reportKind: "ai" });
+export async function generateAIPDF({ sessions = [], profile, aiSummary = "", lang = "en", neck = null }) {
+  return generateLongitudinalPDF({ sessions, profile, lang, aiSummary, reportKind: "ai", neck });
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -1216,14 +1235,14 @@ export async function generatePostureDNAReport({ sessions = [], profile, user, p
 }
 
 // ── Entry point used by AIReports.jsx ────────────────────────────────
-export async function exportPDFReport({ type, sessions, session, profile, aiSummary, lang = "en" }) {
+export async function exportPDFReport({ type, sessions, session, profile, aiSummary, lang = "en", neck = null }) {
   const latest = session || sessions?.[0];
   switch (type) {
     case "session":      return generateSessionPDF({ session: latest, profile, aiSummary, lang, allSessions: sessions });
     case "clinical":     return generateClinicalPDF({ session: latest, profile, aiSummary, lang, allSessions: sessions });
     case "comparison":   return generateComparisonPDF({ sessions, profile, aiSummary, lang });
-    case "longitudinal": return generateLongitudinalPDF({ sessions, profile, aiSummary, lang });
-    case "ai": default:  return generateAIPDF({ sessions, profile, aiSummary, lang });
+    case "longitudinal": return generateLongitudinalPDF({ sessions, profile, aiSummary, lang, neck });
+    case "ai": default:  return generateAIPDF({ sessions, profile, aiSummary, lang, neck });
   }
 }
 function _dnaAnalyze(sessions) {

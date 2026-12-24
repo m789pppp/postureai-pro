@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { myNeckAngles, neckSummary } from "./neckAngle.js";
+const t = (pid, at, cva, posture = "sitting") => ({ participantId: pid, capturedAt: at, posture, manual: { cva } });
+const raw = [t("me", "2026-12-01T10:00:00Z", 46.2), t("P07", "2026-12-20T10:00:00Z", 60), t("me", "2026-12-20T10:00:00Z", 49.1, "standing"), t("me", "2026-12-22T10:00:00Z", 51.4)];
+assert.equal(myNeckAngles(raw).length, 3, "other participants are left out");
+const s = neckSummary(raw);
+assert.equal(s.latest.cva, 51.4);
+assert.equal(s.prev.cva, 46.2, "the previous reading is in the same posture");
+assert.equal(s.change, 5.2);
+assert.equal(s.forward, false);
+assert.equal(neckSummary([]), null);
+assert.equal(neckSummary([t("me", "bad", 50)]), null, "a reading with no date is skipped");
+console.log("neckAngle ok");

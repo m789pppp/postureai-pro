@@ -576,6 +576,10 @@ PLANS.breakback = async ({ page, log, text, shot, longFrames, check }) => {
 /** The "Weekly report · Open" button on the dashboard: the report page, its PDF, and Back. */
 PLANS.weekly = async ({ page, log, text, shot, longFrames, check, lang }) => {
   const ar = lang === "ar";
+  // two Side check readings of the person's own neck, as SideCheck.jsx saves them
+  await page.evaluate(() => localStorage.setItem("posmoz_sidecheck_trials_v1", JSON.stringify([
+    { participantId: "me", posture: "sitting", capturedAt: new Date(Date.now() - 9 * 864e5).toISOString(), manual: { cva: 46.2 } },
+    { participantId: "me", posture: "sitting", capturedAt: new Date(Date.now() - 864e5).toISOString(), manual: { cva: 51.4 } }])));
   await page.waitForTimeout(4000); await longFrames();
   await page.getByRole("button", { name: ar ? /^افتح$/ : /^Open$/ }).first().click({ timeout: 8000 });
   await page.waitForTimeout(2500);
@@ -583,6 +587,7 @@ PLANS.weekly = async ({ page, log, text, shot, longFrames, check, lang }) => {
   await shot("wk-open");
   check("Weekly report page opens with its own title", ar ? /تقرير الأسبوع/.test(body) : /Weekly report/.test(body));
   check("Only one Back button on the report", (await page.getByRole("button", { name: ar ? /^رجوع$/ : /^Back$/ }).count()) === 1);
+  check("Neck angle from Side check is on the report", ar ? /زاوية الرقبة من Side check[\s\S]{0,200}51\.4°/.test(body) : /Neck angle from Side check[\s\S]{0,200}51\.4°/.test(body) && /\+5\.2°/.test(body));
   check("No week codes, emoji or This week wording", !/\d{4}-W\d{2}|This week|Last week|[\u{1F300}-\u{1FAFF}]/u.test(body), body.match(/\d{4}-W\d{2}|This week|Last week|[\u{1F300}-\u{1FAFF}]/u)?.[0] || "");
   await page.waitForTimeout(3000);
   const summary = await text();

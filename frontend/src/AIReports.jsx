@@ -19,6 +19,8 @@ import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import { weekKey } from "./lib/exercisePlanLib.js";
 import { PanelShell, Card, Tile, Segmented, Button, Note, themeOf, isLight } from "./ui/PanelKit.jsx";
 import { aiThemeVars } from "./ui/aiTheme.js";
+import { neckSummary, CVA_CUTOFF } from "./lib/neckAngle.js";
+import { openSideCheck } from "./SideCheckHost.jsx";
 
 // ── helpers ───────────────────────────────────────────────────────
 const avg  = arr => arr.length ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : 0;
@@ -391,6 +393,7 @@ This user score: ${avgScore}/100
       await exportPDFReport({
         type,
         sessions: type === "longitudinal" ? sessions : filteredSessions,
+        neck: neckSummary(),
         session: filteredSessions[0] || sessions[0],
         profile: { ...profile, tier: _tier },
         aiSummary: summary,
@@ -450,6 +453,8 @@ This user score: ${avgScore}/100
 
   const th = themeOf(cs);
   const dark = !isLight(cs);
+  // Side check's neck angle (kept on this device), shown here and put in the PDF.
+  const neck = neckSummary();
   const trendColor = trendPct.startsWith("+") ? "#10b981" : trendPct === "—" ? th.muted : "#ef4444";
   const sessionsTxt = lifetime.exact ? lifetime.count : `${lifetime.count}+`;
   const rangeOpts = [
@@ -511,6 +516,8 @@ This user score: ${avgScore}/100
             note={isAr ? `من كل ${sessionsTxt} جلسة` : `${sessionsTxt} sessions in all`} />
         </div>
 
+        <NeckCard cs={cs} isAr={isAr} neck={neck} />
+
         <Card cs={cs} title={isAr ? "أسبوع بأسبوع" : "Week by week"} sub={isAr ? "متوسط كل أسبوع (من الاتنين للأحد)" : "Average for each week, Monday to Sunday"}>
           <WeekSummaryCard sessions={filteredSessions} isAr={isAr} cs={cs} />
         </Card>
@@ -565,6 +572,40 @@ This user score: ${avgScore}/100
         <AIReportBlock cs={cs} loading={loading} data={aiText["department"]} error={error} onRetry={() => { setAiText(p => ({ ...p, department: "" })); loadReport("department"); }} isAr={isAr} label={isAr ? "تقرير الفريق" : "Team report"} />
       </>)}
     </PanelShell>
+  );
+}
+
+/** The latest Side check neck angle, the change since the one before, and the 50° line. */
+function NeckCard({ cs, isAr, neck }) {
+  const th = themeOf(cs);
+  const loc = isAr ? "ar-EG" : "en-GB";
+  const day = d => d.toLocaleDateString(loc, { day: "numeric", month: "short" });
+  const title = isAr ? "زاوية الرقبة من Side check" : "Neck angle from Side check";
+  if (!neck) {
+    return (
+      <Card cs={cs} title={title} sub={isAr ? "قياس لوحده من صورة جانبية، مش جزء من سكور الجلسة." : "A separate measurement from a side photo, not part of the session score."}
+        action={<Button cs={cs} onClick={openSideCheck}>{isAr ? "قيس" : "Measure"}</Button>}>
+        <div style={{ fontSize: 13.5, color: th.muted, lineHeight: 1.6 }}>{isAr ? "لسه ما قستش زاوية رقبتك على الجهاز ده. بتاخد دقيقتين." : "You haven't measured your neck angle on this device yet. It takes about 2 minutes."}</div>
+      </Card>
+    );
+  }
+  const { latest, prev, change, forward } = neck;
+  const chColor = change == null ? th.muted : change > 0.5 ? "#10b981" : change < -0.5 ? "#ef4444" : th.muted;
+  return (
+    <Card cs={cs} title={title} sub={isAr ? "من صورة جانبية على الجهاز ده. مش جزء من سكور الجلسة." : "From a side photo on this device. Not part of the session score."}
+      action={<Button cs={cs} onClick={openSideCheck}>{isAr ? "قيس تاني" : "Measure again"}</Button>}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 12 }}>
+        <Tile cs={cs} label={isAr ? `آخر قياس · ${day(latest.at)}` : `Latest · ${day(latest.at)}`} value={`\u200E${latest.cva}°`} valueColor={forward ? "#f59e0b" : "#10b981"} />
+        <Tile cs={cs} label={isAr ? "اللي قبله" : "The one before"} value={prev ? `\u200E${prev.cva}°` : "—"} note={prev ? day(prev.at) : (isAr ? "مفيش قياس تاني بنفس الوضع" : "No other reading in the same posture")} />
+        <Tile cs={cs} label={isAr ? "التغيير" : "Change"} value={change == null ? "—" : `\u200E${change > 0 ? "+" : ""}${change}°`} valueColor={chColor}
+          note={change == null ? "" : change > 0.5 ? (isAr ? "الراس رجعت فوق الكتف أكتر" : "Head more over the shoulders") : change < -0.5 ? (isAr ? "الراس لقدام أكتر" : "Head further forward") : (isAr ? "زي ما هي تقريبًا" : "About the same")} />
+      </div>
+      <div style={{ fontSize: 12.5, color: th.muted, lineHeight: 1.6, marginTop: 10 }}>
+        {forward
+          ? (isAr ? `${CVA_CUTOFF}° أو أقل: ده الحد اللي الدراسات بتعتبره ميل للراس لقدام (Diab and Moustafa 2012). ده قياس، مش تشخيص.` : `${CVA_CUTOFF}° or less: the cut-off studies use for forward head posture (Diab and Moustafa 2012). A measurement, not a diagnosis.`)
+          : (isAr ? `فوق ${CVA_CUTOFF}°: فوق الحد اللي الدراسات بتعتبره ميل للراس لقدام (Diab and Moustafa 2012).` : `Over ${CVA_CUTOFF}°: above the cut-off studies use for forward head posture (Diab and Moustafa 2012).`)}
+      </div>
+    </Card>
   );
 }
 

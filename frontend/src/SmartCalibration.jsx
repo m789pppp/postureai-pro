@@ -116,9 +116,9 @@ function storeFocal(camKey, focalPx) {
 
 const TXT = {
   en: {
-    title: "Smart Calibration", sub: "Measures your neutral posture, about 10 seconds",
+    title: "Smart Calibration", sub: "Measures your upright posture, about 30 seconds",
     steps: ["Frame", "Card", "Neutral"], quickTitle: "Quick check",
-    introTitle: "Let's set you up", introSub: "About 30 seconds, once. After this every number is in real degrees and centimetres.",
+    introTitle: "Let's set you up", introSub: "About 30 seconds, once. Posmoz learns how you sit upright, so your score compares you with yourself, in real degrees and centimetres.",
     introSteps: [["🪑", "Sit the way you work", "Laptop where it usually is, light in front of you"], ["🪪", "Card on your forehead", "Slowly nod and turn your head"], ["🧍", "Sit tall for 3 seconds", "This becomes your own neutral"]],
     go: "Let's start", noCardNow: "I don't have the card now", printLink: "Print the card",
     phoneLink: "No card? Use your phone",
@@ -178,9 +178,9 @@ const TXT = {
     warnTitle: "Notes on your calibration posture",
   },
   ar: {
-    title: "المعايرة الذكية", sub: "بتقيس وضعك الطبيعي في حوالي ١٠ ثواني",
+    title: "المعايرة الذكية", sub: "بتقيس قعدتك المظبوطة في حوالي 30 ثانية",
     steps: ["الإطار", "الكارت", "وضعك الطبيعي"], quickTitle: "فحص سريع",
-    introTitle: "يلا نظبطك", introSub: "حوالي ٣٠ ثانية ومرة واحدة بس. بعدها كل رقم بيطلع بالدرجة والسم الحقيقيين.",
+    introTitle: "يلا نظبطك", introSub: "حوالي 30 ثانية ومرة واحدة بس. Posmoz بيتعلم قعدتك المظبوطة، فالسكور بيقارنك بنفسك، بالدرجة والسم الحقيقيين.",
     introSteps: [["🪑", "اقعد زي ما بتشتغل", "اللابتوب في مكانه والنور قدامك"], ["🪪", "الكارت على جبهتك", "هز راسك بالراحة فوق وتحت ويمين وشمال"], ["🧍", "اقعد مفرود ٣ ثواني", "ده هيبقى وضعك الطبيعي"]],
     go: "يلا نبدأ", noCardNow: "مش معايا الكارت دلوقتي", printLink: "اطبع الكارت",
     phoneLink: "مفيش كارت؟ استخدم موبايلك",
