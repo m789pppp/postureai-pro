@@ -13,8 +13,19 @@
  */
 
 export const IRIS_DIAMETER_MM = 11.7;
-export const DEFAULT_HFOV_DEG = 65;          // typical laptop webcam; used only when uncalibrated
+// Used only before the card has measured the camera. 77 deg is the lens the session's
+// own distance uses (FOCAL_PX_1280 = 800 in postureEngine.js); with 65 here the frame
+// step read every person about 25 % farther than the session did, for the same camera.
+export const DEFAULT_HFOV_DEG = 77;
 export const DIST_RANGE_CM = [45, 85];      // comfortable desk distance to the screen/camera
+// Before the card has measured this camera, the distance comes from a guessed lens
+// (DEFAULT_HFOV_DEG). Laptop webcams run about 60-90 deg wide, so a person truly at
+// 45-85 cm reads anywhere from about 33 to 108 cm. Holding the frame step to 45-85 on
+// that guess made people with a wide camera lean in until it passed, and the upright
+// neutral was then taken leaning in (24 Dec: "to get the frame to take me I have to
+// bring my face close, so I'm sitting wrong"). Until the lens is measured, only a
+// reading outside the wide band holds the step.
+export const DIST_RANGE_LOOSE_CM = [33, 108];
 
 const DEG = 180 / Math.PI;
 
@@ -168,7 +179,7 @@ const vis = (p, min = 0.6) => !!p && (p.visibility ?? 1) >= min;
 /** Head pitch window for the neutral, in degrees, relative to looking at the camera (see framingChecks). */
 export const LEVEL_PITCH_RANGE = [-8, 22];
 
-export function framingChecks({ pose, people = 1, head = null, distCm = NaN, luma = NaN, motion = NaN, pitchRel = NaN }) {
+export function framingChecks({ pose, people = 1, head = null, distCm = NaN, luma = NaN, motion = NaN, pitchRel = NaN, distMeasured = true }) {
   const items = [];
   const add = (key, ok, value = null) => items.push({ key, ok: !!ok, value });
 
@@ -195,8 +206,9 @@ export function framingChecks({ pose, people = 1, head = null, distCm = NaN, lum
   add("headroom", eyeY > 0.18 && eyeY < 0.48 && shY < 0.9, eyeY);
 
   const swFrac = Math.abs(pose[11].x - pose[12].x);
+  const band = distMeasured ? DIST_RANGE_CM : DIST_RANGE_LOOSE_CM;
   const distOk = Number.isFinite(distCm)
-    ? distCm >= DIST_RANGE_CM[0] && distCm <= DIST_RANGE_CM[1]
+    ? distCm >= band[0] && distCm <= band[1]
     : swFrac > 0.22 && swFrac < 0.6;
   add("distance", distOk, Number.isFinite(distCm) ? distCm : swFrac);
 
