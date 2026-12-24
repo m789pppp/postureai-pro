@@ -1065,7 +1065,9 @@ console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
     for (let i = 0; i < 40; i++) f(45, true);
     for (let i = 0; i < 40; i++) f(45, false);                 // 2 s without the face, head still down
     const heldM = mon(r), heldAlert = has(r, "mon_low");
-    for (let i = 0; i < 80; i++) f(45, false);                 // 6 s in total: the hold has expired
+    for (let i = 0; i < 80; i++) f(45, false);                 // 6 s: still held, the landmarks clearly agree
+    const longHeld = mon(r);
+    for (let i = 0; i < 320; i++) f(45, false);                // 22 s in total: the confirmed hold has expired
     const expired = mon(r);
     for (let i = 0; i < 40; i++) f(45, true);
     for (let i = 0; i < 10; i++) f(0, false);                  // head back up, face still missing
@@ -1073,8 +1075,24 @@ console.log("\nHEAD PITCH — looking down / up, read from the 3-D face pose");
     _stopFakeClock();
     check("Face lost while looking 45° down: the reading and alert are held", heldM?.method === "face_3d_held" && heldM?.severity === "severe" && heldAlert,
       `${heldM?.method} ${heldM?.severity} alert=${heldAlert}`);
-    check("The hold expires after 5 s", expired?.method !== "face_3d_held", String(expired?.method));
+    check("While the landmarks still agree the hold lasts past 5 s", longHeld?.method === "face_3d_held", String(longHeld?.method));
+    check("The hold expires after 20 s", expired?.method !== "face_3d_held", String(expired?.method));
     check("The hold is released as soon as the landmarks show the head level again", released?.method !== "face_3d_held", String(released?.method));
+  }
+
+  // Head tipped far back: the pose model loses the eyes as well as the face model losing
+  // the face. The last 3-D reading is held for the short hold instead of a level head.
+  {
+    resetProportions(); _startFakeClock(); let r = null;
+    const noEyes = lms => lms.map((p, i) => ([1, 2, 3, 4, 5, 6].includes(i) ? { ...p, visibility: 0.05 } : p));
+    const f = (d, face, eyes = true) => { _tick(); const l = renderSubject({ neckFlexDeg: d }); r = analyzeMP(eyes ? l : noEyes(l), W, H, "front", null, null, null, null, face ? { head: { pitchDeg: d, neutralDeg: null } } : null); };
+    for (let i = 0; i < 120; i++) f(0, true);
+    for (let i = 0; i < 40; i++) f(-40, true);
+    for (let i = 0; i < 40; i++) f(-40, false, false);          // 2 s: face and eyes both lost
+    const held = mon(r);
+    _stopFakeClock();
+    check("Head tipped 40° back with face and eyes lost: still read as tipped back", held?.method === "face_3d_held" && held?.direction === "above" && held?.severity !== "normal",
+      `${held?.method} ${held?.direction} ${held?.severity}`);
   }
 
   // The neutral must be learned by time. A count of analyzer calls took 8-20 s on the
