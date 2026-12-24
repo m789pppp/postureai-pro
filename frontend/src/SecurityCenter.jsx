@@ -158,7 +158,7 @@ export default function SecurityCenter({ user, onClose, onSignOut }) {
     <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.55)",
       zIndex:2000, display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
       onClick={e=>{ if(e.target===e.currentTarget) onClose?.(); }}>
-      <div style={{ background:SEC_TOKENS.bg, borderRadius:18, padding:28, color:SEC_TOKENS.text,
+      <div style={{ background:SEC_TOKENS.bg, borderRadius:18, padding:"clamp(16px,4vw,28px)", color:SEC_TOKENS.text,
         width:"100%", maxWidth:860, maxHeight:"90dvh", overflowY:"auto",
         fontFamily:"'Sora',sans-serif", position:"relative",
         border:`1px solid ${SEC_TOKENS.border}`, boxShadow:"0 32px 80px rgba(0,0,0,.6)" }}>
@@ -196,7 +196,7 @@ export default function SecurityCenter({ user, onClose, onSignOut }) {
 
         {/* ── OVERVIEW ── */}
         {tab==="overview"&&(
-          <div style={{ display:"grid", gridTemplateColumns:"260px 1fr", gap:20 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))", gap:20 }}>
             {/* Score */}
             <div style={{ background:SEC_TOKENS.card, borderRadius:14, padding:"24px 18px",
               border:`1px solid ${SEC_TOKENS.border}`, textAlign:"center" }}>

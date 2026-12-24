@@ -123,7 +123,7 @@ const TXT = {
     go: "Let's start", noCardNow: "I don't have the card now", printLink: "Print the card",
     phoneLink: "No card? Use your phone",
     phone: { title: "Show the code on your phone", sub: "Scan this with your phone's camera, or open the link on the phone. Turn the brightness all the way up.",
-      start: "The code is on my phone", back: "Back",
+      start: "The code is on my phone", back: "Back", scan: "Scan with your phone's camera", why: "Why the phone works",
       note: "The phone gives your camera's lens, so the distance from your eye is in real cm. Your eye size is taken as the adult average (11.7 mm), which puts the distance within about 4 % for most people.",
       hint: "Hold the phone flat on your forehead, screen facing the camera",
       howTitle: "How to hold it", howSteps: ["Open the link on your phone and turn the brightness all the way up", "Hold the phone flat against your forehead, screen toward the laptop camera", "Nod slowly up and down, then left and right, until the bars turn green"],
@@ -149,7 +149,7 @@ const TXT = {
                hold: "Hold still a second", good: "Got it", lookStraight: "Look straight at the camera, card on your forehead", layFlat: "Lay it flat on the desk", holdFlat: "Hold, reading the desk angle", done: "Done" },
       retry: "Those angles didn't agree. Let's take them again, a bit slower.",
     },
-    checks: { person: "Only you", centered: "Centered", headroom: "Head height", distance: "Distance", facing: "Facing camera", level: "Head level", lighting: "Lighting", still: "Still" },
+    checksLabel: "Checks", checks: { person: "Only you", centered: "Centered", headroom: "Head height", distance: "Distance", facing: "Facing camera", level: "Head level", lighting: "Lighting", still: "Still" },
     prepTitle: "Sit up tall", prepSub: "Comfortable, not stiff: shoulders back and down, chin level, eyes on the screen",
     redo: { level: "You were looking down or up. Look at the screen and we'll take it again.", tilt: "Your head was tilted to one side. Keep it level and we'll take it again.",
             neck: "You were leaning to one side. Sit straight and we'll take it again.", spine: "Your back was leaning. Sit straight and we'll take it again." },
@@ -185,7 +185,7 @@ const TXT = {
     go: "يلا نبدأ", noCardNow: "مش معايا الكارت دلوقتي", printLink: "اطبع الكارت",
     phoneLink: "مفيش كارت؟ استخدم موبايلك",
     phone: { title: "اعرض الكود على موبايلك", sub: "صوّر الكود ده بكاميرا الموبايل، أو افتح الرابط على الموبايل. علّي الإضاءة للآخر.",
-      start: "الكود ظاهر على موبايلي", back: "رجوع",
+      start: "الكود ظاهر على موبايلي", back: "رجوع", scan: "صوّره بكاميرا الموبايل", why: "ليه الموبايل بينفع",
       note: "الموبايل بيعرّفنا عدسة الكاميرا، فالمسافة من عينك بتطلع بالسم الحقيقي. مقاس عينك بيتحسب من متوسط الكبار (11.7 مم)، وده بيخلي المسافة مضبوطة في حدود 4% تقريبًا لمعظم الناس.",
       hint: "امسك الموبايل مفرود على جبهتك والشاشة ناحية الكاميرا",
       howTitle: "إزاي تمسكه", howSteps: ["افتح الرابط على الموبايل وعلّي الإضاءة للآخر", "حط الموبايل مفرود على جبهتك، والشاشة ناحية كاميرا اللابتوب", "حرّك راسك بالراحة فوق وتحت، وبعدين يمين وشمال، لحد ما الشُرط تخضر"],
@@ -211,7 +211,7 @@ const TXT = {
                hold: "اثبت ثانية", good: "تمام", lookStraight: "بص للكاميرا على طول والكارت على جبهتك", layFlat: "حطه نايم على الترابيزة", holdFlat: "اثبت، بقيس ميل الترابيزة", done: "خلصنا" },
       retry: "الزوايا مطلعتش متفقة. هناخدها تاني بالراحة شوية.",
     },
-    checks: { person: "إنت بس", centered: "في النص", headroom: "ارتفاع الراس", distance: "المسافة", facing: "باصص للكاميرا", level: "راسك مستقيمة", lighting: "الإضاءة", still: "ثابت" },
+    checksLabel: "الفحوصات", checks: { person: "إنت بس", centered: "في النص", headroom: "ارتفاع الراس", distance: "المسافة", facing: "باصص للكاميرا", level: "راسك مستقيمة", lighting: "الإضاءة", still: "ثابت" },
     prepTitle: "اقعد مفرود", prepSub: "مرتاح مش متشنج: كتافك لورا ولتحت، دقنك مستوية، وعينك على الشاشة",
     redo: { level: "كنت باصص لتحت أو لفوق. بص للشاشة وهناخدها تاني.", tilt: "راسك كانت مايلة على جنب. خليها مستقيمة وهناخدها تاني.",
             neck: "كنت مايل على جنب. اقعد مستقيم وهناخدها تاني.", spine: "ضهرك كان مايل. اقعد مستقيم وهناخدها تاني." },
@@ -733,6 +733,9 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         @keyframes pzDraw{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
         @keyframes pzBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
         .pz-fade{animation:pzFade .35s ease backwards}
+        .pz-phone{display:grid;grid-template-columns:1fr;gap:14px;--pz-qr:168px}
+        @media (min-width:760px){.pz-phone{grid-template-columns:auto 1fr;gap:22px;align-items:center;--pz-qr:212px}}
+        @media (max-height:700px) and (min-width:760px){.pz-phone{--pz-qr:180px}}
         @media (prefers-reduced-motion: reduce){.pz-fade,.pz-pop,.pz-pop path{animation:none!important}}
       `}</style>
 
@@ -756,7 +759,12 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           style={{ background: "rgba(148,163,184,.1)", border: "none", color: "#cbd5e1", width: 34, height: 34, borderRadius: 10, cursor: "pointer", fontSize: 16 }}>✕</button>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: embedded && running ? "flex-start" : "center", padding: embedded ? "8px 10px 10px" : "12px 16px 16px", overflowY: "auto" }}>
+      {/* Centred with two spacers, not justify-content:center: a step taller than the box
+          (the phone step on a 674 px laptop screen or a small phone) was cut at the top, where
+          scrolling cannot reach, and at the bottom, where its button was (24 Dec). The spacers
+          shrink to nothing when the content is taller, so it scrolls from its first line. */}
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-start", padding: embedded ? "8px 10px 10px" : "12px 16px 16px", overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
+        {!(embedded && running) && <div aria-hidden="true" style={{ flex: "1 0 0" }} />}
 
         {step === "intro" && (
           <div className="pz-fade" style={{ width: "min(560px, 100%)", textAlign: "center" }}>
@@ -782,24 +790,38 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         )}
 
         {step === "phone" && (
-          <div className="pz-fade" style={{ width: "min(460px, 100%)", textAlign: "center" }}>
-            <div style={{ fontSize: embedded ? 19 : 23, fontWeight: 800, marginBottom: 6 }}>{t.phone.title}</div>
-            <div style={{ fontSize: 13.5, color: "#94a3b8", lineHeight: 1.7, marginBottom: 14 }}>{t.phone.sub}</div>
-            <div style={{ display: "flex", gap: 14, alignItems: "center", textAlign: "start", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: "10px 12px", marginBottom: 14 }}>
-              <div style={{ flexShrink: 0 }}><img src="/illustrations/1-phone.webp" alt={t.phone.hint} width={embedded ? 96 : 128} height={embedded ? 96 : 128} style={{ width: embedded ? 96 : 128, height: embedded ? 96 : 128, objectFit: "cover", borderRadius: 12, display: "block", background: "#eef2f8" }} /></div>
+          <div className="pz-fade" style={{ width: "min(820px, 100%)" }}>
+            <div style={{ textAlign: "center", marginBottom: 14 }}>
+              <div style={{ fontSize: embedded ? 19 : 23, fontWeight: 800, marginBottom: 4 }}>{t.phone.title}</div>
+              <div style={{ fontSize: 13.5, color: "#94a3b8", lineHeight: 1.6 }}>{t.phone.sub}</div>
+            </div>
+            <div className="pz-phone">
+              <div style={{ textAlign: "center" }}>
+                <div style={{ background: "#fff", borderRadius: 14, padding: 10, width: "var(--pz-qr)", height: "var(--pz-qr)", margin: "0 auto 8px", boxSizing: "border-box" }}
+                  role="img" aria-label={tagUrl} dangerouslySetInnerHTML={{ __html: qrSvg(tagUrl) }} />
+                <div style={{ fontSize: 12.5, color: "#cbd5e1", fontWeight: 600 }}>{t.phone.scan}</div>
+                <div dir="ltr" style={{ fontSize: 11.5, color: "#94a3b8", marginTop: 2, wordBreak: "break-all", userSelect: "all" }}>{tagUrl}</div>
+              </div>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 6 }}>{t.phone.howTitle}</div>
-                <ol style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 4, fontSize: 12.5, color: "#cbd5e1", lineHeight: 1.55 }}>
-                  {t.phone.howSteps.map((x, i) => <li key={i}>{x}</li>)}
-                </ol>
+                <div style={{ display: "flex", gap: 12, alignItems: "flex-start", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: "10px 12px", marginBottom: 12 }}>
+                  <img src="/illustrations/1-phone.webp" alt={t.phone.hint} width={72} height={72} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 10, display: "block", background: "#eef2f8", flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>{t.phone.howTitle}</div>
+                    <ol style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 3, fontSize: 12.5, color: "#cbd5e1", lineHeight: 1.5 }}>
+                      {t.phone.howSteps.map((x, i) => <li key={i}>{x}</li>)}
+                    </ol>
+                  </div>
+                </div>
+                <button onClick={() => begin(true, true)} style={{ ...btn("#1a56db"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 8 }}>{t.phone.start}</button>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <button onClick={() => setStep("intro")} style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 13, textDecoration: "underline", padding: "6px 0" }}>{t.phone.back}</button>
+                  <details style={{ fontSize: 12.5, color: "#94a3b8", textAlign: "start" }}>
+                    <summary style={{ cursor: "pointer", color: "#93c5fd", padding: "6px 0" }}>{t.phone.why}</summary>
+                    <div style={{ lineHeight: 1.65, marginTop: 4, maxWidth: 420 }}>{t.phone.note}</div>
+                  </details>
+                </div>
               </div>
             </div>
-            <div style={{ background: "#fff", borderRadius: 14, padding: 12, width: 200, height: 200, margin: "0 auto 10px", boxSizing: "border-box" }}
-              aria-label={tagUrl} dangerouslySetInnerHTML={{ __html: qrSvg(tagUrl) }} />
-            <div dir="ltr" style={{ fontSize: 12.5, color: "#cbd5e1", marginBottom: 14, wordBreak: "break-all", userSelect: "all" }}>{tagUrl}</div>
-            <div style={{ fontSize: 12.5, color: "#94a3b8", lineHeight: 1.7, marginBottom: 16, textAlign: "start" }}>{t.phone.note}</div>
-            <button onClick={() => begin(true, true)} style={{ ...btn("#1a56db"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.phone.start}</button>
-            <button onClick={() => setStep("intro")} style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.phone.back}</button>
           </div>
         )}
 
@@ -834,6 +856,20 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
               {modelsReady && Number.isFinite(live.distCm) && (
                 <div style={{ position: "absolute", top: 10, insetInlineStart: 10, background: "rgba(2,6,23,.7)", fontSize: 12, padding: "5px 10px", borderRadius: 99 }}>
                   <bdi dir="ltr">~{Math.round(live.distCm)} cm</bdi> · {live.distSource === "estimated" ? t.distEst : live.distSource === "card" ? t.distCard : t.distMeas}
+                </div>
+              )}
+              {/* In the live page the checks sit on the picture: the person sees at once which of
+                  the eight are done and which one is left, not only the first hint (24 Dec). */}
+              {embedded && modelsReady && checks && step !== "card" && step !== "done" && (
+                <div aria-label={t.checksLabel} style={{ position: "absolute", top: 10, left: "50%", transform: "translateX(-50%)", width: "min(62%, 560px)",
+                  display: "flex", gap: 5, flexWrap: "wrap", justifyContent: "center", pointerEvents: "none" }}>
+                  {checks.items.map(it => (
+                    <span key={it.key} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 99, fontSize: 11.5, fontWeight: 600,
+                      background: it.ok ? "rgba(6,78,59,.78)" : "rgba(2,6,23,.72)", color: it.ok ? "#6ee7b7" : "#cbd5e1",
+                      border: `1px solid ${it.ok ? "rgba(16,185,129,.5)" : it.key === checks.firstFail ? "rgba(252,211,77,.7)" : "rgba(148,163,184,.2)"}`, transition: "background .25s,border-color .25s" }}>
+                      <span aria-hidden="true">{it.ok ? "✓" : "○"}</span>{t.checks[it.key]}
+                    </span>
+                  ))}
                 </div>
               )}
               {embedded && modelsReady && (
@@ -893,6 +929,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
             onContinue={() => onDone(result)}
             onRetry={() => { setResult(null); setProgress(0); setChecks(null); setModelsReady(false); st.current.cardResult = null; setStep("setup"); }} />
         )}
+        {!(embedded && running) && <div aria-hidden="true" style={{ flex: "1 0 0" }} />}
       </div>
     </div>
   );
