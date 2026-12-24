@@ -782,3 +782,17 @@ PLANS.heavy = async (api) => {
   log("second load model:", m2);
   check("the next load runs the heavy model", m2 === "heavy", String(m2));
 };
+
+/** 24 Dec: "to get the frame to take me I have to bring my face close". A wide laptop
+ *  camera (about 80° across) and the person sitting back at 70-75 cm, no card: the frame
+ *  step has to take them where they sit, not after they lean in. */
+PLANS.fardesk = async (api) => {
+  const { check, scene } = api;
+  const [f, d] = (process.env.FAR || "760,72").split(",").map(Number);   // focal at 1280 px, distance cm
+  const cam = { ...CAMERA, focalPx1280: f, distCm: d };
+  const orig = scene.camera;
+  scene.camera = async () => orig(cam);              // startCalibrated sets CAMERA first
+  const t = await startCalibrated(api, UPRIGHT, `-${f}-${d}`);
+  scene.camera = orig;
+  check(`calibration takes a person at ${d} cm on a ${Math.round(2 * Math.atan(640 / f) * 180 / Math.PI)}° camera`, /You're all set|Start now/.test(t), t.slice(60, 220));
+};

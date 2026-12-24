@@ -119,7 +119,7 @@ const TXT = {
     title: "Smart Calibration", sub: "Measures your upright posture, about 30 seconds",
     steps: ["Frame", "Card", "Neutral"], quickTitle: "Quick check",
     introTitle: "Let's set you up", introSub: "About 30 seconds, once. Posmoz learns how you sit upright, so your score compares you with yourself, in real degrees and centimetres.",
-    introSteps: [["🪑", "Sit the way you work", "Laptop where it usually is, light in front of you"], ["🪪", "Card on your forehead", "Slowly nod and turn your head"], ["🧍", "Sit tall for 3 seconds", "This becomes your own neutral"]],
+    introSteps: [["🪑", "Sit the way you work", "Laptop where it usually is, light in front of you"], ["🪪", "Card on your forehead", "Lean in a little and slowly nod and turn your head"], ["🧍", "Sit tall for 3 seconds", "This becomes your own neutral"]],
     go: "Let's start", noCardNow: "I don't have the card now", printLink: "Print the card",
     phoneLink: "No card? Use your phone",
     phone: { title: "Show the code on your phone", sub: "Scan this with your phone's camera, or open the link on the phone. Turn the brightness all the way up.",
@@ -132,6 +132,7 @@ const TXT = {
     stallCard: "Can't see the card yet: make sure the whole black square is visible and there's no glare on it.",
     noCardInstead: "Continue without the card",
     frameTitle: "Fit yourself in the outline", cardTitle: "Card on your forehead", neutralTitle: "Sit tall and look at the screen",
+    sitBackTitle: "Card done. Now sit back the way you work", sitBackSub: "Leaning in was only for the card",
     doneTitle: "You're all set", doneSub: "Your session starts now", continueNow: "Start now",
     factDist: "Distance", factCam: "Camera tilt", factQuality: "Calibration",
     gradeNoCard: "Good, no card", whyLower: "What lowered it:", camNoCard: "needs the card",
@@ -143,9 +144,9 @@ const TXT = {
     card: {
       title: "Posmoz card", print: "Print the card", withCard: "Calibrate with the card", noCard: "Continue without a card",
       intro: "Hold the card on your forehead for about 15 seconds. It measures your camera's lens, your real distance and your own eye size, so every number is in real cm and degrees. Print it at actual size (100 %): it should be exactly the size of a bank card.",
-      views: "Hold the card flat on your forehead (or your cheek, beside the eye), tag facing the camera, and slowly nod and turn your head", flat: "Optional: lay the card flat on the desk where the camera can see it, to read the camera's tilt",
+      views: "Lean in a little toward the camera, hold the card flat on your forehead, tag facing the camera, and slowly nod and turn your head. You sit back after this step", flat: "Optional: lay the card flat on the desk where the camera can see it, to read the camera's tilt",
       skipFlat: "Skip this step", counter: "Angles captured",
-      hints: { show: "Put the card on your forehead, tag facing the camera", closer: "Bring your face a little closer to the camera", tiltMore: "Slowly nod and turn your head", turnOther: "Now the other way",
+      hints: { show: "Put the card on your forehead, tag facing the camera", closer: "Lean in toward the camera, for this step only", tiltMore: "Slowly nod and turn your head", turnOther: "Now the other way",
                hold: "Hold still a second", good: "Got it", lookStraight: "Look straight at the camera, card on your forehead", layFlat: "Lay it flat on the desk", holdFlat: "Hold, reading the desk angle", done: "Done" },
       retry: "Those angles didn't agree. Let's take them again, a bit slower.",
     },
@@ -181,7 +182,7 @@ const TXT = {
     title: "المعايرة الذكية", sub: "بتقيس قعدتك المظبوطة في حوالي 30 ثانية",
     steps: ["الإطار", "الكارت", "وضعك الطبيعي"], quickTitle: "فحص سريع",
     introTitle: "يلا نظبطك", introSub: "حوالي 30 ثانية ومرة واحدة بس. Posmoz بيتعلم قعدتك المظبوطة، فالسكور بيقارنك بنفسك، بالدرجة والسم الحقيقيين.",
-    introSteps: [["🪑", "اقعد زي ما بتشتغل", "اللابتوب في مكانه والنور قدامك"], ["🪪", "الكارت على جبهتك", "هز راسك بالراحة فوق وتحت ويمين وشمال"], ["🧍", "اقعد مفرود ٣ ثواني", "ده هيبقى وضعك الطبيعي"]],
+    introSteps: [["🪑", "اقعد زي ما بتشتغل", "اللابتوب في مكانه والنور قدامك"], ["🪪", "الكارت على جبهتك", "قرّب شوية وهز راسك بالراحة فوق وتحت ويمين وشمال"], ["🧍", "اقعد مفرود ٣ ثواني", "ده هيبقى وضعك الطبيعي"]],
     go: "يلا نبدأ", noCardNow: "مش معايا الكارت دلوقتي", printLink: "اطبع الكارت",
     phoneLink: "مفيش كارت؟ استخدم موبايلك",
     phone: { title: "اعرض الكود على موبايلك", sub: "صوّر الكود ده بكاميرا الموبايل، أو افتح الرابط على الموبايل. علّي الإضاءة للآخر.",
@@ -194,6 +195,7 @@ const TXT = {
     stallCard: "لسه مش شايف الكارت: اتأكد إن المربع الأسود باين كله ومفيش نور بيعكس عليه.",
     noCardInstead: "كمّل من غير كارت",
     frameTitle: "خلّي نفسك جوه الإطار", cardTitle: "الكارت على جبهتك", neutralTitle: "اقعد مفرود وبص للشاشة",
+    sitBackTitle: "الكارت خلص. ارجع اقعد زي ما بتشتغل", sitBackSub: "التقريب كان عشان الكارت بس",
     doneTitle: "كده جاهز", doneSub: "الجلسة هتبدأ دلوقتي", continueNow: "ابدأ دلوقتي",
     factDist: "المسافة", factCam: "ميل الكاميرا", factQuality: "المعايرة",
     gradeNoCard: "كويسة، من غير كارت", whyLower: "اللي نزّلها:", camNoCard: "محتاج الكارت",
@@ -205,9 +207,9 @@ const TXT = {
     card: {
       title: "كارت Posmoz", print: "اطبع الكارت", withCard: "عاير بالكارت", noCard: "كمّل من غير كارت",
       intro: "امسك الكارت على جبهتك حوالي 15 ثانية. بيقيس عدسة الكاميرا والمسافة الحقيقية ومقاس عينك إنت، فكل رقم يطلع بالسم والدرجة. اطبعه بالمقاس الحقيقي (100%): لازم يطلع قد كارت البنك بالظبط.",
-      views: "حط الكارت مفرود على جبهتك (أو على خدك جنب عينك) والمربع باصص للكاميرا، وهز راسك بالراحة فوق وتحت ويمين وشمال", flat: "اختياري: حط الكارت نايم على الترابيزة في مكان الكاميرا شايفاه عشان نعرف ميل الكاميرا",
+      views: "قرّب شوية من الكاميرا، وحط الكارت مفرود على جبهتك والمربع باصص للكاميرا، وهز راسك بالراحة فوق وتحت ويمين وشمال. بعد الخطوة دي هترجع تقعد عادي", flat: "اختياري: حط الكارت نايم على الترابيزة في مكان الكاميرا شايفاه عشان نعرف ميل الكاميرا",
       skipFlat: "تخطّى الخطوة دي", counter: "زوايا اتسجلت",
-      hints: { show: "حط الكارت على جبهتك والمربع باصص للكاميرا", closer: "قرّب وشك من الكاميرا شوية", tiltMore: "هز راسك بالراحة فوق وتحت ويمين وشمال", turnOther: "دلوقتي ناحية تانية",
+      hints: { show: "حط الكارت على جبهتك والمربع باصص للكاميرا", closer: "قرّب وشك من الكاميرا، في الخطوة دي بس", tiltMore: "هز راسك بالراحة فوق وتحت ويمين وشمال", turnOther: "دلوقتي ناحية تانية",
                hold: "اثبت ثانية", good: "تمام", lookStraight: "بص للكاميرا على طول والكارت على جبهتك", layFlat: "حطه نايم على الترابيزة", holdFlat: "اثبت، بقيس ميل الترابيزة", done: "خلصنا" },
       retry: "الزوايا مطلعتش متفقة. هناخدها تاني بالراحة شوية.",
     },
@@ -590,7 +592,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
           const eyeY = ((pose[2]?.y ?? pose[0].y) + (pose[5]?.y ?? pose[0].y)) / 2 * s.H;
           s.pitchRel = HEAD_PITCH_SIGN * s.head.pitch - Math.atan((s.H / 2 - eyeY) / s.focal) * 180 / Math.PI;
         }
-        const ch = framingChecks({ pose, people, head: s.head, distCm, luma: s.luma, motion: s.motion, pitchRel: s.pitchRel });
+        const ch = framingChecks({ pose, people, head: s.head, distCm, luma: s.luma, motion: s.motion, pitchRel: s.pitchRel, distMeasured: s.focalSource !== "estimated" });
 
         const mode = stepRef.current;
         if (window.__PZ_DEBUG) window.__pzc = { mode, ready: ch.ready, fail: ch.firstFail, since: s.readySince ? Math.round(now - s.readySince) : null, n: s.n };
@@ -705,8 +707,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   // the one instruction that matters right now
   let headline = "", subline = "", good = false;
   if (step === "setup") {
-    headline = st.current.cardResult ? t.neutralTitle : t.frameTitle;
-    subline = checks?.ready ? `✓ ${t.readyMsg}` : (firstHint || t.setup);
+    headline = st.current.cardResult ? t.sitBackTitle : t.frameTitle;
+    subline = checks?.ready ? `✓ ${t.readyMsg}` : (firstHint || (st.current.cardResult ? t.sitBackSub : t.setup));
     good = !!checks?.ready;
   } else if (step === "card") {
     const phone = !!st.current.phoneTag;

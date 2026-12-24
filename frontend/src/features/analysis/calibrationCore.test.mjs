@@ -86,6 +86,11 @@ test("framing: good setup is ready; problems are named in order", () => {
   assert.equal(framingChecks({ ...base, pose: off }).firstFail, "centered");
   assert.equal(framingChecks({ ...base, people: 2 }).firstFail, "person");
   assert.equal(framingChecks({ ...base, distCm: 30 }).firstFail, "distance");
+  // lens not measured yet: a wide camera reads a person at 70 cm as ~90 cm; that must pass
+  assert.equal(framingChecks({ ...base, distCm: 92 }).firstFail, "distance", "measured lens keeps 45-85");
+  assert.equal(framingChecks({ ...base, distCm: 92, distMeasured: false }).ready, true, "guessed lens: wide band");
+  assert.equal(framingChecks({ ...base, distCm: 30, distMeasured: false }).firstFail, "distance", "still too close");
+  assert.equal(framingChecks({ ...base, distCm: 120, distMeasured: false }).firstFail, "distance", "still too far");
   assert.equal(framingChecks({ ...base, head: { pitch: 0, yaw: 25, roll: 0 } }).firstFail, "facing");
   assert.equal(framingChecks({ ...base, luma: 20 }).firstFail, "lighting");
   assert.equal(framingChecks({ ...base, motion: 1.2 }).firstFail, "still");

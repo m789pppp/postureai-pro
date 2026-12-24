@@ -6,7 +6,7 @@
  *   - Head flexion relative to the user's calibrated neutral — the camera's own
  *     tilt cancels out because both readings come from the same camera position.
  *   - Iris-based distance (One Euro smoothed), using the calibrated focal length
- *     when the user measured it once, a 65° HFOV estimate otherwise.
+ *     when the user measured it once, a 77° HFOV estimate otherwise.
  *   - Exposure tracking: how long the user has spent in each risk zone
  *     (the clinically meaningful number, rather than a per-frame score).
  *   - RTMW-x (133-point whole-body model, WebGPU) as a third model: refines the

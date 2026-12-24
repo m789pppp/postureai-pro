@@ -54,9 +54,9 @@ const med = xs => [...xs].sort((a, b) => a - b)[xs.length >> 1];
 // sized: false when the tag's printed size is unknown, e.g. shown on a phone screen
 // (tag.html). The focal length and the angles do not depend on the tag's size, so
 // they still come out; only the person's own iris size needs it and is skipped.
-export function createCardSession(W, H, { mode = "hand", sized = true } = {}) {
+export function createCardSession(W, H, { mode = "hand", sized = true, minSideFrac = null } = {}) {
   const face_ = mode === "face";
-  const minSide = face_ ? MIN_SIDE_FRAC_FACE : MIN_SIDE_FRAC;
+  const minSide = minSideFrac ?? (face_ ? MIN_SIDE_FRAC_FACE : MIN_SIDE_FRAC);
   const need = face_ ? NEED_VIEWS_FACE : NEED_VIEWS;
   const maxViews = face_ ? MAX_VIEWS + 2 : MAX_VIEWS;
   let runC = [];                    // consecutive steady detections of the current pose
