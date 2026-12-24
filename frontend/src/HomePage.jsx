@@ -3,6 +3,7 @@
  * Complete rewrite: proper role separation, working tools, real data, tier gates
  */
 import { openSideCheck } from "./SideCheckHost.jsx";
+import { myNeckAngles } from "./lib/neckAngle.js";
 import { canUse, PLAN_PRICES, planHighlights, REFERRAL_OPEN, FREE_SESSIONS, freeSessionsLeft } from "./lib/plans.js";
 import { arDays } from "./lib/arDays.js";
 import { computeSessionStats, isScoredSession, scoreColor as bandColor, scoreLabel as bandLabel, sessionOrdinals, sessionDurationS } from "./lib/sessionStats.js";
@@ -520,7 +521,9 @@ function AnalyticsInline({ userSessions = [], profile, cs, isAr, tier, onOpenFul
 // Calibrate once → a session → a break built from it → the weekly report. Each step
 // says whether it is done and opens the next thing in the same place it lives, so the
 // dashboard reads as one product instead of a list of features.
-function JourneyCard({ isAr, cs, calibData, userSessions, onCalibrate, onStart, onBreak, onReport }) {
+function JourneyCard({ isAr, cs, calibData, userSessions, onCalibrate, onStart, onBreak, onReport, onSideCheck }) {
+  // Side check keeps its results on this device (sidecheck/SideCheck.jsx, LS_KEY).
+  const sideDone = myNeckAngles()[0]?.at || null;
   const today = new Date().toDateString();
   const dateOf = s => { const d = s?.created_at?.toDate?.() ?? new Date(s?.created_at || 0); return d; };
   const todays = userSessions.filter(s => dateOf(s).toDateString() === today);
@@ -531,7 +534,8 @@ function JourneyCard({ isAr, cs, calibData, userSessions, onCalibrate, onStart, 
   const steps = [
     { key: "cal", done: calibrated,
       t: isAr ? "المعايرة" : "Calibration",
-      d: calibrated ? `${byCard ? (isAr ? "بالكارت" : "With the card") : (isAr ? "تقديرية" : "Estimated")} · ${fmt(calDate)}` : (isAr ? "٣٠ ثانية، مرة واحدة" : "30 seconds, once"),
+      // A new person reads why before they do it: the score starts from their own upright.
+      d: calibrated ? `${byCard ? (isAr ? "بالكارت" : "With the card") : (isAr ? "تقديرية" : "Estimated")} · ${fmt(calDate)}` : (isAr ? "مرة واحدة، 30 ثانية: السكور بيتحسب من قعدتك المظبوطة إنت" : "Once, 30 seconds: your score is measured from your own upright posture"),
       cta: calibrated ? (isAr ? "أعِد" : "Redo") : (isAr ? "اعملها" : "Do it"), go: onCalibrate },
     { key: "ses", done: todays.length > 0,
       t: isAr ? "جلسة النهارده" : "Today's session",
@@ -541,17 +545,24 @@ function JourneyCard({ isAr, cs, calibData, userSessions, onCalibrate, onStart, 
       t: isAr ? "بريك مخصص ليك" : "Your break",
       d: todays.length ? (isAr ? "حركات قصيرة للي ظهر في الجلسة" : "Short movements for what the session showed") : (isAr ? "بعد أول جلسة" : "After your first session"),
       cta: isAr ? "يلا" : "Go", go: onBreak },
+    // Side check is not a second calibration: it measures the neck angle from a side
+    // photo and does not change the session score, so it is marked optional (24 Dec:
+    // "how would a new user know there are two, and what C7 is").
+    { key: "side", done: sideDone, optional: true,
+      t: isAr ? "زاوية الرقبة" : "Neck angle",
+      d: sideDone ? (isAr ? `آخر قياس · ${fmt(sideDone)}` : `Last measured · ${fmt(sideDone)}`) : (isAr ? "من صورة جانبية، دقيقتين. قياس لوحده، مش بيغيّر سكور الجلسة" : "From a side photo, 2 minutes. A separate measurement, not part of the session score"),
+      cta: sideDone ? (isAr ? "قيس تاني" : "Measure again") : (isAr ? "قيس" : "Measure"), go: onSideCheck },
     { key: "rep", done: false, needs: userSessions.length > 0,
       t: isAr ? "تقرير الأسبوع" : "Weekly report",
       d: userSessions.length ? (isAr ? "PDF بالزوايا والوقت" : "PDF with angles and time") : (isAr ? "بعد أول جلسة" : "After your first session"),
       cta: isAr ? "افتح" : "Open", go: onReport },
   ];
   // the next step is the first one not done (calibration first, then today's session)
-  const next = steps.findIndex(s => !s.done && (s.needs === undefined || s.needs));
+  const next = steps.findIndex(s => !s.done && !s.optional && (s.needs === undefined || s.needs));
   return (
     <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "16px 16px 12px" }}>
       <div style={{ fontSize: 15, fontWeight: 700, color: cs.text, marginBottom: 12 }}>{isAr ? "خطواتك" : "Your steps"}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8 }}>
         {steps.map((s, i) => {
           const isNext = i === next, locked = s.needs === false;
           return (
@@ -564,6 +575,7 @@ function JourneyCard({ isAr, cs, calibData, userSessions, onCalibrate, onStart, 
                   {s.done ? "✓" : <bdi>{i + 1}</bdi>}
                 </span>
                 <span style={{ fontSize: 13.5, fontWeight: 700, color: cs.text }}>{s.t}</span>
+                {s.optional && !s.done && <span style={{ marginInlineStart: "auto", fontSize: 11, fontWeight: 600, color: cs.muted, border: `1px solid ${cs.border}`, borderRadius: 99, padding: "1px 7px" }}>{isAr ? "اختياري" : "Optional"}</span>}
               </div>
               <div style={{ fontSize: 12.5, color: cs.muted, lineHeight: 1.5, minHeight: 36 }}>{s.d}</div>
               {!locked && (
@@ -739,7 +751,7 @@ function DashIndividual({ user, profile, userSessions, sessionsLoading, setUserS
 
       <JourneyCard isAr={isAr} cs={cs} calibData={calibData} userSessions={userSessions}
         onCalibrate={onCalib} onStart={()=>{setPage("live");setTimeout(()=>startCamera?.(),200);}}
-        onBreak={()=>goToBreak?.()} onReport={onReports}/>
+        onBreak={()=>goToBreak?.()} onReport={onReports} onSideCheck={openSideCheck}/>
 
       {/* Stats
           Four tiles reading "LAST SESSION —", "AVERAGE —", "THIS MONTH —

@@ -35,6 +35,13 @@ const TXT = {
       ["Posmoz puts two dots", "One on the ear opening, one on the bony bump at the bottom of the back of the neck (C7). Check them and drag them if they are off."],
       ["You get your neck angle", "A bigger angle means the head sits more over the shoulders. Measure again later in the same place and compare the two numbers."],
     ],
+    c7Title: "What is C7? Do I have to find it?",
+    c7: [
+      ["No, Posmoz puts the dot for you", "You only look at it and move it if it is clearly in the wrong place."],
+      ["C7 is the bony bump at the bottom of the back of the neck", "Bend your head forward and feel where the neck meets the back: the bump that sticks out most is usually C7."],
+      ["The other dot is the tragus", "The small flap of the ear just in front of the ear opening."],
+    ],
+    bendLabel: "Head bent forward", bump: "C7, the bump that sticks out",
   },
   ar: {
     title: "Side check بيعمل إيه؟",
@@ -59,6 +66,13 @@ const TXT = {
       ["Posmoz بيحط نقطتين", "واحدة على فتحة الودن، وواحدة على العضمة البارزة في آخر الرقبة من ورا (C7). راجعهم واسحبهم لو مش في مكانهم."],
       ["بتاخد زاوية رقبتك", "كل ما الزاوية تكبر كل ما راسك تكون فوق كتفك أكتر. قيس تاني بعدين في نفس المكان وقارن الرقمين."],
     ],
+    c7Title: "يعني إيه C7؟ وهل لازم أدوّر عليها؟",
+    c7: [
+      ["لأ، Posmoz بيحط النقطة لوحده", "إنت بس بتبص عليها، ولو في مكان غلط واضح بتحرّكها."],
+      ["C7 هي العضمة البارزة في آخر الرقبة من ورا", "وطّي راسك لقدام وحسّس على المكان اللي الرقبة بتقابل فيه الضهر: أكتر عضمة طالعة هناك غالبًا هي C7."],
+      ["النقطة التانية هي الـ tragus", "الحتة الصغيرة اللي في الودن قدام فتحتها على طول."],
+    ],
+    bendLabel: "الراس واطية لقدام", bump: "C7، العضمة البارزة",
   },
 };
 
@@ -120,6 +134,41 @@ function SetupFigure({ t, th }) {
   );
 }
 
+/**
+ * Where C7 is: a profile with the head bent forward, the neck's back line, and the
+ * bump that stands out where the neck meets the back. C7 is called the vertebra
+ * prominens because its spinous process is usually the most prominent one there.
+ */
+function C7Figure({ t, th }) {
+  // Same figure as AngleFigure (shoulders, neck, head facing right), with the head
+  // bowed forward and the bumps down the back of the neck; C7 is the big one at its base.
+  const c7 = [62, 124], deg = 32, len = 62, a = (deg * Math.PI) / 180;
+  const end = [c7[0] + len * Math.cos(a), c7[1] - len * Math.sin(a)];
+  const head = [end[0] + 12, end[1] - 4];
+  const u = [Math.cos(a), -Math.sin(a)], n = [-Math.sin(a), -Math.cos(a)];
+  const back = f => [c7[0] + 8 + u[0] * len * f + n[0] * 9, c7[1] + 2 + u[1] * len * f + n[1] * 9];
+  return (
+    <figure style={{ margin: 0, textAlign: "center" }}>
+      <svg viewBox="0 0 190 190" width="100%" style={{ maxWidth: 230, display: "block", marginInline: "auto" }} role="img" aria-label={t.bump}>
+        <path d={`M40 186 C38 160 40 138 ${c7[0] - 4} ${c7[1] - 2} L${c7[0] + 40} ${c7[1] + 6} C122 138 126 160 126 186 Z`} fill={th.soft} stroke={th.line} strokeWidth="1.5" />
+        <line x1={c7[0] + 8} y1={c7[1] + 2} x2={end[0]} y2={end[1]} stroke={th.line} strokeWidth="23" strokeLinecap="round" />
+        <line x1={c7[0] + 8} y1={c7[1] + 2} x2={end[0]} y2={end[1]} stroke={th.card} strokeWidth="20" strokeLinecap="round" />
+        <line x1={c7[0] + 8} y1={c7[1] + 2} x2={end[0]} y2={end[1]} stroke={th.soft} strokeWidth="20" strokeLinecap="round" />
+        <circle cx={head[0]} cy={head[1]} r="27" fill={th.soft} stroke={th.line} strokeWidth="1.5" />
+        <path d={`M${head[0] + 22} ${head[1] + 12} l8 5 l-7 3`} fill="none" stroke={th.line} strokeWidth="1.5" strokeLinejoin="round" />
+        {[0.35, 0.55, 0.75].map(f => { const [x, y] = back(f); return <circle key={f} cx={x} cy={y} r="2.6" fill={th.muted} opacity=".7" />; })}
+        <circle cx={c7[0] + 2} cy={c7[1] - 6} r="6.5" fill={th.acc} stroke={th.card} strokeWidth="2" />
+        <circle cx={head[0] - 4} cy={head[1] + 2} r="4" fill={th.acc} stroke={th.card} strokeWidth="1.5" />
+        <text x={head[0] - 4} y={head[1] - 12} fontSize="11" fill={th.muted} fontFamily="inherit" textAnchor="middle">tragus</text>
+        <defs><marker id="c7arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill={th.acc} /></marker></defs>
+        <path d={`M${c7[0] - 34} ${c7[1] - 40} L${c7[0] - 6} ${c7[1] - 12}`} stroke={th.acc} strokeWidth="1.8" markerEnd="url(#c7arrow)" />
+        <text x={c7[0] - 38} y={c7[1] - 46} fontSize="12" fontWeight="700" fill={th.acc} fontFamily="inherit" textAnchor="middle">C7</text>
+      </svg>
+      <figcaption style={{ fontSize: 13, color: th.muted, marginBlockStart: 2 }}>{t.bendLabel}</figcaption>
+    </figure>
+  );
+}
+
 /** Three steps in plain words, shown above everything else (his ask, 23 Dec:
  *  "as someone who doesn't understand anything, there has to be a summary"). */
 export function SideCheckQuick({ isAr, th }) {
@@ -141,6 +190,20 @@ export function SideCheckQuick({ isAr, th }) {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBlockStart: 12 }}>
         <AngleFigure deg={55} label={t.upright} th={th} />
         <AngleFigure deg={40} label={t.forward} th={th} />
+      </div>
+      <div style={{ borderTop: `1px solid ${th.line}`, marginBlockStart: 14, paddingBlockStart: 14 }}>
+        <h3 style={{ margin: "0 0 10px", fontSize: 15.5, fontWeight: 800, color: th.text }}>{t.c7Title}</h3>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, alignItems: "center" }}>
+          <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
+            {t.c7.map(([head, body]) => (
+              <li key={head}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: th.text }}>{head}</div>
+                <div style={{ fontSize: 13.5, color: th.sub, lineHeight: 1.6, marginTop: 2 }}>{body}</div>
+              </li>
+            ))}
+          </ul>
+          <C7Figure t={t} th={th} />
+        </div>
       </div>
     </section>
   );

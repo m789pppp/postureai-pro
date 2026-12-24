@@ -8619,12 +8619,12 @@ async function downloadPDF(sessionOverride, isClinical=false){
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontSize:12,fontWeight:700,color:col,marginBottom:3}}>
                   {needsCalib
-                    ? (isAr?"الوضعية غير معايرة — النتائج تقريبية":"Not calibrated — results are approximate")
+                    ? (isAr?"لسه ما عملتش معايرة، فالنتايج تقريبية":"Not calibrated yet, so results are approximate")
                     : (isAr?"اضغط ابدأ جلسة للبدء":"Press Start session to begin")}
                 </div>
                 <div style={{fontSize:11,color:cs.muted,lineHeight:1.55}}>
                   {needsCalib
-                    ? (isAr?"اعمل معايرة سريعة (10 ثواني) للحصول على درجة دقيقة مخصصة لوضعيتك الطبيعية":"A quick 10-second calibration gets you a score tuned to your natural posture")
+                    ? (isAr?"معايرة مرة واحدة (30 ثانية) بتخلي السكور يتحسب من قعدتك المظبوطة إنت":"A one-time 30-second calibration measures your score from your own upright posture")
                     : (isAr?"Posmoz هيحلل وضعيتك لحظياً ويديك درجة ونصائح فورية":"Posmoz will analyse your posture live and give you a score + instant tips")}
                 </div>
                 {userSessions?.length > 0 && (
