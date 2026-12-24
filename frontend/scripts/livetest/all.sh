@@ -10,4 +10,9 @@ for p in full badcalib flows settings; do
   node scripts/livetest/drive.mjs --plan "$p" --w 1536 --h 674 ${1:+--chromium "$1"} 2>&1 | grep -E "^ *[0-9.]+ +(ok|FAIL)|passed ·" || true
   [ "${PIPESTATUS:-0}" = 0 ] || fail=1
 done
+# The dashboard with a long history (165 made-up sessions in the mock).
+for p in dashboard weekly; do
+  echo "== $p"
+  node scripts/livetest/drive.mjs --plan "$p" --sessions 165 --w 1536 --h 860 ${1:+--chromium "$1"} 2>&1 | grep -E "^ *[0-9.]+ +(ok|FAIL)|passed ·" || true
+done
 exit $fail

@@ -846,7 +846,7 @@ function buildResponse(intent, msg, d, hist) {
 // ── Analysis (AIInsights / PredictiveAI) ─────────────────────────
 function detectTopic(t) {
   const s=t.replace(/\n/g," ");
-  if(s.match(/executive summary|performance snapshot/i))             return "executive";
+  if(s.match(/executive summary|performance snapshot|weekly posture summary/i)) return "executive";
   if(s.match(/7-day.*forecast|day posture performance forecast/i))   return "forecast";
   if(s.match(/analyze burnout risk|burnout risk.*assessment/i))      return "burnout";
   if(s.match(/risk scor.*analysis|posture risk scoring|risk profile/i)) return "risk";
@@ -858,8 +858,8 @@ function detectTopic(t) {
 }
 
 function sl(s,ar){return !s?"":(s>=85?(ar?"ممتاز":"Excellent"):s>=70?(ar?"جيد":"Good"):s>=55?(ar?"متوسط":"Fair"):(ar?"يحتاج تحسين":"Needs Work"));}
-function rl(r,ar){return !r?"":(r>=70?(ar?"🔴 مرتفع":"🔴 HIGH"):r>=40?(ar?"🟡 متوسط":"🟡 MODERATE"):(ar?"🟢 منخفض":"🟢 LOW"));}
-function td(t,ar){return t>3?(ar?"📈 تحسّن":"📈 Improving"):t<-3?(ar?"📉 تراجع":"📉 Declining"):(ar?"➡️ ثابت":"➡️ Stable");}
+function rl(r,ar){return !r?"":(r>=70?(ar?"مرتفع":"High"):r>=40?(ar?"متوسط":"Moderate"):(ar?"منخفض":"Low"));}
+function td(t,ar){return t>3?(ar?"طالع":"Improving"):t<-3?(ar?"نازل":"Declining"):(ar?"ثابت":"Steady");}
 
 function runAnalysis(prompt,sp) {
   const combined=((sp||"")+" "+(prompt||"")).replace(/\n/g," ");
@@ -882,69 +882,98 @@ function runAnalysis(prompt,sp) {
   const seTxt=se==null?(ar?"غير متاح":"n/a"):(d.sessionsExact===false?`${se}+`:`${se}`);
   const n=d.name||(ar?"المستخدم":"User");
 
+  // Offline report (cloud AI unreachable). Plain words, no emoji, the same
+  // periods as the cards ("last 7 days", "the 7 days before"), and advice only
+  // where a source backs it (OSHA eTools for the screen, AAO 20-20-20, Slater
+  // et al. 2019 for changing position). A section with nothing to say is left out.
+  const L=(arr)=>arr.filter(Boolean).join("\n");
+  const pct=v=>`${v>0?"+":""}${v}%`;
   switch(topic){
-    case "executive": return ar
-      ?`## ملخص تنفيذي — ${n}\n\n**📊 الأداء الحالي**\n- المتوسط: **${nd(s,"/100")}** ${s!=null?`(${sl(s,true)})`:""} | هذا الأسبوع: **${w==null?"مافيش جلسات":`${w}/100`}**\n- التغيير: **${t==null?"مافيش مقارنة":`${t>0?"+":""}${t}%`}** | الجلسات: **${seTxt}** | التراجع داخل الجلسة: **${nd(fd," نقطة")}**\n\n**⚠️ المخاطر الرئيسية**\n${nr!=null&&nr>=50?`- ⚠️ خطر رقبة ${nr}%`:nr==null?"- خطر الرقبة مش متقاس في الجلسات الأخيرة":""}\n${load!=null?`- حمل الرقبة المقاس: ${load} كجم فوق المحايد`:""}\n${s!=null&&s<60?"- ⚠️ نقاط وضعية منخفضة":""}\n\n**🎯 أولويات الأسبوع**\n${s==null?"1. اعمل أول جلسة عشان نقدر نقيس\n2. أكمل المعايرة":s<60?"1. ارفع الشاشة لمستوى العين\n2. استراحة كل 45 دقيقة\n3. أكمل المعايرة":s<80?`1. ركّز على وضعية الرقبة${nr!=null&&nr>=40?` (${nr}%)`:""}\n2. هدف 5 جلسات أسبوعياً\n3. Chin Tuck يومياً`:"1. حافظ على الانتظام\n2. هدف: 90+\n3. فعّل التنبيهات"}`
-      :`## Executive Summary — ${n}\n\n**📊 Performance**\n- Avg: **${nd(s,"/100")}** ${s!=null?`(${sl(s)})`:""} | This week: **${w==null?"no sessions":`${w}/100`}**\n- Change: **${t==null?"no comparison":`${t>0?"+":""}${t}%`}** | Sessions: **${seTxt}** | Within-session decline: **${nd(fd," pts")}**\n\n**⚠️ Key Risks**\n${nr!=null&&nr>=50?`- ⚠️ Neck risk ${nr}%`:nr==null?"- Neck risk not measured in recent sessions":""}\n${load!=null?`- Measured cervical load: ${load} kg above neutral`:""}\n${s!=null&&s<60?"- ⚠️ Below-average posture score":""}\n\n**🎯 Priority Actions**\n${s==null?"1. Run a session so there is something to measure\n2. Complete calibration":s<60?"1. Raise monitor to eye level\n2. Break every 45 min\n3. Complete calibration":s<80?`1. Focus on neck position${nr!=null&&nr>=40?` (${nr}%)`:""}\n2. Target 5 sessions/week\n3. Daily chin tucks`:"1. Maintain consistency\n2. Target 90+\n3. Enable alerts"}`;
+    case "executive": {
+      const risksAr=[nr!=null&&nr>=50?`- قراية الرقبة عالية في الجلسات الأخيرة (${nr}%)`:"", nr==null?"- الرقبة مش متقاسة في الجلسات الأخيرة":"",
+        load!=null?`- حمل الرقبة التقديري ${load} كجم فوق الوضع الطبيعي (نموذج Hansraj 2014)`:"", s!=null&&s<60?"- درجة الوضعية أقل من 60":""].filter(Boolean);
+      const risksEn=[nr!=null&&nr>=50?`- Neck reading high in recent sessions (${nr}%)`:"", nr==null?"- Neck not measured in recent sessions":"",
+        load!=null?`- Estimated neck load ${load} kg above neutral (Hansraj 2014 model)`:"", s!=null&&s<60?"- Posture score below 60":""].filter(Boolean);
+      return ar
+      ?L([`## الملخص`,``,`**أرقامك**`,`- المتوسط: **${nd(s,"/100")}** ${s!=null?`(${sl(s,true)})`:""} | آخر 7 أيام: **${w==null?"مفيش جلسات":`${w}/100`}**`,
+        `- التغيير عن الـ 7 أيام اللي قبلها: **${t==null?"مفيش مقارنة":pct(t)}** | الجلسات: **${seTxt}** | النزول جوه الجلسة: **${nd(fd," نقطة")}**`,
+        risksAr.length?`\n**اللي باين**\n${risksAr.join("\n")}`:"",``,`**الخطوة الجاية**`,
+        s==null?"1. اعمل جلسة عشان يبقى فيه حاجة تتقاس\n2. اعمل المعايرة مرة واحدة"
+        :s<60?"1. خلّي أعلى الشاشة عند مستوى عينك أو أقل شوية (OSHA)\n2. غيّر قعدتك واتحرك بين الشغل، ده أهم من قعدة واحدة مثالية (Slater 2019)\n3. اعمل معايرة تاني لو مكانك اتغير"
+        :s<80?"1. تابع قراية الرقبة في جلساتك\n2. غيّر قعدتك كتير خلال اليوم\n3. كل 20 دقيقة بص لحاجة بعيدة 6 متر لمدة 20 ثانية (AAO)"
+        :"1. خلّي نفس الإعداد\n2. كمّل تغيّر قعدتك خلال اليوم"])
+      :L([`## Summary`,``,`**Your numbers**`,`- Average: **${nd(s,"/100")}** ${s!=null?`(${sl(s)})`:""} | Last 7 days: **${w==null?"no sessions":`${w}/100`}**`,
+        `- Change against the 7 days before: **${t==null?"no comparison":pct(t)}** | Sessions: **${seTxt}** | Drop within a session: **${nd(fd," pts")}**`,
+        risksEn.length?`\n**What stands out**\n${risksEn.join("\n")}`:"",``,`**Next steps**`,
+        s==null?"1. Run a session so there is something to measure\n2. Calibrate once"
+        :s<60?"1. Put the top of the screen at or a little below eye level (OSHA)\n2. Change position and move between tasks; that matters more than one perfect posture (Slater 2019)\n3. Calibrate again if your setup changed"
+        :s<80?"1. Watch the neck readings in your sessions\n2. Change position often during the day\n3. Every 20 minutes, look about 6 m away for 20 seconds (AAO)"
+        :"1. Keep the same setup\n2. Keep changing position during the day"]);
+    }
 
     case "trends": return ar
-      ?`## تحليل الاتجاهات\n\n${t==null?"**مافيش مقارنة أسبوعية** — محتاج جلسات في الأسبوعين عشان نقارن.":`**${td(t,true)} — ${Math.abs(t)}% أسبوعياً**`}\n- هذا الأسبوع: **${w==null?"مافيش جلسات":`${w}/100`}** | الأسبوع الماضي: **${lw==null?"مافيش جلسات":`${lw}/100`}**\n- الجلسات: **${ws}**\n\n**🔍 التفسير**\n${t==null?"لما يبقى فيه جلسات في الأسبوعين هقدر أقولك الاتجاه.":t>5?"زخم إيجابي — لا تغير ما يعمل.":t>0?"تحسن بطيء — زد الاستراحات.":t<-5?"تراجع ملحوظ — راجع بيئة العمل.":"ثابت — جلسات إضافية ستحسّنه."}\n\n**🎯 الخطوة الجاية**\n${t!=null&&t>0?"كمّل على نفس النظام — اللي بتعمله شغّال.":`هدف ${Math.max(4,ws+1)} جلسات أسبوعياً.`}`
-      // The "🔮 Forecast — Projected X/100 next week" line was
-      // `w + Math.round(t * 0.5)`: an invented damping coefficient applied to a
-      // trend that was itself derived from an invented last-week figure,
-      // presented as a prediction. There is no model here, so there is no
-      // forecast — the section now states the next action instead.
-      :`## Trend Analysis\n\n${t==null?"**No week-over-week comparison** — needs sessions in both weeks.":`**${td(t)} — ${Math.abs(t)}% week-over-week**`}\n- This week: **${w==null?"no sessions":`${w}/100`}** | Last week: **${lw==null?"no sessions":`${lw}/100`}**\n- Sessions: **${ws}**\n\n**🔍 What's Driving This**\n${t==null?"Once both weeks have sessions I can tell you the direction.":t>5?"Positive momentum — don't change what's working.":t>0?"Slow progress — increase break frequency.":t<-5?"Notable decline — review workstation.":"Stable — add sessions to push forward."}\n\n**🎯 Next Step**\n${t!=null&&t>0?"Keep the current routine — it is working.":`Target ${Math.max(4,ws+1)} sessions/week.`}`;
+      ?L([`## الاتجاه`,``,t==null?"**لسه مفيش مقارنة:** محتاجة جلسات في آخر 7 أيام وفي الـ 7 أيام اللي قبلها.":`**${td(t,true)}: ${pct(t)} عن الـ 7 أيام اللي قبلها**`,
+        `- آخر 7 أيام: **${w==null?"مفيش جلسات":`${w}/100`}** | الـ 7 أيام اللي قبلها: **${lw==null?"مفيش جلسات":`${lw}/100`}**`,`- جلسات آخر 7 أيام: **${ws}**`,``,
+        `**يعني إيه**`, t==null?"لما يبقى فيه جلسات في الفترتين هقدر أقولك الاتجاه.":t>5?"درجاتك طلعت. خلّي نفس الإعداد.":t>0?"طلوع بسيط.":t<-5?"درجاتك نزلت. شوف هل مكتبك أو مكان الكاميرا اتغير.":"تقريبًا زي ما هي."])
+      :L([`## Trend`,``,t==null?"**No comparison yet:** it needs sessions in the last 7 days and in the 7 days before.":`**${td(t)}: ${pct(t)} against the 7 days before**`,
+        `- Last 7 days: **${w==null?"no sessions":`${w}/100`}** | The 7 days before: **${lw==null?"no sessions":`${lw}/100`}**`,`- Sessions in the last 7 days: **${ws}**`,``,
+        `**What it means**`, t==null?"Once both periods have sessions I can show the direction.":t>5?"Your scores went up. Keep the same setup.":t>0?"A small rise.":t<-5?"Your scores went down. Check whether your desk or camera setup changed.":"About the same as before."]);
 
     case "fatigue": return ar
-      ?`## تقييم الإجهاد\n\n${fd==null?"**مش متقاس** — محتاج جلسات طويلة كفاية عشان نقيس التراجع جواها.":`**وضعيتك بتتراجع ${fd} نقطة خلال الجلسة** ${fd>=10?"🔴":fd>0?"🟡":"🟢"}`}\n\n${fd!=null&&fd>=10?"- 🔴 التراجع كبير — جسمك مش قادر يحافظ على الوضعية طول الجلسة":fd!=null&&fd>0?"- تراجع بسيط خلال الجلسة":fd!=null?"- بتحافظ على وضعيتك طول الجلسة":""}\n\n**خطة التعافي:**\n${fd!=null&&fd>=10?"1. استراحة 10 دقائق كل ساعة\n2. تنفس عميق 3 مرات يومياً":"1. استراحة 5 دقائق كل ساعة\n2. نوم 7-8 ساعات"}`
-      // Was `Fatigue: HIGH (90%)` and `Burnout: HIGH (72/100)` — both computed
-      // from (100 - week_avg), i.e. the posture score printed twice more under
-      // clinical names. Fatigue is now the measured within-session decline;
-      // burnout is gone, because nothing here observes workload or mood.
-      :`## Fatigue Assessment\n\n${fd==null?"**Not measured** — needs sessions long enough to compare their start and end.":`**Posture declines ${fd} pts over a session** ${fd>=10?"🔴":fd>0?"🟡":"🟢"}`}\n\n${fd!=null&&fd>=10?"- 🔴 Marked decline — you are not holding position through a session":fd!=null&&fd>0?"- Mild drift within sessions":fd!=null?"- You hold position through a session":""}\n\n**Recovery:**\n${fd!=null&&fd>=10?"1. 10-min break every hour\n2. Deep breathing 3×/day":"1. 5-min break every hour\n2. 7-8 hours sleep"}`;
+      ?L([`## جوه الجلسة`,``,fd==null?"**لسه مش متقاس:** محتاج جلسات طويلة كفاية عشان نقارن أولها بآخرها.":`**درجتك بتنزل ${fd} نقطة من أول الجلسة لآخرها**`,
+        fd==null?"":fd>=10?"النزول ده كبير. قوم اتحرك دقيقة بين المهام عشان تكسر القعدة الثابتة الطويلة.":fd>0?"نزول بسيط.":"بتحافظ على قعدتك طول الجلسة."])
+      :L([`## Within a session`,``,fd==null?"**Not measured yet:** it needs sessions long enough to compare their start and end.":`**Your score drops ${fd} pts from the start to the end of a session**`,
+        fd==null?"":fd>=10?"That is a large drop. Stand up and move for a minute between tasks to break up long static sitting.":fd>0?"A small drop.":"You hold your position through a session."]);
 
     case "recommendations": return ar
-      ?`## خطة العمل\n\n**🔧 فوري:**\n${s==null?"- اعمل أول جلسة عشان أقدر أظبط الخطة على قياساتك":s<60?"- 🔴 ارفع الشاشة لمستوى العين\n- 🔴 الكرسي: ركبتان 90°":"- ✅ إعداد مكان العمل جيد"}\n${nr!=null&&nr>=50?`- 🚨 خطر رقبة ${nr}% — ارفع الشاشة الآن`:""}${load!=null&&load>=10?`\n- 🚨 حمل الرقبة المقاس ${load} كجم فوق المحايد`:""}\n${!d.calibrated?"- ⚠️ أكمل المعايرة":"- ✅ المعايرة مكتملة"}\n\n**📅 العادات:**\n1. قاعدة 20-20-20\n2. وقف كل 45 دقيقة\n3. Chin Tuck + Wall Angels يومياً`
-      :`## Action Plan\n\n**🔧 Immediate:**\n${s==null?"- Run a session so the plan can be based on your measurements":s<60?"- 🔴 Raise monitor to eye level\n- 🔴 Chair: knees 90°":"- ✅ Workstation looks good"}\n${nr!=null&&nr>=50?`- 🚨 Neck risk ${nr}% — raise monitor now`:""}${load!=null&&load>=10?`\n- 🚨 Measured cervical load ${load} kg above neutral`:""}\n${!d.calibrated?"- ⚠️ Complete calibration":"- ✅ Calibration complete"}\n\n**📅 Habits:**\n1. 20-20-20 rule\n2. Stand every 45 min\n3. Chin Tuck + Wall Angels daily`;
+      ?L([`## تعمل إيه`,``,`**على المكتب**`, s==null?"- اعمل جلسة عشان الخطة تبقى على قياساتك":"- أعلى الشاشة عند مستوى عينك أو أقل شوية، وعلى بُعد دراعك تقريبًا (OSHA)",
+        nr!=null&&nr>=50?"- قراية الرقبة عالية: ابدأ بارتفاع الشاشة":"", !d.calibrated?"- اعمل المعايرة مرة واحدة":"",``,`**خلال اليوم**`,
+        "1. غيّر قعدتك كتير واتحرك بين المهام (Slater 2019)","2. كل 20 دقيقة بص لحاجة بعيدة 6 متر لمدة 20 ثانية (AAO)"])
+      :L([`## What to do`,``,`**At your desk**`, s==null?"- Run a session so the plan can use your measurements":"- Top of the screen at or a little below eye level, about an arm's length away (OSHA)",
+        nr!=null&&nr>=50?"- Neck readings are high: start with the screen height":"", !d.calibrated?"- Calibrate once":"",``,`**During the day**`,
+        "1. Change position often and move between tasks (Slater 2019)","2. Every 20 minutes, look about 6 m away for 20 seconds (AAO)"]);
 
     // The burnout "score" this used to print was fatigue * 0.8 + a bonus for
-    // using the app often — 0.48 x (100 - week_avg) once unrolled, i.e. the
-    // posture score relabelled as an occupational syndrome. A webcam cannot
-    // observe workload, hours, sleep or mood, so the honest answer is that this
-    // is not measured, plus the general guidance that does not need a number.
+    // using the app often. A webcam cannot observe workload, hours, sleep or
+    // mood, so the honest answer is that this is not measured.
     case "burnout": return ar
-      ?`## الإرهاق المهني\n\n**مش بنقيسه.** الكاميرا بتشوف وضعيتك بس — مش ساعات شغلك ولا نومك ولا حِملك النفسي، وده اللي الإرهاق بيتقاس بيه.\n\n${fd!=null?`اللي بنقدر نقوله: وضعيتك بتتراجع **${fd} نقطة** خلال الجلسة الواحدة.\n\n`:""}**الوقاية العامة:**\n1. أقصى 90 دقيقة عمل متواصل\n2. يوم راحة أسبوعياً\n3. وقت محدد للتوقف عن العمل\n\nلو حاسس بإرهاق مستمر، ده محتاج تقييم من مختص مش من تطبيق وضعية.`
-      :`## Occupational Burnout\n\n**Not measured.** The camera sees your posture — not your hours, sleep, or workload, which is what burnout is actually assessed from.\n\n${fd!=null?`What can be said: your posture declines **${fd} pts** over the course of a session.\n\n`:""}**General prevention:**\n1. Max 90 min continuous work\n2. One full rest day weekly\n3. A firm end-of-work time\n\nIf you are experiencing persistent burnout, that needs assessment by a professional rather than a posture app.`;
+      ?L([`## الإرهاق المهني`,``,`**مش بنقيسه.** الكاميرا بتشوف قعدتك بس، مش ساعات شغلك ولا نومك ولا ضغطك، ودول اللي الإرهاق بيتقاس بيهم.`,
+        fd!=null?`\nاللي نقدر نقوله: درجتك بتنزل **${fd} نقطة** جوه الجلسة الواحدة.`:"",``,`لو حاسس بإرهاق مستمر، ده محتاج مختص مش تطبيق وضعية.`])
+      :L([`## Occupational burnout`,``,`**Not measured.** The camera sees your posture, not your hours, sleep or workload, which is what burnout is assessed from.`,
+        fd!=null?`\nWhat can be said: your score drops **${fd} pts** within a session.`:"",``,`If you feel worn out for a long time, that needs a professional, not a posture app.`]);
 
     case "risk": return ar
-      // `d.riskScore || b` fell back to the burnout number, so "Overall risk"
-      // was the posture score arriving by a third route. With no composite to
-      // report, the components are listed as themselves.
-      ?`## ملف المخاطر\n\n${d.riskScore!=null?`**خطر إجمالي: ${rl(d.riskScore,true)} (${d.riskScore}/100)**\n\n`:""}- وضعية: ${s==null?"مش متقاسة":`${sl(s,true)} (${s}/100)`} | شواذ: ${ac==null?"غير متاح":ac}\n- خطر الرقبة: ${nr==null?"مش متقاس":`${nr}%`}${load!=null?` | حمل مقاس: ${load} كجم`:""}\n\n${s!=null&&s<60?"1. 🔴 وضعية ضعيفة — خطر ألم مزمن":s!=null?"1. 🟢 وضعية جيدة":""}\n${ac==null?"":ac>3?"2. 🟡 تذبذب متكرر":"2. 🟢 وضعية متسقة"}`
-      :`## Risk Profile\n\n${d.riskScore!=null?`**Overall: ${rl(d.riskScore)} (${d.riskScore}/100)**\n\n`:""}- Posture: ${s==null?"not measured":`${sl(s)} (${s}/100)`} | Anomalies: ${ac==null?"not available":ac}\n- Neck risk: ${nr==null?"not measured":`${nr}%`}${load!=null?` | Measured load: ${load} kg`:""}\n\n${s!=null&&s<60?"1. 🔴 Poor posture — chronic pain risk":s!=null?"1. 🟢 Good posture":""}\n${ac==null?"":ac>3?"2. 🟡 Frequent variability":"2. 🟢 Consistent"}`;
+      ?L([`## القراءات`,``,d.riskScore!=null?`**الإجمالي: ${rl(d.riskScore,true)} (${d.riskScore}/100)**\n`:"",
+        `- الوضعية: ${s==null?"مش متقاسة":`${sl(s,true)} (${s}/100)`} | جلسات غير عادية: ${ac==null?"غير متاح":ac}`,`- الرقبة: ${nr==null?"مش متقاسة":`${nr}%`}${load!=null?` | حمل تقديري: ${load} كجم`:""}`,
+        s!=null&&s<60?"\nدرجة الوضعية منخفضة. ده تقدير من الكاميرا للعادات، مش تشخيص.":"", ac!=null&&ac>3?"درجاتك بتختلف كتير من جلسة للتانية.":""])
+      :L([`## Readings`,``,d.riskScore!=null?`**Overall: ${rl(d.riskScore)} (${d.riskScore}/100)**\n`:"",
+        `- Posture: ${s==null?"not measured":`${sl(s)} (${s}/100)`} | Unusual sessions: ${ac==null?"not available":ac}`,`- Neck: ${nr==null?"not measured":`${nr}%`}${load!=null?` | Estimated load: ${load} kg`:""}`,
+        s!=null&&s<60?"\nThe posture score is low. This is a webcam estimate for habits, not a diagnosis.":"", ac!=null&&ac>3?"Your scores vary a lot between sessions.":""]);
 
     case "forecast":{
       const fc=d.forecast?d.forecast.split(",").map(x=>parseInt(x.trim())).filter(n=>!isNaN(n)):[];
-      // Only report a projection when the caller actually sent one. The
-      // fallback was `Math.round(s + t * 0.5)` — the lifetime average plus half
-      // of a trend that was itself derived from an invented last-week figure —
-      // printed under the heading "Projected avg" as though a model produced it.
+      // Only report a projection when the caller actually sent one.
       const avg7=fc.length?Math.round(fc.reduce((a,b)=>a+b,0)/fc.length):null;
       return ar
-        ?`## توقعات 7 أيام\n\n${avg7==null?"**مفيش توقع متاح** — التوقع بيتحسب من جلسات كفاية على مدى أيام، ولسه مش متوفرة.":`**المتوسط المتوقع: ${avg7}/100**\n${fc.length?`النقاط: ${fc.join(" → ")}`:""}`}\n\n${t==null?"":t>2?"الزخم الإيجابي سيستمر مع الانتظام.":t<-2?"الانخفاض يحتاج تدخل.":"أداء ثابت."}\n\n**الخطوات:**\n1. ${avg7!=null&&avg7<75?"ارفع الشاشة":"حافظ على الاستراحات"}\n2. ${Math.max(5,(ws||3)+2)} جلسات هذا الأسبوع`
-        :`## 7-Day Forecast\n\n${avg7==null?"**No forecast available** — a projection needs enough sessions spread over several days, and there aren't yet.":`**Projected avg: ${avg7}/100**\n${fc.length?`Scores: ${fc.join(" → ")}`:""}`}\n\n${t==null?"":t>2?"Positive momentum — consistency key.":t<-2?"Decline needs intervention.":"Stable performance."}\n\n**Next steps:**\n1. ${avg7!=null&&avg7<75?"Raise monitor":"Maintain breaks"}\n2. Target ${Math.max(5,(ws||3)+2)} sessions this week`;
+        ?L([`## توقع 7 أيام`,``,avg7==null?"**مفيش توقع متاح:** التوقع محتاج جلسات كفاية على كذا يوم.":`**المتوسط المتوقع: ${avg7}/100**\nالنقاط: ${fc.join(" ← ")}`,
+          t==null?"":t>2?"\nدرجاتك طالعة.":t<-2?"\nدرجاتك نازلة. شوف هل الإعداد اتغير.":"\nثابتة تقريبًا."])
+        :L([`## 7-day forecast`,``,avg7==null?"**No forecast available:** a projection needs enough sessions over several days.":`**Projected average: ${avg7}/100**\nScores: ${fc.join(" → ")}`,
+          t==null?"":t>2?"\nYour scores are rising.":t<-2?"\nYour scores are falling. Check whether your setup changed.":"\nAbout steady."]);
     }
 
     case "anomaly": return ar
-      ?`## تحليل الشواذ\n\n${ac==null?"**مش متاح** — مفيش بيانات شواذ في السياق ده.":`**${ac} شذوذ**${s==null?"":` من متوسط ${s}/100`}`}\n\n${ac==null?"":ac===0?"✅ لا شواذ — وضعية متسقة!":ac<=2?"شواذ قليلة — طبيعية":ac<=5?"شواذ متوسطة — تستحق المراقبة":"شواذ مرتفعة — راجع بيئة العمل"}\n\n1. راجع أوقات الشواذ\n2. تحقق من الإعداد في تلك الأوقات`
-      :`## Anomaly Analysis\n\n${ac==null?"**Not available** — no anomaly data was provided in this context.":`**${ac} anomalies**${s==null?"":` from a ${s}/100 baseline`}`}\n\n${ac==null?"":ac===0?"✅ No anomalies — excellent consistency!":ac<=2?"Few — very normal":ac<=5?"Moderate — monitor for patterns":"High — likely environmental issue"}\n\n1. Check when anomalies occur\n2. Review workstation at those times`;
+      ?L([`## جلسات غير عادية`,``,ac==null?"**مش متاح:** مفيش بيانات عنها هنا.":`**${ac} جلسة غير عادية**${s==null?"":` جنب متوسط ${s}/100`}`,
+        ac==null?"":ac===0?"مفيش: جلساتك متقاربة.":ac<=2?"قليلة وده طبيعي.":ac<=5?"شوية: بص على أيامها.":"كتير: شوف هل الإعداد كان متغير في الأيام دي.",
+        ac?"\n1. بص على تواريخ الجلسات دي\n2. راجع إعداد المكتب في الأيام دي":""])
+      :L([`## Unusual sessions`,``,ac==null?"**Not available:** no data on them here.":`**${ac} unusual sessions**${s==null?"":` next to a ${s}/100 average`}`,
+        ac==null?"":ac===0?"None: your sessions are consistent.":ac<=2?"A few, which is normal.":ac<=5?"Some: look at when they happened.":"Many: check whether the setup was different on those days.",
+        ac?"\n1. Look at the dates of these sessions\n2. Check the desk setup on those days":""]);
 
     default: return ar
-      ?(s==null?`📊 لسه مفيش جلسات مسجّلة، فمقدرش أقيّم وضعيتك. اعمل جلسة الأول.`
-              :`📊 درجتك **${s}/100** من **${seTxt}** جلسة.\n${s<70?"أهم خطوة: ارفع الشاشة.":s<85?"وضع جيد — انتظام أكثر.":"ممتاز!"}`)
-      :(s==null?`📊 No sessions recorded yet, so there is nothing to score. Run one first.`
-              :`📊 Score: **${s}/100** from **${seTxt}** sessions.\n${s<70?"Top priority: raise monitor.":s<85?"Good — more consistency.":"Excellent!"}`);
+      ?(s==null?`لسه مفيش جلسات مسجّلة، فمقدرش أقيّم قعدتك. اعمل جلسة الأول.`
+              :`درجتك **${s}/100** من **${seTxt}** جلسة.\n${s<70?"أهم خطوة: أعلى الشاشة عند مستوى عينك أو أقل شوية (OSHA).":s<85?"كويسة. غيّر قعدتك كتير خلال اليوم.":"ممتازة."}`)
+      :(s==null?`No sessions recorded yet, so there is nothing to score. Run one first.`
+              :`Score: **${s}/100** from **${seTxt}** sessions.\n${s<70?"First step: the top of the screen at or a little below eye level (OSHA).":s<85?"Good. Change position often during the day.":"Excellent."}`);
   }
 }
 

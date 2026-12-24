@@ -336,8 +336,11 @@ PLANS.settings = async (api) => {
   await flip("Voice coach");
   const rv = await rec();
   check("Voice coach on: it speaks", (await isOn("Voice coach")) && rv.speak.length > 0, JSON.stringify(rv.speak).slice(0, 120));
-  // a new fault (head tilted), since the head-down cause is now in its per-cause back-off
-  await clearRec(); await scene.set({ headRollDeg: 22 }, 800); await page.waitForTimeout(30000);
+  // a new fault (head tilted), since the head-down cause is now in its per-cause back-off.
+  // Balanced speaks 15 s after the score falls under 65, and the score takes a few seconds to
+  // fall (4 s hold, then at most 8 points a second): about 27 s here, so wait 40.
+  await clearRec(); await scene.set({ headRollDeg: 22 }, 800);
+  for (let i = 0; i < 8; i++) { await page.waitForTimeout(5000); const r = await api.read(); log(`  tilt +${(i + 1) * 5}s score ${r.score} now ${r.now} | ${r.findings.join(", ")} | spoken ${JSON.stringify((await rec()).speak)}`); }
   const rv2 = await rec();
   check("Voice coach: a held bad posture is spoken", rv2.speak.length > 0, JSON.stringify(rv2.speak).slice(0, 160));
   await scene.set(UPRIGHT, 800); await page.waitForTimeout(6000);
@@ -399,3 +402,196 @@ PLANS.settings = async (api) => {
   check("no locked 'Voice coach ELITE' chip next to a working voice coach", !/Voice coach\s*ELITE/.test(tl));
   await shot("set-end");
 };
+
+/** List what the dashboard offers (run with --sessions 165). */
+PLANS.dashmap = async ({ page, log, shot, longFrames }) => {
+  await page.waitForTimeout(4000);
+  await shot("d-home");
+  log("long frames on load", JSON.stringify((await longFrames()).map(f => f.d)));
+  log(JSON.stringify(await page.evaluate(() => {
+    const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const name = e => (e.getAttribute("aria-label") || e.innerText || e.title || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    const aside = [...document.querySelectorAll("aside button, aside a, nav button")].filter(vis).map(name);
+    const main = [...document.querySelectorAll("main button, button")].filter(vis).map(name).filter(Boolean);
+    return { aside, main: [...new Set(main)].slice(0, 80) };
+  })));
+};
+
+/**
+ * Every page and button of the dashboard with a 165-session history (--sessions 165):
+ * it opens, nothing broken shows (NaN, undefined, Invalid Date, WhatsApp, "this week"
+ * in AI analysis, an unsourced "safe loading range"), and no frame stalls the page.
+ */
+PLANS.dashboard = async (api) => {
+  const { page, log, text, shot, check, longFrames } = api;
+  await page.waitForTimeout(4000);
+  const lf0 = await longFrames();
+  check("dashboard loads without a frame over 1 s", !lf0.some(f => f.d > 1000), JSON.stringify(lf0.map(f => f.d)));
+  const BAD = [[/\bNaN\b/, "NaN"], [/\bundefined\b/, "undefined"], [/Invalid Date/, "Invalid Date"], [/\[object Object\]/, "[object Object]"],
+    [/WhatsApp/i, "WhatsApp"], [/Try Posmoz Free/, "Try Posmoz Free"], [/safe loading/i, "safe loading range"]];
+  const scan = async (where) => {
+    const t = await text();
+    const hits = BAD.filter(([re]) => re.test(t)).map(([, n]) => n);
+    const lf = await longFrames();
+    const worst = Math.max(0, ...lf.map(f => f.d));
+    check(`${where}: opens clean`, hits.length === 0 && worst < 1500, `${hits.join(",") || "no bad text"} · worst frame ${worst} ms`);
+    return t;
+  };
+  const home = async () => {
+    await page.keyboard.press("Escape").catch(() => {});
+    const d = page.locator("aside").getByRole("button", { name: /^Dashboard$/ }).first();
+    if (await d.isVisible().catch(() => false)) await d.click();
+    else {
+      const back = page.getByRole("button", { name: /^(Back|رجوع)$/ }).first();
+      if (await back.isVisible().catch(() => false)) await back.click();
+      await page.waitForTimeout(800);
+      if (!await d.isVisible().catch(() => false)) { await page.goto(page.url().split("#")[0] + "#home"); await page.reload(); await page.waitForTimeout(3000); }
+    }
+    await page.waitForTimeout(1500); await longFrames();
+  };
+  const openAside = async (name, tag) => {
+    await longFrames();
+    await page.locator("aside").getByRole("button", { name: new RegExp(`^${name}`) }).first().click();
+    await page.waitForTimeout(2500);
+    await shot(`d-${tag}`);
+    return scan(name);
+  };
+  const dashBtn = async (name, tag) => {
+    await longFrames();
+    const b = page.locator("main, body").getByRole("button", { name: new RegExp(`^${name}$`) }).first();
+    if (!await b.isVisible().catch(() => false)) { check(`${name}: button shown`, false); return ""; }
+    await b.click(); await page.waitForTimeout(2500); await shot(`d-${tag}`);
+    return scan(name);
+  };
+
+  // sidebar
+  let t = await openAside("Sessions", "sessions");
+  check("Sessions: total labelled as time measured", /Time measured/i.test(t), (/Time (measured|tracked)[^\n]{0,30}/.exec(t) || [""])[0]);
+  const older = page.getByRole("button", { name: /Show older/ }).first();
+  if (await older.isVisible().catch(() => false)) { await longFrames(); await older.click(); await page.waitForTimeout(1500); await scan("Sessions, older"); }
+  await home();
+  t = await openAside("Analytics", "analytics");
+  check("Analytics: no 0 scores in 'What to change'", !/What to change[\s\S]{0,400}\b(Shoulder Balance|Spine)\s+0\b/.test(t));
+  for (const tab of ["All", "90 days", "7 days"]) {
+    const b = page.getByRole("button", { name: new RegExp(`^${tab}$`) }).first();
+    if (await b.isVisible().catch(() => false)) { await b.click(); await page.waitForTimeout(1000); await scan(`Analytics ${tab}`); }
+  }
+  await home();
+  await openAside("Symptom Log", "symptom");
+  for (const tab of ["History", "Link to posture"]) {
+    const b = page.getByRole("tab", { name: new RegExp(`^${tab}$`) }).first();
+    if (await b.isVisible().catch(() => false)) { await b.click(); await page.waitForTimeout(1000); await shot(`d-symptom-${tab.replace(/ /g, "")}`); const tt = await scan(`Symptom Log ${tab}`);
+      if (tab === "Link to posture") check("Symptom Log: Link to posture says what is needed", /day|يوم|need|log/i.test(tt.slice(tt.indexOf("Link to posture"), tt.indexOf("Link to posture") + 800))); }
+  }
+  await home();
+  await openAside("AI Coach", "coach");
+  await home();
+  await openAside("Compare", "compare");
+  await home();
+  t = await openAside("AI analysis", "aianalysis");
+  check("AI analysis: says last 7 days, not this week", !/\bthis week\b|\blast week\b/i.test(t), (/.{0,80}\b(this|last) week\b.{0,80}/i.exec(t) || [""])[0]);
+  // tabs: scrolled down, a new tab starts at the top
+  const tabs = await page.locator("[role=tab], button").filter({ hasText: /^(Executive|Trends|Fatigue|Patterns|Risk|Overview|Habits)$/ }).all();
+  for (const b of tabs.slice(0, 5)) {
+    await page.mouse.wheel(0, 1500); await page.waitForTimeout(300);
+    await b.click(); await page.waitForTimeout(800);
+    const top = await page.evaluate(() => { const els = [document.scrollingElement, ...document.querySelectorAll("*")].filter(e => e && e.scrollHeight > e.clientHeight + 40 && getComputedStyle(e).overflowY !== "visible"); return Math.max(0, ...els.map(e => e.scrollTop)); });
+    const name = (await b.innerText()).trim();
+    check(`AI analysis tab ${name}: opens at the top`, top < 40, `scrollTop ${top}`);
+    await scan(`AI analysis ${name}`);
+  }
+  await home();
+  t = await openAside("AI forecast", "aiforecast");
+  for (const tab of ["Anomalies", "Risk", "Forecast", "Weekly Plan"]) {
+    const b = page.getByRole("button", { name: new RegExp(`^${tab}$`) }).first();
+    if (!await b.isVisible().catch(() => false)) { check(`AI forecast tab ${tab}: shown`, false); continue; }
+    await longFrames(); await b.click(); await page.waitForTimeout(1500);
+    await shot(`d-forecast-${tab.replace(/ /g, "")}`);
+    const tt = await scan(`AI forecast ${tab}`);
+    if (tab === "Weekly Plan") {
+      const plan = tt.slice(tt.indexOf("Weekly Plan"));
+      log("weekly plan:", plan.slice(0, 700).replace(/\s+/g, " "));
+      check("Weekly Plan: no 100% pattern from a handful of sessions", !/100% of your/.test(plan));
+      check("Weekly Plan: no WhatsApp reminder", !/WhatsApp/i.test(plan));
+    }
+  }
+  await home();
+  await openAside("Side check", "sidecheck");
+  check("Side check: has the short guide", /In short|باختصار/.test(await text()));
+  await home();
+  await openAside("What's coming", "coming");
+  await home();
+
+  // dashboard buttons
+  await dashBtn("Trend", "trend");
+  { const days = [0, 1].map(k => new Date(Date.now() - k * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+    const tt = await text(); const row = (/Week by week[\s\S]{0,120}?- ([A-Z][a-z]{2} \d{1,2})/.exec(tt) || [])[1];
+    check("Trend: the newest week row reaches today", days.includes(row), `newest row ends ${row} · today ${days[0]}`); }
+  await home();
+  await dashBtn("Compare", "compare2"); await home();
+  await dashBtn("Details", "details"); await home();
+  await dashBtn("All sessions", "allsessions"); await home();
+  await dashBtn("Set up your desk", "desk"); await home();
+  await dashBtn("Go", "break"); await home();
+  t = await dashBtn("Open", "weekly");
+  check("Weekly report: opens its own page", /Weekly report/.test(t) && /Download PDF|PDF on Pro/.test(t));
+  await home();
+  await openAside("L Live Test", "settings");
+  for (const tab of ["Appearance", "Subscription", "Notifications", "Security", "Privacy", "Linked"]) {
+    const b = page.getByRole("button", { name: new RegExp(`^${tab}`) }).first();
+    if (await b.isVisible().catch(() => false)) { await b.click(); await page.waitForTimeout(800); await scan(`Settings ${tab}`); }
+  }
+  await home();
+  await shot("d-end");
+};
+
+/** The movement break from the dashboard, then Back: does the page come back responsive? */
+PLANS.breakback = async ({ page, log, text, shot, longFrames, check }) => {
+  await page.waitForTimeout(4000); await longFrames();
+  await page.getByRole("button", { name: /^Go$/ }).first().click();
+  await page.waitForTimeout(2500);
+  log("break:", (await text()).slice(0, 150));
+  await shot("bb-break");
+  const back = page.getByRole("button", { name: /^Back$/ }).first();
+  log("back visible", await back.isVisible().catch(() => false));
+  const t0 = Date.now();
+  await back.click({ timeout: 8000 }).catch(e => log("back click failed", String(e).slice(0, 120)));
+  for (let i = 0; i < 10; i++) {
+    const t1 = Date.now();
+    const ok = await Promise.race([page.evaluate(() => document.body.innerText.slice(0, 80)).then(x => x), new Promise(r => setTimeout(() => r(null), 3000))]);
+    log(`+${((Date.now() - t0) / 1000).toFixed(1)}s evaluate ${ok == null ? "TIMEOUT" : "ok " + (Date.now() - t1) + "ms"}: ${ok ?? ""}`.replace(/\s+/g, " "));
+    if (ok != null && /Dashboard/.test(ok)) break;
+    await page.waitForTimeout(1000);
+  }
+  log("long frames", JSON.stringify((await longFrames()).map(f => [f.d, f.js, f.top?.[0]])));
+  await shot("bb-after");
+  check("Back from the movement break returns to a working dashboard", /Hey|Your steps/.test(await text()));
+};
+
+/** The "Weekly report · Open" button on the dashboard: the report page, its PDF, and Back. */
+PLANS.weekly = async ({ page, log, text, shot, longFrames, check, lang }) => {
+  const ar = lang === "ar";
+  await page.waitForTimeout(4000); await longFrames();
+  await page.getByRole("button", { name: ar ? /^افتح$/ : /^Open$/ }).first().click({ timeout: 8000 });
+  await page.waitForTimeout(2500);
+  const body = await text();
+  await shot("wk-open");
+  check("Weekly report page opens with its own title", ar ? /تقرير الأسبوع/.test(body) : /Weekly report/.test(body));
+  check("Only one Back button on the report", (await page.getByRole("button", { name: ar ? /^رجوع$/ : /^Back$/ }).count()) === 1);
+  check("No week codes, emoji or This week wording", !/\d{4}-W\d{2}|This week|Last week|[\u{1F300}-\u{1FAFF}]/u.test(body), body.match(/\d{4}-W\d{2}|This week|Last week|[\u{1F300}-\u{1FAFF}]/u)?.[0] || "");
+  await page.waitForTimeout(3000);
+  const summary = await text();
+  log("summary:", summary.slice(summary.search(ar ? /الملخص/ : /Summary\n/), summary.search(ar ? /الملخص/ : /Summary\n/) + 400).replace(/\s+/g, " "));
+  check("Summary text is the weekly summary, not another topic", ar ? /أرقامك|الملخص/.test(summary) : /Your numbers|What stands out|Next steps/.test(summary));
+  const dl = page.waitForEvent("download", { timeout: 30000 }).catch(() => null);
+  await page.getByRole("button", { name: ar ? /حمّل PDF/ : /Download PDF/ }).click({ timeout: 8000 });
+  const d = await dl; log("download:", d ? d.suggestedFilename() : "none");
+  check("Download PDF gives a file", !!d && /\.pdf$/i.test(d.suggestedFilename()));
+  await shot("wk-after-pdf");
+  await page.getByRole("button", { name: ar ? /^رجوع$/ : /^Back$/ }).first().click({ timeout: 8000 });
+  await page.waitForTimeout(1500);
+  const lf = await longFrames();
+  log("long frames", JSON.stringify(lf.map(f => [f.d, f.top?.[0]])));
+  check("Back returns to the dashboard", ar ? /خطواتك/.test(await text()) : /Your steps/.test(await text()));
+};
+
