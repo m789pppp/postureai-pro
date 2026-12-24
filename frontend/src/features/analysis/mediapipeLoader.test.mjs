@@ -1,7 +1,7 @@
 // Run: node --test src/features/analysis/mediapipeLoader.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSoftwareRenderer, delegateOrder, createTask, MP_SOURCES } from "./mediapipeLoader.js";
+import { isSoftwareRenderer, delegateOrder, createTask, MP_SOURCES, heavyFits } from "./mediapipeLoader.js";
 
 test("software rasterisers are recognised, real GPUs are not", () => {
   for (const s of ["ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
@@ -35,4 +35,17 @@ test("self-hosted assets come before the CDN and pin the same runtime version", 
   assert.equal(MP_SOURCES[0].name, "self-hosted");
   assert.ok(MP_SOURCES[0].face.startsWith("/mediapipe/") && MP_SOURCES[0].pose.startsWith("/mediapipe/"));
   assert.match(MP_SOURCES[1].bundle, /tasks-vision@0\.10\.14\//);
+});
+
+test("the heavy pose model only on a strong laptop with a real GPU, and the override wins", () => {
+  const strong = { delegates: ["GPU", "CPU"], cores: 8, memoryGb: 16, mobile: false, override: null };
+  assert.equal(heavyFits(strong), true);
+  assert.equal(heavyFits({ ...strong, memoryGb: NaN }), true, "browsers that hide memory still qualify");
+  assert.equal(heavyFits({ ...strong, delegates: ["CPU"] }), false, "software GPU");
+  assert.equal(heavyFits({ ...strong, cores: 4 }), false);
+  assert.equal(heavyFits({ ...strong, memoryGb: 4 }), false);
+  assert.equal(heavyFits({ ...strong, mobile: true }), false);
+  assert.equal(heavyFits({ ...strong, override: "full" }), false, "turned off after a slow session");
+  assert.equal(heavyFits({ ...strong, cores: 2, override: "heavy" }), true);
+  for (const s of MP_SOURCES) assert.match(s.poseHeavy, /pose_landmarker_heavy\.task$/);
 });

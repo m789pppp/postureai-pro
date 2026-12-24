@@ -36,6 +36,10 @@ const GCS = "https://storage.googleapis.com/mediapipe-models";
 const MODELS = [
   { name: "pose_landmarker_full.task", minBytes: 5_000_000, // ~9MB
     url: `${GCS}/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task` },
+  // Heavy pose model, used on strong laptops once it is cached (mediapipeLoader.js
+  // wantHeavyPose). 94.2% vs 91.8% of joints placed correctly (BlazePose GHUM model card).
+  { name: "pose_landmarker_heavy.task", minBytes: 20_000_000, // ~29MB
+    url: `${GCS}/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task` },
   // Face model of the live precision layer (head pose, iris distance). It used to be
   // fetched from the CDN at runtime only, so filtered networks had no precision layer.
   { name: "face_landmarker.task", minBytes: 2_000_000,      // ~3.7MB

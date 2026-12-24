@@ -485,6 +485,7 @@ export function scoreColor(s)   { return s >= 70 ? "#10b981"   : s >= 55 ? "#f59
  *   const stable   = smoother.smooth(rawMediaPipeLandmarks);
  *   smoother.reset(); // on camera start/stop/mode change
  */
+const LM_MIN_CUTOFF_HZ = 1.2, LM_BETA = 6;
 export function createLandmarkSmoother(alpha = 0.4, maxRejectStreak = MAX_REJECT_STREAK) {
   let prev         = null;
   let rejectStreak = null;
@@ -521,8 +522,16 @@ export function createLandmarkSmoother(alpha = 0.4, maxRejectStreak = MAX_REJECT
 
         rejectStreak[i] = 0;
         const vis = c.visibility ?? 1;
+        // Adaptive, as in the One Euro filter (Casiez et al. 2012, CHI): a landmark that
+        // is nearly still is smoothed hard, so the skeleton stops shimmering, and one that
+        // moves gets up to the tier's alpha, so a real change is followed at once.
+        // 1.2 Hz at rest; +6 Hz per unit/s of speed (normalised coordinates).
+        const speed = jump / dt;
+        const cutoff = LM_MIN_CUTOFF_HZ + LM_BETA * speed;
+        const adaptive = 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
+        const base = Math.min(alpha, adaptive);
         // Low-confidence landmark: lean on history, trust raw value less
-        const a = vis < VIS_MIN ? alpha * 0.4 : alpha;
+        const a = vis < VIS_MIN ? base * 0.4 : base;
 
         out[i] = {
           x:          p.x + a * (c.x - p.x),
