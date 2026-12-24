@@ -43,7 +43,7 @@ export function FindingCard({ finding: f, cs, isAr, defaultOpen = false }) {
   const t = f.technical || {};
 
   return (
-    <div style={{
+    <div className="liveui-enter liveui-sev" style={{
       border: `1px solid ${border}`, borderRadius: 12, padding: "12px 14px",
       background: "rgba(148,163,184,.035)",
       // A hairline of the severity colour on the leading edge: enough to scan

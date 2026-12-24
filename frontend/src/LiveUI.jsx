@@ -12,7 +12,7 @@
  * rather than introducing a second, conflicting design system. Callers
  * pass their existing `cs` object straight through.
  */
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // ─────────────────────────────────────────────────────────────────────────
 // TOKENS
@@ -65,7 +65,11 @@ const LIVEUI_CSS = `
    no hover, active or focus state at all while every LiveUI control did. */
 .liveui-focusable:not(:disabled):hover { filter:brightness(1.12); }
 .liveui-focusable:not(:disabled):active { transform:translateY(0.5px); }
-@media (prefers-reduced-motion: reduce) { .liveui-focusable:active { transform:none; } }
+/* Entrance for cards as they appear (a reading starts being measured, the score
+   arrives). Transform and opacity only, so it never repaints the video. */
+.liveui-enter { animation: liveuiSlideUp .38s cubic-bezier(.2,.8,.2,1) backwards; }
+.liveui-sev { transition: border-color .4s ease, background-color .4s ease, color .4s ease; }
+@media (prefers-reduced-motion: reduce) { .liveui-focusable:active { transform:none; } .liveui-enter { animation:none; } .liveui-sev { transition:none; } }
 `;
 let _liveuiCssInjected = false;
 function injectLiveUICSS() {
@@ -455,8 +459,37 @@ export function LiveHeader({
 // ─────────────────────────────────────────────────────────────────────────
 // SCORE GAUGE
 // ─────────────────────────────────────────────────────────────────────────
+const reduceMotion = () => { try { return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+
+/**
+ * A number that glides to its new value (ease-out, about 0.5 s) instead of jumping,
+ * the way fitness and banking dashboards show a changing figure. One requestAnimationFrame
+ * loop per change, nothing while the value holds; off for prefers-reduced-motion.
+ */
+export function useGlide(target, ms = 520) {
+  const [v, setV] = useState(target);
+  const from = useRef(target), raf = useRef(0), shown = useRef(target);
+  useEffect(() => {
+    if (!Number.isFinite(target)) { setV(target); return undefined; }
+    if (reduceMotion() || !Number.isFinite(shown.current) || Math.abs(target - shown.current) < 1) { shown.current = target; setV(target); return undefined; }
+    from.current = shown.current;
+    const t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      shown.current = from.current + (target - from.current) * e;
+      setV(shown.current);
+      if (k < 1) raf.current = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf.current);
+  }, [target, ms]);
+  return v;
+}
+
 export function ScoreGauge({ score = 0, grade, size = 140, strokeWidth = 10, cs, sublabel }) {
-  const pct = Math.max(0, Math.min(100, score));
+  const shownScore = useGlide(score);
+  const pct = Math.max(0, Math.min(100, shownScore));
   const color = scoreTierColor(score);
   const r = (size - strokeWidth) / 2;
   const circ = 2 * Math.PI * r;
@@ -468,10 +501,10 @@ export function ScoreGauge({ score = 0, grade, size = 140, strokeWidth = 10, cs,
           <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={cs.border} strokeWidth={strokeWidth} />
           <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={strokeWidth}
             strokeDasharray={`${dash} ${circ - dash}`} strokeLinecap="round"
-            style={{ transition: `stroke-dasharray ${LT.duration.slow}ms ease, stroke ${LT.duration.slow}ms ease` }} />
+            style={{ transition: `stroke 600ms ease`, filter: `drop-shadow(0 0 6px ${alpha(color, 0.35)})` }} />
         </svg>
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-          <div style={{ fontSize: LT.font.xxl, fontWeight: 800, color: cs.text, letterSpacing: "-.03em", lineHeight: 1 }}>{Math.round(score)}</div>
+          <div style={{ fontSize: LT.font.xxl, fontWeight: 800, color: cs.text, letterSpacing: "-.03em", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{Math.round(shownScore)}</div>
           <div style={{ fontSize: LT.font.xs, color: cs.muted, fontWeight: 600, marginTop: 2 }}>/100</div>
         </div>
       </div>

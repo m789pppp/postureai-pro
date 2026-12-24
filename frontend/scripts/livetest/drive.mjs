@@ -74,7 +74,7 @@ const text = () => page.evaluate(() => document.body.innerText.replace(/\s+/g, "
 const read = () => page.evaluate(() => {
   const t = document.body.innerText.replace(/\s+/g, " ");
   const g = /(\d{1,3}) \/100 (Excellent|Good|Fair|Poor|Needs work|Critical)?/.exec(t);
-  const now = /Now: (Good|Watch it|Adjust now)/.exec(t);
+  const now = /Now: (Good|Watch it|Adjust now|Fix your posture)/.exec(t);
   const timer = /(\d+):(\d{2}) Session Time/.exec(t);
   const findings = [...document.querySelectorAll("*")].filter(e => e.children.length === 0 && /^(Mild|Moderate|Needs attention|Severe)$/.test(e.textContent.trim()))
     .map(e => { const card = e.closest("div[style*='border']")?.parentElement || e.parentElement; return (card?.innerText || "").split("\n")[0].slice(0, 40) + ":" + e.textContent.trim(); }).slice(0, 6);
