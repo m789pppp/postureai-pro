@@ -796,6 +796,11 @@ function _learnHeadNeutral(pitchDeg) {
 }
 let _headPitchLast = null;                 // last 3-D reading { t, out } — see the hold in analyzeMonitorHeight
 const HEAD_PITCH_HOLD_MS = 5000;
+// While the landmarks still clearly agree (the proxy reads the same way by 6° or more),
+// the 3-D reading is held for up to 20 s. A head tipped far back loses the face model
+// for as long as it stays there, and the proxy alone reads 30° as about 9.5° (24 Dec:
+// "when I lift my head all the way up it shows nothing").
+const HEAD_PITCH_HOLD_CONFIRMED_MS = 20000;
 const _engineNow = () => analyzeMP.__testNowMs ?? Date.now();
 
 let _yawWin      = [];
@@ -2443,7 +2448,14 @@ function analyzeMonitorHeight(lms, W, H, distCm, calib = null, head = null) {
 
   const g   = i => lms[i];
   const vis = i => (g(i)?.visibility ?? 0) >= VIS_MIN;
-  if (!vis(PL.L_EYE) || !vis(PL.R_EYE)) return { offsetCm: 0, direction: "ok", score: 90, severity: "normal", confidence: 0, reliable: false };
+  const heldOut = _headPitchLast;
+  const heldFresh = (ms) => heldOut && heldOut.out.severity !== "normal" && _engineNow() - heldOut.t <= ms;
+  if (!vis(PL.L_EYE) || !vis(PL.R_EYE)) {
+    // Eyes lost too (a head tipped far back hides them from the pose model): keep the last
+    // 3-D reading for the short hold rather than report a level head.
+    if (heldFresh(HEAD_PITCH_HOLD_MS)) return { ...heldOut.out, confidence: 50, method: "face_3d_held" };
+    return { offsetCm: 0, direction: "ok", score: 90, severity: "normal", confidence: 0, reliable: false };
+  }
 
   const lEye = { x: g(PL.L_EYE).x * W, y: g(PL.L_EYE).y * H };
   const rEye = { x: g(PL.R_EYE).x * W, y: g(PL.R_EYE).y * H };
@@ -2503,10 +2515,9 @@ function analyzeMonitorHeight(lms, W, H, distCm, calib = null, head = null) {
   // held for a few seconds, for as long as this proxy still points the same way.
   // Once the proxy says the head is back near level, or the hold expires, the
   // proxy takes over as before.
-  const held = _headPitchLast;
-  if (held && held.out.severity !== "normal" && _engineNow() - held.t <= HEAD_PITCH_HOLD_MS &&
-      direction !== "ok" && direction === held.out.direction) {
-    return { ...held.out, confidence: 60, method: "face_3d_held" };
+  const sameWay = direction !== "ok" && heldOut && direction === heldOut.out.direction;
+  if (sameWay && (heldFresh(HEAD_PITCH_HOLD_MS) || (Math.abs(pitchDeg) >= 6 && heldFresh(HEAD_PITCH_HOLD_CONFIRMED_MS)))) {
+    return { ...heldOut.out, confidence: 60, method: "face_3d_held" };
   }
   return { offsetCm, direction, pitchDeg, score, severity,
            confidence: personalNeutral != null ? 72 : 55,

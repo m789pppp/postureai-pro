@@ -742,3 +742,23 @@ PLANS.donetick = async (api) => {
   const el = page.locator('svg:has(path[d^="M11 23"])').first();
   await el.screenshot({ path: "/tmp/tick.png", scale: "device" });
 };
+
+/** Head tipped back, from a little to all the way: does the score and the cue follow? */
+PLANS.headup = async (api) => {
+  const { page, log, text, shot, clickText, scene, hold } = api;
+  await scene.camera(CAMERA);
+  await startCalibrated(api, UPRIGHT);
+  await clickText(/Start now/);
+  await page.waitForTimeout(1500);
+  await closeGuide(api);
+  const s = a => a.map(r => r.score).filter(Number.isFinite);
+  const up = await hold("upright", UPRIGHT, 14);
+  log("upright", s(up).slice(-3).join(" "));
+  for (const d of [10, 20, 30, 40, 50, 60]) {
+    const r = await hold(`back ${d}`, { neckFlexDeg: -d }, 10);
+    await shot(`hu-${d}`);
+    const t = await text();
+    log(`back ${d}°: scores ${s(r).slice(-3).join(" ")} | cue: ${(t.match(/(Bring your chin down[^\n]*|Lift your gaze[^\n]*|Monitor height[^\n]{0,80}|Head [^\n]{0,60})/) || [""])[0].slice(0, 90)}`);
+    await hold("upright", UPRIGHT, 8);
+  }
+};
