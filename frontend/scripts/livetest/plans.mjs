@@ -5,6 +5,8 @@
  */
 export const UPRIGHT = {};
 
+import { fitCheck } from "./fitcheck.mjs";
+
 export const PLANS = {
   /** Look around: open the session page and print what is on screen at each stage. */
   async explore({ page, log, text, shot, clickText, waitText, scene, longFrames }) {
@@ -339,8 +341,11 @@ PLANS.settings = async (api) => {
   // a new fault (head tilted), since the head-down cause is now in its per-cause back-off.
   // Balanced speaks 15 s after the score falls under 65, and the score takes a few seconds to
   // fall (4 s hold, then at most 8 points a second): about 27 s here, so wait 40.
+  // Start from a recovered score (the head-down tests above leave it low for a while),
+  // then hold the tilt until it is spoken, at most 50 s.
+  for (let i = 0; i < 15; i++) { const r = await api.read(); if (r.score >= 85) break; await page.waitForTimeout(2000); }
   await clearRec(); await scene.set({ headRollDeg: 22 }, 800);
-  for (let i = 0; i < 8; i++) { await page.waitForTimeout(5000); const r = await api.read(); log(`  tilt +${(i + 1) * 5}s score ${r.score} now ${r.now} | ${r.findings.join(", ")} | spoken ${JSON.stringify((await rec()).speak)}`); }
+  for (let i = 0; i < 10; i++) { await page.waitForTimeout(5000); const r = await api.read(); const sp = (await rec()).speak; log(`  tilt +${(i + 1) * 5}s score ${r.score} now ${r.now} | spoken ${JSON.stringify(sp)}`); if (sp.length) break; }
   const rv2 = await rec();
   check("Voice coach: a held bad posture is spoken", rv2.speak.length > 0, JSON.stringify(rv2.speak).slice(0, 160));
   await scene.set(UPRIGHT, 800); await page.waitForTimeout(6000);
@@ -595,3 +600,103 @@ PLANS.weekly = async ({ page, log, text, shot, longFrames, check, lang }) => {
   check("Back returns to the dashboard", ar ? /خطواتك/.test(await text()) : /Your steps/.test(await text()));
 };
 
+
+/** "No card? Use your phone": the QR step must show its button without being cut off. */
+PLANS.phonestep = async ({ page, log, text, shot, clickText, scene, check, lang }) => {
+  const ar = lang === "ar";
+  await scene.camera(CAMERA); await scene.set(UPRIGHT, 1);
+  await clickText(ar ? /^ابدأ جلسة$/ : /^Start session$/);
+  await page.waitForTimeout(2000);
+  const agree = page.getByRole("button", { name: /I agree|أوافق/ }).first();
+  if (await agree.isVisible().catch(() => false)) await agree.click();
+  await page.waitForTimeout(2500);
+  await closeGuide({ page });
+  await shot("ph-intro");
+  const reach = async (re, name) => {
+    const b = page.getByRole("dialog", { name: /Smart Calibration|المعايرة/ }).getByRole("button", { name: re }).first();
+    const vis = await b.isVisible().catch(() => false);
+    const box = await b.boundingBox().catch(() => null);
+    const vh = page.viewportSize().height;
+    // can the person bring it on screen by scrolling whatever box holds it?
+    const reachable = vis && await b.evaluate(el => { el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && (hit === el || el.contains(hit)); }).catch(() => false);
+    log(`${name}: visible ${vis} box ${JSON.stringify(box)} viewport h ${vh} reachable ${reachable}`);
+    return { vis, inView: !!box && box.y >= 0 && box.y + box.height <= vh, reachable };
+  };
+  const intro = await reach(ar ? /مفيش كارت؟ استخدم موبايلك/ : /No card\? Use your phone/, "phone link");
+  check("Intro: the phone link can be reached", intro.reachable);
+  await page.getByRole("button", { name: ar ? /مفيش كارت؟ استخدم موبايلك/ : /No card\? Use your phone/ }).first().click();
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { document.querySelectorAll("*").forEach(e => { if (e.scrollTop) e.scrollTop = 0; }); scrollTo(0, 0); });
+  await page.waitForTimeout(300);
+  await shot("ph-qr");
+  const start = await reach(ar ? /الكود ظاهر على موبايلي/ : /The code is on my phone/, "start button");
+  await shot("ph-qr-scrolled");
+  check("QR step: the start button is on screen without scrolling, or reachable by scrolling", start.inView || start.reachable, `inView ${start.inView} reachable ${start.reachable}`);
+  check("QR step: the start button is on screen without scrolling", start.inView);
+  const back = await reach(ar ? /^رجوع$/ : /^Back$/, "back");
+  check("QR step: Back can be reached", back.reachable);
+};
+
+/** Every screen of the signed-in app at the current (phone) size: nothing cut off, nothing out of reach. */
+PLANS.mobilesweep = async ({ page, log, text, shot, check, scene }) => {
+  const fit = async (name) => {
+    await page.waitForTimeout(900);
+    const issues = await page.evaluate(fitCheck);
+    await shot(`ms-${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`);
+    check(`${name}: fits the screen`, issues.length === 0, issues.join(" | "));
+    return issues;
+  };
+  const btn = re => page.getByRole("button", { name: re }).first();
+  const tap = async (re, wait = 1800) => { const b = btn(re); if (!await b.isVisible().catch(() => false)) { log("not shown:", String(re)); return false; } if (!await b.click({ timeout: 6000 }).then(() => true, () => false)) { log("could not press:", String(re)); return false; } await page.waitForTimeout(wait); return true; };
+  const back = async () => {
+    await page.keyboard.press("Escape").catch(() => {});
+    const b = btn(/^(Back|رجوع)$/); if (await b.isVisible().catch(() => false)) await b.click().catch(() => {});
+    await page.waitForTimeout(900);
+    const home = btn(/^Home$/);
+    if (await home.isVisible().catch(() => false)) await home.click().catch(() => {});
+    await page.waitForTimeout(900);
+  };
+  await page.waitForTimeout(4000);
+  await fit("Dashboard");
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await fit("Dashboard, bottom"); await page.evaluate(() => scrollTo(0, 0));
+  for (const [re, name] of [[/^History$/, "History"], [/^Analytics$/, "Analytics"], [/^Trend$/, "Trend"], [/^Compare$/, "Compare"], [/^Details$/, "Details"], [/^All sessions$/, "All sessions"], [/^Set up your desk$/, "Desk guide"], [/^Open$/, "Weekly report"], [/^Go$/, "Movement break"], [/Neck angle from a side photo/, "Side check"]]) {
+    if (await tap(re)) await fit(name);
+    await back();
+  }
+  const sheetOpen = () => page.getByText(/^TOOLS$/i).first().isVisible().catch(() => false);
+  if (await tap(/More/, 1200)) {
+    await fit("More menu");
+    // tap outside the sheet closes it
+    await page.mouse.click(195, 120); await page.waitForTimeout(700);
+    check("More menu: tapping outside closes it", !await sheetOpen());
+    if (await sheetOpen()) await tap(/More/, 700);
+    for (const [re, it] of [[/^AI Coach/, "AI Coach"], [/^AI analysis/, "AI analysis"], [/^AI forecast/, "AI forecast"], [/^Movement/, "Movement Break"], [/^Compare/, "Compare (More)"], [/^Symptom Log/, "Symptom Log"], [/^Settings/, "Settings"]]) {
+      if (!await tap(/More/, 1000)) break;
+      const b = page.getByRole("button", { name: re }).last();
+      if (!await b.click({ timeout: 6000 }).then(() => true, () => false)) { log("could not press:", it); if (await sheetOpen()) await tap(/More/, 700); continue; }
+      await page.waitForTimeout(2200);
+      await fit(`More > ${it}`);
+      if (it === "Settings") for (const tab of ["Appearance", "Subscription", "Notifications", "Security", "Privacy", "Linked"]) {
+        const tb = page.getByRole("button", { name: new RegExp("^" + tab) }).first();
+        if (await tb.isVisible().catch(() => false)) { await tb.click(); await fit(`Settings ${tab}`); }
+      }
+      await back();
+      if (await sheetOpen()) await tap(/More/, 700);
+    }
+  }
+  await scene.camera(CAMERA); await scene.set(UPRIGHT, 1);
+  if (await tap(/^Start session$/, 2500)) {
+    const agree = btn(/I agree/); if (await agree.isVisible().catch(() => false)) { await fit("Camera consent"); await agree.click(); await page.waitForTimeout(2500); }
+    await fit("Session, first screen");
+    await closeGuide({ page });
+    await fit("Calibration intro");
+    if (await tap(/No card\? Use your phone/, 1200)) { await fit("Calibration phone step"); }
+  }
+};
+
+/** Look at the app on a phone: what the dashboard and its menu show. */
+PLANS.mobilemap = async ({ page, log, shot }) => {
+  await page.waitForTimeout(4000);
+  await shot("mm-home");
+  log(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("button,a,[role=tab]")].filter(b => b.offsetParent).map(b => (b.getAttribute("aria-label") || b.innerText || "").trim().slice(0, 30)).filter(Boolean))));
+};

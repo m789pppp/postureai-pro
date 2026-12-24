@@ -4161,8 +4161,10 @@ export default function HomePage({
     { id:"t-aireports", icon:"📋", ico:"fileText", en:"AI Reports",  ar:"تقارير AI",
       locked:!isPro_, lockLabel:"PRO",
       onClick:()=>isPro_&&setShowAIReports?.(true) },
-    { id:"t-security", icon:"🔒", ico:"lock", en:"Security",    ar:"الأمان",
-      onClick:()=>setShowSecurityCenter?.(true) },
+    // The phone's More sheet matches the desktop menu: Compare is there, and the
+    // account security page lives in Settings > Security (it was a second, older page).
+    { id:"t-compare",  icon:"📊", ico:"compare", en:"Compare",     ar:"مقارنة الجلسات",
+      onClick:()=>{ if(canUse(tier,"compare")){ user?.uid&&getUserSessions(user.uid).then(setUserSessions).catch(()=>{}); setShowSessionComparison?.(true); } else setShowBilling?.(true); } },
     { id:"t-symptoms", icon:"🩹", ico:"heartPulse", en:"Symptom Log", ar:"سجل الأعراض",
       onClick:()=>setShowSymptomCorrelation?.(true) },
     ...(isAdmin ? [
