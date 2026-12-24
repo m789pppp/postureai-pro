@@ -228,10 +228,11 @@ PLANS.flows = async (api) => {
   for (let i = 0; i < 30; i++) { await page.waitForTimeout(1000); const r = await read(); if (r.changedPlace) { changed = true; break; } }
   await shot("f-changed");
   check("a session 30 cm further away says the place changed", changed);
+  await page.evaluate(() => { window.__PZ_DEBUG = 1; });
   await clickText(/5-second check/);
   let done = "";
   // 40 s: this sandbox's software renderer can drop to ~1 frame a second here
-  for (let i = 0; i < 50; i++) { await page.waitForTimeout(800); done = await text(); if (/You're all set|Start now/.test(done)) break; }
+  for (let i = 0; i < 50; i++) { await page.waitForTimeout(800); done = await text(); if (i === 8 || i === 30) { await shot(`f-quick${i}`); log("calib dbg", JSON.stringify(await page.evaluate(() => window.__pzc))); } if (/You're all set|Start now/.test(done)) break; }
   check("the 5-second check finishes", /You're all set|Start now/.test(done), done.slice(0, 200));
   await page.getByRole("button", { name: /Start now/ }).first().click({ timeout: 2500 }).catch(() => {});   // it also continues by itself
   await page.waitForTimeout(4000);

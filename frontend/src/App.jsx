@@ -960,7 +960,7 @@ function NowChip({ v, isAr, light = false, withHint = false, metrics = null }) {
   const severeNow = !!metrics && Object.values(metrics).some(m => m && m.reliable !== false && m.severity === "severe");
   const good = v >= 70 && !severeNow, fair = v >= 55 || (v >= 70 && severeNow);
   const col = good ? (light ? "#15803d" : "#34d399") : fair ? (light ? "#b45309" : "#fbbf24") : (light ? "#b91c1c" : "#f87171");
-  const word = good ? (isAr ? "مظبوط" : "Good") : fair ? (isAr ? "خلّي بالك" : "Watch it") : (isAr ? "عدّل قعدتك" : "Adjust now");
+  const word = good ? (isAr ? "مظبوط" : "Good") : fair ? (isAr ? "خلّي بالك" : "Watch it") : (isAr ? "عدّل قعدتك" : "Fix your posture");
   return (
     <span aria-live="polite" title={isAr ? "وضعك دلوقتي، بيتحدث كل ثانية" : "Your posture right now, updated every second"}
       style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 99,
@@ -4671,7 +4671,7 @@ export default function App(){
                   if(userStreak>=5 && !streakAlert && now-badRef.current>120000){
                     setStreakAlert(true);
                   }
-                  setAlerts([...alRef.current]);setAlertMsg({text:displayMsg,type:"warn"});
+                  setAlerts([...alRef.current]);setAlertMsg({text:displayMsg,type:"warn",posture:true});
 
                   // Channel arbitration. Exactly one thing speaks per event.
                   //
@@ -4972,7 +4972,7 @@ export default function App(){
                   : (result.alerts?.[0] || "Poor posture — correct position");
                 setAlertCounts({...acRef.current});
                 alRef.current=[{time:new Date().toLocaleTimeString(),msg:msgFb,score:smoothed},...alRef.current].slice(0,20);
-                setAlerts([...alRef.current]);setAlertMsg({text:msgFb,type:"warn"});
+                setAlerts([...alRef.current]);setAlertMsg({text:msgFb,type:"warn",posture:true});
                 // One channel per event — see the arbitration note in the local
                 // MediaPipe loop above. This path had the same banner + beep +
                 // speech + OS-notification pile-up.
@@ -7990,7 +7990,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
             style={isMobile?{}:{position:"relative",margin:"8px 12px 0",height:"calc(100vh - 64px)",minHeight:460,borderRadius:14,overflow:"hidden",scrollMarginTop:56}}>
           <ErrorBoundary key="calibwizard-live">
             <CalibrationWizard embedded={!isMobile} uid={profile?.uid} onStepChange={onCalibStep}
-              stream={previewPhase==="calibrate" ? streamRef.current : null}
+              stream={previewPhase==="calibrate" ? streamRef.current : calibStream}
               priorIrisMm={calibData?.iris_source==="card"||calibData?.iris_source==="stored"?calibData?.iris_mm:null}
               quick={quickCalib} carryPitch={quickCalib&&!quickCalib.reasons?.includes("camera")?calibData?.camera:null}
               cs={cs} lang={lang}
@@ -8036,7 +8036,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           </div>
         )}
         {analysis && score>0 && !warmingUp && (
-          <div style={{padding:"16px 14px 4px",display:"flex",justifyContent:"center"}}>
+          <div className="liveui-enter" style={{padding:"16px 14px 4px",display:"flex",justifyContent:"center"}}>
             <ScoreGauge cs={cs} score={score} grade={isAr?gradeScoreAr(score):gradeScore(score)}/>
           </div>
         )}
@@ -8119,7 +8119,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
         })()}
 
         {/* Alert message — warn/bad/info only */}
-        {!warmingUp&&!!alertMsg.text&&(alertMsg.type==="warn"||alertMsg.type==="bad"||alertMsg.type==="good"||(alertMsg.type==="info"&&!scoreStatus))&&(
+        {/* A posture warning stays only while the posture is still off: it read "Forward
+            head 10 cm" under an Excellent score after the person had sat up (24 Dec). */}
+        {!warmingUp&&!!alertMsg.text&&!(alertMsg.posture&&score>=70&&Number(analysis?.now_score)>=70)&&(alertMsg.type==="warn"||alertMsg.type==="bad"||alertMsg.type==="good"||(alertMsg.type==="info"&&!scoreStatus))&&(
         <div style={{padding:"10px 14px",borderBottom:`1px solid ${cs.border}`}}>
           <div style={abox(alertMsg.type)}>{alertMsg.text}</div>
         </div>
@@ -8134,46 +8136,13 @@ async function downloadPDF(sessionOverride, isClinical=false){
             // chip, overlapping its own "ERGONOMIC SCORE" header.
             // Moved off the video into this column: over the video it covered
             // the face and shoulders the person was trying to watch.
-            background:"#0b1220", border:"1px solid rgba(255,255,255,.08)", borderRadius:12,
+            background:cs.card2||cs.card, border:`1px solid ${cs.border}`, borderRadius:12,
             padding:"10px 14px", margin:"10px 14px", boxSizing:"border-box",
           }}>
-            {/* Ergonomic Score */}
-            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8,
-              paddingBottom:8,borderBottom:"1px solid rgba(255,255,255,.06)"}}>
-              <div style={{
-                width:38,height:38,borderRadius:"50%",
-                // Aligned to the same scoreTierColor() thresholds (70/55) used
-                // by ScoreGauge elsewhere on this page — this badge used to key
-                // off its own hardcoded 75/55 split, which disagreed with the
-                // gauge's color for any score in [70,75).
-                background:`conic-gradient(${scoreTierColor(score)} ${score*3.6}deg, rgba(255,255,255,.06) 0deg)`,
-                display:"flex",alignItems:"center",justifyContent:"center",
-                fontSize:11,fontWeight:800,color:"#f0f6ff",flexShrink:0,fontVariantNumeric:"tabular-nums",
-              }}>{score}</div>
-              <div>
-                <div style={{fontSize:9,color:"#94a3b8",fontWeight:600,letterSpacing:.5}}>
-                  {isAr?"الدرجة الكلية":"ERGONOMIC SCORE"}
-                </div>
-                {/* This had its own three-tier ladder — Excellent at 70,
-                    Fair at 55, Poor below — while the engine's gradeScore()
-                    (85 / 70 / 55) and the session-summary modal both call
-                    70-84 "Good". So the band this user spent most of a real
-                    session in, 70 to 84, was labelled "Excellent" on the
-                    video and "Good" in the report on the same session, and a
-                    reading of 70 out of 100 — with a metric sitting in the
-                    High-risk tier right underneath it — was announced as
-                    excellent posture. One grader now, the engine's. */}
-                <div style={{fontSize:11,fontWeight:700,
-                  color:scoreTierColor(score)}}>
-                  {isAr?gradeScoreAr(score):gradeScore(score)}
-                </div>
-                {/* Which of the thirteen is actually costing the points.
-                    The five rows below are the five the panel has room for,
-                    and they cannot account for the number above them: on
-                    camera, one frame read 91 with all four rows Low and a
-                    later frame read 71 with all four rows Low — the twenty
-                    points were in metrics this panel does not show, and a user
-                    looking for the reason had nowhere to find it. */}
+            {/* The score and its band are the big ring above; this card used to repeat
+                both in a small circle (24 Dec). It keeps only what the ring cannot say:
+                which reading costs the most points, and the details. */}
+            <div style={{marginBottom:8}}>
                 {(()=>{
                   // Was missing "position_penalty" (a real scoring deduction,
                   // not a posture metric, with a `score` field that passes
@@ -8199,19 +8168,17 @@ async function downloadPDF(sessionOverride, isClinical=false){
                   if(!worst || worst[1].score >= 80) return null;
                   const label = isAr ? (METRIC_LABEL_AR[worst[0]]||worst[1].label) : worst[1].label;
                   return (
-                    <div style={{fontSize:9,color:"#94a3b8",marginTop:2,whiteSpace:"nowrap"}}>
-                      {isAr?"أكبر خصم: ":"biggest drop: "}
+                    <div style={{fontSize:12,color:cs.muted,lineHeight:1.5}}>
+                      {isAr?"أكتر حاجة بتنزّل السكور: ":"Costing the most points: "}
                       <span style={{color:scoreTierColor(worst[1].score),fontWeight:600}}>{label}</span>
                     </div>
                   );
                 })()}
-              </div>
             </div>
-
             {!isFs && (
               <button onClick={()=>setScorePanelOpen(o=>!o)} aria-expanded={scorePanelOpen}
-                style={{width:"100%",background:"rgba(255,255,255,.05)",border:"1px solid rgba(255,255,255,.08)",
-                  borderRadius:8,padding:"4px 8px",fontSize:10,fontWeight:600,color:"#cbd5e1",cursor:"pointer",
+                style={{width:"100%",background:cs.inp||"rgba(148,163,184,.08)",border:`1px solid ${cs.border}`,
+                  borderRadius:8,padding:"7px 8px",fontSize:12,fontWeight:600,color:cs.text,cursor:"pointer",
                   marginBottom:scorePanelOpen?8:0}}>
                 {scorePanelOpen ? (isAr?"إخفاء التفاصيل":"Hide details") : (isAr?"التفاصيل":"Details")}
               </button>

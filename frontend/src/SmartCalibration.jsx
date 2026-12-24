@@ -593,6 +593,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         const ch = framingChecks({ pose, people, head: s.head, distCm, luma: s.luma, motion: s.motion, pitchRel: s.pitchRel });
 
         const mode = stepRef.current;
+        if (window.__PZ_DEBUG) window.__pzc = { mode, ready: ch.ready, fail: ch.firstFail, since: s.readySince ? Math.round(now - s.readySince) : null, n: s.n };
         if (mode === "card") {
           // detection is ~10-30 ms on a laptop; every 2nd frame keeps the preview smooth
           const tag = s.n % 2 === 0 ? detectTagInVideo(v, cardCanvas.current || (cardCanvas.current = document.createElement("canvas")), 800, { last: s.lastTag }) : undefined;
@@ -733,6 +734,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
         @keyframes pzDraw{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
         @keyframes pzBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
         .pz-fade{animation:pzFade .35s ease backwards}
+        .pz-link{background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:13px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(203,213,225,.4);padding:4px 2px;transition:color .2s ease,text-decoration-color .2s ease}
+        .pz-link:hover{color:#fff;text-decoration-color:#93c5fd}
         .pz-phone{display:grid;grid-template-columns:1fr;gap:14px;--pz-qr:168px}
         @media (min-width:760px){.pz-phone{grid-template-columns:auto 1fr;gap:22px;align-items:center;--pz-qr:212px}}
         @media (max-height:700px) and (min-width:760px){.pz-phone{--pz-qr:180px}}
@@ -772,7 +775,8 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
             <div style={{ fontSize: embedded ? 12.5 : 14, color: "#94a3b8", lineHeight: 1.7, marginBottom: embedded ? 12 : 22 }}>{t.introSub}</div>
             <div style={{ display: "grid", gap: embedded ? 6 : 10, marginBottom: embedded ? 14 : 24, textAlign: "start" }}>
               {t.introSteps.map(([icon, a, b], i) => (
-                <div key={i} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: embedded ? "7px 10px" : "13px 15px" }}>
+                <div key={i} className="pz-fade" style={{ position: "relative", display: "flex", gap: 14, alignItems: "center", background: "rgba(148,163,184,.06)", border: "1px solid rgba(148,163,184,.12)", borderRadius: 14, padding: embedded ? "7px 10px" : "13px 15px", animationDelay: `${80 + i * 70}ms`, textAlign: "start" }}>
+                  <span aria-hidden="true" style={{ position: "absolute", top: 8, insetInlineEnd: 10, fontSize: 11, fontWeight: 700, color: "#64748b", fontVariantNumeric: "tabular-nums" }}>{i + 1}/3</span>
                   <div style={{ flexShrink: 0 }} aria-hidden="true">
                     {INTRO_IMG[i] ? <img src={INTRO_IMG[i]} alt="" width={embedded ? 56 : 80} height={embedded ? 56 : 80} style={{ width: embedded ? 56 : 80, height: embedded ? 56 : 80, objectFit: "cover", borderRadius: 12, display: "block", background: "#eef2f8" }} /> : hasFigure(INTRO_FIG[i]) ? <ExerciseFigure id={INTRO_FIG[i]} size={embedded ? 48 : 64} color="#3b82f6" bg="rgba(26,86,219,.14)" /> : <span style={{ fontSize: 21 }}>{icon}</span>}
                   </div>
@@ -782,9 +786,10 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
             </div>
             <button onClick={() => begin(true)} style={{ ...btn("#1a56db"), width: "100%", padding: "14px 0", fontSize: 15, borderRadius: 12, marginBottom: 10 }}>{t.go}</button>
             <div style={{ display: "flex", justifyContent: "center", gap: 18, flexWrap: "wrap", fontSize: 13 }}>
-              <button onClick={() => begin(false)} style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.noCardNow}</button>
-              <button onClick={() => setStep("phone")} style={{ background: "none", border: "none", color: "#93c5fd", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.phoneLink}</button>
-              <button onClick={() => openPrintableCard(lang)} style={{ background: "none", border: "none", color: "#6ee7b7", cursor: "pointer", fontSize: 13, textDecoration: "underline" }}>{t.printLink}</button>
+              {/* One colour for the three secondary ways in (they were white, blue and green). */}
+              <button className="pz-link link-btn" onClick={() => begin(false)}>{t.noCardNow}</button>
+              <button className="pz-link link-btn" onClick={() => setStep("phone")}>{t.phoneLink}</button>
+              <button className="pz-link link-btn" onClick={() => openPrintableCard(lang)}>{t.printLink}</button>
             </div>
           </div>
         )}
