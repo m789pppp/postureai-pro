@@ -32,10 +32,11 @@ const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", e => errors.push(String(e.stack || e.message).slice(0, 400)));
 page.on("console", m => { if (m.type() === "error" && !/\/api\/|localhost:5050|Failed to load resource/.test(m.text())) errors.push("console: " + m.text().slice(0, 300)); });
-await page.addInitScript(([lang, recOn]) => {
+await page.addInitScript(([lang, recOn, histN]) => {
   try {
     localStorage.setItem("cookie_consent", "all"); localStorage.setItem("posmoz_was_logged", "1");
     if (lang) localStorage.setItem("lang", lang);
+    if (histN) localStorage.setItem("__lt_sessions", String(histN)); else localStorage.removeItem("__lt_sessions");
     localStorage.removeItem("posmoz_exp");
   } catch { /* ignore */ }
   // what the settings plan listens for: speech, tones, desktop notifications
@@ -63,7 +64,7 @@ await page.addInitScript(([lang, recOn]) => {
   // long frames, as the laptop measurements were taken
   window.__lf = [];
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.duration > 150) window.__lf.push({ t: Math.round(e.startTime), d: Math.round(e.duration), js: Math.round((e.scripts || []).reduce((a, x) => a + x.duration, 0)), render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0), top: [...(e.scripts || [])].sort((a, b) => b.duration - a.duration).slice(0, 2).map(x => `${x.invoker}|${x.sourceFunctionName}|${(x.sourceURL || "").split("/").pop()}|${Math.round(x.duration)}`) }); }).observe({ type: "long-animation-frame", buffered: true }); } catch { /* ignore */ }
-}, [arg("lang"), PLAN === "settings"]);
+}, [arg("lang"), PLAN === "settings", Number(arg("sessions", 0))]);
 
 const T0 = Date.now();
 const ts = () => ((Date.now() - T0) / 1000).toFixed(1).padStart(6);
@@ -108,7 +109,7 @@ const hold = async (label, pose, seconds, { ramp = 800, every = 1000 } = {}) => 
 };
 const longFrames = () => page.evaluate(() => { const r = window.__lf.slice(); window.__lf = []; return r; });
 
-const api = { page, log, text, read, shot, clickText, waitText, scene, check, hold, longFrames };
+const api = { page, log, text, read, shot, clickText, waitText, scene, check, hold, longFrames, lang: arg("lang") || "en" };
 try {
   await page.goto(`http://localhost:${PORT}/#home`);
   await page.waitForTimeout(5000);

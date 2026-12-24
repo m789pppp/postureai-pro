@@ -11,12 +11,14 @@ import {
 } from "./lib/clinicalMetrics.js";
 import { geminiAnalysis, localFallbackAnalysis } from "./gemini.js";
 import { getCached, setCache, getCachedAsync, setFirestoreCache } from "./aiPreloader.js";
-import { getLocalAIStatus } from "./localAI.js";
+import { getLocalAIStatus, EVIDENCE_RULES } from "./localAI.js";
 import { qualityFor } from "./lib/tierQuality.js";
 import { canUse } from "./lib/plans.js";
 import { exportPDFReport } from "./lib/pdfReports.js";
 import { useBodyScrollLock } from "./lib/useBodyScrollLock.js";
 import { weekKey } from "./lib/exercisePlanLib.js";
+import { PanelShell, Card, Tile, Segmented, Button, Note, themeOf, isLight } from "./ui/PanelKit.jsx";
+import { aiThemeVars } from "./ui/aiTheme.js";
 
 // ── helpers ───────────────────────────────────────────────────────
 const avg  = arr => arr.length ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : 0;
@@ -36,8 +38,8 @@ async function callGemini(prompt, system, maxTokens = 1200) {
   }
 }
 
-function linkifyR(t) { return t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)/g, (m, mdText, mdUrl, bareUrl) => { if (mdUrl) return '<a href="' + mdUrl + '" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;text-decoration:underline">' + mdText + '</a>'; let url = bareUrl, trail = ""; const tm = url.match(/([.,;:!?)]+)$/); if (tm) { trail = tm[1]; url = url.slice(0, -trail.length); } return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;text-decoration:underline">' + url + '</a>' + trail; }); }
-function inlineR(t) {  return linkifyR((t||"")    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"))    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#e2e8f0;font-weight:600">$1</strong>')    .replace(/\*(.+?)\*/g, '<em style="color:#cbd5e1">$1</em>')    .replace(/`(.+?)`/g, '<code style="background:rgba(99,179,237,.13);padding:1px 6px;border-radius:4px;font-size:.9em;font-family:monospace">$1</code>');}function MdText({ text }) {  if (!text) return null;  const lns = text.split("\n");  const out = [];  let i = 0;  let fh2 = true;  while (i < lns.length) {    const l = lns[i].trim();    if (l.startsWith("## ")) {      const mt = fh2 ? "4px" : "22px"; fh2=false;      out.push('<div style="margin:' + mt + ' 0 10px;display:flex;align-items:center;gap:10px"><div style="width:3px;height:18px;background:linear-gradient(180deg,#3b82f6,#06b6d4);border-radius:99px;flex-shrink:0"></div><span style="font-size:14px;font-weight:700;color:#e2e8f0;letter-spacing:-.02em">' + inlineR(l.slice(3)) + '</span></div>');    } else if (l.startsWith("### ")) {      out.push('<div style="font-size:10.5px;font-weight:700;color:#60a5fa;text-transform:uppercase;letter-spacing:.1em;margin:14px 0 6px">' + inlineR(l.slice(4)) + '</div>');    } else if (/^[0-9]+\.\s/.test(l)) {      const m = l.match(/^([0-9]+)\.\s(.+)$/);      const num = m?m[1]:"1"; const rest = m?m[2]:l;      out.push('<div style="display:flex;gap:10px;margin:7px 0;align-items:flex-start"><span style="background:rgba(59,130,246,.15);color:#60a5fa;font-weight:700;font-size:11px;min-width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">' + num + '</span><span style="color:#cbd5e1;line-height:1.65;font-size:13px">' + inlineR(rest) + '</span></div>');    } else if (/^[-•*>]\s/.test(l)) {      out.push('<div style="display:flex;gap:10px;margin:5px 0;align-items:flex-start"><span style="color:#3b82f6;font-size:16px;line-height:1;flex-shrink:0;margin-top:1px">·</span><span style="color:#cbd5e1;line-height:1.65;font-size:13px">' + inlineR(l.slice(2)) + '</span></div>');    } else if (l.startsWith("|")) {      const tbl=[l]; while(i+1<lns.length&&lns[i+1].trim().startsWith("|")){i++;tbl.push(lns[i].trim());}      const rows=tbl.filter(r=>!/^[\s|:-]+$/.test(r));      if(rows.length>=2){        const hdrs=rows[0].split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(h=>h.trim());        const drows=rows.slice(1);        const ths=hdrs.map(h=>'<th style="padding:8px 12px;text-align:left;background:rgba(59,130,246,.1);color:#60a5fa;font-weight:600;font-size:12px;border-bottom:1px solid rgba(59,130,246,.2)">'+inlineR(h)+'</th>').join('');        const tds=drows.map((row,ri)=>{const cells=row.split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(c=>c.trim());return'<tr style="background:'+(ri%2===0?"rgba(255,255,255,.02)":"transparent")+'">'+cells.map(c=>'<td style="padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.04);color:#94a3b8;font-size:12.5px">'+inlineR(c)+'</td>').join('')+'</tr>';}).join('');        out.push('<div style="margin:10px 0;border-radius:8px;overflow:hidden;border:1px solid rgba(59,130,246,.15)"><table style="width:100%;border-collapse:collapse"><thead><tr>'+ths+'</tr></thead><tbody>'+tds+'</tbody></table></div>');      }    } else if (l.startsWith("⚕️")||l.startsWith("⚠️")) {      out.push('<div style="background:rgba(239,68,68,.07);border:0.5px solid rgba(239,68,68,.2);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:12.5px;color:#fca5a5;line-height:1.6">'+inlineR(l)+'</div>');    } else if (l==="") {      out.push('<div style="height:4px"></div>');    } else {      out.push('<p style="margin:3px 0 5px;line-height:1.7;color:#94a3b8;font-size:13px">'+inlineR(l)+'</p>');    }    i++;  }  return <div style={{fontFamily:"'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif",padding:"2px 0"}} dangerouslySetInnerHTML={{__html:out.join("")}}/>;}
+function linkifyR(t) { return t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)/g, (m, mdText, mdUrl, bareUrl) => { if (mdUrl) return '<a href="' + mdUrl + '" target="_blank" rel="noopener noreferrer" style="color:var(--ai-link);text-decoration:underline">' + mdText + '</a>'; let url = bareUrl, trail = ""; const tm = url.match(/([.,;:!?)]+)$/); if (tm) { trail = tm[1]; url = url.slice(0, -trail.length); } return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--ai-link);text-decoration:underline">' + url + '</a>' + trail; }); }
+function inlineR(t) {  return linkifyR((t||"")    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"))    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--ai-text);font-weight:600">$1</strong>')    .replace(/\*(.+?)\*/g, '<em style="color:var(--ai-text2)">$1</em>')    .replace(/`(.+?)`/g, '<code style="background:rgba(99,179,237,.13);padding:1px 6px;border-radius:4px;font-size:.9em;font-family:monospace">$1</code>');}function MdText({ text }) {  if (!text) return null;  const lns = text.split("\n");  const out = [];  let i = 0;  let fh2 = true;  while (i < lns.length) {    const l = lns[i].trim();    if (l.startsWith("## ")) {      const mt = fh2 ? "4px" : "22px"; fh2=false;      out.push('<div style="margin:' + mt + ' 0 10px;display:flex;align-items:center;gap:10px"><div style="width:3px;height:18px;background:var(--ai-violet);border-radius:99px;flex-shrink:0"></div><span style="font-size:14px;font-weight:700;color:var(--ai-text);letter-spacing:-.02em">' + inlineR(l.slice(3)) + '</span></div>');    } else if (l.startsWith("### ")) {      out.push('<div style="font-size:10.5px;font-weight:700;color:var(--ai-link);margin:14px 0 6px">' + inlineR(l.slice(4)) + '</div>');    } else if (/^[0-9]+\.\s/.test(l)) {      const m = l.match(/^([0-9]+)\.\s(.+)$/);      const num = m?m[1]:"1"; const rest = m?m[2]:l;      out.push('<div style="display:flex;gap:10px;margin:7px 0;align-items:flex-start"><span style="background:rgba(59,130,246,.15);color:var(--ai-link);font-weight:700;font-size:11px;min-width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">' + num + '</span><span style="color:var(--ai-text2);line-height:1.65;font-size:13px">' + inlineR(rest) + '</span></div>');    } else if (/^[-•*>]\s/.test(l)) {      out.push('<div style="display:flex;gap:10px;margin:5px 0;align-items:flex-start"><span style="color:var(--ai-violet);font-size:16px;line-height:1;flex-shrink:0;margin-top:1px">·</span><span style="color:var(--ai-text2);line-height:1.65;font-size:13px">' + inlineR(l.slice(2)) + '</span></div>');    } else if (l.startsWith("|")) {      const tbl=[l]; while(i+1<lns.length&&lns[i+1].trim().startsWith("|")){i++;tbl.push(lns[i].trim());}      const rows=tbl.filter(r=>!/^[\s|:-]+$/.test(r));      if(rows.length>=2){        const hdrs=rows[0].split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(h=>h.trim());        const drows=rows.slice(1);        const ths=hdrs.map(h=>'<th style="padding:8px 12px;text-align:left;background:rgba(59,130,246,.1);color:var(--ai-link);font-weight:600;font-size:12px;border-bottom:1px solid rgba(59,130,246,.2)">'+inlineR(h)+'</th>').join('');        const tds=drows.map((row,ri)=>{const cells=row.split("|").filter((_,j,a)=>j>0&&j<a.length-1).map(c=>c.trim());return'<tr style="background:'+(ri%2===0?"rgba(255,255,255,.02)":"transparent")+'">'+cells.map(c=>'<td style="padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--ai-sub);font-size:12.5px">'+inlineR(c)+'</td>').join('')+'</tr>';}).join('');        out.push('<div style="margin:10px 0;border-radius:8px;overflow:hidden;border:1px solid rgba(59,130,246,.15)"><table style="width:100%;border-collapse:collapse"><thead><tr>'+ths+'</tr></thead><tbody>'+tds+'</tbody></table></div>');      }    } else if (/^(\u2695|\u26a0)/.test(l)) {      out.push('<div style="background:rgba(239,68,68,.07);border:0.5px solid rgba(239,68,68,.2);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:12.5px;color:var(--ai-danger-text);line-height:1.6">'+inlineR(l)+'</div>');    } else if (l==="") {      out.push('<div style="height:4px"></div>');    } else {      out.push('<p style="margin:3px 0 5px;line-height:1.7;color:var(--ai-sub);font-size:13px">'+inlineR(l)+'</p>');    }    i++;  }  return <div style={{fontFamily:"'IBM Plex Sans Arabic','DM Sans',system-ui,sans-serif",padding:"2px 0"}} dangerouslySetInnerHTML={{__html:out.join("")}}/>;}
 // ── PDF generator (pure HTML → print) ────────────────────────────
 // pdfDetail: "standard" (Professional tier — last 5 sessions, no extra
 // stats) or "full" (Elite tier — last 10 sessions + footer detail note).
@@ -54,63 +56,69 @@ function inlineR(t) {  return linkifyR((t||"")    .replace(/&/g,"&amp;").replace
 
 
 // ── Department comparison chart ───────────────────────────────────
-function DeptBar({ name, score, color, max = 100 }) {
+function DeptBar({ name, score, cs, max = 100 }) {
+  const th = themeOf(cs);
   const w = Math.round((score / max) * 100);
   const c = sc(score);
   return (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
-        <span style={{ fontSize: 12, color: "#b0c4de", fontWeight: 500, flex: 1, minWidth: 0 }}>{name}</span>
-        <span style={{ fontSize: 13, fontWeight: 800, color: c, flexShrink: 0, marginLeft: 12 }}>{score}/100</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5, gap: 12 }}>
+        <span style={{ fontSize: 13, color: th.text, flex: 1, minWidth: 0 }}>{name}</span>
+        <span style={{ fontSize: 13.5, fontWeight: 800, color: c, flexShrink: 0 }}>{score}/100</span>
       </div>
-      <div style={{ height: 8, borderRadius: 99, background: "rgba(148,163,184,.1)", overflow: "hidden" }}>
-        <div style={{ height: "100%", width: `${w}%`, background: `linear-gradient(90deg,${c},${c}aa)`, borderRadius: 99, transition: "width 700ms cubic-bezier(.4,0,.2,1)" }} />
+      <div style={{ height: 8, borderRadius: 99, background: th.inp, overflow: "hidden" }}>
+        <div style={{ height: "100%", width: `${w}%`, background: c, borderRadius: 99 }} />
       </div>
     </div>
   );
 }
 
-// ── Weekly summary card ───────────────────────────────────────────
-function WeekSummaryCard({ sessions, isAr }) {
+// ── Week by week ──────────────────────────────────────────────────
+// One row per ISO week (weekKey, the same helper exercisePlanLib.js uses),
+// labelled with its Monday and Sunday instead of a code like "2026-W51".
+function WeekSummaryCard({ sessions, isAr, cs }) {
+  const th = themeOf(cs);
   const weeks = {};
   sessions.forEach(s => {
     const d = s.created_at?.toDate?.() || new Date(s.created_at || 0);
-    // Was year + week-of-month only (no month component) — sessions from
-    // different months whose day-of-month fell in the same 0-6/7-13/etc
-    // range collided into one bucket (e.g. Feb 3 and Apr 4, 2026 both
-    // produced "2026-W1"). Use a real ISO week key instead (same helper
-    // exercisePlanLib.js already uses for this).
     const wk = weekKey(d);
-    if (!weeks[wk]) weeks[wk] = [];
-    if (isScoredSession(s)) weeks[wk].push(s.avg_score);
+    if (!weeks[wk]) {
+      const mon = new Date(d); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+      const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+      weeks[wk] = { mon, sun, scores: [], all: 0 };
+    }
+    weeks[wk].all++;
+    if (isScoredSession(s)) weeks[wk].scores.push(s.avg_score);
   });
-  // weeks keys are inserted newest-first (sessions are newest-first) — take the
-  // FIRST 6 (most recent), not the last 6 (which were the oldest weeks).
-  const sorted = Object.entries(weeks).slice(0,6).map(([wk, scores]) => ({ wk, avg: avg(scores), count: scores.length }));
+  const loc = isAr ? "ar-EG" : "en-GB";
+  const day = d => d.toLocaleDateString(loc, { day: "numeric", month: "short" });
+  // keys arrive newest first (sessions are newest first): the 6 most recent weeks, oldest at the top
+  const rows = Object.values(weeks).slice(0, 6).reverse();
   return (
     <div>
-      {sorted.reverse().map((w, i) => (
-        <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 0", borderBottom: "1px solid rgba(255,255,255,.05)", animation: `fadeIn 300ms ${i * 60}ms backwards` }}>
-          <div style={{ width: 36, height: 36, borderRadius: 9, background: "rgba(26,86,219,.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: "#60a5fa", flexShrink: 0 }}>{w.count}</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#e8f0fe" }}>{w.wk}</div>
-            <div style={{ fontSize: 10, color: "#6b82a6", marginTop: 2 }}>{w.count} {isAr ? "جلسة" : "sessions"}</div>
+      {rows.map((w, i) => {
+        const a = w.scores.length ? avg(w.scores) : null;
+        return (
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: i ? `1px solid ${th.border}` : "none" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: th.text }}>{isAr ? `من ${day(w.mon)} لـ ${day(w.sun)}` : `${day(w.mon)} to ${day(w.sun)}`}</div>
+              <div style={{ fontSize: 12.5, color: th.muted, marginTop: 2 }}>{isAr ? `${w.all} جلسة` : `${w.all} sessions`}</div>
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: a == null ? th.muted : sc(a) }}><bdi>{a == null ? "—" : `${a}/100`}</bdi></div>
           </div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: sc(w.avg) }}>{w.avg}/100</div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
 
-// ── Loading skeleton ──────────────────────────────────────────────
-function ReportSkeleton() {
+function ReportSkeleton({ cs }) {
+  const th = themeOf(cs);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div aria-hidden="true" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       {[100, 90, 80, 70, 60].map((w, i) => (
-        <div key={i} style={{ height: 13, borderRadius: 6, width: `${w}%`, background: "rgba(255,255,255,.06)", animation: `pulse 1.5s ${i * 80}ms infinite` }} />
+        <div key={i} style={{ height: 13, borderRadius: 6, width: `${w}%`, background: th.inp, animation: `pk-fade .6s ease ${i * 0.08}s backwards` }} />
       ))}
-      <style>{`@keyframes pulse{0%,100%{opacity:.4}50%{opacity:.9}}`}</style>
     </div>
   );
 }
@@ -125,7 +133,7 @@ export function AIReports({ profile, sessions = [], allUsers = [], cs, lang = "e
   const [loading, setLoading]   = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfType, setPdfType]   = useState("ai"); // "session"|"clinical"|"comparison"|"longitudinal"|"ai"
-  const [showPdfMenu, setShowPdfMenu] = useState(false);
+  const [pdfError, setPdfError] = useState("");
   const [error, setError]       = useState("");
   const [exported, setExported] = useState(false);
   const [dateRange, setDateRange] = useState("week"); // "week" | "month" | "all"
@@ -240,17 +248,18 @@ ${_fatigue
   ? `Within-session posture decline: ${_fatigue.declinePoints} pts from the first third of a session to the last, across ${_fatigue.from} sessions. This is the only fatigue signal available; there is no fatigue index and no burnout measurement.`
   : "Within-session decline: NOT MEASURED — do not describe fatigue as measured."}
 
-Trend: ${trendPctNum==null?"no week-over-week comparison possible (a week has no sessions) — do not describe a decline or an improvement":trendPctNum>5?"Meaningful improvement — reinforce what changed":trendPctNum>0?"Marginal progress — consider protocol upgrade":trendPctNum<-5?"⚠️ Significant decline — immediate corrective action":trendPctNum<0?"Slight decline — early intervention recommended":"Plateau — progression protocol needed"}
-Adherence: ${thisWeek.length}/week sessions ${thisWeek.length>=5?"(Excellent)":thisWeek.length>=3?"(Good)":thisWeek.length>=1?"(Below optimal — target 4-5/week)":"(None this week — re-engagement needed)"}
-${trendPctNum!=null&&trendPctNum<-5&&thisWeek.length>4?"⚠️ High frequency + declining score = overuse/fatigue pattern":""}
+Trend: ${trendPctNum==null?"no comparison possible (a 7-day period has no sessions). Do not describe a decline or an improvement":trendPctNum>5?"scores went up":trendPctNum>0?"a small rise":trendPctNum<-5?"scores went down. Suggest checking whether the desk or camera setup changed":trendPctNum<0?"a small drop":"about the same"}
+Sessions in the last 7 days: ${thisWeek.length}. There is no evidence-based target number of sessions per week, so do not set one.
 
 STANDARDS:
 1. Every section must use ${_name}'s actual numbers — zero generic statements
 2. Suggestions stay general: up to three simple movements, no sets, reps or weeks
-3. Clinical flow: identify issue → anatomical mechanism → specific intervention → expected outcome + timeline
-4. ## for sections, **bold** key terms, numbered protocols — prefer bullets over tables
-5. ⚕️ Flag anything requiring in-person physiotherapy
-6. Start immediately — no preamble
+3. Say what the numbers show, then one or two things to do. No timelines and no promised outcomes
+4. ## for sections, **bold** key numbers, short bullets, no tables, no emoji
+5. If pain is mentioned, suggest seeing a physiotherapist or doctor
+6. Start immediately, no preamble. Say "last 7 days" and "the 7 days before", never "this week" or "last week"
+
+${EVIDENCE_RULES}
 ${isAr?"LANGUAGE: Egyptian Arabic (عامية مصرية) — medical terms + simple explanation.":"LANGUAGE: Professional clinical English."}
 
 [CTXDATA:${JSON.stringify({avg:avgScore??null, sessions:lifetime.count??null, sessionsExact:lifetime.exact, weekAvg:weekAvg??null, lastWeekAvg:lastWeekAvg??null, weekSessions:thisWeek.length??0, trendPct:trendPctNum??null, cervicalLoadKg:cervLoad??null, neckFlexionDeg:cervAngle??null, fatigueDecline:_fatigue?.declinePoints??null, reliabilityPct:reliability?.pct??null, lang:isAr?"ar":"en"})}]`;
@@ -260,18 +269,18 @@ ${isAr?"LANGUAGE: Egyptian Arabic (عامية مصرية) — medical terms + si
   // already applied to AICoach.jsx, aiPreloader.js and AIInsights.jsx.
 
   const prompts = {
-    summary: () => `Generate a weekly clinical posture summary for ${_name}.
+    summary: () => `Write a short weekly posture summary for ${_name}.
 
-## Executive Summary — ${_name}
-[2-3 sentences: ${weekAvg==null||lastWeekAvg==null
-  ? "one of these weeks has NO sessions, so there is no week-over-week comparison to interpret. Say that plainly and describe the weeks that do have data — do not treat a missing week as a score of zero or as a decline."
-  : `interpret ${weekAvg}/100 this week vs ${lastWeekAvg}/100 last week (${trendPct} trend). What does this mean clinically for MSK load?`}]
+## Summary
+[2 sentences: ${weekAvg==null||lastWeekAvg==null
+  ? "one of the two 7-day periods has NO sessions, so there is no comparison. Say that plainly and describe the period that has data. Do not treat a missing period as a score of zero or as a decline."
+  : `${weekAvg}/100 in the last 7 days against ${lastWeekAvg}/100 in the 7 days before (${trendPct}). Say what changed in plain words.`}]
 
-## Performance vs Last Week
-[Specific comparison with clinical interpretation. Reference session count: ${thisWeek.length} this week vs last week.]
+## Last 7 days against the 7 days before
+[Two or three bullets with the numbers: score, sessions (${thisWeek.length} against ${lastWeek.length}), and the neck reading if measured.]
 
-## Top 3 Clinical Priorities for Next Week
-[3 numbered, specific, evidence-based interventions — not generic advice. Include WHY and TIMEFRAME for each.]`,
+## Next steps
+[Up to 3 numbered steps, each one line, each backed by the evidence rules (screen height, changing position, 20-20-20). No timeframes.]`,
 
     manager: () => `Generate a manager insights report:
 User: ${_name} | Tier: ${_tier}
@@ -334,7 +343,7 @@ This user score: ${avgScore}/100
         setCache(uid, cacheTabKey, lang, text, sessions.length);
         try { await setFirestoreCache(uid, cacheTabKey, lang, text, sessions.length); } catch {}
       }
-    } catch (e) { setError(e.message); }
+    } catch { setError(isAr ? "الملخص ما اتكتبش دلوقتي. جرّب تاني." : "The summary could not be written just now. Try again."); }
     finally { setLoading(false); }
   }, [sessions, avgScore, weekAvg, allUsers, lang, uid]);
 
@@ -351,32 +360,32 @@ This user score: ${avgScore}/100
 
   // PDF type definitions — longitudinal gated to Elite only
   const PDF_TYPES = [
-    { id: "ai",           icon: "🧠", en: "AI Executive",    ar: "تقرير AI",        elite: false },
-    { id: "session",      icon: "📋", en: "Session Report",  ar: "تقرير جلسة",      elite: false },
-    { id: "clinical",     icon: "⚕️",  en: "Clinical",        ar: "سريري",           elite: false },
-    { id: "comparison",   icon: "📊", en: "Comparison",      ar: "مقارنة",          elite: false },
-    { id: "longitudinal", icon: "📈", en: "Progress",        ar: "التقدم",          elite: false },
+    { id: "ai",           en: "Summary report",     ar: "تقرير ملخص",          elite: false },
+    { id: "session",      en: "Latest session",     ar: "آخر جلسة",            elite: false },
+    { id: "clinical",     en: "For your therapist", ar: "للأخصائي بتاعك",      elite: false },
+    { id: "comparison",   en: "Two sessions compared", ar: "مقارنة جلستين",    elite: false },
+    { id: "longitudinal", en: "Progress over time", ar: "التقدم مع الوقت",     elite: false },
   ];
 
   const exportPDF = async (type = pdfType) => {
     if (!canExportPdf) {
-      setError(isAr
+      setPdfError(isAr
         ? "تصدير PDF متاح فقط لخطط Professional و Elite. قم بترقية خطتك."
         : "PDF export is only available on Professional and Elite plans. Please upgrade your plan.");
       return;
     }
     // The progress report is Pro and up (lib/plans.js).
     if (type === "longitudinal" && !canUse(_tier, "progress_pdf")) {
-      setError(isAr ? "تقرير التقدم متاح من خطة Pro." : "The progress report is on the Pro plan and up.");
+      setPdfError(isAr ? "تقرير التقدم متاح من خطة Pro." : "The progress report is on the Pro plan and up.");
       return;
     }
-    setShowPdfMenu(false);
+    setPdfError("");
     setPdfLoading(true);
     // Get or generate AI summary
     let summary = aiText["summary"];
     if (!summary) {
       try { summary = await callGemini(prompts.summary(), system, 800); }
-      catch { summary = "AI summary unavailable."; }
+      catch { summary = ""; }
     }
     try {
       await exportPDFReport({
@@ -390,19 +399,19 @@ This user score: ${avgScore}/100
       setExported(true); setTimeout(() => setExported(false), 3000);
     } catch(e) {
       console.error("PDF export error:", e);
-      setError(isAr ? "فشل تصدير PDF — " + e.message : "PDF export failed — " + e.message);
+      setPdfError(isAr ? "الـ PDF ما اتعملش. جرّب تاني." : "The PDF could not be made. Try again.");
     } finally {
       setPdfLoading(false);
     }
   };
 
   const TABS = [
-    { id: "summary",    icon: "📋", en: "Weekly Summary",    ar: "ملخص أسبوعي" },
+    { id: "summary",    en: "Summary",           ar: "الملخص" },
     // Manager Insights and Department comparison are company-only — an
     // individual has no manager or department to be compared against.
     ...(isCompany ? [
-      { id: "manager",    icon: "👔", en: "Manager Insights",  ar: "تقرير المدير" },
-      { id: "department", icon: "🏢", en: "Department",        ar: "المقارنة" },
+      { id: "manager",    en: "Manager",           ar: "المدير" },
+      { id: "department", en: "Team",              ar: "الفريق" },
     ] : []),
   ];
 
@@ -439,330 +448,140 @@ This user score: ${avgScore}/100
     ? _deptMembers.map(u => ({ id: u.id, name: u.name || u.email?.split("@")[0] || "User", score: u.avg_score }))
     : [];
 
+  const th = themeOf(cs);
+  const dark = !isLight(cs);
+  const trendColor = trendPct.startsWith("+") ? "#10b981" : trendPct === "—" ? th.muted : "#ef4444";
+  const sessionsTxt = lifetime.exact ? lifetime.count : `${lifetime.count}+`;
+  const rangeOpts = [
+    { id: "week",  label: isAr ? "آخر 7 أيام" : "Last 7 days" },
+    { id: "month", label: isAr ? "آخر 30 يوم" : "Last 30 days" },
+    { id: "all",   label: isAr ? "كل الجلسات" : "All sessions" },
+  ];
+  const sel = { minHeight: 40, padding: "8px 10px", borderRadius: 10, border: `1px solid ${th.border}`, background: th.inp,
+    color: th.text, fontFamily: "inherit", fontSize: 13, fontWeight: 600, colorScheme: dark ? "dark" : "light" };
+
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(2,8,20,.55)", zIndex: 9100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ background: "#0f172a", border: "1px solid rgba(255,255,255,.08)", borderRadius: 20, width: "min(680px,96vw)", height: "min(760px,95dvh)", display: "flex", flexDirection: "column", overflow: "hidden", direction: isAr ? "rtl" : "ltr", boxShadow: "0 24px 80px rgba(0,0,0,.6)", animation: "slideUp 350ms cubic-bezier(0.16,1,0.3,1) backwards" }}>
+    <PanelShell cs={cs} isAr={isAr} onBack={onClose} width={860}
+      title={isAr ? "تقرير الأسبوع" : "Weekly report"}
+      subtitle={isAr ? "أرقامك في الفترة اللي تختارها، وPDF بالزوايا والوقت" : "Your numbers for the period you pick, and a PDF with angles and time"}
+      controls={canExportPdf ? (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <select aria-label={isAr ? "نوع التقرير" : "Report type"} value={pdfType} onChange={e => setPdfType(e.target.value)} style={sel}>
+            {PDF_TYPES.map(pt => <option key={pt.id} value={pt.id}>{isAr ? pt.ar : pt.en}</option>)}
+          </select>
+          <Button cs={cs} kind="primary" onClick={() => exportPDF(pdfType)} disabled={pdfLoading || !sessions.length}>
+            {pdfLoading ? (isAr ? "بيتعمل..." : "Making it...") : exported ? (isAr ? "اتحمّل" : "Downloaded") : (isAr ? "حمّل PDF" : "Download PDF")}
+          </Button>
+        </div>
+      ) : (
+        <Button cs={cs} disabled>{isAr ? "PDF من خطة Pro" : "PDF on Pro and up"}</Button>
+      )}>
 
-        {/* ── Header ── */}
-        <div style={{ padding: "16px 20px", borderBottom: "1px solid rgba(255,255,255,.07)", flexShrink: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: "linear-gradient(135deg,#059669,#0891b2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, boxShadow: "0 4px 16px rgba(5,150,105,.3)" }}>📊</div>
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: "#e8f0fe", letterSpacing: "-0.02em" }}>
-                  {isAr ? "تقارير الذكاء الاصطناعي" : "AI Reports Engine"}
-                </div>
-                <div style={{ fontSize: 10, color: "#059669", fontWeight: 600 }}>
-                  {isCompany
-                    ? (isAr ? "تقارير تلقائية · PDF تنفيذي · مقارنة أقسام" : "Automated summaries · Executive PDF · Dept comparisons")
-                    : (isAr ? "تقارير تلقائية · ملخص أسبوعي شخصي" : "Automated summaries · Personal weekly wrap-up")}
-                </div>
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", position: "relative" }}>
-              {/* PDF Export dropdown */}
-              {canExportPdf ? (
-                <div
-                  style={{ position: "relative" }}
-                  tabIndex={-1}
-                  onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShowPdfMenu(false); }}
-                >
-                  <div style={{ display: "flex", border: "1px solid rgba(5,150,105,.3)", borderRadius: 9, overflow: "hidden" }}>
-                    {/* Main export button */}
-                    <button
-                      onClick={() => exportPDF(pdfType)}
-                      disabled={pdfLoading || !sessions.length}
-                      style={{ background: exported ? "rgba(16,185,129,.15)" : "rgba(5,150,105,.12)", padding: "7px 12px", fontSize: 11, fontWeight: 700, color: "#34d399", cursor: pdfLoading || !sessions.length ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: 6, border: "none", opacity: !sessions.length ? 0.4 : 1, transition: "all 200ms" }}>
-                      {pdfLoading
-                        ? <><span style={{ display:"inline-block", animation:"spin 700ms linear infinite" }}>⟳</span> {isAr ? "جارٍ..." : "Generating..."}</>
-                        : exported
-                        ? `✓ ${isAr ? "تم!" : "Done!"}`
-                        : <>⬇ {PDF_TYPES.find(p => p.id === pdfType)?.icon || "📄"} {isAr ? "تصدير PDF" : "Export PDF"}</>}
-                    </button>
-                    {/* Dropdown toggle */}
-                    <button
-                      onClick={() => setShowPdfMenu(v => !v)}
-                      style={{ background: showPdfMenu ? "rgba(5,150,105,.2)" : "rgba(5,150,105,.08)", borderLeft: "1px solid rgba(5,150,105,.2)", padding: "7px 10px", fontSize: 10, color: "#34d399", cursor: "pointer", border: "none", transition: "all 200ms", minWidth: 28 }}>
-                      {showPdfMenu ? "▲" : "▼"}
-                    </button>
-                  </div>
-                  {/* Dropdown menu */}
-                  {showPdfMenu && (
-                    <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, background: "#0a1020", border: "1px solid rgba(26,86,219,.25)", borderRadius: 10, overflow: "hidden", zIndex: 9999, width: 210, boxShadow: "0 16px 48px rgba(0,0,0,.7)" }}>
-                      <div style={{ padding: "8px 12px 6px", fontSize: 9, fontWeight: 700, color: "#4a6090", letterSpacing: ".1em", textTransform: "uppercase", borderBottom: "1px solid rgba(255,255,255,.06)", background: "#060e1e" }}>
-                        {isAr ? "نوع التقرير" : "Select Report Type"}
-                      </div>
-                      {PDF_TYPES.map(pt => {
-                        const locked = pt.elite && pdfDetail !== "full";
-                        const active = pdfType === pt.id;
-                        return (
-                          <button key={pt.id}
-                            onClick={() => {
-                              if (locked) return;
-                              setPdfType(pt.id);
-                              setShowPdfMenu(false);
-                              exportPDF(pt.id);
-                            }}
-                            style={{
-                              width: "100%", display: "flex", alignItems: "center", gap: 10,
-                              padding: "10px 14px",
-                              background: active ? "rgba(26,86,219,.15)" : locked ? "rgba(255,255,255,.01)" : "transparent",
-                              border: "none",
-                              color: locked ? "#2d3e5a" : active ? "#60a5fa" : "#94b4d8",
-                              cursor: locked ? "not-allowed" : "pointer",
-                              fontSize: 11.5, fontWeight: active ? 700 : 500,
-                              textAlign: "left",
-                              borderBottom: "1px solid rgba(255,255,255,.04)",
-                              transition: "background 120ms",
-                            }}>
-                            <span style={{ fontSize: 14, opacity: locked ? 0.3 : 1 }}>{pt.icon}</span>
-                            <span style={{ flex: 1 }}>{isAr ? pt.ar : pt.en}</span>
-                            {locked
-                              ? <span style={{ fontSize: 8, color: "#10b981", background: "rgba(16,185,129,.08)", border: "1px solid rgba(16,185,129,.15)", borderRadius: 99, padding: "2px 7px", fontWeight: 700 }}>ELITE</span>
-                              : active
-                              ? <span style={{ fontSize: 9, color: "#34d399" }}>✓</span>
-                              : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <button
-                  disabled
-                  style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 9, padding: "7px 14px", fontSize: 11, fontWeight: 700, color: "#3a4a66", cursor: "not-allowed", display: "flex", alignItems: "center", gap: 6 }}>
-                  🔒 {isAr ? "تصدير PDF (Pro+)" : "Export PDF (Pro+)"}
-                </button>
-              )}
-              <button onClick={onClose} style={{ width: 30, height: 30, borderRadius: 8, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.08)", color: "#6b82a6", cursor: "pointer", fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center" }} aria-label="Close">✕</button>
-            </div>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+        <Segmented cs={cs} value={dateRange} onChange={setDateRange} options={rangeOpts} ariaLabel={isAr ? "الفترة" : "Period"} />
+        <span style={{ fontSize: 13, color: th.muted }}>
+          {isAr ? `${filteredSessions.length} جلسة في الفترة دي` : `${filteredSessions.length} sessions in this period`}
+        </span>
+        {TABS.length > 1 && (
+          <div style={{ marginInlineStart: "auto" }}>
+            <Segmented cs={cs} value={tab} onChange={setTab} options={TABS.map(t => ({ id: t.id, label: isAr ? t.ar : t.en }))} ariaLabel={isAr ? "التقرير" : "Report"} />
           </div>
+        )}
+      </div>
 
-          {/* KPI strip */}
-          <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+      {pdfError && <Note cs={cs} tone="error">{pdfError}</Note>}
+
+      {filteredSessions.length === 0 && tab !== "department" && (
+        <Note cs={cs}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: th.text, marginBottom: 4 }}>{isAr ? "مفيش جلسات في الفترة دي" : "No sessions in this period"}</div>
+          {sessions.length
+            ? (isAr ? "اختار فترة أطول، أو اعمل جلسة جديدة." : "Pick a longer period, or run a new session.")
+            : (isAr ? "التقرير بيتعمل من جلساتك. ابدأ أول جلسة." : "The report is built from your sessions. Start your first one.")}
+        </Note>
+      )}
+
+      {tab === "summary" && filteredSessions.length > 0 && (<>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
+          <Tile cs={cs} label={isAr ? "متوسط الفترة" : "Period average"} value={allScores.length ? `${avgScore}/100` : "—"} valueColor={allScores.length ? sc(avgScore) : th.muted} />
+          <Tile cs={cs} label={isAr ? "آخر 7 أيام" : "Last 7 days"} value={weekAvg ? `${weekAvg}/100` : "—"} valueColor={weekAvg ? sc(weekAvg) : th.muted}
+            note={isAr ? `${thisWeek.length} جلسة` : `${thisWeek.length} sessions`} />
+          <Tile cs={cs} label={isAr ? "الـ 7 أيام اللي قبلها" : "The 7 days before"} value={lastWeekAvg ? `${lastWeekAvg}/100` : "—"} valueColor={lastWeekAvg ? sc(lastWeekAvg) : th.muted}
+            note={isAr ? `${lastWeek.length} جلسة` : `${lastWeek.length} sessions`} />
+          <Tile cs={cs} label={isAr ? "التغيير" : "Change"} value={"\u200E" + trendPct} valueColor={trendColor}
+            note={isAr ? `من كل ${sessionsTxt} جلسة` : `${sessionsTxt} sessions in all`} />
+        </div>
+
+        <Card cs={cs} title={isAr ? "أسبوع بأسبوع" : "Week by week"} sub={isAr ? "متوسط كل أسبوع (من الاتنين للأحد)" : "Average for each week, Monday to Sunday"}>
+          <WeekSummaryCard sessions={filteredSessions} isAr={isAr} cs={cs} />
+        </Card>
+
+        <AIReportBlock cs={cs} loading={loading} data={aiText["summary"]} error={error} onRetry={() => { setAiText(p => ({ ...p, summary: "" })); loadReport("summary"); }} isAr={isAr}
+          label={isAr ? "الملخص" : "Summary"} />
+      </>)}
+
+      {tab === "manager" && isCompany && filteredSessions.length > 0 && (<>
+        <Card cs={cs} title={isAr ? "بطاقة الموظف" : "Employee card"}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", columnGap: 24 }}>
             {[
-              // Same as AIInsights: zero sessions is not an average of zero.
-              // This file already guards its LLM prompt against exactly this
-              // (see the score-validity checks above) — the guard just never
-              // reached the tile the user actually looks at.
-              { l: isAr ? "المتوسط" : "Avg",       v: sessions?.length ? `${avgScore}/100` : "—", c: sessions?.length ? sc(avgScore) : "#6b82a6" },
-              { l: isAr ? "آخر 7 أيام" : "7 days",   v: weekAvg ? `${weekAvg}/100` : "—", c: sc(weekAvg) },
-              // BUG FIX: was missing the "no data" branch that the identical
-              // Trend tile further down (line ~654) has — a user with no
-              // prior week to compare (trendPct === "—") saw this tile
-              // rendered in alarm-red, as if their posture were declining,
-              // instead of neutral.
-              { l: isAr ? "الاتجاه" : "Trend",      v: trendPct,             c: trendPct.startsWith("+") ? "#10b981" : trendPct === "—" ? "#6b82a6" : "#ef4444" },
-              { l: isAr ? "الجلسات" : "Sessions",   v: lifetime.exact ? lifetime.count : `${lifetime.count}+`,      c: "#60a5fa" },
+              { l: isAr ? "الاسم" : "Name",            v: profile?.name || "—" },
+              { l: isAr ? "الخطة" : "Plan",             v: _tier },
+              { l: isAr ? "كل الجلسات" : "All sessions", v: sessionsTxt },
+              { l: isAr ? "آخر جلسة" : "Last session", v: sessions[0] ? fmt(sessions[0].created_at) : "—" },
+              { l: isAr ? "متوسط الفترة" : "Period average", v: allScores.length ? `${avgScore}/100` : "—" },
+              { l: isAr ? "التغيير" : "Change",          v: "\u200E" + trendPct },
             ].map((m, i) => (
-              <div key={i} style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.06)", borderRadius: 8, padding: "6px 12px" }}>
-                <div style={{ fontSize: 9, color: "#6b82a6", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>{m.l}</div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: m.c, lineHeight: 1.2 }}>{m.v}</div>
+              <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "9px 0", borderBottom: `1px solid ${th.border}` }}>
+                <span style={{ fontSize: 13, color: th.muted }}>{m.l}</span>
+                <span style={{ fontSize: 13.5, color: th.text, fontWeight: 700 }}><bdi>{m.v}</bdi></span>
               </div>
             ))}
           </div>
+        </Card>
+        <AIReportBlock cs={cs} loading={loading} data={aiText["manager"]} error={error} onRetry={() => { setAiText(p => ({ ...p, manager: "" })); loadReport("manager"); }} isAr={isAr} label={isAr ? "رؤى المدير" : "Manager insights"} />
+      </>)}
+
+      {tab === "department" && isCompany && deptData.length === 0 && (
+        <Note cs={cs}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: th.text, marginBottom: 4 }}>{isAr ? "لسه مفيش بيانات فريق" : "No team data yet"}</div>
+          {isAr ? "المقارنة هتظهر أول ما أعضاء الفريق يسجّلوا جلسات." : "Comparisons appear once your team members have recorded sessions."}
+        </Note>
+      )}
+
+      {tab === "department" && isCompany && deptData.length > 0 && (<>
+        <Card cs={cs} title={isAr ? "مقارنة الفريق" : "Team comparison"}
+          sub={isAr ? (_myDept ? `${deptData.length} عضو في ${_myDept}` : `${deptData.length} عضو سجّلوا جلسات`) : (_myDept ? `${deptData.length} members in ${_myDept}` : `${deptData.length} members with sessions`)}>
+          {[...deptData].sort((a, b) => b.score - a.score).map((d, i) => <DeptBar key={i} name={d.name} score={d.score} cs={cs} />)}
+        </Card>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
+          <Tile cs={cs} label={isAr ? "متوسط الفريق" : "Team average"} value={`${avg(deptData.map(d => d.score))}/100`} valueColor={sc(avg(deptData.map(d => d.score)))} />
+          <Tile cs={cs} label={isAr ? "أعلى درجة" : "Top score"} value={`${Math.max(...deptData.map(d => d.score))}/100`} valueColor="#10b981" />
+          {(() => {
+            // Match by identity (uid): matching by score broke on ties.
+            const ranked = [...deptData].sort((a, b) => b.score - a.score);
+            const i = uid ? ranked.findIndex(d => d.id === uid) : -1;
+            return <Tile cs={cs} label={isAr ? "ترتيبك" : "Your rank"} value={i >= 0 ? (isAr ? `${i + 1} من ${ranked.length}` : `${i + 1} of ${ranked.length}`) : "—"} />;
+          })()}
         </div>
-
-        {/* ── Date Range Selector ── */}
-        <div style={{ display:"flex", gap:6, padding:"8px 16px", borderBottom:"1px solid rgba(255,255,255,.07)", flexShrink:0, alignItems:"center" }}>
-          <span style={{ fontSize:10, color:"#6b82a6", fontWeight:600, marginRight:4 }}>{isAr?"الفترة:":"Range:"}</span>
-          {[["week",isAr?"آخر 7 أيام":"Last 7 days"],["month",isAr?"آخر 30 يوم":"Last 30 days"],["all",isAr?"كل الجلسات":"All sessions"]].map(([r,l])=>(
-            <button key={r} onClick={()=>setDateRange(r)} style={{
-              fontSize:10, fontWeight:700, padding:"4px 10px", borderRadius:6, cursor:"pointer",
-              background: dateRange===r?"rgba(5,150,105,.18)":"rgba(255,255,255,.04)",
-              border: `1px solid ${dateRange===r?"#059669":"rgba(255,255,255,.08)"}`,
-              color: dateRange===r?"#34d399":"#6b82a6",
-            }}>{l}{dateRange===r&&<span style={{marginLeft:4,opacity:.7}}>({filteredSessions.length})</span>}</button>
-          ))}
-        </div>
-
-        {/* ── Tab Bar ── */}
-        <div style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,.07)", flexShrink: 0 }}>
-          {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, padding: "12px 8px", background: "none", border: "none", borderBottom: `2px solid ${tab === t.id ? "#059669" : "transparent"}`, color: tab === t.id ? "#34d399" : "#6b82a6", fontSize: 11, fontWeight: 700, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 3, transition: "color 150ms" }}>
-              <span style={{ fontSize: 17 }}>{t.icon}</span>
-              <span>{isAr ? t.ar : t.en}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* ── Content ── */}
-        <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
-
-          {filteredSessions.length === 0 && tab !== "department" && (
-            <div style={{ textAlign: "center", padding: "60px 20px" }}>
-              <div style={{ fontSize: 48, marginBottom: 16 }}>📋</div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: "#e8f0fe", marginBottom: 8 }}>
-                {isAr ? "لا توجد جلسات بعد" : "No sessions yet"}
-              </div>
-              <div style={{ fontSize: 13, color: "#6b82a6", lineHeight: 1.7 }}>
-                {isAr ? "ابدأ جلساتك لتوليد التقارير التلقائية" : "Start your sessions to generate automated reports"}
-              </div>
-            </div>
-          )}
-
-          {/* ── Weekly Summary ── */}
-          {tab === "summary" && filteredSessions.length > 0 && (
-            <div>
-              <div style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: "#e8f0fe", marginBottom: 14 }}>
-                  {isAr ? "ملخص الأسابيع الأخيرة" : "Recent Weeks Summary"}
-                </div>
-                <WeekSummaryCard sessions={filteredSessions} isAr={isAr} />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
-                {[
-                  { icon: "📅", l: isAr ? "آخر 7 أيام" : "Last 7 days",    v: weekAvg ? `${weekAvg}/100` : "—",    c: sc(weekAvg), sub: isAr ? `${thisWeek.length} جلسة` : `${thisWeek.length} sessions` },
-                  { icon: "📈", l: isAr ? "الـ 7 أيام اللي قبلها" : "The 7 days before",  v: lastWeekAvg ? `${lastWeekAvg}/100` : "—", c: sc(lastWeekAvg), sub: isAr ? `${lastWeek.length} جلسة` : `${lastWeek.length} sessions` },
-                  { icon: "📊", l: isAr ? "الاتجاه" : "Trend",            v: trendPct,  c: trendPct.startsWith("+") ? "#10b981" : trendPct === "—" ? "#6b82a6" : "#ef4444", sub: "week-over-week" },
-                ].map((m, i) => (
-                  <div key={i} style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 12, padding: "12px 14px", animation: `fadeIn 300ms ${i*70}ms backwards` }}>
-                    <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#6b82a6", marginBottom: 6 }}>{m.l}</div>
-                    <div style={{ fontSize: 22, fontWeight: 800, color: m.c, lineHeight: 1 }}>{m.v}</div>
-                    <div style={{ fontSize: 9, color: "#6b82a6", marginTop: 4 }}>{m.sub}</div>
-                  </div>
-                ))}
-              </div>
-
-              <AIReportBlock loading={loading} data={aiText["summary"]} error={error} onRetry={() => { setAiText(p => ({ ...p, summary: "" })); loadReport("summary"); }} isAr={isAr} label={isAr ? "الملخص التلقائي" : "Automated Summary"} />
-            </div>
-          )}
-
-          {/* ── Manager Insights — company only ── */}
-          {tab === "manager" && isCompany && filteredSessions.length > 0 && (
-            <div>
-              <div style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: "#e8f0fe", marginBottom: 12 }}>
-                  {isAr ? "بطاقة الموظف" : "Employee Card"}
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  {[
-                    { l: isAr ? "الاسم" : "Name",          v: profile?.name || "—" },
-                    { l: isAr ? "الخطة" : "Plan",           v: _tier },
-                    { l: isAr ? "إجمالي الجلسات" : "Total", v: lifetime.exact ? lifetime.count : `${lifetime.count}+` },
-                    { l: isAr ? "آخر جلسة" : "Last Session", v: sessions[0] ? fmt(sessions[0].created_at) : "—" },
-                    { l: isAr ? "المعدل الكلي" : "Avg Score", v: `${avgScore}/100` },
-                    { l: isAr ? "الاتجاه" : "Trend",         v: trendPct },
-                  ].map((m, i) => (
-                    <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid rgba(255,255,255,.05)" }}>
-                      <span style={{ fontSize: 11, color: "#6b82a6", fontWeight: 500 }}>{m.l}</span>
-                      <span style={{ fontSize: 12, color: "#e8f0fe", fontWeight: 700 }}>{m.v}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <AIReportBlock loading={loading} data={aiText["manager"]} error={error} onRetry={() => { setAiText(p => ({ ...p, manager: "" })); loadReport("manager"); }} isAr={isAr} label={isAr ? "رؤى المدير" : "Manager Insights"} />
-            </div>
-          )}
-
-          {/* ── Department Comparison — company only ── */}
-          {tab === "department" && isCompany && deptData.length === 0 && (
-            <div style={{ background:"rgba(15,30,54,.85)", border:"1px solid rgba(255,255,255,.07)",
-              borderRadius:14, padding:"28px 20px", textAlign:"center" }}>
-              <div style={{ fontSize:26, marginBottom:10 }}>👥</div>
-              <div style={{ fontSize:14, fontWeight:800, color:"#e8f0fe", marginBottom:6 }}>
-                {isAr ? "لسه مفيش بيانات فريق" : "No team data yet"}
-              </div>
-              <div style={{ fontSize:12.5, color:"#94a3b8", lineHeight:1.65, maxWidth:"44ch", margin:"0 auto" }}>
-                {isAr
-                  ? "المقارنة هتظهر أول ما أعضاء الفريق يسجّلوا جلسات."
-                  : "Comparisons appear once your team members have recorded sessions."}
-              </div>
-            </div>
-          )}
-
-          {tab === "department" && isCompany && deptData.length > 0 && (
-            <div>
-              <div style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 14, padding: 16, marginBottom: 16 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: "#e8f0fe" }}>
-                    {isAr ? "مقارنة الأداء" : "Performance Comparison"}
-                  </div>
-                  <div style={{ background: "rgba(5,150,105,.12)", border: "1px solid rgba(5,150,105,.22)", borderRadius: 99, padding: "3px 10px", fontSize: 9, fontWeight: 700, color: "#34d399", textTransform: "uppercase" }}>
-                    {deptData.length} {isAr ? (_myDept ? `عضو في ${_myDept}` : "عضو سجّلوا جلسات") : (_myDept ? `in ${_myDept}` : "members with sessions")}
-                  </div>
-                </div>
-                {deptData.sort((a, b) => b.score - a.score).map((d, i) => (
-                  <DeptBar key={i} name={d.name} score={d.score} />
-                ))}
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
-                {[
-                  { l: isAr ? "متوسط الفريق" : "Team Avg",   v: `${avg(deptData.map(d => d.score))}/100`, c: sc(avg(deptData.map(d => d.score))) },
-                  { l: isAr ? "الأفضل" : "Top Score",         v: `${Math.max(...deptData.map(d => d.score))}/100`, c: "#10b981" },
-                  // Match by identity (uid) when we have one — matching by
-                  // score value alone broke on ties (whichever tied member
-                  // sorted first got credited as "you"), or silently picked
-                  // a coworker's rank if the current user wasn't in
-                  // allUsers at all. Falls back to the score/"You" match
-                  // for the mock dataset above, which has no ids.
-                  (() => {
-                    const ranked = [...deptData].sort((a, b) => b.score - a.score);
-                    const i = uid ? ranked.findIndex(d => d.id === uid) : -1;
-                    return { l: isAr ? "ترتيبك" : "Your Rank",
-                             v: i >= 0 ? `#${i + 1} ${isAr ? `من ${ranked.length}` : `of ${ranked.length}`}` : "—",
-                             c: "#60a5fa" };
-                  })(),
-                ].map((m, i) => (
-                  <div key={i} style={{ background: "rgba(15,30,54,.85)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 12, padding: "12px 14px", textAlign: "center" }}>
-                    <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#6b82a6", marginBottom: 6 }}>{m.l}</div>
-                    <div style={{ fontSize: 22, fontWeight: 800, color: m.c }}>{m.v}</div>
-                  </div>
-                ))}
-              </div>
-
-              <AIReportBlock loading={loading} data={aiText["department"]} error={error} onRetry={() => { setAiText(p => ({ ...p, department: "" })); loadReport("department"); }} isAr={isAr} label={isAr ? "تقرير المقارنة" : "Department Report"} />
-            </div>
-          )}
-        </div>
-      </div>
-      <style>{`
-        @keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes spin{to{transform:rotate(360deg)}}
-      `}</style>
-    </div>
+        <AIReportBlock cs={cs} loading={loading} data={aiText["department"]} error={error} onRetry={() => { setAiText(p => ({ ...p, department: "" })); loadReport("department"); }} isAr={isAr} label={isAr ? "تقرير الفريق" : "Team report"} />
+      </>)}
+    </PanelShell>
   );
 }
 
-function AIReportBlock({ loading, data, error, onRetry, isAr, label }) {
+function AIReportBlock({ cs, loading, data, error, onRetry, isAr, label }) {
+  const th = themeOf(cs);
   return (
-    <div style={{ background: "rgba(5,150,105,.05)", border: "1px solid rgba(5,150,105,.15)", borderRadius: 14, padding: 16 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <div style={{ width: 24, height: 24, borderRadius: 7, background: "linear-gradient(135deg,#059669,#0891b2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11 }}>📊</div>
-        <span style={{ fontSize: 11, fontWeight: 700, color: "#34d399", letterSpacing: "0.04em", textTransform: "uppercase" }}>
-          {label}
-        </span>
-        {loading && (
-          <span style={{ marginLeft: "auto", display: "flex", gap: 3 }}>
-            {[0,1,2].map(i => <span key={i} style={{ width: 5, height: 5, borderRadius: "50%", background: "#059669", display: "inline-block", animation: `blink 1.2s ${i*.2}s infinite` }} />)}
-            <style>{`@keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}`}</style>
-          </span>
+    <Card cs={cs} title={label}
+      sub={isAr ? "مكتوب من أرقامك. ده مش تشخيص." : "Written from your numbers. This is not a diagnosis."}
+      action={loading ? <span style={{ fontSize: 12.5, color: th.muted }}>{isAr ? "بيتكتب..." : "Writing..."}</span> : null}>
+      <div style={aiThemeVars(!isLight(cs))}>
+        {loading && <ReportSkeleton cs={cs} />}
+        {!loading && data && <MdText text={data} />}
+        {!loading && error && (
+          <Note cs={cs} tone="error" action={<Button cs={cs} onClick={onRetry}>{isAr ? "جرّب تاني" : "Try again"}</Button>}>{error}</Note>
         )}
+        {!loading && !data && !error && <ReportSkeleton cs={cs} />}
       </div>
-      {loading && <ReportSkeleton />}
-      {!loading && data && (
-        <div style={{ fontSize: 13, color: "#b0c4de", lineHeight: 1.75, animation: "fadeIn 300ms backwards" }}>
-          <MdText text={data} />
-        </div>
-      )}
-      {!loading && error && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <span style={{ fontSize: 12, color: "#f87171" }}>⚠ {error}</span>
-          <button onClick={onRetry} style={{ background: "rgba(5,150,105,.15)", border: "1px solid rgba(5,150,105,.3)", borderRadius: 7, padding: "5px 12px", fontSize: 11, fontWeight: 700, color: "#34d399", cursor: "pointer" }}>
-            {isAr ? "⟳ أعد" : "⟳ Retry"}
-          </button>
-        </div>
-      )}
-      {!loading && !data && !error && (
-        <div style={{ fontSize: 12, color: "#6b82a6", fontStyle: "italic" }}>
-          {isAr ? "جارٍ توليد التقرير..." : "Generating report..."}
-        </div>
-      )}
-    </div>
+    </Card>
   );
 }
