@@ -11,7 +11,7 @@
  * If the worker cannot start, or dies, the client falls back to the main thread by
  * itself, so callers never need two code paths.
  */
-import { MP_SOURCES, loadVision, createTask, preferredDelegates } from "./mediapipeLoader.js";
+import { MP_SOURCES, loadVision, createTask, preferredDelegates, wantHeavyPose, rememberHeavyTooSlow, HEAVY_MAX_MS } from "./mediapipeLoader.js";
 
 export const POSE_OPTIONS = { runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: .3, minPosePresenceConfidence: .3, minTrackingConfidence: .3 };
 const PENDING = Object.freeze({ pending: true, landmarks: [] });
@@ -101,7 +101,7 @@ export async function createVisionClient({ worker: useWorker = true, delegates, 
         const t = setTimeout(() => bad(new Error("vision worker timed out")), 12000);
         w.onerror = e => { clearTimeout(t); bad(new Error(e.message || "vision worker failed")); };
         w.onmessage = ({ data }) => { if (data.type === "ready") { clearTimeout(t); ok(data); } else if (data.type === "error") { clearTimeout(t); bad(new Error(data.message)); } };
-        w.postMessage({ type: "init", sources, delegates, poseOptions: POSE_OPTIONS });
+        w.postMessage({ type: "init", sources, delegates, poseOptions: POSE_OPTIONS, heavy: wantHeavyPose() });
       });
     } catch (e) { try { w?.terminate(); } catch { /* ignore */ } w = null; console.warn("[vision] worker unavailable, using the main thread:", e?.message); }
   }
@@ -115,6 +115,7 @@ export async function createVisionClient({ worker: useWorker = true, delegates, 
   // ── worker mode ──
   let busy = false, sentAt = 0, nextId = 1, fresh = null, faceFresh = null, faceWantedAt = -1e9, frameN = 0, faceState = "idle";
   let lastVideo = null, polledAt = 0;
+  const heavyMs = [];
   let fallback = null, closed = false;                    // main-thread task once the worker has died
   const die = why => {
     if (fallback || closed) return;
@@ -129,6 +130,15 @@ export async function createVisionClient({ worker: useWorker = true, delegates, 
     busy = false;
     if (!data.error) {
       fresh = { landmarks: data.pose ? [unpackPose(data.pose)] : [], ms: data.ms, at: performance.now() };
+      // Heavy too slow on this device: the next session uses full (median of 40 frames
+      // after the first 20, which include shader compilation).
+      if (info?.model === "heavy" && Number.isFinite(data.poseMs)) {
+        heavyMs.push(data.poseMs);
+        if (heavyMs.length === 60) {
+          const m = heavyMs.slice(20).sort((a, b) => a - b)[20];
+          if (m > HEAVY_MAX_MS) { rememberHeavyTooSlow(); console.warn(`[vision] heavy pose model ${Math.round(m)} ms a frame here; using full from the next session`); }
+        }
+      }
       if (data.faceState) faceState = data.faceState;
       if (data.face) faceFresh = unpackFace(data.face);
     }
@@ -147,9 +157,9 @@ export async function createVisionClient({ worker: useWorker = true, delegates, 
       () => { busy = false; });
   };
   return {
-    mode: "worker", delegate: info.delegate, source: info.source,
+    mode: "worker", delegate: info.delegate, source: info.source, model: info.model || "full",
     pose: {
-      get info() { return { mode: fallback ? "main" : "worker", delegate: info.delegate }; },
+      get info() { return { mode: fallback ? "main" : "worker", delegate: info.delegate, model: fallback ? "full" : (info.model || "full") }; },
       /** Change the rate cap (adaptive rate: 50 ms while moving, slower once still). */
       setMinInterval(ms) { if (ms > 0) minIntervalMs = ms; },
       detectForVideo(video, ts) {

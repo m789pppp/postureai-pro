@@ -6,8 +6,8 @@
  * Keep this file free of static imports so it also runs unbundled.
  *
  * Protocol (postMessage):
- *   main → { type: "init", sources, delegates, poseOptions }
- *   worker → { type: "ready", delegate, source } | { type: "error", message }
+ *   main → { type: "init", sources, delegates, poseOptions, heavy }
+ *   worker → { type: "ready", delegate, source, model: "full"|"heavy" } | { type: "error", message }
  *   main → { type: "frame", id, bitmap, ts, face }          (bitmap transferred)
  *   worker → { type: "result", id, pose, face, ms }           (buffers transferred)
  *     pose  Float32Array(33 × 4: x, y, z, visibility) or null when nobody is in frame
@@ -25,7 +25,7 @@ async function create(Cls, urls, options) {
 }
 const urlsFor = (sources, k) => [...new Set([source[k], ...sources.map(s => s[k])])];
 
-async function init({ sources, delegates: d, poseOptions }) {
+async function init({ sources, delegates: d, poseOptions, heavy = false }) {
   delegates = d;
   let last = null;
   for (const s of sources) {
@@ -33,10 +33,52 @@ async function init({ sources, delegates: d, poseOptions }) {
     catch (e) { last = e; }
   }
   if (!source) throw last || new Error("MediaPipe runtime unavailable");
-  const r = await create(mod.PoseLandmarker, urlsFor(sources, "pose"), poseOptions);
-  pose = r.task;
   self.__sources = sources;
-  return { delegate: r.delegate, source: source.name };
+  // Heavy pose model (see mediapipeLoader.js wantHeavyPose): only from the model cache, so
+  // no session waits for a 29 MB download. When it is not cached yet the full model is
+  // used and heavy is fetched into the cache in the background for the next session.
+  let r = null, model = "full";
+  if (heavy) {
+    const cached = await cachedModel(urlsFor(sources, "poseHeavy"));
+    if (cached) {
+      try { r = await create(mod.PoseLandmarker, [cached], poseOptions); model = "heavy"; }
+      catch { r = null; }
+      finally { URL.revokeObjectURL(cached); }
+    }
+  }
+  if (!r) r = await create(mod.PoseLandmarker, urlsFor(sources, "pose"), poseOptions);
+  pose = r.task;
+  if (heavy && model === "full") setTimeout(() => { cacheModel(urlsFor(sources, "poseHeavy")); }, 15000);
+  return { delegate: r.delegate, source: source.name, model };
+}
+
+const MODEL_CACHE = "posmoz-models-v1";
+async function cachedModel(urls) {
+  try {
+    if (typeof caches === "undefined") return null;
+    const c = await caches.open(MODEL_CACHE);
+    for (const u of urls) {
+      const hit = await c.match(u);
+      if (hit) { const b = await hit.blob(); if (b.size > 20_000_000) return URL.createObjectURL(b); }
+    }
+  } catch { /* no cache storage (private mode) */ }
+  return null;
+}
+async function cacheModel(urls) {
+  try {
+    if (typeof caches === "undefined") return;
+    const c = await caches.open(MODEL_CACHE);
+    for (const u of urls) {
+      try {
+        const res = await fetch(u);
+        if (!res.ok) continue;
+        const b = await res.clone().blob();
+        if (b.size < 20_000_000) continue;                 // an error page, not the model
+        await c.put(u, res);
+        return;
+      } catch { /* try the next source */ }
+    }
+  } catch { /* ignore: the next session tries again */ }
 }
 
 function loadFace() {
@@ -69,6 +111,7 @@ self.onmessage = async ({ data }) => {
     try {
       const ts = Math.max(lastTs + 1, data.ts); lastTs = ts;          // MediaPipe needs strictly increasing timestamps
       out.pose = packPose(pose.detectForVideo(data.bitmap, ts).landmarks?.[0]);
+      out.poseMs = performance.now() - t0;
       if (out.pose) transfer.push(out.pose.buffer);
       if (data.face) {
         if (faceState === "idle") loadFace();

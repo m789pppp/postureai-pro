@@ -762,3 +762,23 @@ PLANS.headup = async (api) => {
     await hold("upright", UPRIGHT, 8);
   }
 };
+
+/** Heavy pose model: first session caches it in the background, the next load uses it. */
+PLANS.heavy = async (api) => {
+  const { page, log, clickText, scene, check, hold } = api;
+  await page.evaluate(() => localStorage.setItem("posmoz_pose_model", "heavy"));
+  await page.reload(); await page.waitForTimeout(6000);
+  await scene.camera(CAMERA);
+  const model = () => page.evaluate(() => window.__mpPose?.info?.model || null);
+  log("first load model:", await model());
+  await startCalibrated(api, UPRIGHT);
+  await clickText(/Start now/); await page.waitForTimeout(1500); await closeGuide(api);
+  await hold("upright", UPRIGHT, 25);                       // the background fetch starts 15 s after load
+  const cached = await page.evaluate(async () => { const c = await caches.open("posmoz-models-v1"); return (await c.keys()).map(r => r.url); });
+  log("cached:", JSON.stringify(cached));
+  check("the heavy model is cached in the background", cached.some(u => /pose_landmarker_heavy/.test(u)));
+  await page.reload(); await page.waitForTimeout(9000);
+  const m2 = await model();
+  log("second load model:", m2);
+  check("the next load runs the heavy model", m2 === "heavy", String(m2));
+};
