@@ -3033,7 +3033,7 @@ def analyze_front(image, mode="laptop", tier="standard", session_id=None, dist_b
                 "value":      _monitor_offset_cm,
                 "score":      _monitor_sc,
                 "unit":       "cm",
-                "label":      "Monitor height offset",
+                "label":      "Monitor height",
                 "direction":  _monitor_dir,
                 "pitch_deg":  _pitch_val,
                 "adjustment": f"Raise monitor {_monitor_offset_cm}cm" if _monitor_dir == "below" else

@@ -209,21 +209,21 @@ function msgArFor(causeKey, res) {
   switch (causeKey) {
     // Lateral measurement, lateral instruction — see the neck alerts in
     // postureEngine.js for why "raise the screen" was the wrong correction.
-    case "neck":    return `راسك مايلة ${v("neck_lean")}° على جنب — رجّعها فوق كتفيك`;
-    case "fhp":     return `الرأس لقدام ${v("fhp_index")}سم — ارجع دقنك لورا وارفع الشاشة`;
-    case "spine":   return `مايل ${(m.spine_lean?.signed ?? 0) > 0 ? "يمين" : "شمال"} ${v("spine_lean")}° — اقعد في النص وثبّت وزنك على الجنبين`;
-    case "slouch":  return `منحني لقدام — رصّ ضهرك على الكرسي وخلي صدرك فوق حوضك`;
+    case "neck":    return `راسك مايلة ${v("neck_lean")}° على جنب، رجّعها فوق كتفيك`;
+    case "fhp":     return `الرأس لقدام ${v("fhp_index")}سم، ارجع دقنك لورا وارفع الشاشة`;
+    case "spine":   return `مايل ${(m.spine_lean?.signed ?? 0) > 0 ? "يمين" : "شمال"} ${v("spine_lean")}°، اقعد في النص وثبّت وزنك على الجنبين`;
+    case "slouch":  return `منحني لقدام، رصّ ضهرك على الكرسي وخلي صدرك فوق حوضك`;
     case "twist":
-    case "rot":     return `جذعك ملتوي ${v("trunk_rotation")}° — لف الكرسي ناحية الشاشة بدل ما تلف جسمك`;
-    case "shrug":   return `كتافك مرفوعة — رخّيهم لتحت ولورا`;
-    case "round":   return `كتافك لقدام — افتح صدرك وقرّب لوحي كتفك`;
-    case "tilt":    return `راسك مايلة ${v("head_tilt")}° — راجع ارتفاع الكرسي`;
-    case "sh":      return `فرق في مستوى الكتفين ${v("shoulder_level")}° — اظبط مساند الذراع`;
+    case "rot":     return `جذعك ملتوي ${v("trunk_rotation")}°، لف الكرسي ناحية الشاشة بدل ما تلف جسمك`;
+    case "shrug":   return `كتافك مرفوعة، رخّيهم لتحت ولورا`;
+    case "round":   return `كتافك لقدام، افتح صدرك وقرّب لوحي كتفك`;
+    case "tilt":    return `راسك مايلة ${v("head_tilt")}°، راجع ارتفاع الكرسي`;
+    case "sh":      return `فرق في مستوى الكتفين ${v("shoulder_level")}°، اظبط مساند الذراع`;
     // head_yaw value is signed, + = turned toward the subject's own left (postureEngine estimateHeadYaw)
-    case "yaw":     return `راسك لافة ${Math.abs(v("head_yaw") || 0)}° ناحية ${(m.head_yaw?.value ?? 0) > 0 ? "الشمال" : "اليمين"} — واجه الشاشة`;
-    case "dist":    return `المسافة ${v("screen_distance")}سم — اظبط بعدك عن الشاشة`;
-    case "elbow":   return `زاوية الكوع ${v("elbow_angle")}° — اظبط ارتفاع الكيبورد`;
-    case "mon":     return `ارتفاع الشاشة مش مظبوط — خلي أعلى الشاشة عند مستوى عينيك`;
+    case "yaw":     return `راسك لافة ${Math.abs(v("head_yaw") || 0)}° ناحية ${(m.head_yaw?.value ?? 0) > 0 ? "الشمال" : "اليمين"}، واجه الشاشة`;
+    case "dist":    return `المسافة ${v("screen_distance")}سم، اظبط بعدك عن الشاشة`;
+    case "elbow":   return `زاوية الكوع ${v("elbow_angle")}°، اظبط ارتفاع الكيبورد`;
+    case "mon":     return `ارتفاع الشاشة مش مظبوط، خلي أعلى الشاشة عند مستوى عينيك`;
     default:        return null;
   }
 }
@@ -627,7 +627,7 @@ function postureCue(analysis, isAr){
   // so there is no reliable way to say "leaning right" here, and guessing the
   // side is worse than not saying it.
   add("neck_lean","Head is leaning to one side — bring it over your shoulders",
-      "راسك مايلة على جنب — رجّعها فوق كتفيك","⟲");
+      "راسك مايلة على جنب، رجّعها فوق كتفيك","⟲");
   // spine_lean is geometrically a LATERAL (sideways) lean signal — the
   // engine's angleVert() is documented 2D-only (ignores Z), so it barely
   // reacts to forward slouch (fhp_index/neck_lean already cover that) but
@@ -638,27 +638,27 @@ function postureCue(analysis, isAr){
   if(typeof m.spine_lean?.score==="number" && m.spine_lean.score<55 && m.spine_lean?.reliable!==false){
     const rightLean = (m.spine_lean.signed ?? 0) > 0;
     cands.push({sc:m.spine_lean.score,
-      en:rightLean?"Leaning right — sit centered":"Leaning left — sit centered",
-      ar:rightLean?"مايل لليمين — اتوسط في الكرسي":"مايل للشمال — اتوسط في الكرسي",
+      en:rightLean?"Leaning right, sit centered":"Leaning left, sit centered",
+      ar:rightLean?"مايل لليمين، اتوسط في الكرسي":"مايل للشمال، اتوسط في الكرسي",
       icon:rightLean?"⇥":"⇤"});
   }
   // The two most common desk postures the engine can now actually see:
   // a forward slump (the main driver of lower-back complaints) and sitting
   // twisted toward an off-centre monitor. Both used to be invisible here —
   // there was no metric to key a cue off.
-  add("torso_flexion","Sit tall — hips back in the seat","اقعد مفرود — رجّع وركك لآخر الكرسي","↥");
+  add("torso_flexion","Sit tall, hips back in the seat","اقعد مفرود، رجّع وركك لآخر الكرسي","↥");
   add("trunk_rotation","Square your chair to the screen","وجّه كرسيك ناحية الشاشة","⟳");
   add("rounded_shoulders","Roll your shoulders back","افرد كتفيك للخلف","↔");
   add("shoulder_level","Level your shoulders","سوِّ كتفيك","⇄");
-  add("shoulder_elevation","Drop your shoulders — let them relax down","ارخي كتفيك للأسفل — رخي عضلات الرقبة","↓");
+  add("shoulder_elevation","Drop your shoulders, let them relax down","ارخي كتفيك للأسفل، رخي عضلات الرقبة","↓");
   add("head_tilt","Level your head","سوِّ رأسك","⟲");
   // Head pitch (monitor_height). Looking up had no cue at all, so a head tipped
   // back read as nothing to fix while its score sat in the red.
   {
     const mh=m.monitor_height;
     if(typeof mh?.score==="number" && mh.score<55 && mh.reliable!==false){
-      if(mh.direction==="above")      cands.push({sc:mh.score,en:"Bring your chin down — look at the middle of the screen",ar:"نزّل دقنك شوية وبص على نص الشاشة",icon:"↓"});
-      else if(mh.direction==="below") cands.push({sc:mh.score,en:"Lift your gaze — raise the screen if you can",ar:"ارفع عينك، ولو تقدر ارفع الشاشة",icon:"↑"});
+      if(mh.direction==="above")      cands.push({sc:mh.score,en:"Bring your chin down, look at the middle of the screen",ar:"نزّل دقنك شوية وبص على نص الشاشة",icon:"↓"});
+      else if(mh.direction==="below") cands.push({sc:mh.score,en:"Lift your gaze, raise the screen if you can",ar:"ارفع عينك، ولو تقدر ارفع الشاشة",icon:"↑"});
     }
   }
   if(typeof m.screen_distance?.score==="number" && m.screen_distance.score<55 && raw.distCm!=null && raw.lo!=null){
@@ -668,7 +668,7 @@ function postureCue(analysis, isAr){
   // Slid down in the chair (sinkCue.js). Ranked with the worst metrics: it is
   // the posture a front camera can see most plainly once the hips are hidden.
   if(analysis.sinkCue?.state==="sunk")
-    cands.push({sc:40,en:"You've slid down in the chair — sit back up tall",ar:"نزلت في الكرسي — ارجع لورا واقعد مفرود",icon:"↥"});
+    cands.push({sc:40,en:"You've slid down in the chair, sit back up tall",ar:"نزلت في الكرسي، ارجع لورا واقعد مفرود",icon:"↥"});
   if(!cands.length) return null;
   cands.sort((a,b)=>a.sc-b.sc);
   const w=cands[0];
@@ -4414,8 +4414,12 @@ export default function App(){
             }
             finalResult.sinkCue = sinkRef.current?.update(lms,_nowTs) ?? null;
             finalResult.pain_prediction = updatePainPrediction(displayScore, finalResult.metrics);
-            histRef.current.push(displayScore);
-            if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
+            // Warm-up and camera-moved seconds have no score of the person's posture, so
+            // the history chart starts with the first real score (it showed a row of 100s).
+            if(!(sessRef.current && Date.now()-sessRef.current<WARMUP_S*1000) && !camHoldRef.current){
+              histRef.current.push(displayScore);
+              if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
+            }
             pushSessionScore(displayScore);
             sessAggRef.current.add(finalResult.metrics);
             lastAnalRef.current=finalResult;
@@ -4927,8 +4931,10 @@ export default function App(){
             result.pain_prediction = updatePainPrediction(smoothed, result.metrics);
             totalRef.current++;
             if(smoothed>=70){goodRef.current++;}
-            histRef.current.push(smoothed);
-            if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
+            if(!(sessRef.current && Date.now()-sessRef.current<WARMUP_S*1000) && !camHoldRef.current){
+              histRef.current.push(smoothed);
+              if(histRef.current.length>40)histRef.current=histRef.current.slice(-40);
+            }
             pushSessionScore(smoothed);
             sessAggRef.current.add(result.metrics);
             lastAnalRef.current=result;
@@ -7967,7 +7973,7 @@ async function downloadPDF(sessionOverride, isClinical=false){
           <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
             <StatTile cs={cs} label={isAr?"متوسط الجلسة":"Session average"} value={avg||"--"} tone={avg?(avg>=70?"good":avg>=55?"warn":"bad"):"neutral"}/>
             <StatTile cs={cs} label={isAr?"وقت الجلسة":"Session Time"} value={fmtTime(sessionTime)} tone="neutral"/>
-            <StatTile cs={cs} label={isAr?"وضعية جيدة":"Good Posture"} value={gPct+"%"} tone="good"/>
+            <StatTile cs={cs} label={isAr?"وضعية جيدة":"Good Posture"} value={avg?gPct+"%":"--"} tone={avg?"good":"neutral"}/>
             <StatTile cs={cs} label={isAr?"التنبيهات":"Alerts"} value={alertCounts.total} tone={alertCounts.total>0?"warn":"neutral"}/>
           </div>
         </SectionCard>
@@ -8442,37 +8448,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
             </span>
           </div>
         )}
-        {/* Strain / discomfort prediction — wired to the real pain_prediction
-            data (minutes_to_pain / primary_driver / confidence). Previously
-            this section read analysis.pain_bar, which nothing ever set, so it
-            never appeared and the computed prediction was thrown away. */}
-        {analysis?.pain_prediction?.minutes_to_pain != null && (()=>{
-          const pp=analysis.pain_prediction, m=pp.minutes_to_pain;
-          const col=m<=10?"#C6604F":m<=30?"#f97316":"#D6A24C";
-          const icon=m<=10?"🔴":m<=30?"🟠":"🟡";
-          const pct=Math.max(4,Math.min(100,100-(m/60)*100)); // nearer to strain = fuller
-          const conf=isAr?(pp.confidence==="high"?"عالية":pp.confidence==="medium"?"متوسطة":"منخفضة"):pp.confidence;
-          return (
-            <div style={{padding:"7px 14px",borderBottom:`1px solid ${cs.border}`,
-              background:`${col}12`,borderInlineStart:`3px solid ${col}`}}>
-              <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3}}>
-                <span style={{fontSize:13}}>{icon}</span>
-                <div style={{fontSize:10,fontWeight:700,color:col}}>
-                  {isAr?(m<=10?"إجهاد الوضعية عالي":m<=30?"إجهاد الوضعية بيزيد":"إجهاد الوضعية قليل"):(m<=10?"Posture strain is high":m<=30?"Posture strain is building":"Posture strain is low")}
-                  {pp.primary_driver?` · ${pp.primary_driver}`:""}
-                </div>
-              </div>
-              <div style={{height:3,borderRadius:99,background:cs.inp}}>
-                <div style={{height:"100%",borderRadius:99,width:`${pct}%`,
-                  background:col,transition:"width .5s ease"}}/>
-              </div>
-              <div style={{fontSize:10,color:cs.muted,marginTop:3}}>
-                {isAr?`الثقة: ${conf} — تقدير توعوي، ليس تشخيصاً طبياً`
-                     :`Confidence: ${conf} — awareness estimate, not a medical diagnosis`}
-              </div>
-            </div>
-          );
-        })()}
+        {/* The "posture strain" bar (minutes until discomfort) was removed from the live
+            page on 24 Dec: no study validates predicting minutes to discomfort from a
+            webcam, and it read "strain is low" beside a Poor score. */}
 
         {/* ── What this framing can and cannot measure ──────────────────
             The single most important thing this page was not saying.
@@ -9377,7 +9355,9 @@ async function downloadPDF(sessionOverride, isClinical=false){
               display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:"#f0f6ff",
               fontVariantNumeric:"tabular-nums"}}>{score}</div>
             <div style={{fontSize:13,fontWeight:700,color:scoreTierColor(score)}}>{isAr?gradeScoreAr(score):gradeScore(score)}</div>
-            <NowChip v={analysis?.now_score} isAr={isAr} metrics={analysis?.metrics}/>
+            {/* The "Now" chip sits beside the big score in the column; on the video it
+                ran into the status pill at laptop widths (24 Dec), so only in full screen. */}
+            {isFs && <NowChip v={analysis?.now_score} isAr={isAr} metrics={analysis?.metrics}/>}
           </div>
         )}
           {/* (Removed the redundant bottom-left score box — the score already

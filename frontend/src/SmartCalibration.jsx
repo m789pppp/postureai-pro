@@ -134,7 +134,7 @@ const TXT = {
     frameTitle: "Fit yourself in the outline", cardTitle: "Card on your forehead", neutralTitle: "Sit tall and look at the screen",
     doneTitle: "You're all set", doneSub: "Your session starts now", continueNow: "Start now",
     factDist: "Distance", factCam: "Camera tilt", factQuality: "Calibration",
-    gradeNoCard: "Good, no card", camNoCard: "needs the card",
+    gradeNoCard: "Good, no card", whyLower: "What lowered it:", camNoCard: "needs the card",
     intro: ["Sit upright the way you want to sit while working", "Laptop at its usual spot, screen tilted toward you", "Good light in front of you, not behind"],
     start: "Start", skip: "Skip for now", loading: "Loading AI models…",
     setup: "Get into position", setupSub: "Capture starts automatically when everything is green",
@@ -196,7 +196,7 @@ const TXT = {
     frameTitle: "خلّي نفسك جوه الإطار", cardTitle: "الكارت على جبهتك", neutralTitle: "اقعد مفرود وبص للشاشة",
     doneTitle: "كده جاهز", doneSub: "الجلسة هتبدأ دلوقتي", continueNow: "ابدأ دلوقتي",
     factDist: "المسافة", factCam: "ميل الكاميرا", factQuality: "المعايرة",
-    gradeNoCard: "كويسة، من غير كارت", camNoCard: "محتاج الكارت",
+    gradeNoCard: "كويسة، من غير كارت", whyLower: "اللي نزّلها:", camNoCard: "محتاج الكارت",
     intro: ["اقعد مستقيم بالشكل اللي عايز تشتغل بيه", "اللابتوب في مكانه المعتاد والشاشة مايلة ناحيتك", "خلي النور قدامك مش وراك"],
     start: "ابدأ", skip: "تخطي دلوقتي", loading: "جاري تحميل موديلات الذكاء الاصطناعي…",
     setup: "اظبط مكانك", setupSub: "التصوير هيبدأ لوحده لما كل حاجة تبقى خضرا",
@@ -688,7 +688,7 @@ export function CalibrationWizard({ uid, onDone, onSkip, cs, lang = "en", priorI
   const stepIdx = step === "card" ? 1 : step === "capture" ? 2 : step === "setup" ? (st.current.cardResult ? 2 : 0) : step === "done" ? 3 : -1;
   const stepLabels = wantCard ? t.steps : [t.steps[0], t.steps[2]];
   const title = quick ? t.quickTitle : t.title;
-  const shownIdx = wantCard ? stepIdx : (stepIdx >= 2 ? 1 : stepIdx === 3 ? 2 : stepIdx);
+  const shownIdx = wantCard ? stepIdx : (stepIdx === 3 ? 2 : stepIdx >= 2 ? 1 : stepIdx);
   const autoContinue = step === "done" && result && !(result.quality_warnings?.length) && result.calib_quality?.grade !== "low";
   const begin = (withCard, phone = false) => {
     const s = st.current;
@@ -977,8 +977,8 @@ function DoneScreen({ result, t, btn, auto, onContinue, onRetry }) {
           {result.quality_warnings.map((w, i) => <div key={i} style={{ fontSize: 12.5, color: "#fcd34d", lineHeight: 1.7 }}>• {w}</div>)}
         </div>
       )}
-      {q?.reasons?.length > 0 && !auto && (
-        <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 14 }}>{q.reasons.map(r => t.reasons[r]).join(" · ")}</div>
+      {q?.reasons?.length > 0 && (
+        <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 14, lineHeight: 1.6 }}>{t.whyLower} {q.reasons.map(r => t.reasons[r]).join(" · ")}</div>
       )}
       <button onClick={onContinue} style={{ ...btn("#10b981"), width: "100%", padding: "13px 0", fontSize: 15, borderRadius: 12, position: "relative", overflow: "hidden" }}>
         {auto && <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,.18)", transformOrigin: "left", animation: `pzBar ${AUTO_CONTINUE_MS}ms linear both` }} />}
