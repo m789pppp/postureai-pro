@@ -104,8 +104,8 @@ const LIB = {
         : `The further the head sits ahead of the shoulders, the harder the muscles at the back of the neck work to hold it there.${load} This is the pattern most commonly associated with neck and upper-back strain in desk work.`;
     },
     act: (m, ar) => ar
-      ? `ادخل دقنك للداخل (مش لتحت) لحد ما ودنك تبقى فوق كتفك. لو رجعت تتقدّم كل شوية، غالباً الشاشة بعيدة أو الخط صغير — قرّبها أو كبّر الخط.`
-      : `Tuck your chin straight back — not down — until your ear sits over your shoulder. If it keeps drifting forward, the screen is usually too far or the text too small: move it closer or increase the font size.`,
+      ? `ادخل دقنك للداخل (مش لتحت) لحد ما ودنك تبقى فوق كتفك. لو رجعت تتقدّم كل شوية، غالباً الشاشة بعيدة أو الخط صغير، قرّبها أو كبّر الخط.`
+      : `Tuck your chin straight back, not down, until your ear sits over your shoulder. If it keeps drifting forward, the screen is usually too far or the text too small: move it closer or increase the font size.`,
     unmeasured: { en: "Needs both ears and both shoulders visible. Face the camera squarely and make sure your head isn't turned.",
                   ar: "محتاج الودنين والكتفين يبانوا. واجه الكاميرا مباشرة ومتلفّش راسك." },
   },
@@ -116,11 +116,11 @@ const LIB = {
       ? `راسك مايلة حوالي ${n1(m.value)}° عن الخط الرأسي فوق كتفيك.`
       : `Your head is leaning about ${n1(m.value)}° off vertical over your shoulders.`,
     why: (m, ar) => ar
-      ? `الميل المستمر لجنب واحد بيخلّي عضلات جنب واحد من الرقبة شغّالة طول الوقت والتانية مرتخية — وده مصدر شائع لشد من ناحية واحدة.`
-      : `Holding a sideways lean keeps the muscles on one side of the neck working continuously while the other side stays slack — a common source of one-sided tightness.`,
+      ? `الميل المستمر لجنب واحد بيخلّي عضلات جنب واحد من الرقبة شغّالة طول الوقت والتانية مرتخية، وده مصدر شائع لشد من ناحية واحدة.`
+      : `Holding a sideways lean keeps the muscles on one side of the neck working continuously while the other side stays slack, a common source of one-sided tightness.`,
     act: (m, ar) => ar
-      ? `الميل الجانبي المستمر غالباً مش عادة — غالباً الشاشة مش في نص مجال نظرك، أو إنك مستند على إيد واحدة. حط الشاشة في النص وسيب دراعينك على المكتب بالتساوي.`
-      : `A persistent sideways lean is usually not a habit — it is usually the screen sitting off-centre, or leaning on one arm. Centre the monitor and rest both forearms evenly on the desk.`,
+      ? `الميل الجانبي المستمر غالباً مش عادة، غالباً الشاشة مش في نص مجال نظرك، أو إنك مستند على إيد واحدة. حط الشاشة في النص وسيب دراعينك على المكتب بالتساوي.`
+      : `A persistent sideways lean is usually not a habit, it is usually the screen sitting off-centre, or leaning on one arm. Centre the monitor and rest both forearms evenly on the desk.`,
     unmeasured: { en: "Needs both ears and both shoulders in frame.",
                   ar: "محتاج الودنين والكتفين في الكادر." },
   },
@@ -136,8 +136,8 @@ const LIB = {
     act: (m, ar) => ar
       ? `شوف لو الشاشة نفسها مايلة أو لو انت مستند على جنب. أسهل تصحيح: خلّي حافة الشاشة العليا موازية لعينيك.`
       : `Check whether the screen itself is tilted, or whether you are propped on one side. The quickest fix is to make the top edge of the screen parallel with your eye line.`,
-    unmeasured: { en: "Needs both eyes visible — move out of shadow or improve the lighting.",
-                  ar: "محتاج العينين يبانوا — اخرج من الضل أو حسّن الإضاءة." },
+    unmeasured: { en: "Needs both eyes visible, move out of shadow or improve the lighting.",
+                  ar: "محتاج العينين يبانوا، اخرج من الضل أو حسّن الإضاءة." },
   },
 
   shoulder_level: {
@@ -145,17 +145,17 @@ const LIB = {
     what: (m, ar) => {
       const side = Number.isFinite(m.signed) ? (m.signed > 0 ? (ar ? "اليمين" : "right") : (ar ? "الشمال" : "left")) : null;
       return ar
-        ? `كتفيك مش على نفس المستوى — فرق حوالي ${n1(m.value)}°${side ? `، الكتف ${side} أوطى` : ""}.`
+        ? `كتفيك مش على نفس المستوى، فرق حوالي ${n1(m.value)}°${side ? `، الكتف ${side} أوطى` : ""}.`
         : `Your shoulders are about ${n1(m.value)}° out of level${side ? `, the ${side} one lower` : ""}.`;
     },
     why: (m, ar) => ar
-      ? `فرق بسيط بين الكتفين طبيعي عند أغلب الناس. اللي بيفرق هو استمراره طول الجلسة — ساعتها غالباً السبب إعداد المكتب مش الجسم.`
-      : `A small difference between shoulders is normal in most people. What matters is holding it for a whole session — when that happens the cause is usually the desk setup rather than the body.`,
+      ? `فرق بسيط بين الكتفين طبيعي عند أغلب الناس. اللي بيفرق هو استمراره طول الجلسة، ساعتها غالباً السبب إعداد المكتب مش الجسم.`
+      : `A small difference between shoulders is normal in most people. What matters is holding it for a whole session, when that happens the cause is usually the desk setup rather than the body.`,
     act: (m, ar) => ar
-      ? `اظبط مسندي الذراع على نفس الارتفاع، وشوف لو ماوس أو كيبورد بيخلّيك ترفع كتف واحد. لو الفرق مستمر عبر جلسات كتير، يستاهل تسأل أخصائي علاج طبيعي — مش تشخيص.`
-      : `Set both armrests to the same height and check whether the mouse or keyboard is making you lift one shoulder. If it persists across many sessions it is worth mentioning to a physiotherapist — this is an observation, not a diagnosis.`,
-    unmeasured: { en: "Needs both shoulders in frame — sit back a little or tilt the camera up.",
-                  ar: "محتاج الكتفين في الكادر — ارجع لورا شوية أو ارفع الكاميرا." },
+      ? `اظبط مسندي الذراع على نفس الارتفاع، وشوف لو ماوس أو كيبورد بيخلّيك ترفع كتف واحد. لو الفرق مستمر عبر جلسات كتير، يستاهل تسأل أخصائي علاج طبيعي، مش تشخيص.`
+      : `Set both armrests to the same height and check whether the mouse or keyboard is making you lift one shoulder. If it persists across many sessions it is worth mentioning to a physiotherapist, this is an observation, not a diagnosis.`,
+    unmeasured: { en: "Needs both shoulders in frame, sit back a little or tilt the camera up.",
+                  ar: "محتاج الكتفين في الكادر، ارجع لورا شوية أو ارفع الكاميرا." },
   },
 
   spine_lean: {
@@ -172,15 +172,15 @@ const LIB = {
     act: (m, ar) => ar
       ? `وزّع وزنك على عظمتي الجلوس بالتساوي وادفع حوضك لآخر الكرسي. الميل المستمر غالباً بسبب مسند ذراع واحد أو إن الشاشة مش في النص.`
       : `Put equal weight on both sitting bones and push your hips to the back of the chair. A persistent lean is usually one armrest, or a screen that is not centred.`,
-    unmeasured: { en: "Needs your hips in frame. On a laptop they are usually below the picture — this metric is often unavailable while seated close, which is expected, not a fault.",
-                  ar: "محتاج الحوض يبان في الكادر. على اللابتوب غالباً بيكون تحت الصورة — فالمقياس ده كتير مش متاح وانت قاعد قريب، وده طبيعي." },
+    unmeasured: { en: "Needs your hips in frame. On a laptop they are usually below the picture, this metric is often unavailable while seated close, which is expected, not a fault.",
+                  ar: "محتاج الحوض يبان في الكادر. على اللابتوب غالباً بيكون تحت الصورة، فالمقياس ده كتير مش متاح وانت قاعد قريب، وده طبيعي." },
   },
 
   torso_flexion: {
     title: { en: "Slouching forward", ar: "انحناء لقدّام" },
     what: (m, ar) => ar
-      ? `جذعك مائل لقدّام — الطول الظاهر لجذعك أقصر بحوالي ${n1(m.value)}٪ من وضعك المستقيم.`
-      : `Your trunk is folding forward — its visible length is about ${n1(m.value)}% shorter than when you sit tall.`,
+      ? `جذعك مائل لقدّام، الطول الظاهر لجذعك أقصر بحوالي ${n1(m.value)}٪ من وضعك المستقيم.`
+      : `Your trunk is folding forward, its visible length is about ${n1(m.value)}% shorter than when you sit tall.`,
     why: (m, ar) => ar
       ? `لما القفص الصدري ينزل ناحية الحوض، الأقراص في أسفل الظهر بتشيل ضغط أعلى منها وانت قاعد مستقيم، والحجاب الحاجز بيتضغط فالنَفَس بيبقى أقصر.`
       : `When the ribcage drops toward the pelvis, the discs in the lower back take more load than they do sitting tall, and the diaphragm is compressed so breathing gets shallower.`,
@@ -236,8 +236,8 @@ const LIB = {
       ? `تدوير الكتفين بيقفل مساحة الصدر ويسحب لوح الكتف لقدّام، وده بيخلّي رفع الدراع فوق مستوى الكتف أقل راحة مع الوقت.`
       : `Rolling the shoulders forward closes the chest and draws the shoulder blades apart, which over time makes raising the arm overhead less comfortable.`,
     act: (m, ar) => ar
-      ? `اسحب لوحي الكتف لبعض ولتحت — مش لفوق. لو المكتب عالي وبتوصل بدراعك لقدّام، نزّله أو قرّب الكيبورد.`
-      : `Draw your shoulder blades together and down — not up. If the desk is high and you are reaching forward, lower it or bring the keyboard closer.`,
+      ? `اسحب لوحي الكتف لبعض ولتحت، مش لفوق. لو المكتب عالي وبتوصل بدراعك لقدّام، نزّله أو قرّب الكيبورد.`
+      : `Draw your shoulder blades together and down, not up. If the desk is high and you are reaching forward, lower it or bring the keyboard closer.`,
     unmeasured: { en: "Needs both ears and both shoulders visible.", ar: "محتاج الودنين والكتفين يبانوا." },
   },
 
@@ -247,7 +247,7 @@ const LIB = {
       ? `كتفيك مرفوعين حوالي ${n1(m.value)}٪ فوق وضعهم المرتخي.`
       : `Your shoulders are held about ${n1(m.value)}% above their relaxed position.`,
     why: (m, ar) => ar
-      ? `رفع الكتفين شغل عضلي مستمر — عضلة الترابيس العليا بتفضل مشدودة طول ما انت قاعد كده، وغالباً من غير ما تحس.`
+      ? `رفع الكتفين شغل عضلي مستمر، عضلة الترابيس العليا بتفضل مشدودة طول ما انت قاعد كده، وغالباً من غير ما تحس.`
       : `Holding the shoulders up is continuous muscular work: the upper trapezius stays contracted for as long as you sit that way, usually without you noticing.`,
     act: (m, ar) => ar
       ? `خد نَفَس، وارفع كتفيك لفوق بالكامل، وسيبهم ينزلوا. لو رجعوا يتشدّوا تاني بسرعة، المكتب أو مسند الذراع غالباً عالي أوي.`
@@ -285,7 +285,7 @@ const LIB = {
                                          : `Move back until you are 50-70cm away. If that makes text hard to read, increase the font size rather than moving closer.`;
       if (v != null && v > 70) return ar ? `قرّب الشاشة لحد 50-70 سم عشان متضطرش تميل بجسمك.`
                                          : `Bring the screen to 50-70cm so you are not leaning in to read.`;
-      return ar ? `المسافة في المدى المريح — خليها كده.` : `You are in the comfortable range — keep it there.`;
+      return ar ? `المسافة في المدى المريح، خليها كده.` : `You are in the comfortable range, keep it there.`;
     },
     unmeasured: { en: "Needs both shoulders in frame to estimate scale.", ar: "محتاج الكتفين في الكادر عشان يقدّر المقياس." },
   },
@@ -325,8 +325,8 @@ const LIB = {
     act: (m, ar) => ar
       ? `اظبط ارتفاع الكرسي لحد ما كوعك يبقى حوالي 90-110° ودراعك مستريح، وقرّب الماوس لجنب الكيبورد.`
       : `Set the chair height so your elbow rests near 90-110° with the forearm supported, and bring the mouse alongside the keyboard.`,
-    unmeasured: { en: "Needs your elbows in frame — on a laptop your hands are usually below the picture, so this is often unavailable.",
-                  ar: "محتاج الكوعين في الكادر — على اللابتوب إيديك غالباً تحت الصورة، فالمقياس ده كتير مش متاح." },
+    unmeasured: { en: "Needs your elbows in frame, on a laptop your hands are usually below the picture, so this is often unavailable.",
+                  ar: "محتاج الكوعين في الكادر، على اللابتوب إيديك غالباً تحت الصورة، فالمقياس ده كتير مش متاح." },
   },
 };
 
@@ -434,11 +434,11 @@ export function shortAction(action) {
 /** One-line summary for a header or a notification. */
 export function findingsSummary(res, lang = "en") {
   const ar = lang === "ar";
-  if (res.nothingMeasured) return ar ? "مفيش قياس كافي — اظبط الكاميرا" : "Nothing measurable yet — check the camera";
+  if (res.nothingMeasured) return ar ? "مفيش قياس كافي، اظبط الكاميرا" : "Nothing measurable yet, check the camera";
   if (res.allClear)        return ar ? "كل المقاييس في المدى الطبيعي" : "Everything measured is in range";
   const worst = res.findings[0];
   const n = res.total - 1;
-  if (n <= 0) return ar ? `${worst.title} — ${worst.severityLabel}` : `${worst.title} — ${worst.severityLabel}`;
-  return ar ? `${worst.title} — ${worst.severityLabel}، و${n} حاجة تانية`
-            : `${worst.title} — ${worst.severityLabel}, and ${n} more`;
+  if (n <= 0) return ar ? `${worst.title}, ${worst.severityLabel}` : `${worst.title}, ${worst.severityLabel}`;
+  return ar ? `${worst.title}, ${worst.severityLabel}، و${n} حاجة تانية`
+            : `${worst.title}, ${worst.severityLabel}, and ${n} more`;
 }

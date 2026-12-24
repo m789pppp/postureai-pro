@@ -705,3 +705,39 @@ PLANS.mobilemap = async ({ page, log, shot }) => {
   await shot("mm-home");
   log(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("button,a,[role=tab]")].filter(b => b.offsetParent).map(b => (b.getAttribute("aria-label") || b.innerText || "").trim().slice(0, 30)).filter(Boolean))));
 };
+
+/** A picture of every stage of calibration and a session, for a design review. */
+PLANS.tour = async (api) => {
+  const { page, log, text, shot, clickText, scene, hold, lang } = api;
+  const ar = lang === "ar";
+  await scene.camera(CAMERA);
+  await scene.set(UPRIGHT, 1);
+  await clickText(ar ? /^ابدأ جلسة$/ : /^Start session$/);
+  await page.waitForTimeout(1200); await shot("t01-after-start");
+  const agree = page.getByRole("button", { name: /I agree|أوافق/ }).first();
+  if (await agree.isVisible().catch(() => false)) { await shot("t02-consent"); await agree.click(); }
+  await page.waitForTimeout(2500); await shot("t03-guide");
+  await closeGuide({ page });
+  await page.waitForTimeout(500); await shot("t04-calib-intro");
+  await clickText(ar ? /مش معايا الكارت دلوقتي/ : /I don't have the card now/);
+  for (let i = 0; i < 14; i++) { await page.waitForTimeout(900); await shot(`t05-calib-${String(i).padStart(2, "0")}`); if (/You're all set|Start now|جاهز|ابدأ دلوقتي/.test(await text())) break; }
+  await shot("t06-calib-done");
+  log("done:", (await text()).slice(0, 400).replace(/\s+/g, " "));
+  await clickText(ar ? /ابدأ دلوقتي|ابدأ الآن/ : /Start now/);
+  await page.waitForTimeout(900); await shot("t07-countdown");
+  await page.waitForTimeout(3500); await closeGuide(api); await shot("t08-session-start");
+  await hold("upright", UPRIGHT, 12); await shot("t09-upright");
+  await hold("down 30", { neckFlexDeg: 30 }, 30); await shot("t10-down30");
+  await hold("upright", UPRIGHT, 8); await shot("t11-back");
+  log("session:", (await text()).slice(0, 600).replace(/\s+/g, " "));
+};
+
+/** Debug: the done screen's tick. */
+PLANS.donetick = async (api) => {
+  const { page, log } = api;
+  await startCalibrated(api, UPRIGHT);
+  await page.waitForTimeout(1200);
+  log(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('svg path[d^="M11 23"]')].map(p => { const s = getComputedStyle(p), r = p.ownerSVGElement.getBoundingClientRect(); return { off: s.strokeDashoffset, arr: s.strokeDasharray, anim: s.animationName, w: s.strokeWidth, svg: [r.width, r.height], svgCss: getComputedStyle(p.ownerSVGElement).cssText?.slice(0, 50), vis: s.visibility, tr: getComputedStyle(p.ownerSVGElement).transform, box: [r.x, r.y] }; }))));
+  const el = page.locator('svg:has(path[d^="M11 23"])').first();
+  await el.screenshot({ path: "/tmp/tick.png", scale: "device" });
+};

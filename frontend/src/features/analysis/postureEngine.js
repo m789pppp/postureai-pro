@@ -2615,18 +2615,18 @@ function buildAlerts(modules, distCm, lo, hi, nowMs = Date.now()) {
     // neck flexion moves this metric 0.0° and 15° of sideways lean moves it to
     // 14°, so the instruction has to be about bringing the head back over the
     // shoulders, not about the screen.
-    add("neck_sev",  neck.angle > neck.badAdj && !trunkExplainsHead,                    `⚠️ Head leaning ${neck.angle}° off centre — bring it back over your shoulders`, imp("neck", neck)),
-    add("neck_mid",  neck.angle > (neck.okAdj + neck.badAdj) / 2 && neck.angle <= neck.badAdj && !trunkExplainsHead, `Head leaning ${neck.angle}° to one side — level it over your shoulders`, imp("neck", neck)),
-    add("fhp_sev",   fhp.reliable && fhp.distCm > 6,             `⚠️ Forward head ${fhp.distCm}cm (~${fhp.neckAngleDeg}° pitch, +${fhp.extraLoadKg}kg neck load) — raise monitor`, imp("fhp", fhp)),
-    add("fhp_mid",   fhp.reliable && fhp.distCm > 3 && fhp.distCm <= 6, `Forward head ${fhp.distCm}cm (+${fhp.extraLoadKg}kg) — tuck chin back`, imp("fhp", fhp)),
+    add("neck_sev",  neck.angle > neck.badAdj && !trunkExplainsHead,                    `Head leaning ${neck.angle}° off centre, bring it back over your shoulders`, imp("neck", neck)),
+    add("neck_mid",  neck.angle > (neck.okAdj + neck.badAdj) / 2 && neck.angle <= neck.badAdj && !trunkExplainsHead, `Head leaning ${neck.angle}° to one side, level it over your shoulders`, imp("neck", neck)),
+    add("fhp_sev",   fhp.reliable && fhp.distCm > 6,             `Forward head ${fhp.distCm}cm. Bring the screen up to eye level and tuck your chin back`, imp("fhp", fhp)),
+    add("fhp_mid",   fhp.reliable && fhp.distCm > 3 && fhp.distCm <= 6, `Forward head ${fhp.distCm}cm, tuck your chin back`, imp("fhp", fhp)),
     // Head tilt and shoulder imbalance are suppressed for the same reason as
     // the neck alerts above: a lateral trunk lean rotates the shoulder line
     // and carries the head with it, so all three fire at once and their
     // corrections ("check chair height", "adjust armrests") are wrong for a
     // fault whose actual fix is to sit centred. One event should produce one
     // instruction.
-    add("tilt",      headTilt.reliable && headTilt.angle > 10 && !trunkExplainsHead,    `Head tilting ${headTilt.angle}° — check chair height`, imp("tilt", headTilt)),
-    add("sh",        shoulder.reliable && shoulder.angle > 10 && !trunkExplainsHead,    `Shoulder imbalance ${shoulder.angle}° — adjust armrests`, imp("shoulder", shoulder)),
+    add("tilt",      headTilt.reliable && headTilt.angle > 10 && !trunkExplainsHead,    `Head tilting ${headTilt.angle}°, check chair height`, imp("tilt", headTilt)),
+    add("sh",        shoulder.reliable && shoulder.angle > 10 && !trunkExplainsHead,    `Shoulder imbalance ${shoulder.angle}°, adjust armrests`, imp("shoulder", shoulder)),
     // angleVert() (what spine.angle/signedAngle come from) is documented
     // as 2D-only — it ignores Z — so this metric is geometrically a
     // LATERAL lean detector: leaning sideways moves it a lot, leaning
@@ -2638,27 +2638,27 @@ function buildAlerts(modules, distCm, lo, hi, nowMs = Date.now()) {
     // Now uses spine.signedAngle to name the actual side and give the
     // matching correction.
     add("spine_sev", spine.reliable && Math.abs(spine.signedAngle ?? spine.angle) > 18,
-        `⚠️ Leaning ${(spine.signedAngle ?? spine.angle) > 0 ? "right" : "left"} ${spine.angle}° — sit centered, weight even on both hips`, imp("spine", spine)),
+        `Leaning ${(spine.signedAngle ?? spine.angle) > 0 ? "right" : "left"} ${spine.angle}°, sit centered, weight even on both hips`, imp("spine", spine)),
     add("spine_mid", spine.reliable && Math.abs(spine.signedAngle ?? spine.angle) > 10 && Math.abs(spine.signedAngle ?? spine.angle) <= 18,
-        `Leaning ${(spine.signedAngle ?? spine.angle) > 0 ? "right" : "left"} ${spine.angle}° — engage core, sit centered`, imp("spine", spine)),
-    add("yaw",       yaw.reliable && yaw.absAngle > 18,           `Head turned ${yaw.absAngle}° ${yaw.angle > 0 ? "left" : "right"} — face monitor`, imp("yaw", yaw)),
-    add("dist_cl",   distCm < lo - 10,                            `⚠️ Very close (${distCm}cm) — move back to ${lo}–${hi}cm`, imp("distance", distance)),
-    add("dist_c",    distCm < lo && distCm >= lo - 10,            `Too close (${distCm}cm) — ideal ${lo}–${hi}cm`, imp("distance", distance)),
-    add("dist_f",    distCm > hi + 15,                            `Too far (${distCm}cm) — ideal ${lo}–${hi}cm`, imp("distance", distance)),
-    add("round_sev", rounded.reliable && rounded.depth > 15,      `⚠️ Rounded shoulders — pull shoulder blades together`, imp("rounded", rounded)),
-    add("round_mid", rounded.reliable && rounded.depth > 8 && rounded.depth <= 15, `Shoulders slightly forward — open chest`, imp("rounded", rounded)),
+        `Leaning ${(spine.signedAngle ?? spine.angle) > 0 ? "right" : "left"} ${spine.angle}°, engage core, sit centered`, imp("spine", spine)),
+    add("yaw",       yaw.reliable && yaw.absAngle > 18,           `Head turned ${yaw.absAngle}° ${yaw.angle > 0 ? "left" : "right"}, face monitor`, imp("yaw", yaw)),
+    add("dist_cl",   distCm < lo - 10,                            `Very close (${distCm}cm), move back to ${lo}–${hi}cm`, imp("distance", distance)),
+    add("dist_c",    distCm < lo && distCm >= lo - 10,            `Too close (${distCm}cm), ideal ${lo}–${hi}cm`, imp("distance", distance)),
+    add("dist_f",    distCm > hi + 15,                            `Too far (${distCm}cm), ideal ${lo}–${hi}cm`, imp("distance", distance)),
+    add("round_sev", rounded.reliable && rounded.depth > 15,      `Rounded shoulders, pull shoulder blades together`, imp("rounded", rounded)),
+    add("round_mid", rounded.reliable && rounded.depth > 8 && rounded.depth <= 15, `Shoulders slightly forward, open chest`, imp("rounded", rounded)),
     add("shrug_sev", shoulderElev.reliable && shoulderElev.elevPct > THR.SHOULDER_ELEV.bad,
       shoulderElev.asymmetric
-        ? `⚠️ ${shoulderElev.asymmetric === "left" ? "Left" : "Right"} shoulder raised — drop that shoulder, relax your neck`
-        : `⚠️ Both shoulders raised (${shoulderElev.elevPct}%) — let them drop down and back`,
+        ? `${shoulderElev.asymmetric === "left" ? "Left" : "Right"} shoulder raised, drop that shoulder, relax your neck`
+        : `Both shoulders raised (${shoulderElev.elevPct}%), let them drop down and back`,
       imp("shoulderElev", shoulderElev)),
     add("shrug_mid", shoulderElev.reliable && shoulderElev.elevPct > THR.SHOULDER_ELEV.ok && shoulderElev.elevPct <= THR.SHOULDER_ELEV.bad,
       shoulderElev.asymmetric
-        ? `${shoulderElev.asymmetric === "left" ? "Left" : "Right"} shoulder slightly raised — relax that side`
-        : `Shoulders slightly raised — relax your trap muscles`,
+        ? `${shoulderElev.asymmetric === "left" ? "Left" : "Right"} shoulder slightly raised, relax that side`
+        : `Shoulders slightly raised, relax your trap muscles`,
       imp("shoulderElev", shoulderElev)),
-    add("elbow_hi",  elbow.reliable && elbow.angle != null && elbow.angle < 70, `⚠️ Elbows too high (${elbow.angle}°) — lower keyboard`, imp("elbow", elbow)),
-    add("elbow_lo",  elbow.reliable && elbow.angle != null && elbow.angle > 125, `Elbows too low (${elbow.angle}°) — raise keyboard`, imp("elbow", elbow)),
+    add("elbow_hi",  elbow.reliable && elbow.angle != null && elbow.angle < 70, `Elbows too high (${elbow.angle}°), lower keyboard`, imp("elbow", elbow)),
+    add("elbow_lo",  elbow.reliable && elbow.angle != null && elbow.angle > 125, `Elbows too low (${elbow.angle}°), raise keyboard`, imp("elbow", elbow)),
     // "below" (looking down) used to always be worded as "Monitor too low —
     // raise it", which is actively wrong advice when the real cause is
     // looking down at a phone/notes rather than a low monitor — the engine
@@ -2683,19 +2683,19 @@ function buildAlerts(modules, distCm, lo, hi, nowMs = Date.now()) {
     // Forward slouch — the posture behind most lower-back complaints, and one
     // this engine used to be completely blind to.
     add("slouch_sev", torsoFlex?.reliable && torsoFlex.severity === "severe",
-        `⚠️ Slouching forward — stack your ribs over your hips and let the chair back support you`, imp("torsoFlex", torsoFlex)),
+        `Slouching forward, stack your ribs over your hips and let the chair back support you`, imp("torsoFlex", torsoFlex)),
     add("slouch_mid", torsoFlex?.reliable && (torsoFlex.severity === "moderate" || torsoFlex.severity === "mild"),
-        `You're starting to slump — sit tall, hips back in the seat`, imp("torsoFlex", torsoFlex)),
+        `You're starting to slump, sit tall, hips back in the seat`, imp("torsoFlex", torsoFlex)),
     // Trunk twist — usually an off-centre monitor rather than a habit, so the
     // advice names the fix rather than telling the user to "sit better".
     add("twist_sev", trunkRot?.reliable && trunkRot.severity === "severe",
-        `⚠️ Torso twisted ${trunkRot.angle}° — square your chair to the screen instead of turning your body`, imp("trunkRot", trunkRot)),
+        `Torso twisted ${trunkRot.angle}°, square your chair to the screen instead of turning your body`, imp("trunkRot", trunkRot)),
     add("twist_mid", trunkRot?.reliable && trunkRot.severity === "moderate",
-        `Sitting turned ${trunkRot.angle}° — centre your monitor so you don't have to twist`, imp("trunkRot", trunkRot)),
+        `Sitting turned ${trunkRot.angle}°, centre your monitor so you don't have to twist`, imp("trunkRot", trunkRot)),
     // Ranked high on purpose rather than left at the default 0: when a hand is
     // covering an ear, roughly half the score's weight is unreliable, so this
     // has to outrank the readings it invalidates instead of sorting below them.
-    add("hand_prop", handProp?.detected, `Hand/object covering one ear — resting your chin on your hand hides real neck strain from being measured`, 999),
+    add("hand_prop", handProp?.detected, `Hand/object covering one ear, resting your chin on your hand hides real neck strain from being measured`, 999),
   ];
   void _built;   // the add() calls above populate `items`; this array is unused
 
@@ -3528,7 +3528,7 @@ export function analyzeMP(lms, W, H, mode, distCalibFactor = null, sessionStartM
       trunk_rotation:    { value: trunkRot.angle,      score: trunkRot.score,  unit: "°",  label: "Trunk rotation",   reliable: trunkRot.reliable, severity: trunkRot.severity },
       shoulder_elevation:{ value: shoulderElev.elevPct, score: shoulderElev.score, unit: "%", label: "Shoulder elevation (shrug)", reliable: shoulderElev.reliable, learning: shoulderElev.learning, asymmetric: shoulderElev.asymmetric ?? null , severity: shoulderElev.severity },
       elbow_angle:       { value: elbow.angle,      score: elbow.score,    unit: "°",  label: "Elbow angle",         reliable: elbow.reliable, severity: elbow.severity },
-      monitor_height:    { value: monitor.offsetCm, score: monitor.score,  unit: "cm", label: "Monitor height offset",direction: monitor.direction, pitchDeg: monitor.pitchDeg, reliable: monitor.reliable, severity: monitor.severity },
+      monitor_height:    { value: monitor.offsetCm, score: monitor.score,  unit: "cm", label: "Monitor height",direction: monitor.direction, pitchDeg: monitor.pitchDeg, reliable: monitor.reliable, severity: monitor.severity },
       session_fatigue:   { value: fatiguePenalty,   score: Math.max(0, overall - fatiguePenalty), unit: "pts", label: "Fatigue adjustment", session_min: sessionMin },
       position_penalty:  { value: positionPenalty,  score: Math.max(0, 100 - positionPenalty),    unit: "pts", label: "Positioning adjustment", reason: qualityReason },
       confidence_val:    { value: detectionConfidence, score: detectionConfidence, unit: "%", label: "Detection confidence" },
